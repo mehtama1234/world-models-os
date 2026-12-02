@@ -1,11 +1,13 @@
 # WorldOS (`world-models-os`)
 
-> **The Unified Physical & Digital World-Model Operating Platform** — composing persistent 3D/4D geometry, fast `<200 ms` latent/WAM control, executable code world sandboxes, and continuous physics certification into one platform kernel.
+> Help robotics teams decide whether a policy is ready for a specific job and choose the smallest physical experiment that could change that decision.
+
+Open **/picking** in the [WorldOS cockpit](platform/README.md) to compare two RT-1 checkpoints using published physical results, freeze a replication study, or define a new matched trial.
 
 ## Repository Map
 
 - **[vision/](vision/)** — Platform North-Star Strategy, Full-Stack System Design, Product A–D PRDs, Cross-Repo Math Reference, ADRs & Codex Handoff:
-  - [`NORTH-STAR-VISION.md`](vision/NORTH-STAR-VISION.md) — 4-layer platform thesis & 3-horizon roadmap
+  - [`NORTH-STAR-VISION.md`](vision/NORTH-STAR-VISION.md) — release decision and physical evaluation strategy
   - [`SYSTEM-DESIGN-ARCHITECTURE.md`](vision/SYSTEM-DESIGN-ARCHITECTURE.md) — Backend (FastAPI/WebSocket/SQLite→Postgres) + Frontend (Next.js/React/Three.js/Recharts) architecture
   - [`PRODUCTS-A-B-C-D-SPECS.md`](vision/PRODUCTS-A-B-C-D-SPECS.md) — PRDs for **A (Counterfactual Safety Sim)**, **B (Dual-Speed Fast-WAM Runtime)**, **C (Executable World Sandbox)**, **D (TruthBench Certification Cloud)**
   - [`ADRS-AND-EXTENSION-CHARTER.md`](vision/ADRS-AND-EXTENSION-CHARTER.md) — Strict ADRs & Vision-Deepening Charter

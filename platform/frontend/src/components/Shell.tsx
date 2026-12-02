@@ -4,6 +4,7 @@ import { S, useRead } from "@/lib/api";
 import { usePathname } from "next/navigation";
 const nav = [
   ["/", "Overview"],
+  ["/picking", "Picking cell"],
   ["/sim", "Counterfactual studio"],
   ["/wam", "Runtime monitor"],
   ["/sandbox", "Executable sandbox"],

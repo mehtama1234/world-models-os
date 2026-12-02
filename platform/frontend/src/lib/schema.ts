@@ -315,6 +315,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/picking/studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Studies */
+        get: operations["list_studies_api_v1_picking_studies_get"];
+        put?: never;
+        /** Freeze */
+        post: operations["freeze_api_v1_picking_studies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/picking/studies/{study_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Board */
+        get: operations["board_api_v1_picking_studies__study_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/picking/studies/{study_id}/trials/{trial_id}/observation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record */
+        post: operations["record_api_v1_picking_studies__study_id__trials__trial_id__observation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/picking/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published Reference */
+        get: operations["published_reference_api_v1_picking_reference_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/picking/reference/replicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replicate */
+        post: operations["replicate_api_v1_picking_reference_replicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -441,6 +527,17 @@ export interface components {
             predicted: components["schemas"]["JsonValue"];
             observed: components["schemas"]["JsonValue"];
         };
+        /** Condition */
+        Condition: {
+            /** Setup */
+            setup: string;
+            /** Incumbent Probability */
+            incumbent_probability: number;
+            /** Candidate Probability */
+            candidate_probability: number;
+            /** Minutes Per Trial */
+            minutes_per_trial: number;
+        };
         /** Counterexample */
         Counterexample: {
             /** Sha256 */
@@ -496,6 +593,26 @@ export interface components {
             adapter_registry: components["schemas"]["Worker"][];
         };
         JsonValue: unknown;
+        /** Measurement */
+        Measurement: {
+            /** Pick Succeeded */
+            pick_succeeded?: boolean | null;
+            /** Physical Run Ref */
+            physical_run_ref: string;
+            /** Operator */
+            operator: string;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /** Items Lifted */
+            items_lifted: number;
+            /** Cycle Seconds */
+            cycle_seconds: number;
+            /** Intervened */
+            intervened: boolean;
+        };
         /** Model */
         Model: {
             /** Name */
@@ -571,6 +688,11 @@ export interface components {
              * @enum {string}
              */
             axis: "control_purity" | "physics_conservation" | "loop_closure_score" | "closed_loop_utility";
+        };
+        /** Replication */
+        Replication: {
+            /** Study Key */
+            study_key: string;
         };
         /** Report */
         Report: {
@@ -778,6 +900,29 @@ export interface components {
              * @default 0.4
              */
             velocity: number;
+        };
+        /** Study */
+        Study: {
+            /**
+             * Metric
+             * @default double_pick
+             * @enum {string}
+             */
+            metric: "double_pick" | "pick_success";
+            /** Study Key */
+            study_key: string;
+            /** Cell */
+            cell: string;
+            /** Gripper */
+            gripper: string;
+            /** Incumbent */
+            incumbent: string;
+            /** Candidate */
+            candidate: string;
+            /** Forecast Source */
+            forecast_source: string;
+            /** Conditions */
+            conditions: components["schemas"]["Condition"][];
         };
         /** Template */
         Template: {
@@ -1589,6 +1734,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Chain"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_studies_api_v1_picking_studies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    freeze_api_v1_picking_studies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Study"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_api_v1_picking_studies__study_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                study_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_api_v1_picking_studies__study_id__trials__trial_id__observation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                study_id: string;
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Measurement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    published_reference_api_v1_picking_reference_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    replicate_api_v1_picking_reference_replicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Replication"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

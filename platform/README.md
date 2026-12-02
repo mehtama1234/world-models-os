@@ -1,5 +1,8 @@
 # WorldOS cockpit
 
+Start at **/picking** for the physical evaluation workflow. The public reference pairs six simulation forecasts with published hardware pick-success rates. Select **Freeze replication predictions** to open a new standing-can comparison of the two RT-1 checkpoints. New trials require a measured success label, timestamp and physical run reference. For a custom double-pick study, enter one cell and gripper, two immutable policy revisions, a forecast source, and the same reset conditions for both policies. Freeze the forecasts before running hardware. Record the measured item count, cycle time, intervention and a unique log reference. The next trial completes any open pair first, then chooses the largest absolute difference in predicted double-pick probability per estimated minute. This heuristic targets comparisons. A release decision still needs independent repetitions and representative sampling.
+
+
 Run the platform from a checkout containing `papers/`, `labs/` and `vision/contracts/`. The four reference adapters run on CPU. TruthBench’s reference scores come from synthetic cases. The 182.4 ms fast decode and 810 ms slow decode are modeled service times.
 
 ## Local setup
