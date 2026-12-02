@@ -8,6 +8,11 @@ test("freeze forecasts and pair an operator measurement", async ({
     if (m.type() === "error") errors.push(m.text());
   });
   await page.goto("/picking");
+  const replay = page.getByRole("region", { name: "RoboArena replay" });
+  await expect(replay).toContainText("WorldOS chose bowl");
+  await expect(replay).toContainText("plate had the largest observed success-rate gap");
+  await replay.getByText("Audit the 53 matched sessions").click();
+  await expect(replay.locator("li")).toHaveCount(53);
   for (const [label, value] of Object.entries({
     "Study key": "e2e-" + info.project.name + "-" + Date.now(),
     "Cell identifier": "test cell",

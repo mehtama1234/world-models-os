@@ -2,7 +2,7 @@
 
 > Help robotics teams decide whether a policy is ready for a specific job and choose the smallest physical experiment that could change that decision.
 
-Open **/picking** in the [WorldOS cockpit](platform/README.md) to compare two RT-1 checkpoints using published physical results, freeze a replication study, or define a new matched trial.
+Open **/picking** in the [WorldOS cockpit](platform/README.md) to compare two RT-1 checkpoints using published physical results, freeze a replication study, or define a new matched trial. The same view replays 53 matched hardware sessions with two RoboArena policies. [Replay result and reproduction steps](vision/PICKING-REPLAY.md)
 
 ## Repository Map
 

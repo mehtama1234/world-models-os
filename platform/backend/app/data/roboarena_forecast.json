@@ -1,0 +1,48 @@
+{
+  "cutoff": "2025-04-24T00:00:00Z",
+  "policies": [
+    "pi0_droid",
+    "pi0_fast_droid"
+  ],
+  "predictions": [
+    {
+      "condition": "bowl",
+      "pairs": 11,
+      "wins": [
+        1,
+        3
+      ],
+      "probabilities": [
+        0.15384615384615385,
+        0.3076923076923077
+      ]
+    },
+    {
+      "condition": "drawer",
+      "pairs": 5,
+      "wins": [
+        1,
+        2
+      ],
+      "probabilities": [
+        0.2857142857142857,
+        0.42857142857142855
+      ]
+    },
+    {
+      "condition": "plate",
+      "pairs": 7,
+      "wins": [
+        1,
+        2
+      ],
+      "probabilities": [
+        0.2222222222222222,
+        0.3333333333333333
+      ]
+    }
+  ],
+  "training_sha256": "2c4bff24d273605d6b78bfc9869bb6364359db5e44d53e9f9cffaadc8665870e",
+  "selected": "bowl",
+  "first_policy": "pi0_droid"
+}

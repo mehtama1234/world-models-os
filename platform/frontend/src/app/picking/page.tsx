@@ -1,4 +1,5 @@
 "use client";
+import PickingReplay from "@/components/PickingReplay";
 import PickingReference from "@/components/PickingReference";
 import { FormEvent, useEffect, useState } from "react";
 import { api, useAction } from "@/lib/api";
@@ -140,6 +141,7 @@ export default function Picking() {
         Compare two policy revisions on the same reset conditions. Freeze
         forecasts before collecting measurements.
       </Heading>
+      {!board && <PickingReplay />}
       {!board && (
         <PickingReference
           busy={action.busy}

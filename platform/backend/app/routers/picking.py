@@ -10,6 +10,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 
 from .. import db
 from ..engines.picking_reference import reference
+from ..engines.picking_replay import gap_per_minute, replay
 from ..schemas import Contract
 
 router = APIRouter(prefix="/picking")
@@ -116,8 +117,7 @@ def read_board(conn, study_id):
         if remaining:
             partial = len(remaining) == 1
             score = (
-                abs(c["incumbent_probability"] - c["candidate_probability"])
-                / c["minutes_per_trial"]
+                gap_per_minute(c["incumbent_probability"], c["candidate_probability"], c["minutes_per_trial"])
             )
             # Alternate which policy goes first across setups. Always close an open pair.
             pick = remaining[0] if partial else group[i % 2]
@@ -290,3 +290,8 @@ def replicate(req: Replication):
             ],
         )
     )
+
+
+@router.get("/replay")
+def historical_picking_replay():
+    return replay()
