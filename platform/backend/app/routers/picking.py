@@ -11,6 +11,8 @@ from sqlalchemy.dialects import postgresql, sqlite
 from .. import db
 from ..engines.picking_reference import reference
 from ..engines.picking_replay import gap_per_minute, replay
+from ..engines.release import study_release
+from ..engines.release_benchmark import benchmark
 from ..schemas import Contract
 
 router = APIRouter(prefix="/picking")
@@ -27,7 +29,14 @@ class Condition(Contract):
     minutes_per_trial: float = Field(gt=0, le=1440)
 
 
+class ReleaseRule(Contract):
+    miss_cost: float = Field(default=10, gt=0, allow_inf_nan=False)
+    unnecessary_hold_cost: float = Field(default=1, gt=0, allow_inf_nan=False)
+    allowed_failed_pairs: int = Field(ge=0, strict=True)
+
+
 class Study(Contract):
+    release_rule: ReleaseRule | None = None
     metric: Literal["double_pick", "pick_success"] = "double_pick"
     study_key: Label
     cell: Label
@@ -39,6 +48,8 @@ class Study(Contract):
 
     @model_validator(mode="after")
     def distinct(self):
+        if self.release_rule and self.release_rule.allowed_failed_pairs >= len(self.conditions):
+            raise ValueError("The failure allowance must be smaller than the checklist")
         if self.incumbent == self.candidate or len(
             {c.setup for c in self.conditions}
         ) != len(self.conditions):
@@ -49,6 +60,9 @@ class Study(Contract):
 
 
 class Measurement(Contract):
+    reset_seconds: float | None = Field(default=None, ge=0, le=86400)
+    operator_seconds: float | None = Field(default=None, ge=0, le=86400)
+    inference_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     pick_succeeded: bool | None = None
     physical_run_ref: Label
     operator: Label
@@ -138,11 +152,35 @@ def read_board(conn, study_id):
                     },
                 )
             )
+    next_trial = max(choices)[-1] if choices else None
+    decision = None
+    if study.get("release_rule"):
+        decision = study_release(study, trials)
+        measurements = [t["observation"] for t in trials if t["observation"] is not None]
+        decision["measured_costs"] = {
+            field: {
+                "reported": sum(obs.get(field) is not None for obs in measurements),
+                "total": sum(obs[field] for obs in measurements) if measurements and
+                all(obs.get(field) is not None for obs in measurements) else None,
+            }
+            for field in ("cycle_seconds", "reset_seconds", "operator_seconds", "inference_usd")
+        }
+        decision["observed_trials"] = len(measurements)
+        decision["seconds_to_latest_measurement"] = (
+            (max(datetime.fromisoformat(obs["measured_at"]) for obs in measurements)
+             - datetime.fromisoformat(frozen)).total_seconds() if measurements else None
+        )
+        next_trial = None
+        if decision["plan"]:
+            setup = decision["plan"]["case_ids"][0]
+            next_trial = next(choice[-1] for choice in choices if choice[-1]["setup"] == setup)
+            next_trial["reason"] = "First trial on the shortest estimated path to a checklist decision"
     return {
+        "release_decision": decision,
         "study": study,
         "frozen_at": frozen,
         "trials": trials,
-        "next_trial": max(choices)[-1] if choices else None,
+        "next_trial": next_trial,
     }
 
 
@@ -160,7 +198,7 @@ def list_studies():
 @router.post("/studies")
 def freeze(req: Study):
     with db.engine.begin() as conn:
-        payload = req.model_dump()
+        payload = req.model_dump(exclude_none=True)
         artifact = db.save(
             conn,
             "picking",
@@ -171,7 +209,7 @@ def freeze(req: Study):
                 "outcome_rule": "items_lifted >= 2"
                 if req.metric == "double_pick"
                 else "operator-scored pick success",
-                "protocol_version": 1,
+                "protocol_version": 2 if req.release_rule else 1,
             },
         )
         key = artifact["study_id"]
@@ -215,7 +253,9 @@ def record(study_id: str, trial_id: str, req: Measurement):
             raise HTTPException(
                 422, "Measurement must occur after freeze and before submission"
             )
-        payload = req.model_dump(mode="json")
+        payload = req.model_dump(mode="json", exclude_none=True)
+        if req.pick_succeeded is None:
+            payload["pick_succeeded"] = None
         double = req.items_lifted >= 2
         outcome = (
             double if board["study"]["metric"] == "double_pick" else req.pick_succeeded
@@ -295,3 +335,39 @@ def replicate(req: Replication):
 @router.get("/replay")
 def historical_picking_replay():
     return replay()
+
+
+@router.get("/release-benchmark")
+def historical_release_benchmark():
+    return benchmark()
+
+@router.post("/studies/{study_id}/decision")
+def seal_decision(study_id: str):
+    with db.engine.begin() as conn:
+        board = read_board(conn, study_id)
+        if board["release_decision"] is None:
+            raise HTTPException(409, "Freeze a release rule in a new study first")
+        evidence = {t["trial_id"]: t["observation"]["observation_id"]
+                    for t in board["trials"] if t["observation"]}
+        receipt = db.save(
+            conn, "decision", "decision_id",
+            {"study_id": study_id, "observations": evidence, "version": 1},
+            {"study_id": study_id, "observations": evidence, "frozen_at": board["frozen_at"],
+             "rule": board["study"]["release_rule"], "decision": board["release_decision"],
+             "candidate": board["study"]["candidate"], "cell": board["study"]["cell"]},
+        )
+        return decision_receipt(conn, receipt)
+
+
+def decision_receipt(conn, receipt):
+    sealed = conn.scalar(select(db.records.c.created_at).where(db.records.c.id == receipt["decision_id"]))
+    if sealed.tzinfo is None:  # SQLite stores the UTC timestamp without its offset.
+        sealed = sealed.replace(tzinfo=UTC)
+    return {**receipt, "sealed_at": sealed.isoformat(),
+            "decision_delay_seconds": (sealed - datetime.fromisoformat(receipt["frozen_at"])).total_seconds()}
+
+
+@router.get("/decisions/{decision_id}")
+def get_decision(decision_id: str):
+    with db.engine.connect() as conn:
+        return decision_receipt(conn, db.get(conn, decision_id, "decision"))

@@ -1,8 +1,9 @@
 "use client";
+import ReleaseBenchmark from "@/components/ReleaseBenchmark";
 import PickingReplay from "@/components/PickingReplay";
 import PickingReference from "@/components/PickingReference";
 import { FormEvent, useEffect, useState } from "react";
-import { api, useAction } from "@/lib/api";
+import { api, base, useAction } from "@/lib/api";
 import { Heading, ErrorText } from "@/components/Shell";
 type Trial = {
   trial_id: string;
@@ -22,7 +23,16 @@ type Trial = {
     measured_at: string;
   };
 };
+type Decision = {
+  measured_costs: Record<string, {reported: number; total: number | null}>;
+  observed_trials: number; seconds_to_latest_measurement: number | null;
+  state: "PENDING" | "HOLD" | "RELEASE";
+  allowed: number; failures: number; upper: number; completed_pairs: number; total_pairs: number;
+  plan: null | { target: string; minutes: number; pairs: number; case_ids: string[] };
+};
+type Receipt = { decision_id: string; study_id: string; decision_delay_seconds: number; decision: Decision };
 type Board = {
+  release_decision?: Decision | null;
   study: {
     study_id: string;
     cell: string;
@@ -69,8 +79,10 @@ function field(
 export default function Picking() {
   const [board, setBoard] = useState<Board>(),
     [entries, setEntries] = useState<Entry[]>([]),
-    [count, setCount] = useState(1);
+    [count, setCount] = useState(1),
+    [useRelease, setUseRelease] = useState(false);
   const action = useAction();
+  const [receipt, setReceipt] = useState<Receipt>();
   useEffect(() => {
     let active = true;
     api<Entry[]>("/picking/studies")
@@ -103,6 +115,7 @@ export default function Picking() {
         candidate: form.get("candidate"),
         forecast_source: form.get("source"),
         conditions,
+        ...(useRelease ? { release_rule: { allowed_failed_pairs: Number(form.get("allowance")), miss_cost: Number(form.get("missCost")), unnecessary_hold_cost: Number(form.get("holdCost")) } } : {}),
       });
       setBoard(result);
       setEntries(await api<Entry[]>("/picking/studies"));
@@ -123,6 +136,8 @@ export default function Picking() {
         await api<Board>(path, {
           physical_run_ref: f.get("ref"),
           operator: f.get("operator"),
+          ...Object.fromEntries(["reset_seconds", "operator_seconds", "inference_usd"]
+            .filter(key => f.has(key) && f.get(key) !== "").map(key => [key, Number(f.get(key))])),
           measured_at: new Date(String(f.get("when"))).toISOString(),
           items_lifted: Number(f.get("items")),
           cycle_seconds: Number(f.get("seconds")),
@@ -142,6 +157,7 @@ export default function Picking() {
         forecasts before collecting measurements.
       </Heading>
       {!board && <PickingReplay />}
+      {!board && <ReleaseBenchmark />}
       {!board && (
         <PickingReference
           busy={action.busy}
@@ -233,6 +249,12 @@ export default function Picking() {
             >
               Add condition
             </button>
+            <label><input type="checkbox" checked={useRelease} onChange={e => setUseRelease(e.target.checked)} /> Freeze a release rule</label>
+            {useRelease && <><label>Allowed failed pairs
+              <input type="number" name="allowance" defaultValue={0} min={0} max={count - 1} step={1} required />
+            </label>
+            <label>Missed failure cost (relative units)<input name="missCost" type="number" required min="0.001" step="any" defaultValue={10} /></label>
+            <label>Unnecessary hold cost (relative units)<input name="holdCost" type="number" required min="0.001" step="any" defaultValue={1} /></label></>}
             <button disabled={action.busy}>Freeze predictions</button>
           </div>
         </form>
@@ -249,6 +271,29 @@ export default function Picking() {
             </p>
             <code className="hash">{board.study.study_id}</code>
           </section>
+          {board.release_decision && <section className="panel" aria-label="Release decision">
+            <h2>Checklist decision · {board.release_decision.state}</h2>
+            <p>The candidate must {board.study.metric === "pick_success" ? "complete the pick" : "lift exactly one item"} without intervention.
+              Score each case after both policies run. The frozen checklist allows {board.release_decision.allowed} failed pairs.</p>
+            <p>{board.release_decision.completed_pairs} of {board.release_decision.total_pairs} pairs completed.
+              Failures across the whole checklist could range from {board.release_decision.failures} to {board.release_decision.upper}.</p>
+            {board.release_decision.plan && <p>If each listed candidate {board.release_decision.plan.target === "HOLD" ? "fails" : "passes"},
+              the decision becomes {board.release_decision.plan.target} after {board.release_decision.plan.pairs} more matched pairs
+              and an estimated {board.release_decision.plan.minutes} minutes. Run in order: {board.release_decision.plan.case_ids.join(" → ")}.</p>}
+            <details><summary>Measured time and cost</summary>
+              <p>Freeze to latest physical measurement: {board.release_decision.seconds_to_latest_measurement == null
+                ? "awaiting a measurement" : board.release_decision.seconds_to_latest_measurement.toFixed(1) + " seconds"}.</p>
+              <ul>{Object.entries(board.release_decision.measured_costs).map(([key, value]) =>
+                <li key={key}>{key.replaceAll("_", " ")} · {value.total ?? "unknown"} ({value.reported} of {board.release_decision?.observed_trials} reported)</li>
+              )}</ul></details>
+            <button disabled={action.busy} onClick={() => void action.run(async () => {
+              setReceipt(await api<Receipt>("/picking/studies/" + board.study.study_id + "/decision", {}));
+            })}>Save decision receipt</button>
+            {receipt?.study_id === board.study.study_id && <p>Saved {receipt.decision.state} at {receipt.decision.completed_pairs} completed pairs,
+              {" "}{receipt.decision_delay_seconds.toFixed(1)} seconds after freeze.{" "}
+              <a href={base + "/picking/decisions/" + receipt.decision_id}>Open immutable receipt</a></p>}
+            <p>This verdict applies to the named resets. Production failure rates require independent samples.</p>
+          </section>}
           {board.next_trial ? (
             <section className="panel">
               <h2>Next physical trial</h2>
@@ -286,6 +331,11 @@ export default function Picking() {
                   <input type="checkbox" name="intervened" /> Operator
                   intervened
                 </label>
+                {board.release_decision && <details><summary>Record time and inference spend</summary>
+                  <label>Reset seconds <input type="number" min="0" max="86400" step="any" name="reset_seconds" /></label>
+                  <label>Operator seconds <input type="number" min="0" max="86400" step="any" name="operator_seconds" /></label>
+                  <label>Inference spend (USD) <input type="number" min="0" step="any" name="inference_usd" /></label>
+                </details>}
                 {board.study.metric === "pick_success" && (
                   <label>
                     Physical pick succeeded
@@ -301,8 +351,7 @@ export default function Picking() {
             </section>
           ) : (
             <p className="readout">
-              Matched trials complete. Review the evidence before planning
-              independent repetitions.
+              {board.release_decision ? "The frozen checklist has a conclusive decision." : "Matched trials complete. Review the evidence before planning independent repetitions."}
             </p>
           )}
           <section className="section">

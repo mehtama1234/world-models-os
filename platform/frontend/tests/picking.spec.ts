@@ -1,4 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+async function submit(page: Page, button: string, endpoint: string) {
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(endpoint)),
+    page.getByRole("button", { name: button, exact: true }).click(),
+  ]);
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 test("freeze forecasts and pair an operator measurement", async ({
   page,
 }, info) => {
@@ -26,7 +34,12 @@ test("freeze forecasts and pair an operator measurement", async ({
     "Estimated trial minutes including reset": "2",
   }))
     await page.getByLabel(label, { exact: true }).fill(value);
-  await page.getByRole("button", { name: "Freeze predictions" }).click();
+  const benchmark = page.getByRole("region", { name: "Release benchmark" });
+  await benchmark.getByLabel("Matched-pair budget per checklist").fill("5");
+  await expect(benchmark.getByRole("cell", { name: "6 of 6", exact: true })).toHaveCount(3);
+  await page.getByLabel("Freeze a release rule").check();
+  await submit(page, "Freeze predictions", "/picking/studies");
+  await expect(page.getByRole("heading", { name: "Checklist decision · PENDING" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Next physical trial" }),
   ).toBeVisible();
@@ -36,17 +49,22 @@ test("freeze forecasts and pair an operator measurement", async ({
   await page.getByLabel("Operator", { exact: true }).fill("test fixture");
   const time = await page.evaluate(() => {
     const d = new Date();
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    const input = document.createElement("input");
+    input.type = "datetime-local";
+    input.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, -1);
+    return input.value;
   });
   await page.getByLabel("Measurement time (local)").fill(time);
   await page.getByLabel("Items lifted").fill("2");
   await page.getByLabel("Cycle seconds").fill("4.1");
-  await page.getByRole("button", { name: "Pair observation" }).click();
+  await submit(page, "Pair observation", "/observation");
   await expect(
-    page.getByText("Complete the matched pair", { exact: false }),
+    page.getByRole("region", { name: "Release decision" }).getByText(/estimated 2 minutes/),
   ).toBeVisible();
+  await submit(page, "Save decision receipt", "/decision");
+  await expect(page.getByRole("link", {name: "Open immutable receipt"})).toBeVisible();
   await expect(page.getByText("2 lifted", { exact: false })).toBeVisible();
   expect(
     await page.evaluate(
@@ -66,9 +84,7 @@ test("open the public hardware comparison and freeze a replication", async ({
   await page
     .getByLabel("Replication study key")
     .fill("replica-" + info.project.name + "-" + Date.now());
-  await page
-    .getByRole("button", { name: "Freeze replication predictions" })
-    .click();
+  await submit(page, "Freeze replication predictions", "/reference/replicate");
   await expect(
     page.getByRole("heading", { name: "Next physical trial" }),
   ).toBeVisible();

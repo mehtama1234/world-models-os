@@ -37,3 +37,25 @@ git diff --exit-code -- platform/backend/app/data/roboarena_berkeley.json
 Forecast SHA-256 is `bbdb11f262a7eb11c10d2d06c84b6cc16461987822df0c846ccf66b228d20eb0`. Held-out evidence SHA-256 is `298ed2dbd5f0a731f1fa66beac6fd04390979991ebc54b48d569d28409753dc1`. Both use compact, key-sorted JSON. Each run checks the stored forecast against earlier evidence. The regression tests check the held-out evidence digest independently.
 
 Evidence scope is `selected_sections_read` (original session metadata and labels). Review status is `draft_awaiting_meaning_review`; `claims_allowed: false`.
+
+
+## Can the trial order settle a release decision sooner?
+
+The release benchmark asks how many matched pairs it takes to settle a finite checklist. Each of six chronological checklists contains five of the same 30 later sessions. The candidate may fail one full instruction per checklist. We count the publisher's binary outcome. A checklist requires two observed failures for a conclusive hold, or four observed passes for a conclusive release. Once decisive, sampling stops.
+
+All three strategies have the same cap of zero to five paired sessions. The chronological checklist is a stand-in for an operator checklist. Frozen gap prioritizes the largest absolute difference between the earlier policy forecasts. WorldOS chooses the least estimated time in which either decision could be settled. For equal-cost cases on a hold path it tries the highest predicted failure risk first. On a release path it tries the lowest. This is a best-case decision path, and a different observation changes the remaining plan. With live picking studies, the operator freezes the allowance and costs before measurement. Study receipts retain the exact measured evidence behind each decision.
+
+| Order | Checklists settled at a two-pair cap | Total pairs to settle all six |
+| --- | ---: | ---: |
+| WorldOS | 4/6 | 14 |
+| Frozen gap | 3/6 | 16 |
+| Chronological checklist | 4/6 | 14 |
+
+All six complete checklists required a hold. Unresolved cases also defaulted to hold. The resulting zero weighted loss for every strategy at every budget cannot establish discrimination between good and bad releases. The scoring scenario assigns ten units to a missed failure and one to an unnecessary hold. The cap counts paired trials, whose physical durations may differ. Historical operator hours, reset times, and inference spend are unknown. This development cohort had already been inspected. It supports neither a field-rate estimate nor the proposed 30% reduction in physical hours.
+
+Open the release benchmark on `/picking` or read `GET /api/v1/picking/release-benchmark` for every budget, decision history, source session ID, both input digests, and the report digest. For new studies, the live acceptance rule checks an unassisted one-item lift or the study's unassisted pick-success outcome. Capture optional timing and spend for each trial. Missing values produce an unknown total. Saving a decision receipt records the time since freeze, with a permanent link to that snapshot.
+
+
+### Frozen protocol for the next site-transfer evaluation
+
+Before computing scores at other sites, lock the Berkeley forecast, selectors and acceptance rule above. Use the same source revision, both named policies, the same instruction and label filters, and all non-Berkeley locations. Normalize the two documented Washington spelling variants into University of Washington. Group within site, order by start timestamp then session ID, and cut consecutive nonoverlapping panels of five. Report discarded incomplete tails, site-level and pooled results, including sites with no complete panels. Use budgets zero through five, hold while unresolved, and the same 10:1 loss and one-failure allowance. No site-specific fitting. Report release-worthy and hold-worthy panel counts and errors separately. These are geographically separate historical hardware evaluations; production representativeness and measured operator-hour savings require additional evidence.
