@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-12-02T17:04:04+00:00",
+  "lab_count": 8,
+  "labs": [
+    {
+      "lab_id": "lab01_latent_jepa",
+      "topic": "latent-world-models-and-jepa",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "recon_controllable_dims_captured": 0,
+        "jepa_controllable_dims_captured": 2,
+        "recon_planning_mse": 1.0,
+        "jepa_planning_mse": 0.0001,
+        "distractor_variance_ratio": 18.61
+      },
+      "takeaway": "With 18.6x distractor variance, pixel reconstruction captures 0/2 controllable dimensions (MSE 1.0) while action-conditioned latent prediction captures 2/2 (MSE 0.0001)."
+    },
+    {
+      "lab_id": "lab02_video_self_forcing",
+      "topic": "autoregressive-video-forcing-and-flow-maps",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "teacher_forcing_step50_error": 4.2374,
+        "self_forcing_step50_error": 0.3806,
+        "euler_50step_error": 0.02,
+        "euler_2step_error": 0.5183,
+        "flow_map_2step_error": 0.0064
+      },
+      "takeaway": "Self Forcing cuts 50-step autoregressive drift from 4.2374 to 0.3806, while a 2-step Flow Map reaches 0.0064 error (25x fewer steps than 50-step Euler)."
+    },
+    {
+      "lab_id": "lab03_spatial_3d_loop_closure",
+      "topic": "spatial-3d-4d-pointworld-and-geometry",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "2d_rollout_loop_closure_px": 11.21,
+        "3d_persistent_loop_closure_px": 1.02,
+        "error_reduction_factor": 10.96
+      },
+      "takeaway": "Persistent 3D point anchors cut 360-degree loop-closure reprojection error by ~11x compared to unanchored 2D frame-by-frame rollouts."
+    },
+    {
+      "lab_id": "lab04_wam_latency_sim2real",
+      "topic": "world-action-models-and-executable-code-wms",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "nominal_vla_cost": 0.1452,
+        "slow_810ms_imagine_wam_cost": 2.062,
+        "fast_190ms_direct_wam_cost": 0.0162
+      },
+      "takeaway": "Adding 3 control ticks of synchronous imagination delay degrades WAM tracking cost severely, whereas decoupling test-time direct decoding (Fast-WAM) keeps cost at 0.0162 under 0.45x friction shift."
+    },
+    {
+      "lab_id": "lab05_kalman_belief_filter",
+      "topic": "foundations-simulators-and-belief-inference",
+      "fundamental_limit": "information",
+      "metrics": {
+        "raw_observation_rmse": 0.4507,
+        "open_loop_rollout_rmse": 3.3985,
+        "kalman_filter_rmse": 0.2208
+      },
+      "takeaway": "Closed-loop Kalman belief filtering cuts position RMSE to 0.2208 vs. 0.4507 raw sensing and 3.3985 open-loop rollout."
+    },
+    {
+      "lab_id": "lab06_horizon_myopia_dreamer",
+      "topic": "latent-planning-vs-imagined-policy-learning",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "myopic_plan_a_score": 5.0,
+        "myopic_plan_b_score": 0.0,
+        "bootstrapped_plan_a_score": 5.0,
+        "bootstrapped_plan_b_score": 8.1,
+        "cem_online_rollout_steps_per_tick": 45000,
+        "dreamer_amortized_steps_per_tick": 1
+      },
+      "takeaway": "Without terminal value bootstrapping, H=2 planning picks myopic Plan A (5.0 vs 0.0); adding V_psi(x_H) flips the decision to Plan B (8.1 vs 5.0) while amortized Dreamer cuts test-time search from 45,000 rollout steps to 1."
+    },
+    {
+      "lab_id": "lab07_normalizing_flow_ood_likelihood",
+      "topic": "normalizing-flows-for-world-models",
+      "fundamental_limit": "information",
+      "metrics": {
+        "valid_branch_log_likelihood": -0.562,
+        "blurred_mean_log_likelihood": -16.196,
+        "ood_teleport_log_likelihood": -65.868,
+        "likelihood_margin_valid_vs_blur": 15.633
+      },
+      "takeaway": "Exact log-likelihood separates valid multimodal branches (-0.563) from impossible mode-averaged middles (-16.889) and OOD teleports (-65.87), blocking planner hallucination exploits."
+    },
+    {
+      "lab_id": "lab08_visual_proxy_vs_physics_eval",
+      "topic": "evaluating-world-models-and-systems-taxonomy",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "top_visual_model_closed_loop_success": 31.0,
+        "top_utility_model_closed_loop_success": 92.0,
+        "proxy_selection_utility_loss_pts": 61.0
+      },
+      "takeaway": "Picking a world model by visual aesthetics selects a glossy 2D renderer (31% closed-loop success) instead of a physically grounded 3D WAM (92%), losing 61 percentage points to the visual-proxy gap."
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "note": "Canonical request/response fixtures for WorldOS FastAPI backend and Next.js TypeScript frontend.",
+  "product_a_counterfactual_sim": {
+    "endpoint": "POST /api/v1/sim/counterfactuals",
+    "request": {
+      "world_name": "intersection-360-orbit",
+      "n_points": 40,
+      "n_frames": 36,
+      "forcing_mode": "self_forcing",
+      "noise_2d_px": 1.4,
+      "noise_3d_m": 0.01,
+      "horizon_steps": 50,
+      "seed": 62804
+    },
+    "response": {
+      "job_id": "sim_01",
+      "status": "completed",
+      "sha256": "example_sha256_of_result_payload",
+      "metrics": {
+        "2d_rollout_loop_closure_px": 11.21,
+        "3d_persistent_loop_closure_px": 1.02,
+        "error_reduction_factor": 10.96,
+        "teacher_forcing_step50_drift": 4.2374,
+        "self_forcing_step50_drift": 0.3806
+      },
+      "frames": [
+        {
+          "frame_idx": 0,
+          "yaw_deg": 0.0,
+          "points_2d_unanchored": [[0.0, 0.0]],
+          "points_3d_projected": [[0.0, 0.0]]
+        }
+      ]
+    }
+  },
+  "product_b_dual_speed_wam": {
+    "endpoint": "POST /api/v1/wam/step",
+    "request": {
+      "session_id": "robot_cell_01",
+      "mode": "fast_direct_wam",
+      "state": {"position": 0.25, "velocity": 0.4},
+      "target_position": 1.0,
+      "true_gain": 0.45,
+      "true_drag": 0.78,
+      "inject_ood_hallucination": false,
+      "p_max": 4.0,
+      "u_max": 0.5
+    },
+    "response": {
+      "tick_id": "tick_001",
+      "latency_ms": 182.4,
+      "sla_ok": true,
+      "proposed_action": 0.42,
+      "applied_action": 0.42,
+      "shield_intervened": false,
+      "shield_reason": "inside_control_invariant_safe_set",
+      "async_verifier": {
+        "ood_log_likelihood": -0.562,
+        "ood_alert": false,
+        "estimated_gain": 0.72
+      },
+      "next_state": {"position": 0.38, "velocity": 0.51}
+    }
+  },
+  "product_c_executable_sandbox": {
+    "endpoint": "POST /api/v1/sandbox/dry-run",
+    "starter_templates": [
+      {
+        "name": "cloud_iam_permissions",
+        "description": "Prevents silent admin lockout when modifying IAM role bindings.",
+        "initial_state": {"admins": ["alice", "ops-bot"], "locked": false},
+        "invariants": ["len(state['admins']) >= 1", "not state['locked']"],
+        "code": "def step(state, action):\n    s = dict(state)\n    s['admins'] = list(state['admins'])\n    if action['op'] == 'revoke' and action['user'] in s['admins']:\n        s['admins'].remove(action['user'])\n    elif action['op'] == 'grant' and action['user'] not in s['admins']:\n        s['admins'].append(action['user'])\n    if len(s['admins']) == 0:\n        s['locked'] = True\n    return s\n"
+      },
+      {
+        "name": "billing_ledger_conservation",
+        "description": "Enforces zero-sum balance conservation and non-negative customer balances.",
+        "initial_state": {"accounts": {"treasury": 1000, "customer": 200}, "total": 1200},
+        "invariants": ["sum(state['accounts'].values()) == state['total']", "all(v >= 0 for v in state['accounts'].values())"],
+        "code": "def step(state, action):\n    accts = dict(state['accounts'])\n    amt = action['amount']\n    accts[action['from']] = accts[action['from']] - amt\n    accts[action['to']] = accts[action['to']] + amt\n    return {'accounts': accts, 'total': state['total']}\n"
+      },
+      {
+        "name": "deploy_rollback_guard",
+        "description": "Ensures canary error rate never exceeds 2% before full traffic shift.",
+        "initial_state": {"canary_pct": 10, "error_rate": 0.005, "rolled_back": false},
+        "invariants": ["not (state['canary_pct'] == 100 and state['error_rate'] > 0.02)"],
+        "code": "def step(state, action):\n    s = dict(state)\n    if action['op'] == 'set_error':\n        s['error_rate'] = action['value']\n    elif action['op'] == 'promote':\n        s['canary_pct'] = action['pct']\n    elif action['op'] == 'rollback':\n        s['canary_pct'] = 0\n        s['rolled_back'] = True\n    return s\n"
+      }
+    ],
+    "request": {
+      "model_id": "cloud_iam_permissions",
+      "plan": [
+        {"op": "revoke", "user": "alice"},
+        {"op": "revoke", "user": "ops-bot"}
+      ]
+    },
+    "response": {
+      "run_id": "srun_01",
+      "safe_to_execute": false,
+      "first_violation_step": 2,
+      "violated_invariants": ["len(state['admins']) >= 1", "not state['locked']"],
+      "trace": [
+        {"step": 1, "action": {"op": "revoke", "user": "alice"}, "state": {"admins": ["ops-bot"], "locked": false}, "ok": true},
+        {"step": 2, "action": {"op": "revoke", "user": "ops-bot"}, "state": {"admins": [], "locked": true}, "ok": false}
+      ]
+    }
+  },
+  "product_d_truthbench": {
+    "endpoint": "POST /api/v1/truthbench/runs",
+    "request": {
+      "suite_id": "core_4axis_v1",
+      "adapters": ["Renderer_2D_Glossy", "World_On_Rails_Sim", "Latent_JEPA_Planner", "Hybrid_3D_WAM"]
+    },
+    "response": {
+      "run_id": "tb_01",
+      "sha256": "example_sha256_of_report",
+      "proxy_inversion_detected": true,
+      "proxy_selection_utility_loss_pts": 61.0,
+      "results": [
+        {"adapter": "Renderer_2D_Glossy", "visual_proxy": 94.0, "control_purity": 41.0, "physics_conservation": 38.0, "loop_closure_score": 28.0, "closed_loop_utility": 31.0, "certified": false},
+        {"adapter": "Hybrid_3D_WAM", "visual_proxy": 82.0, "control_purity": 90.0, "physics_conservation": 91.0, "loop_closure_score": 93.0, "closed_loop_utility": 92.0, "certified": true}
+      ]
+    }
+  }
+}
