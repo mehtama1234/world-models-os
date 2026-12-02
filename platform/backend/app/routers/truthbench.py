@@ -4,8 +4,15 @@ from .. import db
 from ..schemas import Bench
 from ..engines.truthbench_runner import AXES, THRESHOLD, bench
 from .sim import workers
+from ..engines.picking_cases import failed_cases
 
 router = APIRouter(prefix="/truthbench")
+
+
+@router.get("/picking-cases")
+def picking_cases(receipt: str | None = None):
+    with db.engine.connect() as conn:
+        return failed_cases(conn, receipt)
 
 
 @router.get("/suites")

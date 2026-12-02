@@ -62,6 +62,16 @@ def test_freeze_rule_and_pair_cost_coverage(api):
     assert final["decision"]["state"] == "HOLD" and len(final["observations"]) == 2
     assert final["rule"]["miss_cost"] == 10 and final["decision_delay_seconds"] >= 0
     assert api.get("picking/decisions/" + initial["decision_id"]).json() == initial
+    params = {"receipt": final["decision_id"]}
+    case, = api.get("truthbench/picking-cases", params=params).raise_for_status().json()
+    assert case["candidate_observation"]["physical_run_ref"] == "1"
+    path = "flywheel/picking/" + case["trial"]
+    assert api.post(path, params={"receipt": initial["decision_id"]}).status_code == 404
+    chain = api.post(path, params=params).raise_for_status().json()
+    assert chain["job_regression"]["failed_on_observation"]
+    assert chain["job_regression"]["passed_on_nominal_control"]
+    assert chain["source_decision"] == "HOLD" and not chain["hardware_repair_verified"]
+    assert api.get("picking/decisions/" + final["decision_id"]).json() == final
 
 
 def test_terminal_bounds_and_budget_comparison(api):

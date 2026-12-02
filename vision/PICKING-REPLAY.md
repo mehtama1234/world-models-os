@@ -85,3 +85,11 @@ Every complete checklist required a hold. At a two-pair cap WorldOS proved one m
 Run `python platform/backend/scripts/import_roboarena.py ../arena-metadata --external-sites` to regenerate the source extract. Select an evaluation cohort under `/picking`, or read `GET /api/v1/picking/site-transfer` for session-level provenance, unused IDs, decision traces, and per-site and pooled scores at each budget.
 
 The regenerated external cohort file has SHA-256 `3d241419d55012bda61712d979ad0b5586d6547a63ab1db809cfc4585f801134` with LF line endings. Its 53 session IDs are disjoint from the 53 Berkeley sessions. Source inspection covered the matched session metadata and binary outcome fields at the pinned dataset revision.
+
+## Replay a physical failure through the four products
+
+Open TruthBench and select a failed candidate trial. The default list contains only paired hardware sessions actually revealed by the WorldOS order in the Berkeley release benchmark. For operator studies, follow the TruthBench link on a saved decision receipt. The case list reads the receipt's observation IDs so a later measurement cannot enter an earlier decision.
+
+Product D carries the frozen forecast, both policy observations, release rule, setup, and source verdict into the case. Product A runs a seeded reference approach under simulated camera and friction stress. Product B tests a reference action and its shield in that simulated state. Product C tests both motion transitions and separately evaluates the job rule on the original candidate measurement and a synthetic passing control. The archival rule uses full-task success. The live one-item rule also checks operator intervention. Motion parameters are assumptions. A physically repaired pick requires another frozen hardware study.
+
+Use `GET /api/v1/truthbench/picking-cases`, then `POST /api/v1/flywheel/picking/{trial}`. Both accept an optional `receipt` query parameter. `GET /api/v1/flywheel/picking/chains/{chain_id}` returns the immutable result. Child IDs identify the simulation, shadow tick, sandbox models, and regression runs. The chain and its children commit together. Replaying the same evidence returns the same chain.

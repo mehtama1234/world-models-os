@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import PhysicalFailures from "@/components/PhysicalFailures";
 import {
   RadarChart,
   PolarGrid,
@@ -10,6 +12,10 @@ import {
 } from "recharts";
 import { S, api, useAction, useRead } from "@/lib/api";
 import { Heading, ErrorText, Metric } from "@/components/Shell";
+function PhysicalFailurePanel() {
+  const receipt = useSearchParams().get("receipt");
+  return <PhysicalFailures key={receipt ?? "archive"} receipt={receipt} />;
+}
 export default function TruthBench() {
   const saved = useRead<S["Report"][]>("/truthbench/runs"),
     act = useAction();
@@ -49,6 +55,7 @@ export default function TruthBench() {
         Compare visual appeal with physical consistency and closed-loop decision
         utility.
       </Heading>
+      <Suspense fallback={null}><PhysicalFailurePanel /></Suspense>
       <div className="tools">
         <button disabled={act.busy} onClick={() => act.run(certify)}>
           Run certification

@@ -291,7 +291,8 @@ export default function Picking() {
             })}>Save decision receipt</button>
             {receipt?.study_id === board.study.study_id && <p>Saved {receipt.decision.state} at {receipt.decision.completed_pairs} completed pairs,
               {" "}{receipt.decision_delay_seconds.toFixed(1)} seconds after freeze.{" "}
-              <a href={base + "/picking/decisions/" + receipt.decision_id}>Open immutable receipt</a></p>}
+              <a href={base + "/picking/decisions/" + receipt.decision_id}>Open immutable receipt</a>
+              {" · "}<a href={"/truthbench?receipt=" + receipt.decision_id}>Inspect measured failures in TruthBench</a></p>}
             <p>This verdict applies to the named resets. Production failure rates require independent samples.</p>
           </section>}
           {board.next_trial ? (

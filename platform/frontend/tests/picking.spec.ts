@@ -69,12 +69,27 @@ test("freeze forecasts and pair an operator measurement", async ({
   ).toBeVisible();
   await submit(page, "Save decision receipt", "/decision");
   await expect(page.getByRole("link", {name: "Open immutable receipt"})).toBeVisible();
+  await expect(page.getByRole("link", {name: "Inspect measured failures in TruthBench"})).toBeVisible();
   await expect(page.getByText("2 lifted", { exact: false })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("replay a published physical failure in TruthBench", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => {if (m.type() === "error") errors.push(m.text());});
+  await page.goto("/truthbench");
+  const panel = page.getByRole("region", {name: "Physical failure replay"});
+  const response = page.waitForResponse(r => r.request().method() === "POST" && r.url().includes("/flywheel/picking/"));
+  await panel.getByRole("button", {name: "Replay physical case"}).click();
+  expect((await response).status()).toBe(200);
+  await expect(panel.getByRole("heading", {name: "Measured failure reproduced"})).toBeVisible();
+  await expect(panel.getByRole("link", {name: "Open linked evidence"})).toBeVisible();
   expect(errors).toEqual([]);
 });
 
