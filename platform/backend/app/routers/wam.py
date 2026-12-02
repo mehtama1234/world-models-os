@@ -1,6 +1,7 @@
 from .. import responses as out
 import asyncio
 import json
+import anyio
 from contextlib import asynccontextmanager
 from fastapi import APIRouter, BackgroundTasks, WebSocket, WebSocketDisconnect
 from sqlalchemy import JSON, Column, String, Table, select, update
@@ -131,30 +132,19 @@ async def run(req: Wam, background: BackgroundTasks) -> out.Tick:
 
 @router.websocket("/telemetry")
 async def telemetry(sock: WebSocket, session_id: str | None = None):
-    await sock.accept()
     async with bus.stream() as receive:
+        await sock.accept()
+        async with anyio.create_task_group() as group:
+            async def forward():
+                try:
+                    while True:
+                        tick = await receive()
+                        if session_id is None or tick["session_id"] == session_id:
+                            await sock.send_json(tick)
+                except WebSocketDisconnect:
+                    group.cancel_scope.cancel()
 
-        async def forward():
-            while True:
-                tick = await receive()
-                if session_id is None or tick["session_id"] == session_id:
-                    await sock.send_json(tick)
-
-        async def disconnect():
-            while True:
-                if (await sock.receive())["type"] == "websocket.disconnect":
-                    return
-
-        tasks = [asyncio.create_task(forward()), asyncio.create_task(disconnect())]
-        try:
-            done, pending = await asyncio.wait(
-                tasks, return_when=asyncio.FIRST_COMPLETED
-            )
-            for task in done:
-                task.result()
-        except WebSocketDisconnect:
-            pass
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            group.start_soon(forward)
+            while (await sock.receive())["type"] != "websocket.disconnect":
+                continue
+            group.cancel_scope.cancel()
