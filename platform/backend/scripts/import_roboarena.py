@@ -1,4 +1,4 @@
-"""Extract the pinned Berkeley matched cohort. Import-only dependency: PyYAML."""
+"""Extract the pinned Berkeley or independent-site matched cohort. Import-only dependency: PyYAML."""
 import argparse
 import hashlib
 import io
@@ -16,7 +16,7 @@ DESTINATION = re.compile(r"\b(?:into|in|inside|to)\s+(?:the\s+)?(?:\w+\s+)?(bowl
 OUTPUT = Path(__file__).resolve().parents[1] / "app/data/roboarena_berkeley.json"
 
 
-def extract(repo):
+def extract(repo, external=False):
     git = ["git", "-C", str(repo)]
     tree = subprocess.check_output([*git, "ls-tree", "-r", REVISION]).decode()
     sources = []
@@ -30,13 +30,25 @@ def extract(repo):
     )
     stream = io.BytesIO(blobs)
     rows = []
+    locations = set()
     for oid, name in sources:
         actual_oid, kind, size = stream.readline().split()
         assert actual_oid.decode() == oid and kind == b"blob"
         raw = stream.read(int(size))
         assert stream.read(1) == b"\n"
         session = yaml.safe_load(raw)
-        if session.get("evaluation_location") != "Berkeley":
+        location = session.get("evaluation_location")
+        if not location or (not external and location != "Berkeley"):
+            continue
+        location = location.strip().casefold()
+        if external and location in {"berkele", "berkeleu", "berkeleuy", "berkley", "betkeley"}:
+            continue
+        if external and location == "berkeley":
+            continue
+        if location in {"unversity of washington", "university of washginton"}:
+            location = "university of washington"
+        locations.add(location)
+        if not session.get("language_instruction"):
             continue
         instruction = session["language_instruction"].lower().strip().rstrip(".")
         match = DESTINATION.search(instruction)
@@ -51,21 +63,25 @@ def extract(repo):
                 attempts[key] = {"slot": slot, "success": int(policy["binary_success"])}
         if set(attempts) == set(POLICIES):
             rows.append({
+                **({"site": location} if external else {}),
                 "session": name.split("/")[1], "instruction": session["language_instruction"],
                 "condition": match[1], "start": session["session_creation_timestamp"],
                 "end": session["session_completion_timestamp"], "attempts": attempts,
                 "source_sha256": hashlib.sha256(raw).hexdigest(),
             })
-    return {"dataset": DATASET, "revision": REVISION, "policies": POLICIES,
+    return {**({"sites": sorted(locations)} if external else {}), "dataset": DATASET, "revision": REVISION, "policies": POLICIES,
             "sessions": sorted(rows, key=lambda r: (r["start"], r["session"]))}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset_checkout", type=Path)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--external-sites", action="store_true")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    cohort = extract(args.dataset_checkout)
+    cohort = extract(args.dataset_checkout, args.external_sites)
+    if args.output is None:
+        args.output = OUTPUT.with_name("roboarena_external.json") if args.external_sites else OUTPUT
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes((json.dumps(cohort, indent=2) + "\n").encode())
     print(f"{len(cohort['sessions'])} matched sessions")

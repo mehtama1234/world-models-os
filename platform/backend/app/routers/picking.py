@@ -12,7 +12,7 @@ from .. import db
 from ..engines.picking_reference import reference
 from ..engines.picking_replay import gap_per_minute, replay
 from ..engines.release import study_release
-from ..engines.release_benchmark import benchmark
+from ..engines.release_benchmark import benchmark, site_transfer
 from ..schemas import Contract
 
 router = APIRouter(prefix="/picking")
@@ -371,3 +371,8 @@ def decision_receipt(conn, receipt):
 def get_decision(decision_id: str):
     with db.engine.connect() as conn:
         return decision_receipt(conn, db.get(conn, decision_id, "decision"))
+
+
+@router.get("/site-transfer")
+def historical_site_transfer():
+    return site_transfer()

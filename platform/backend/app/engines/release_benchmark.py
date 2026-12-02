@@ -1,5 +1,7 @@
 """Retrospective finite-checklist benchmark. A strategy sees labels only after selection."""
-from .picking_replay import digest, replay
+import json
+
+from .picking_replay import DATA, digest, replay
 from .release import assess
 
 PROTOCOL = {
@@ -34,15 +36,14 @@ def run_strategy(schedule, reveal, strategy, allowed):
         chosen["failed"] = reveal(chosen["id"])
 
 
-def benchmark():
-    evidence = replay()
-    forecast = evidence["forecast"]
+STRATEGIES = ("WorldOS", "Frozen gap", "Checklist")
+
+
+def make_panels(rows, forecast):
     predictions = {p["condition"]: p["probabilities"] for p in forecast["predictions"]}
-    rows = [r for r in evidence["sessions"] if r["start"] >= forecast["cutoff"]]
     candidate = forecast["policies"][1]
     size = PROTOCOL["panel_size"]
     allowed = PROTOCOL["allowed_failed_pairs"]
-    strategies = ("WorldOS", "Frozen gap", "Checklist")
     panels = []
     for offset in range(0, len(rows) - size + 1, size):
         group = rows[offset:offset + size]
@@ -53,13 +54,17 @@ def benchmark():
             schedule.append({"id": row["session"], "minutes": 1, "risk": 1 - cand,
                              "gap": abs(inc - cand)})
             labels[row["session"]] = row["attempts"][candidate]["success"] == 0
-        runs = {s: run_strategy(schedule, labels.__getitem__, s, allowed) for s in strategies}
+        runs = {s: run_strategy(schedule, labels.__getitem__, s, allowed) for s in STRATEGIES}
         truth = "HOLD" if sum(labels.values()) > allowed else "RELEASE"
         panels.append({"sessions": list(labels), "observed_failures": sum(labels.values()),
                        "oracle": truth, "runs": runs})
+    return panels
+
+
+def score_panels(panels):
     scores = []
-    for cap in range(size + 1):
-        for strategy in strategies:
+    for cap in range(PROTOCOL["panel_size"] + 1):
+        for strategy in STRATEGIES:
             complete = misses = unnecessary = spent = 0
             for panel in panels:
                 trace = panel["runs"][strategy]
@@ -73,7 +78,41 @@ def benchmark():
             scores.append({"budget_pairs": cap, "strategy": strategy, "conclusive": complete,
                            "spent_pairs": spent, "misses": misses, "unnecessary_holds": unnecessary,
                            "loss": misses * PROTOCOL["miss_cost"] + unnecessary * PROTOCOL["unnecessary_hold_cost"]})
+    return scores
+
+
+def benchmark():
+    evidence = replay()
+    forecast = evidence["forecast"]
+    rows = [r for r in evidence["sessions"] if r["start"] >= forecast["cutoff"]]
+    panels = make_panels(rows, forecast)
+    scores = score_panels(panels)
+    size = PROTOCOL["panel_size"]
     report = {"protocol": PROTOCOL, "forecast_sha256": evidence["forecast_sha256"],
               "holdout_sha256": evidence["holdout_sha256"], "panels": panels, "scores": scores,
               "unused_sessions": len(rows) % size}
+    return {**report, "sha256": digest(report)}
+
+def site_transfer():
+    evidence = replay()
+    cohort = json.loads((DATA / "roboarena_external.json").read_bytes())
+    sites = []
+    all_panels = []
+    for site in cohort["sites"]:
+        rows = [r for r in cohort["sessions"] if r["site"] == site]
+        panels = make_panels(rows, evidence["forecast"])
+        all_panels.extend(panels)
+        used = len(panels) * PROTOCOL["panel_size"]
+        sites.append({"site": site, "eligible": len(rows),
+                      "unused_sessions": [r["session"] for r in rows[used:]],
+                      "panels": panels, "scores": score_panels(panels)})
+    report = {
+        "protocol": {**PROTOCOL, "scope": "non-Berkeley site transfer", "protocol_commit": "7e60dec"},
+        "forecast_sha256": evidence["forecast_sha256"], "dataset": cohort["dataset"],
+        "revision": cohort["revision"], "holdout_sha256": digest(cohort),
+        "sites": sites, "scores": score_panels(all_panels),
+        "release_count": sum(p["oracle"] == "RELEASE" for p in all_panels),
+        "hold_count": sum(p["oracle"] == "HOLD" for p in all_panels),
+        "sessions": cohort["sessions"],
+    }
     return {**report, "sha256": digest(report)}

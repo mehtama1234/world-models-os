@@ -59,3 +59,29 @@ Open the release benchmark on `/picking` or read `GET /api/v1/picking/release-be
 ### Frozen protocol for the next site-transfer evaluation
 
 Before computing scores at other sites, lock the Berkeley forecast, selectors and acceptance rule above. Use the same source revision, both named policies, the same instruction and label filters, and all non-Berkeley locations. Normalize the two documented Washington spelling variants into University of Washington. Group within site, order by start timestamp then session ID, and cut consecutive nonoverlapping panels of five. Report discarded incomplete tails, site-level and pooled results, including sites with no complete panels. Use budgets zero through five, hold while unresolved, and the same 10:1 loss and one-failure allowance. No site-specific fitting. Report release-worthy and hold-worthy panel counts and errors separately. These are geographically separate historical hardware evaluations; production representativeness and measured operator-hour savings require additional evidence.
+
+### Results at separate sites
+
+The protocol was frozen in commit `7e60dec`. The same two policies contributed 53 eligible matched sessions outside Berkeley. We formed nine checklists from 45 sessions. Eight sessions belonged to incomplete final groups. Five misspellings of Berkeley had no eligible sessions and were excluded from the site inventory.
+
+| Site | Eligible sessions | Complete checklists | Unused sessions |
+| --- | ---: | ---: | ---: |
+| Stanford | 13 | 2 | 3 |
+| University Montreal | 10 | 2 | 0 |
+| University of Washington | 2 | 0 | 2 |
+| UPenn | 11 | 2 | 1 |
+| UT Austin | 2 | 0 | 2 |
+| Yonsei | 15 | 3 | 0 |
+| Frodobots | 0 | 0 | 0 |
+
+| Order | Decisions settled at two pairs per checklist | Total pairs to settle all nine |
+| --- | ---: | ---: |
+| WorldOS | 2 | 34 |
+| Frozen gap | 1 | 36 |
+| Chronological checklist | 1 | 34 |
+
+Every complete checklist required a hold. At a two-pair cap WorldOS proved one more hold than chronological order. Across all nine, the two methods spent the same number of pairs. The fallback to hold means a strategy that tests nothing also has zero weighted loss on this sample. The unnecessary-hold rate has no release-worthy denominator. These counts establish neither physical hours saved nor the failure rate on a partner's production jobs.
+
+Run `python platform/backend/scripts/import_roboarena.py ../arena-metadata --external-sites` to regenerate the source extract. Select an evaluation cohort under `/picking`, or read `GET /api/v1/picking/site-transfer` for session-level provenance, unused IDs, decision traces, and per-site and pooled scores at each budget.
+
+The regenerated external cohort file has SHA-256 `3d241419d55012bda61712d979ad0b5586d6547a63ab1db809cfc4585f801134` with LF line endings. Its 53 session IDs are disjoint from the 53 Berkeley sessions. Source inspection covered the matched session metadata and binary outcome fields at the pinned dataset revision.

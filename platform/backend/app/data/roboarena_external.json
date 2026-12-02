@@ -1,0 +1,1026 @@
+{
+  "sites": [
+    "frodobots",
+    "stanford",
+    "university montreal",
+    "university of washington",
+    "upenn",
+    "ut austin",
+    "yonsei"
+  ],
+  "dataset": "https://huggingface.co/datasets/RoboArena/DataDump_08-05-2025",
+  "revision": "012901aa47d29f34ccfa8c9472587a97e52a3d62",
+  "policies": [
+    "pi0_droid",
+    "pi0_fast_droid"
+  ],
+  "sessions": [
+    {
+      "site": "upenn",
+      "session": "bcae556a-6884-4f8c-a5e9-8f8ad2b11aa7",
+      "instruction": "pick up the pineapple and place into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-16T04:41:26.719250Z",
+      "end": "2025-04-16T04:49:12.311858Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "D",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "E",
+          "success": 1
+        }
+      },
+      "source_sha256": "1699b6c88c4b5a80ea2bbf69983afced31d76e6c738b6f67a4321b16d9c917a7"
+    },
+    {
+      "site": "upenn",
+      "session": "f2323137-dcee-4b47-978c-969e420c661b",
+      "instruction": "pick up the duck and place into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-16T05:01:55.637863Z",
+      "end": "2025-04-16T05:11:21.379374Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "1b9b6130233234c71c9bcc225200332111048058f0a82c7915c77149a84e40e5"
+    },
+    {
+      "site": "upenn",
+      "session": "7a84d536-013e-4ad0-9c5d-ea3be1e9474c",
+      "instruction": "pick up the pineapple and place into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-16T17:51:52.241011Z",
+      "end": "2025-04-16T18:03:52.386003Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        }
+      },
+      "source_sha256": "86350dd2ab1e424e0eb45595d78441f909139899dea292c32c53d8b57820fdec"
+    },
+    {
+      "site": "upenn",
+      "session": "b4108050-ea8c-42bf-9c47-0a1f9670d959",
+      "instruction": "pick up the red object into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-16T18:05:14.428791Z",
+      "end": "2025-04-16T18:17:40.113417Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        }
+      },
+      "source_sha256": "2b2dd2ed5afd9e27bc462fe1a2bee3177556da8ca855e3b7edd4c0515d3ced3f"
+    },
+    {
+      "site": "upenn",
+      "session": "c076f615-d098-4733-9711-a7dc1dc8e064",
+      "instruction": "pick up the purple object and place into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-16T18:18:58.507395Z",
+      "end": "2025-04-16T18:28:30.887490Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "e6bc8d80b345dcdebe5403b2361e1c4948ff005936a265965f2f6ca76ab77520"
+    },
+    {
+      "site": "upenn",
+      "session": "4f26d14f-b4a7-437d-aba5-b5d9a735393a",
+      "instruction": "pick up the different object among the three and palce it in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-16T18:47:16.633970Z",
+      "end": "2025-04-16T18:54:48.444782Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "D",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "3db1c7cc5c312043c6b07f543fc2244266c7003ef47a5c474ede0adb1d7dd9c3"
+    },
+    {
+      "site": "stanford",
+      "session": "017ea417-3191-4f51-a81d-64519d969829",
+      "instruction": "pick up red cube and put it in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-16T21:13:22.648818Z",
+      "end": "2025-04-16T21:28:59.377024Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "a3bc01f4acf8231748c449e54be4ef337c2200e6fff5810c3f3393fb3343fc55"
+    },
+    {
+      "site": "stanford",
+      "session": "189d9705-ca72-46e3-870d-03ae7ededb34",
+      "instruction": "pick up red cube and put in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-16T21:35:04.406770Z",
+      "end": "2025-04-16T21:53:11.802716Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "0b69bb50cc142846904fd9160551be19bda237d7ff63dc3679f1f75b3bc75380"
+    },
+    {
+      "site": "stanford",
+      "session": "39140ffa-f65d-45c2-84cf-135f36a9a8d9",
+      "instruction": "put white small cups in the green bowl",
+      "condition": "bowl",
+      "start": "2025-04-18T22:05:42.717775Z",
+      "end": "2025-04-18T22:21:13.009000Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "F",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "0a0bb14c20cc6ab1fd6143d50d094de2a86f99120ec9961d194ad01e4aac1b51"
+    },
+    {
+      "site": "stanford",
+      "session": "a623013c-8513-4337-a428-81257d4ca456",
+      "instruction": "put red cube in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-18T22:37:49.338786Z",
+      "end": "2025-04-18T22:49:52.452002Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "F",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "ebba5ed2d4a76d523343997f35a84682ae3c9ed642ede15a3f7ceb12aa5b0d3c"
+    },
+    {
+      "site": "university of washington",
+      "session": "8687d3f2-b274-475a-b1de-c70e79f0a5b7",
+      "instruction": "put the green cube in the pink bowl",
+      "condition": "bowl",
+      "start": "2025-04-19T00:09:09.328934Z",
+      "end": "2025-04-19T00:22:25.446454Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "7812ecf596ffb2658c4ea4f44d4cd7c8f167436c1847508c19940ae84cdbf656"
+    },
+    {
+      "site": "yonsei",
+      "session": "41e680b9-fbb1-4aa0-b51d-a35f59e55b71",
+      "instruction": "pick the carrot and place it in the yellow bowl ",
+      "condition": "bowl",
+      "start": "2025-04-19T23:21:04.767251Z",
+      "end": "2025-04-19T23:57:21.766190Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "F",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "56d1e43cd38700b6e876b2534264963b89169d169a5a29d1173480064636e8e1"
+    },
+    {
+      "site": "upenn",
+      "session": "e8dc673d-c7b1-415a-94e3-2b238588caed",
+      "instruction": "place pineapple into bowl",
+      "condition": "bowl",
+      "start": "2025-04-21T18:25:05.865151Z",
+      "end": "2025-04-21T18:35:45.703477Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "F",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 1
+        }
+      },
+      "source_sha256": "24e315d804219de54d2bf96e490d1d7e01c78b1639023a2467402609faf5761f"
+    },
+    {
+      "site": "university montreal",
+      "session": "08d3d301-7027-418b-9fe7-e11b1a23c624",
+      "instruction": "Place all items in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-21T19:37:04.648762Z",
+      "end": "2025-04-21T19:49:38.536549Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "f379ac0b3bb872a127f118dda88df8f8a87982ea29b6cb79a7a6c3763773c5c2"
+    },
+    {
+      "site": "university montreal",
+      "session": "00d2b265-f7fd-409d-8b09-3112db0046d2",
+      "instruction": "Put all red items in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-21T20:32:47.812846Z",
+      "end": "2025-04-21T20:45:34.326950Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "6f04ffd33b84ab68814233bfad5d8a509a20cdf88a7f6f5c66e169a56deaacf3"
+    },
+    {
+      "site": "stanford",
+      "session": "dc62fbd2-1f0f-46d0-9e07-967d702b85f7",
+      "instruction": "pick up red cube in bowl and put outside bowl and put red marker inside the bowl",
+      "condition": "bowl",
+      "start": "2025-04-21T22:14:29.405024Z",
+      "end": "2025-04-21T22:25:59.260308Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "e4c281b819e0126ab29c195ff1fc6901fea51ceb8b4cc29008ba3871735aebf8"
+    },
+    {
+      "site": "stanford",
+      "session": "cadbb03a-1ca9-458f-bc79-b5575a77dc10",
+      "instruction": "put orange marker in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-22T22:44:07.233853Z",
+      "end": "2025-04-22T23:02:23.813595Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "6c04b7c8bc3ab7a538637f9ec86b50e35effa8766d1822aeb017f34a6d082fc2"
+    },
+    {
+      "site": "stanford",
+      "session": "8554b6d5-a88d-48ad-945f-ff22a81ce00f",
+      "instruction": "put orange cover marker in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-22T23:03:54.319125Z",
+      "end": "2025-04-22T23:22:00.930494Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "14cae0369cdb476370919fabaf49d0e82f1b4a31e5539af4507ea4fbc6d862ab"
+    },
+    {
+      "site": "upenn",
+      "session": "fe57eae1-8c14-4ffa-8284-aa87cf0251c3",
+      "instruction": "place the plant into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-23T14:53:55.549522Z",
+      "end": "2025-04-23T15:09:44.133843Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "e52a0b2d4187639ef8839fbaf91a9e92a0dc52fe734f1bb276f16f6a98937c0b"
+    },
+    {
+      "site": "upenn",
+      "session": "0b76325d-fba2-429e-9b83-ead0d22722b4",
+      "instruction": "pick up the purple plum and place into bowl",
+      "condition": "bowl",
+      "start": "2025-04-23T15:51:12.688759Z",
+      "end": "2025-04-23T15:59:53.258701Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "faa9d174995e61a7ff450714143b895f4ff4cdd4dff3f2cffeefd05267434b31"
+    },
+    {
+      "site": "stanford",
+      "session": "e1c15298-377d-4e93-b309-4c3e027a7152",
+      "instruction": "put card in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-23T21:17:04.198044Z",
+      "end": "2025-04-23T21:32:11.890267Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "06832a063dbddef9cae180c11a6a25945193a6caca4c1b3cc44076eab805b49f"
+    },
+    {
+      "site": "stanford",
+      "session": "24f3883a-d9a9-4351-ba8a-df85ab678168",
+      "instruction": "put marker in bowl ",
+      "condition": "bowl",
+      "start": "2025-04-23T21:34:37.461309Z",
+      "end": "2025-04-23T21:46:12.999132Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 1
+        }
+      },
+      "source_sha256": "9fd47f9da36716603d67010fc8e836f64c452fad54c5c6bb59caf69b604870cd"
+    },
+    {
+      "site": "yonsei",
+      "session": "1bfb1c8a-3d9f-44dd-a5f5-713f8a5b9bdc",
+      "instruction": "pick the purple cup and place it in the yellow bowl",
+      "condition": "bowl",
+      "start": "2025-04-24T23:29:32.201411Z",
+      "end": "2025-04-24T23:41:13.360839Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 1
+        }
+      },
+      "source_sha256": "682beff44aad7e8884064566490b85e853bb796171a6330f2e1f8c50309faa56"
+    },
+    {
+      "site": "yonsei",
+      "session": "4430675d-f714-481d-93da-0a170a469c04",
+      "instruction": "pick the spoon and place it in the silver bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T08:40:00.825186Z",
+      "end": "2025-04-25T08:51:07.393263Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "9ef53caee1a283c9277df5711d90912c03d7337a7eb96facac94c64fc13303d4"
+    },
+    {
+      "site": "yonsei",
+      "session": "48cd6a3a-f5f9-4f0f-a474-61c0bc288863",
+      "instruction": "pick the scissors and place it in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T08:54:20.901049Z",
+      "end": "2025-04-25T09:05:38.584409Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        }
+      },
+      "source_sha256": "10319b55ebf097d1dad2b0440801c5a81f7d5e0a7c96804236fd052e12fb003d"
+    },
+    {
+      "site": "yonsei",
+      "session": "2c5255b0-55af-4c62-912c-2c3ef2c1f67b",
+      "instruction": "put the battery in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T11:37:00.363449Z",
+      "end": "2025-04-25T11:47:22.681528Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "F",
+          "success": 1
+        }
+      },
+      "source_sha256": "03d5961d0d3da97b1558ab941a6868fd8677e978efd8e3d2da001afc417cfc2f"
+    },
+    {
+      "site": "yonsei",
+      "session": "f2a87a06-9c02-47d5-8739-626ceda5182b",
+      "instruction": "pick the ball and put it in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T13:08:43.118788Z",
+      "end": "2025-04-25T13:19:21.360707Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "e813116a96ce0ebc72c1aa46e39a08b33bcdc0af77506e790b3e711b9a203dc3"
+    },
+    {
+      "site": "yonsei",
+      "session": "600c89fc-e9a4-41f8-93cb-019444541a6d",
+      "instruction": "pick the red cup and put it in the blue bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T13:23:55.191216Z",
+      "end": "2025-04-25T13:38:56.809333Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "88f4ed901120c9326c01dc626045e965d886c0ef1d43513c32a2dcc580e7daa2"
+    },
+    {
+      "site": "yonsei",
+      "session": "15df57dc-0daf-4556-bc67-f38a4c4f2d6d",
+      "instruction": "pick the blue cup and place it in the yellow bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T19:11:45.587333Z",
+      "end": "2025-04-25T19:19:58.692808Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "eba75b17a9d605fd98207102ea111cdb26088206116c066653cd7e5955871b75"
+    },
+    {
+      "site": "university montreal",
+      "session": "88823fcb-c494-4544-86a1-c3b50604592f",
+      "instruction": "put the carrot in the red bowl",
+      "condition": "bowl",
+      "start": "2025-04-25T22:27:08.255664Z",
+      "end": "2025-04-25T22:35:48.220741Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 1
+        }
+      },
+      "source_sha256": "38ea14a2226694a7768265d1c29f7512465997c351c321b075c6c3e541c2de10"
+    },
+    {
+      "site": "university montreal",
+      "session": "e7ec66ae-95c0-4601-b044-a9313914dfca",
+      "instruction": "Put the carrot in the bottom drawer.",
+      "condition": "drawer",
+      "start": "2025-04-25T22:59:25.118570Z",
+      "end": "2025-04-25T23:12:24.467680Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "fa651df2a505b0cea51ef14435be32f8cb30f568b2aebc2fffc7c8edde8657bf"
+    },
+    {
+      "site": "university montreal",
+      "session": "65482c84-6eae-405c-9230-6909f05cd1ec",
+      "instruction": "Put the red bowl and the ducky in the silver bowl.",
+      "condition": "bowl",
+      "start": "2025-04-26T02:13:40.896565Z",
+      "end": "2025-04-26T02:25:38.428821Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "F",
+          "success": 0
+        }
+      },
+      "source_sha256": "890eabd7a44f8374ed8493a0c4514598676531756ecade36e91fe6f811edd49e"
+    },
+    {
+      "site": "university montreal",
+      "session": "bac53018-e08d-4a5d-a6be-c31ca65e32ce",
+      "instruction": "Put the ducky and the red bowl in the silver bowl.",
+      "condition": "bowl",
+      "start": "2025-04-26T02:30:47.741874Z",
+      "end": "2025-04-26T02:42:21.970508Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "b85efe2e764c5311078926e79fdc162c4e7977bc37dffd76356dc19faaf9cf02"
+    },
+    {
+      "site": "yonsei",
+      "session": "ee24b4b2-b87a-4e62-8b8e-22a6ec3975df",
+      "instruction": "pick the screwdriver and place it in the silver bowl",
+      "condition": "bowl",
+      "start": "2025-04-26T23:28:24.175957Z",
+      "end": "2025-04-26T23:40:23.310165Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 1
+        }
+      },
+      "source_sha256": "3ebdbf942b1344a10d9a772652be2a427dc9d8ff9307c848f0de713b59a08cde"
+    },
+    {
+      "site": "university montreal",
+      "session": "db2e3274-4a50-4095-879d-41608dc97180",
+      "instruction": "Put the block in the silver bowl",
+      "condition": "bowl",
+      "start": "2025-04-27T01:17:45.433241Z",
+      "end": "2025-04-27T01:26:44.881986Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "E",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "D",
+          "success": 1
+        }
+      },
+      "source_sha256": "2fd85a0c315b7a8a5d927c1021efbb3df24f75bfea37d1370952f9994499aed1"
+    },
+    {
+      "site": "university montreal",
+      "session": "1e1ddded-c37d-432f-b5c0-838e38fce94a",
+      "instruction": "Put the block in the silver bowl",
+      "condition": "bowl",
+      "start": "2025-04-27T01:29:55.911458Z",
+      "end": "2025-04-27T01:40:23.767538Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "D",
+          "success": 1
+        }
+      },
+      "source_sha256": "6b6575b80560675fc298dcf5e7c55729234a7068afa614176d6d0ebce37c9597"
+    },
+    {
+      "site": "upenn",
+      "session": "2362b3c9-60d0-481b-9bc8-8ac7f0c109e6",
+      "instruction": "Pick up the red object and place in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-28T14:04:43.027723Z",
+      "end": "2025-04-28T14:12:13.701248Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "07e3effdb5d450a9b99cac445fbe7f5e2197cc8d1404843a0e8573bc0a27501e"
+    },
+    {
+      "site": "upenn",
+      "session": "98ea3f7b-daee-4b59-ac2b-64d51df61420",
+      "instruction": "Pick up the red object and place it in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-28T14:55:34.773484Z",
+      "end": "2025-04-28T15:02:21.990310Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "45bb534e31a978e024751dad80bb477a5f690e81009b825963693af820411b28"
+    },
+    {
+      "site": "yonsei",
+      "session": "6662820c-8b40-4fde-bc2c-c9f8b7d207c9",
+      "instruction": "put all carrots into the bowl",
+      "condition": "bowl",
+      "start": "2025-04-28T15:57:01.946989Z",
+      "end": "2025-04-28T16:08:30.611840Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "799aacf25c73610dd40e2016e250f89467ab17100e5aa9041eb646cccef14a7a"
+    },
+    {
+      "site": "yonsei",
+      "session": "49d1bc91-6723-4449-8296-c072b3a932df",
+      "instruction": "put all cups into the yellow bowl",
+      "condition": "bowl",
+      "start": "2025-04-28T16:17:36.540776Z",
+      "end": "2025-04-28T16:31:29.175072Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "f1492e206fe14abfd457eed9a6140737ab1fa8989b669239168956a76bbf90c1"
+    },
+    {
+      "site": "yonsei",
+      "session": "44e08fb4-dcca-400d-8312-cf6dd88ff38d",
+      "instruction": "put the green cup in the box and put the purple cup in the silver plate",
+      "condition": "plate",
+      "start": "2025-04-28T20:35:04.058495Z",
+      "end": "2025-04-28T20:50:35.472398Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        }
+      },
+      "source_sha256": "e46264a1c524fe37c985d215de024d90ff443a171247fab4aa07dc8d91cdeff2"
+    },
+    {
+      "site": "stanford",
+      "session": "270b8a16-e0e4-435a-86ef-20047cc2b3f3",
+      "instruction": "put the avocado in the red plate",
+      "condition": "plate",
+      "start": "2025-04-28T21:10:00.012223Z",
+      "end": "2025-04-28T21:25:18.931204Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 0
+        }
+      },
+      "source_sha256": "6ccd0a4166f3223437d933d8ab7737a1c12eef6531e282da5e7667d6f92e4641"
+    },
+    {
+      "site": "stanford",
+      "session": "8a96b2b5-68cc-44af-97fd-dcc35c296a8f",
+      "instruction": "pick up green avocado and put it in red plate",
+      "condition": "plate",
+      "start": "2025-04-28T21:54:09.093303Z",
+      "end": "2025-04-28T22:10:10.533914Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "E",
+          "success": 1
+        }
+      },
+      "source_sha256": "f31dc0ea9bc0d7abb7f487c15fb9ef99761ad6ac91fd8bc3d7763306d2c68c2f"
+    },
+    {
+      "site": "yonsei",
+      "session": "3e307922-88ea-4398-b005-044ae959bc0b",
+      "instruction": "pick the carrot and place it in the yellow bowl",
+      "condition": "bowl",
+      "start": "2025-04-29T09:04:14.655897Z",
+      "end": "2025-04-29T09:15:10.984807Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "1bd80b88e85baf86172dbdea46c7b360cf7f473afc21288b70f3cbf3d5d166d1"
+    },
+    {
+      "site": "ut austin",
+      "session": "864e8ddb-9b63-4bf1-938c-0909bcd3e54c",
+      "instruction": "Put the bolt in the drawer.",
+      "condition": "drawer",
+      "start": "2025-04-29T10:47:25.685861Z",
+      "end": "2025-04-29T10:54:36.993673Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        }
+      },
+      "source_sha256": "9dbe291f8c92592fd144dbf668a8dc157fa4c36b50faee127612e643f4090ace"
+    },
+    {
+      "site": "yonsei",
+      "session": "dfa198ed-26bc-4ddf-9582-02978af61c43",
+      "instruction": "pick the eggplant and place it in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-29T16:19:38.996810Z",
+      "end": "2025-04-29T16:32:17.898153Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "C",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 1
+        }
+      },
+      "source_sha256": "c99c24ddb6e6d73add899588331d021ba574e1bb61b94326201ab04fbe02f86c"
+    },
+    {
+      "site": "yonsei",
+      "session": "e9fd9264-3f5a-412d-be92-9680a8d4b9a6",
+      "instruction": "pick the carrot and place it in the metal bowl",
+      "condition": "bowl",
+      "start": "2025-04-29T16:47:53.059883Z",
+      "end": "2025-04-29T16:57:18.759682Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 1
+        },
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 1
+        }
+      },
+      "source_sha256": "541d8a91bffa210e6d707fe6509e760c54b3771385316ee03d8a0cf123c31128"
+    },
+    {
+      "site": "ut austin",
+      "session": "4ba7c1e8-39f4-4e74-8eb4-c5580711f90e",
+      "instruction": "Move the bread to the plate.",
+      "condition": "plate",
+      "start": "2025-04-29T18:13:27.456954Z",
+      "end": "2025-04-29T18:22:30.276575Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "C",
+          "success": 0
+        }
+      },
+      "source_sha256": "3cc1e664a36dba7858bc5479f00ef0a803a267dc86cb0a2fe151cca1a2753159"
+    },
+    {
+      "site": "university of washington",
+      "session": "326c4ee8-2924-4acd-8cbd-ad8424b22c8f",
+      "instruction": "Put the ketchup in the bowl",
+      "condition": "bowl",
+      "start": "2025-04-29T23:14:32.832508Z",
+      "end": "2025-04-29T23:33:33.757939Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "E",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "F",
+          "success": 1
+        }
+      },
+      "source_sha256": "2187556e703566ba055569147785a78bbe372abfa96f85d58e05ab4b58136ea0"
+    },
+    {
+      "site": "university montreal",
+      "session": "63ad97b7-3463-4c3c-8496-461c1824e757",
+      "instruction": "Put the metal can into the bowl.",
+      "condition": "bowl",
+      "start": "2025-04-29T23:14:34.453575Z",
+      "end": "2025-04-29T23:27:18.594030Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "D",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "1c99800adbe9d09f5dc0f10ab752631155cac57ee3beb945fef3333c689fb1c6"
+    },
+    {
+      "site": "stanford",
+      "session": "229a7e94-1973-4cb8-880c-3068be227e10",
+      "instruction": "put brown spoon in green bowl ",
+      "condition": "bowl",
+      "start": "2025-04-29T23:29:21.298898Z",
+      "end": "2025-04-29T23:41:33.796509Z",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "F",
+          "success": 0
+        },
+        "pi0_fast_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "8618d7c1b8cd75ba65e3381a80c14cfb6af8d8fdc1ab9104ff3a562400d8904a"
+    },
+    {
+      "site": "university montreal",
+      "session": "754214cf-3288-47ec-b7b4-5493526bd855",
+      "instruction": "Put all the food items into the bowl.",
+      "condition": "bowl",
+      "start": "2025-04-30T00:23:46.149632Z",
+      "end": "2025-04-30T00:35:19.590697Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "G",
+          "success": 0
+        }
+      },
+      "source_sha256": "80f2f233cd5d3e2d5fb4fb1217cf4cab7776abeacf4ec24512e66fffa28c017e"
+    },
+    {
+      "site": "stanford",
+      "session": "6c3c83b3-46c6-4b85-b142-eec6c80181d6",
+      "instruction": "move pink marker to drawer",
+      "condition": "drawer",
+      "start": "2025-07-28T18:24:51.622285Z",
+      "end": "2025-07-28T18:36:42.427761Z",
+      "attempts": {
+        "pi0_fast_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "64938ac8ef285de4d4b8c597fc25b3419bcd959a5069d6355ed124fdc1f8c49e"
+    }
+  ]
+}

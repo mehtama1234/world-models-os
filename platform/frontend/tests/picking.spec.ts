@@ -37,6 +37,10 @@ test("freeze forecasts and pair an operator measurement", async ({
   const benchmark = page.getByRole("region", { name: "Release benchmark" });
   await benchmark.getByLabel("Matched-pair budget per checklist").fill("5");
   await expect(benchmark.getByRole("cell", { name: "6 of 6", exact: true })).toHaveCount(3);
+  await benchmark.getByLabel("Evaluation cohort").selectOption("All separate sites");
+  await expect(benchmark.getByRole("cell", { name: "9 of 9", exact: true })).toHaveCount(3);
+  await benchmark.getByLabel("Evaluation cohort").selectOption("stanford");
+  await expect(benchmark.getByRole("cell", { name: "2 of 2", exact: true })).toHaveCount(3);
   await page.getByLabel("Freeze a release rule").check();
   await submit(page, "Freeze predictions", "/picking/studies");
   await expect(page.getByRole("heading", { name: "Checklist decision · PENDING" })).toBeVisible();

@@ -84,3 +84,30 @@ def test_terminal_bounds_and_budget_comparison(api):
         for history in panel["runs"].values():
             assert history[-1]["state"] == panel["oracle"]
             assert len({s["next_session"] for s in history[:-1]}) == len(history) - 1
+
+
+def test_site_transfer_uses_disjoint_panels_and_accounts_for_every_session(api):
+    reference = api.get("picking/replay").raise_for_status().json()
+    report = api.get("picking/site-transfer").raise_for_status().json()
+    assert report["forecast_sha256"] == reference["forecast_sha256"]
+    sessions = {r["session"]: r for r in report["sessions"]}
+    assert len(sessions) == len(report["sessions"]) == 53
+    assert sessions.keys().isdisjoint(s["session"] for s in reference["sessions"])
+    accounted = []
+    for site in report["sites"]:
+        ids = [sid for panel in site["panels"] for sid in panel["sessions"]]
+        ids.extend(site["unused_sessions"])
+        expected = sorted((sid for sid, r in sessions.items() if r["site"] == site["site"]),
+                          key=lambda sid: (sessions[sid]["start"], sid))
+        assert ids == expected and site["eligible"] == len(ids)
+        accounted.extend(ids)
+        for panel in site["panels"]:
+            assert len(panel["sessions"]) == 5
+            failures = sum(1 - sessions[sid]["attempts"]["pi0_fast_droid"]["success"]
+                           for sid in panel["sessions"])
+            assert panel["observed_failures"] == failures
+            assert panel["oracle"] == ("HOLD" if failures > 1 else "RELEASE")
+    assert len(accounted) == len(set(accounted)) == len(sessions)
+    assert (report["release_count"], report["hold_count"]) == (0, 9)
+    spent = {s["strategy"]: s["spent_pairs"] for s in report["scores"] if s["budget_pairs"] == 5}
+    assert spent == {"WorldOS": 34, "Checklist": 34, "Frozen gap": 36}
