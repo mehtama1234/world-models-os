@@ -1,0 +1,150 @@
+"""Capability dispatch for local kernels and operator-configured external workers."""
+
+import json
+import os
+from typing import Literal, Protocol
+import httpx
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, FiniteFloat
+
+from .counterfactual_3d import rollout
+from .truthbench_runner import PROFILES, probe
+
+Operation = Literal["rollout", "action", "probe"]
+
+
+class BaseWorldModelAdapter(Protocol):
+    name: str
+    revision: str
+    operations: frozenset[str]
+
+    def invoke(self, operation: Operation, payload: dict) -> dict: ...
+
+
+class LocalAdapter:
+    revision = "zero-gpu-v1"
+
+    def __init__(self, name):
+        self.name = name
+        self.operations = frozenset(
+            ("probe", "rollout", "action") if name == "Hybrid_3D_WAM" else ("probe",)
+        )
+
+    def invoke(self, operation, payload):
+        if operation == "rollout":
+            return rollout(payload)
+        if operation == "probe":
+            return probe(self.name, payload)
+        observed = payload["observed_position"]
+        target = payload["target_position"]
+        action = (
+            0.85 * (target - observed)
+            if payload["mode"] == "nominal_vla"
+            else (target - 0.80 * observed) / max(0.2, payload["estimated_gain"])
+        )
+        return {
+            "action": action,
+            "latency_ms": {
+                "fast_direct_wam": 182.4,
+                "slow_imagine_wam": 810.0,
+                "nominal_vla": 95.0,
+            }[payload["mode"]],
+        }
+
+
+class HTTPAdapter:
+    def __init__(self, name, revision, operations, url):
+        self.name, self.revision, self.operations, self.url = (
+            name,
+            revision,
+            frozenset(operations),
+            url,
+        )
+
+    def invoke(self, operation, payload):
+        response = httpx.post(
+            self.url,
+            json={
+                "version": 1,
+                "revision": self.revision,
+                "operation": operation,
+                "payload": payload,
+            },
+            timeout=0.18 if operation == "action" else 10,
+        )
+        response.raise_for_status()
+        envelope = response.json()
+        if envelope["revision"] != self.revision:
+            raise ValueError("Worker revision mismatch")
+        return envelope["result"]
+
+
+def registry():
+    result = {name: LocalAdapter(name) for name in PROFILES}
+    for config in json.loads(os.getenv("WORLDOS_ADAPTERS", "[]")):
+        worker = HTTPAdapter(**config)
+        if worker.name in result or not worker.operations <= {
+            "rollout",
+            "probe",
+            "action",
+        }:
+            raise ValueError("Invalid adapter registration")
+        result[worker.name] = worker
+    return result
+
+
+class ActionOutput(BaseModel):
+    action: FiniteFloat
+    latency_ms: FiniteFloat = Field(ge=0)
+
+
+class ProbeOutput(BaseModel):
+    observations: list[FiniteFloat] = Field(min_length=1, max_length=10000)
+    visual_proxy: FiniteFloat = Field(ge=0, le=100)
+
+
+class Frame(BaseModel):
+    frame_idx: int
+    yaw_deg: FiniteFloat
+    points_2d_unanchored: list[tuple[FiniteFloat, FiniteFloat]]
+    points_3d_projected: list[tuple[FiniteFloat, FiniteFloat]]
+
+
+class RolloutOutput(BaseModel):
+    status: Literal["completed"]
+    frames: list[Frame] = Field(min_length=2, max_length=91)
+    metrics: dict[str, FiniteFloat]
+    stress_case: dict
+    points: list[tuple[FiniteFloat, FiniteFloat, FiniteFloat]]
+    drift_curve: list[dict[str, FiniteFloat]]
+    forcing_mode: str
+
+
+def dispatch(reg, name, operation, payload):
+    worker = reg.get(name)
+    if not worker or operation not in worker.operations:
+        raise HTTPException(422, f"Adapter {name} does not provide {operation}")
+    try:
+        raw = worker.invoke(operation, payload)
+        if operation == "rollout":
+            for key in (
+                "2d_rollout_loop_closure_px",
+                "3d_persistent_loop_closure_px",
+                "error_reduction_factor",
+                "selected_horizon_drift",
+            ):
+                if key not in raw["metrics"]:
+                    raise ValueError("Missing rollout metric")
+            if len(raw["frames"]) != payload["n_frames"] + 1:
+                raise ValueError("Worker returned an incomplete orbit")
+        schema = {
+            "action": ActionOutput,
+            "probe": ProbeOutput,
+            "rollout": RolloutOutput,
+        }[operation]
+        return schema.model_validate(raw).model_dump(mode="json"), worker.revision
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(
+            502 if isinstance(worker, HTTPAdapter) else 422,
+            "Adapter rejected the operation",
+        ) from exc

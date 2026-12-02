@@ -1,0 +1,82 @@
+"""Immutable content-addressed artifacts. A caller owns the transaction."""
+
+import hashlib
+import json
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    MetaData,
+    String,
+    Table,
+    create_engine,
+    select,
+)
+from sqlalchemy.dialects import postgresql, sqlite
+
+from .config import DATABASE_URL, REVIEW
+
+engine = create_engine(DATABASE_URL)
+meta = MetaData()
+records = Table(
+    "artifacts",
+    meta,
+    Column("id", String(80), primary_key=True),
+    Column("kind", String(32), index=True),
+    Column("inputs", JSON, nullable=False),
+    Column("result", JSON, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+
+def digest(value):
+    data = json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def save(conn, kind, id_key, inputs, outputs):
+    sha = digest({"kind": kind, "inputs": inputs, "outputs": outputs})
+    ident = kind + "_" + sha
+    result = {**outputs, **REVIEW, id_key: ident, "sha256": sha}
+    dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
+    conn.execute(
+        dialect.insert(records)
+        .values(
+            id=ident,
+            kind=kind,
+            inputs=inputs,
+            result=result,
+            created_at=datetime.now(timezone.utc),
+        )
+        .on_conflict_do_nothing(index_elements=["id"])
+    )
+    return result
+
+
+def get(conn, ident, kind):
+    row = conn.scalar(
+        select(records.c.result).where(records.c.id == ident, records.c.kind == kind)
+    )
+    if row is None:
+        raise HTTPException(404, f"Unknown {kind} artifact")
+    return row
+
+
+def recent(conn, kind, limit=50):
+    return list(
+        conn.scalars(
+            select(records.c.result)
+            .where(records.c.kind == kind)
+            .order_by(records.c.created_at.desc(), records.c.id)
+            .limit(limit)
+        )
+    )
