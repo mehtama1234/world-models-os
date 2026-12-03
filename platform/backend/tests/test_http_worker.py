@@ -25,7 +25,15 @@ def _wire_httpx_to_worker(monkeypatch: pytest.MonkeyPatch, client: TestClient) -
 
     def _fake_post(url: str, *, json: dict | None = None, timeout: float | None = None, **kwargs):
         path = httpx.URL(url).path
-        return client.post(path, json=json)
+        response = client.post(path, json=json)
+        # Starlette can use a different HTTPX implementation than the worker
+        # adapter. Re-wrap the in-memory response with the adapter's HTTPX type.
+        return httpx.Response(
+            response.status_code,
+            headers=response.headers,
+            content=response.content,
+            request=httpx.Request("POST", url),
+        )
 
     monkeypatch.setattr(adapters.httpx, "post", _fake_post)
 

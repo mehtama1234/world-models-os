@@ -162,6 +162,7 @@ class TorchCosmoSmallWAMBridge:
                 history[None],
                 past[None],
                 normalized_state[None],
+                generator=torch.Generator(device=device).manual_seed(int(payload.get("seed", 0))),
                 dino=dino,
             )[1][0]
             actions = predicted * action_std + action_mean

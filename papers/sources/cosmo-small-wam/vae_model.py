@@ -1,6 +1,6 @@
 """Vendored from Mandred009/Cosmo_Small_WAM (MIT), for checkpoint-compatible inference."""
 
-+# Class for the VAE model
+# Class for the VAE model
 
 import torch
 import torch.nn as nn
@@ -115,5 +115,4 @@ def build_vae(model_config):
             model_config['latent_dim'], model_config['activation'])
     kwargs = {'width': model_config.get('width', 32), 'res_blocks': model_config.get('res_blocks', 0)}
     return VAE(Encoder(*args, **kwargs), Decoder(*args, **kwargs))
-
 

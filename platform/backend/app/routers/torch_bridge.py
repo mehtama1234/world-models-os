@@ -25,6 +25,7 @@ class TorchActionRequest(BaseModel):
     frames: list[Any]
     past_actions: list[list[float]]
     state: list[float]
+    seed: int = Field(default=0, ge=0, le=2**32 - 1)
 
 
 class TorchActionResponse(BaseModel):

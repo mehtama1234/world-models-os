@@ -91,7 +91,7 @@ Keep drafts at `draft_awaiting_meaning_review` and `claims_allowed: false` until
 
 ### 6.4 Add an optional, honest GPU bridge
 
-Keep the deterministic adapter as the default. The optional `gpu` and `gpu-dino` extras now load exported WAM/VAE checkpoints lazily through an explicit inference endpoint, pin the loaded model revision, report the device, and reject unsupported checkpoint layouts. Deployment checkpoint digests still need to be recorded and reviewed before any resulting actions can enter a physical release decision. Never return calibrated synthetic outputs with a “GPU” label, and never make GPU availability a CI prerequisite.
+Keep the deterministic adapter as the default. The optional `gpu` and `gpu-dino` extras now load exported WAM/VAE checkpoints lazily through an explicit inference endpoint, pin the loaded model revision, report the device, and reject unsupported checkpoint layouts. One public DINO-conditioned checkpoint has passed a CPU execution-parity check on synthetic input. Its model card describes one task and one scene, reports about 50% success in user-run attempts, and states all 91 task demonstrations were used for training. That is not representative validation. The [pinned checkpoint validation and source hashes](NORTH-STAR-V5-FEDERATED-WORLDOS.md#checkpoint-execution-validation) record this scope. Every deployment checkpoint must be independently pinned and reviewed before any resulting actions can enter a physical release decision. Never return calibrated synthetic outputs with a “GPU” label, and never make GPU availability a CI prerequisite.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -164,6 +164,9 @@ These files were read directly from the repository. `complete_source_read` appli
 | `papers/CATALOG.md` | `d85226d69e6ba2b58e12e247b8d4441a3c781e2a4ad5cf6ecabfe12a70d894ea` | `complete_source_read` |
 | `papers/findings-ledger.json` | `8f9e837370e2bc1aea03d4478d711a1a6ddb780af26481cd1554d9a8a0bc0288` | `complete_source_read` |
 | `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` | `b47a094bbfde3957e7966673a496fb78f73bcb6adb207d885f9eb6003da08d60` | `complete_source_read` |
+| [Pinned public Cosmo model card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | `complete_source_read` |
+| [Pinned public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
+| [Pinned public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
 | `platform/backend/app/main.py` | `82c4116e0da3f889ccaa23fe4ac24f3c0f3db0d242e376684f816230cc7ee3a3` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `7bbb587ea785d557d6e596a13e856f0c52e4b11c9b9469afa884edbd0553f791` | `complete_source_read` |
 

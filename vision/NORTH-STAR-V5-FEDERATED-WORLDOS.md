@@ -31,9 +31,13 @@ The research ledger and this vision retain `draft_awaiting_meaning_review` and `
 
 ## 4. Optional PyTorch bridge
 
-Install `pip install '.[gpu]'` for PyTorch inference, or `pip install '.[gpu-dino]'` for checkpoints trained with DINOv2. Set `COSMO_CHECKPOINT_DIR` to a directory with the upstream export format (`wam.pt` and `vae.pt`); model loading is lazy and GPU is selected only when CUDA is available (override with `COSMO_DEVICE`). `POST /api/v1/torch/action` accepts the checkpoint's instruction, exactly `history_len` RGB frames at the configured image size, the last `history_len - 1` action vectors, and the current state. It returns the sampled action chunk, latency, device, checkpoint-backed flag, loaded revision, and combined SHA-256 fingerprint of the checkpoint files. This is an explicit inference endpoint; it does not pass through the scalar safety controller or qualify a physical release. The deterministic calibrated adapter remains the default and the complete local/CI path. Installing the base package never imports PyTorch.
+Install `pip install '.[gpu]'` for PyTorch inference, or `pip install '.[gpu-dino]'` for checkpoints trained with DINOv2. Set `COSMO_CHECKPOINT_DIR` to a directory with the upstream export format (`wam.pt` and `vae.pt`); model loading is lazy and GPU is selected only when CUDA is available (override with `COSMO_DEVICE`). `POST /api/v1/torch/action` accepts the checkpoint's instruction, exactly `history_len` RGB frames at the configured image size, the last `history_len - 1` action vectors, and the current state. A caller-supplied seed makes the sampler repeatable. It returns the sampled action chunk, latency, device, checkpoint-backed flag, loaded revision, and combined SHA-256 fingerprint of the checkpoint files. This is an explicit inference endpoint; it does not pass through the scalar safety controller or qualify a physical release. The deterministic calibrated adapter remains the default and the complete local/CI path. Installing the base package never imports PyTorch.
 
 The bridge uses `torch.load(..., weights_only=True)`, strict state-dict loading, the pinned WAM sampler, and the exported checkpoint statistics and diffusion schedule. Only the policy sampler is exposed; world/joint generation remains unavailable through the action API. Missing files, an unsupported checkpoint, missing optional dependencies, device errors, or incompatible inputs fail explicitly. No random or calibrated outputs are labeled as checkpoint-backed.
+
+### Checkpoint execution validation
+
+The `gpu-dino` path was exercised on CPU using the public SO-101 stacking checkpoint at Hugging Face revision `8c0ca708bd74c0edfea59729b08f84b6c45dcacd`. The checkpoint pair loaded with strict state-dict checks. For a deterministic all-zero synthetic observation (8 RGB frames at 256×256, seven zero past actions, zero six-joint state, saved task instruction, seed 0), the bridge action chunk matched the upstream `run_so101.py` preprocessing and `wam_sample` path exactly (maximum absolute difference 0.0) and repeated identically. This checks execution compatibility only; the blank input is not a valid task trial, and the result says nothing about task success or safe robot behavior. Reproduce with `COSMO_CHECKPOINT_DIR=/path/to/checkpoint HF_HOME=/path/to/hf-cache pytest -q platform/backend/tests/test_torch_bridge_checkpoint.py` after installing `.[gpu-dino]`.
 
 ## Evidence and limits
 
@@ -43,7 +47,12 @@ The existing kernel, fleet, acquisition, and HTTP worker implementations are the
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
-| [Vendored VAE model implementation](../papers/sources/cosmo-small-wam/vae_model.py) (from `https://github.com/Mandred009/Cosmo_Small_WAM/blob/main/vae_model.py`) | `dc903ce33da0422baba64373f9fe253d90b1cf351b9bb8f56da02e12bef3f8f9` | complete source read |
+| [Vendored WAM source](../papers/sources/cosmo-small-wam/wam.py) (from upstream commit `c2810deeaf2309c9f2a118e41c179738ea88be09`) | `596933784c45a2b7d013c52ba88016ff982c1346257aa22e9c5503ee9a5840fc` | complete source read |
+| [Vendored VAE model](../papers/sources/cosmo-small-wam/vae_model.py) (from upstream commit `c2810deeaf2309c9f2a118e41c179738ea88be09`) | `6579770c877bcaf5490b474af141ab23c2dc93e2cc5100b0e87a9cf242c0a0ba` | complete source read |
+| [Vendored DINO encoder](../papers/sources/cosmo-small-wam/dino.py) (from upstream commit `c2810deeaf2309c9f2a118e41c179738ea88be09`) | `49c5020db37434f9da31cbd07b702c6fc68213821c758778760d428e97234136` | complete source read |
+| [Public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
+| [Public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
+| [Public checkpoint card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | complete source read |
 | `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `bb37e9c5145431e80256d1c17791b2335b7e76a44eaa8474ae88b1d72624aab7` | `complete_source_read` |
 | `vision/ADRS-AND-EXTENSION-CHARTER.md` | `1c66726d17c796d758f5efceac8d14dba9bb96090dc7bc72db82d8ab87260286` | `complete_source_read` |
 | `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` | `b47a094bbfde3957e7966673a496fb78f73bcb6adb207d885f9eb6003da08d60` | `complete_source_read` |
