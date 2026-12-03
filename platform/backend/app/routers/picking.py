@@ -12,6 +12,7 @@ from .. import db
 from ..engines.picking_reference import reference
 from ..engines.picking_replay import gap_per_minute, replay
 from ..engines.release import study_release
+from ..engines.promotion_replay import promotion_replay
 from ..engines.release_benchmark import benchmark, site_transfer
 from ..schemas import Contract
 
@@ -30,6 +31,7 @@ class Condition(Contract):
 
 
 class ReleaseRule(Contract):
+    allowed_regressed_pairs: int | None = Field(default=None, ge=0, strict=True)
     miss_cost: float = Field(default=10, gt=0, allow_inf_nan=False)
     unnecessary_hold_cost: float = Field(default=1, gt=0, allow_inf_nan=False)
     allowed_failed_pairs: int = Field(ge=0, strict=True)
@@ -50,6 +52,9 @@ class Study(Contract):
     def distinct(self):
         if self.release_rule and self.release_rule.allowed_failed_pairs >= len(self.conditions):
             raise ValueError("The failure allowance must be smaller than the checklist")
+        if (self.release_rule and self.release_rule.allowed_regressed_pairs is not None and
+                self.release_rule.allowed_regressed_pairs > len(self.conditions)):
+            raise ValueError("The paired loss allowance exceeds the number of conditions")
         if self.incumbent == self.candidate or len(
             {c.setup for c in self.conditions}
         ) != len(self.conditions):
@@ -212,7 +217,8 @@ def list_studies():
     with db.engine.connect() as conn:
         return [
             {"study_key": row.study_key, "artifact": row.artifact, "frozen_at": row.frozen_at,
-             "release_template": bool(row.result.get("release_rule") and not row.result.get("pilot_arm"))}
+             "release_template": bool(row.result.get("release_rule") and not row.result.get("pilot_arm")
+                                      and row.result["release_rule"].get("allowed_regressed_pairs") is None)}
             for row in conn.execute(select(studies, db.records.c.result)
                                     .join(db.records, db.records.c.id == studies.c.artifact)
                                     .order_by(studies.c.frozen_at.desc()))
@@ -239,7 +245,8 @@ def freeze_study(conn, req, arm=None):
             "outcome_rule": "items_lifted >= 2"
             if req.metric == "double_pick"
             else "operator-scored pick success",
-            "protocol_version": 2 if req.release_rule else 1,
+            "protocol_version": 3 if req.release_rule and req.release_rule.allowed_regressed_pairs is not None
+            else 2 if req.release_rule else 1,
         },
     )
     key = artifact["study_id"]
@@ -277,11 +284,13 @@ def record(study_id: str, trial_id: str, req: Measurement):
         trial = next((t for t in board["trials"] if t["trial_id"] == trial_id), None)
         if trial is None:
             raise HTTPException(404, "Unknown frozen trial")
-        if board["study"].get("pilot_arm") and trial["observation"] is None:
-            if req.reset_seconds is None:
+        pilot = board["study"].get("pilot_arm")
+        promotion = (board["study"].get("release_rule") or {}).get("allowed_regressed_pairs") is not None
+        if (pilot or promotion) and trial["observation"] is None:
+            if pilot and req.reset_seconds is None:
                 raise HTTPException(422, "Pilot timing requires measured reset seconds")
             if (board["next_trial"] or {}).get("trial_id") != trial_id:
-                raise HTTPException(409, "This trial is outside the frozen pilot order or budget")
+                raise HTTPException(409, "This trial is outside the frozen experiment order or budget")
             prior_ids = [t["observation"]["observation_id"] for t in board["trials"] if t["observation"]]
             if prior_ids:
                 last = conn.scalar(select(db.records.c.created_at).where(db.records.c.id.in_(prior_ids))
@@ -397,6 +406,8 @@ def seal_decision(study_id: str):
             {"study_id": study_id, "observations": evidence, "version": 1},
             {"study_id": study_id, "observations": evidence, "frozen_at": board["frozen_at"],
              "rule": board["study"]["release_rule"], "decision": board["release_decision"],
+             **({"incumbent": board["study"]["incumbent"], "metric": board["study"]["metric"]}
+                if "paired" in board["release_decision"] else {}),
              "candidate": board["study"]["candidate"], "cell": board["study"]["cell"]},
         )
         return decision_receipt(conn, receipt)
@@ -419,3 +430,8 @@ def get_decision(decision_id: str):
 @router.get("/site-transfer")
 def historical_site_transfer():
     return site_transfer()
+
+
+@router.get("/promotion-replay")
+def historical_promotion():
+    return promotion_replay()

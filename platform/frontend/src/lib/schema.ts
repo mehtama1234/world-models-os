@@ -537,6 +537,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/picking/promotion-replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historical Promotion */
+        get: operations["historical_promotion_api_v1_picking_promotion_replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/picking/pilots": {
         parameters: {
             query?: never;
@@ -935,6 +952,8 @@ export interface components {
         };
         /** ReleaseRule */
         ReleaseRule: {
+            /** Allowed Regressed Pairs */
+            allowed_regressed_pairs?: number | null;
             /**
              * Miss Cost
              * @default 10
@@ -2390,6 +2409,26 @@ export interface operations {
         };
     };
     historical_site_transfer_api_v1_picking_site_transfer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    historical_promotion_api_v1_picking_promotion_replay_get: {
         parameters: {
             query?: never;
             header?: never;

@@ -29,7 +29,9 @@ type Decision = {
   observed_trials: number; seconds_to_latest_measurement: number | null;
   state: "PENDING" | "HOLD" | "RELEASE";
   allowed: number; failures: number; upper: number; completed_pairs: number; total_pairs: number;
-  plan: null | { target: string; minutes: number; pairs: number; case_ids: string[] };
+  paired?: { counts: Record<string, number>; outcomes: Record<string, string>; loss_limit: number;
+    loss_bounds: number[]; success_bounds: number[]; required_successes: number };
+  plan: null | { target: string; minutes: number; pairs: number; case_ids: string[]; criterion?: string };
 };
 type Receipt = { decision_id: string; study_id: string; decision_delay_seconds: number; decision: Decision };
 type Board = {
@@ -79,6 +81,7 @@ function field(
   );
 }
 export default function Picking() {
+  const [metric, setMetric] = useState("double_pick");
   const [board, setBoard] = useState<Board>(),
     [entries, setEntries] = useState<Entry[]>([]),
     [count, setCount] = useState(1),
@@ -114,6 +117,7 @@ export default function Picking() {
         minutes_per_trial: Number(form.get("minutes" + i)),
       }));
       const result = await api<Board>("/picking/studies", {
+        metric,
         study_key: form.get("key"),
         cell: form.get("cell"),
         gripper: form.get("gripper"),
@@ -121,7 +125,9 @@ export default function Picking() {
         candidate: form.get("candidate"),
         forecast_source: form.get("source"),
         conditions,
-        ...(useRelease ? { release_rule: { allowed_failed_pairs: Number(form.get("allowance")), miss_cost: Number(form.get("missCost")), unnecessary_hold_cost: Number(form.get("holdCost")) } } : {}),
+        ...(useRelease ? { release_rule: { allowed_failed_pairs: Number(form.get("allowance")),
+          ...(form.get("lossLimit") !== "" ? {allowed_regressed_pairs: Number(form.get("lossLimit"))} : {}),
+          miss_cost: Number(form.get("missCost")), unnecessary_hold_cost: Number(form.get("holdCost")) } } : {}),
       });
       setBoard(result);
       setEntries(await api<Entry[]>("/picking/studies"));
@@ -162,7 +168,7 @@ export default function Picking() {
         Compare two policy revisions on the same reset conditions. Freeze
         forecasts before collecting measurements.
       </Heading>
-      <p><a href="/pilot">Physical pilot and field audit</a></p>
+      <p><a href="/promotion">Paired policy promotion replay</a> · <a href="/pilot">Physical pilot and field audit</a></p>
       {!board && <PickingReplay />}
       {!board && <ReleaseBenchmark />}
       {!board && (
@@ -214,15 +220,19 @@ export default function Picking() {
               {field("Forecast source and revision", "source")}
               {field("Incumbent revision", "incumbent")}
               {field("Candidate revision", "candidate")}
+              <label>Forecast outcome<select value={metric} onChange={e => setMetric(e.target.value)}>
+                <option value="double_pick">Lifted multiple items</option>
+                <option value="pick_success">Operator-scored pick success</option>
+              </select></label>
             </div>
           </section>
           {Array.from({ length: count }, (_, i) => (
             <fieldset className="panel" key={i}>
               <legend>Reset condition {i + 1}</legend>
               {field("Objects, pose and reset instructions", "setup" + i)}
-              <div className="grid2">
+              <div className="grid2" key={metric}>
                 {field(
-                  "Incumbent double-pick probability",
+                  metric === "double_pick" ? "Incumbent double-pick probability" : "Incumbent pick success probability",
                   "inc" + i,
                   "number",
                   0,
@@ -230,7 +240,7 @@ export default function Picking() {
                   "any",
                 )}
                 {field(
-                  "Candidate double-pick probability",
+                  metric === "double_pick" ? "Candidate double-pick probability" : "Candidate pick success probability",
                   "cand" + i,
                   "number",
                   0,
@@ -260,6 +270,9 @@ export default function Picking() {
             {useRelease && <><label>Allowed failed pairs
               <input type="number" name="allowance" defaultValue={0} min={0} max={count - 1} step={1} required />
             </label>
+            <label>Allowed incumbent-only successes (optional)
+              <input type="number" name="lossLimit" min={0} max={count} step={1}/>
+            </label>
             <label>Missed failure cost (relative units)<input name="missCost" type="number" required min="0.001" step="any" defaultValue={10} /></label>
             <label>Unnecessary hold cost (relative units)<input name="holdCost" type="number" required min="0.001" step="any" defaultValue={1} /></label></>}
             <button disabled={action.busy}>Freeze predictions</button>
@@ -285,7 +298,26 @@ export default function Picking() {
             <p>{board.release_decision.completed_pairs} of {board.release_decision.total_pairs} pairs completed.
               Failures across the whole checklist could range from {board.release_decision.failures} to {board.release_decision.upper}.</p>
             {board.study.pilot_arm && <p>Pilot arm {board.study.pilot_arm.strategy} · cap {board.study.pilot_arm.pair_cap} pairs and {board.study.pilot_arm.max_test_seconds} physical seconds · action {board.release_decision.pilot_action}.</p>}
-            {board.release_decision.plan && board.next_trial && (!board.study.pilot_arm || board.study.pilot_arm.strategy === "WorldOS") && <p>If each listed candidate {board.release_decision.plan.target === "HOLD" ? "fails" : "passes"},
+            {board.release_decision.paired && <section aria-label="Paired promotion evidence">
+              <h3>Paired promotion evidence</h3>
+              <p>Candidate wins {board.release_decision.paired.counts.candidate_wins} · incumbent wins {board.release_decision.paired.counts.candidate_losses}
+                {" "}· joint successes {board.release_decision.paired.counts.both_pass} · joint failures {board.release_decision.paired.counts.both_fail}.</p>
+              <p>Candidate successes could range from {board.release_decision.paired.success_bounds.join(" to ")}.
+                The job requires {board.release_decision.paired.required_successes}. Incumbent-only successes could range from{" "}
+                {board.release_decision.paired.loss_bounds.join(" to ")}. The limit is {board.release_decision.paired.loss_limit}.</p>
+              {board.release_decision.paired.loss_bounds[0] > board.release_decision.paired.loss_limit &&
+                <p>The measured incumbent-only successes exceed the permitted losses.</p>}
+              {board.release_decision.paired.success_bounds[1] < board.release_decision.paired.required_successes &&
+                <p>Even if every remaining pair succeeds, the candidate misses the job floor.</p>}
+              <ul>{Object.entries(board.release_decision.paired.outcomes).map(([setup, outcome]) =>
+                <li key={setup}>{setup} · {outcome.replaceAll("_", " ")}</li>)}</ul>
+              {board.release_decision.plan && <p>Shortest possible path to {board.release_decision.plan.target} ·{" "}
+                {board.release_decision.plan.minutes} estimated minutes. {board.release_decision.plan.case_ids.join(" → ")}.
+                {board.release_decision.plan.criterion === "paired_loss_limit" ? " This path requires incumbent successes paired with candidate failures." :
+                  board.release_decision.plan.criterion === "candidate_floor" ? " This path requires enough candidate failures to miss the job floor." :
+                  " This path requires enough favorable pairs to certify both limits."}</p>}
+            </section>}
+            {!board.release_decision.paired && board.release_decision.plan && board.next_trial && (!board.study.pilot_arm || board.study.pilot_arm.strategy === "WorldOS") && <p>If each listed candidate {board.release_decision.plan.target === "HOLD" ? "fails" : "passes"},
               the decision becomes {board.release_decision.plan.target} after {board.release_decision.plan.pairs} more matched pairs
               and an estimated {board.release_decision.plan.minutes} minutes. Run in order: {board.release_decision.plan.case_ids.join(" → ")}.</p>}
             <details><summary>Measured time and cost</summary>

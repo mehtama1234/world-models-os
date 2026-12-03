@@ -1,6 +1,8 @@
 """Acceptance of a finite, frozen job checklist with binary paired measurements."""
 from math import fsum
 
+from .promotion import assess_promotion
+
 
 def assess(cases, allowed):
     """Bounds use only completed pairs. Forecasts break equal-cost planning ties."""
@@ -49,9 +51,15 @@ def study_release(study, trials):
         remaining = sum(t["observation"] is None for t in (incumbent, candidate))
         failure = candidate_failure(study["metric"], candidate["observation"])
         probability = candidate["probability"]
+        risk = probability if study["metric"] == "double_pick" else 1 - probability
+        incumbent_pass = 1 - incumbent["probability"] if study["metric"] == "double_pick" else incumbent["probability"]
         cases.append({
             "id": condition["setup"], "failed": None if remaining else failure,
             "candidate_failed": failure, "minutes": remaining * condition["minutes_per_trial"],
-            "risk": probability if study["metric"] == "double_pick" else 1 - probability,
+            "incumbent_failed": candidate_failure(study["metric"], incumbent["observation"]),
+            "risk": risk, "loss_risk": risk * incumbent_pass,
         })
-    return assess(cases, study["release_rule"]["allowed_failed_pairs"])
+    rule = study["release_rule"]
+    if rule.get("allowed_regressed_pairs") is not None:
+        return assess_promotion(cases, rule["allowed_failed_pairs"], rule["allowed_regressed_pairs"])
+    return assess(cases, rule["allowed_failed_pairs"])

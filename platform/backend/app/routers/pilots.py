@@ -67,6 +67,8 @@ def start(req: Protocol):
         for batch in req.batches:
             source = db.get(conn, batch.template_id, "picking")
             rule = source.get("release_rule")
+            if rule and rule.get("allowed_regressed_pairs") is not None:
+                raise HTTPException(422, "A paired promotion requires matched field outcomes for both revisions")
             if not rule or source.get("pilot_arm") or req.pair_cap > len(source["conditions"]):
                 raise HTTPException(422, "Choose a release study with enough pairs for the cap")
             common = [source[k] for k in ("cell", "gripper", "metric", "candidate", "incumbent")]

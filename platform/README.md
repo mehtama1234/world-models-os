@@ -5,6 +5,14 @@ Start at **/picking** for the physical evaluation workflow. The public reference
 
 Run the platform from a checkout containing `papers/`, `labs/` and `vision/contracts/`. The four reference adapters run on CPU. TruthBench’s reference scores come from synthetic cases. The 182.4 ms fast decode and 810 ms slow decode are modeled service times.
 
+## Paired policy promotion
+
+For a replacement decision in `/picking`, enable the release rule and set **Allowed incumbent-only successes**. The operator freezes both the candidate’s job floor and the maximum number of capabilities it can lose. Complete each assigned pair in the displayed order. Both policies use the same outcome rubric. One intervention or an incorrect pick counts as a failure. The board displays which setups improved, regressed or produced the same outcome. The receipt retains the policy identities, limits and measurement IDs used at that moment.
+
+WorldOS bounds the final counts by allowing every unfinished pair to turn out either way. It searches for the least estimated trial time that could certify a hold or satisfy both release requirements. An open pair finishes first. Forecasts break cost ties. The estimated support for a paired loss uses the incumbent pass probability times the candidate failure probability as a ranking heuristic. A later observation can change the remaining path. The single-policy field audit requires a candidate-only template because field validation of a paired loss needs both policies’ outcomes.
+
+Open `/promotion` for the registered public hardware comparison. The budget control uses equal matched-pair units for all three selectors. Inspect any checklist to compare the recommendation with its fully revealed physical record. [Registered decision and evaluation protocol](../vision/PAIRED-PROMOTION-PROTOCOL.md)
+
 ## Physical release pilot
 
 1. In `/picking`, freeze a release rule for each job batch. Identify the cell, gripper, revisions, forecast source, reset instructions, outcome, allowed failed pairs, and costs of missing a regression and holding a good candidate. For the one-item job, a release failure means lifting a count other than one or requiring intervention. The double-pick prediction itself forecasts lifting two or more.
