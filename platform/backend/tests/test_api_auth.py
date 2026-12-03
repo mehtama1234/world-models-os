@@ -39,6 +39,31 @@ def test_api_reads_remain_public_when_write_auth_is_configured(api, monkeypatch)
     assert api.get("health").status_code == 200
 
 
+def test_metrics_scrape_requires_configured_bearer_token(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "development")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+
+    assert api.get("metrics").status_code == 401
+    assert api.get("metrics", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
+
+
+def test_metrics_scrape_fails_closed_in_production_without_token(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.delenv("WORLDOS_API_TOKEN", raising=False)
+
+    assert api.get("metrics").status_code == 503
+
+
+def test_metrics_scrape_remains_public_in_development_without_auth(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "development")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.delenv("WORLDOS_API_TOKEN", raising=False)
+
+    assert api.get("metrics").status_code == 200
+
+
 def test_api_write_gate_wraps_real_mutation(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "development")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")

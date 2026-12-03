@@ -2,7 +2,7 @@ import hmac
 import os
 from time import perf_counter
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from . import db
@@ -55,6 +55,23 @@ app.add_middleware(
 )
 
 
+def _api_auth_configuration():
+    required_value = os.getenv("WORLDOS_REQUIRE_API_AUTH", "false").strip().lower()
+    true_values = {"1", "true", "yes", "on"}
+    false_values = {"0", "false", "no", "off"}
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    expected = os.getenv("WORLDOS_API_TOKEN")
+    invalid = (
+        environment not in {"development", "test", "staging", "production"}
+        or required_value not in true_values | false_values
+        or (required_value in true_values and not expected)
+        or (environment == "production" and not expected)
+        or (expected is not None and (len(expected) < 32 or not expected.isascii()))
+    )
+    auth_required = bool(expected) or required_value in true_values or environment == "production"
+    return expected, auth_required, invalid
+
+
 @app.middleware("http")
 async def authorize_api_writes(request, call_next):
     """Protect every API write when a deployment supplies or requires a gateway token."""
@@ -62,18 +79,8 @@ async def authorize_api_writes(request, call_next):
         "GET", "HEAD", "OPTIONS"
     }
     if api_write:
-        required_value = os.getenv("WORLDOS_REQUIRE_API_AUTH", "false").strip().lower()
-        true_values = {"1", "true", "yes", "on"}
-        false_values = {"0", "false", "no", "off"}
-        environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
-        expected = os.getenv("WORLDOS_API_TOKEN")
-        if (
-            environment not in {"development", "test", "staging", "production"}
-            or required_value not in true_values | false_values
-            or (required_value in true_values and not expected)
-            or (environment == "production" and not expected)
-            or (expected is not None and (len(expected) < 32 or not expected.isascii()))
-        ):
+        expected, _, invalid = _api_auth_configuration()
+        if invalid:
             return JSONResponse(
                 status_code=503,
                 content={
@@ -116,7 +123,26 @@ async def collect_http_metrics(request, call_next):
 
 
 @app.get("/api/v1/metrics", include_in_schema=False)
-def prometheus_metrics():
+def prometheus_metrics(request: Request):
+    expected, auth_required, invalid = _api_auth_configuration()
+    if invalid:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Metrics authorization is required but not configured correctly."},
+        )
+    if auth_required:
+        authorization = request.headers.get("authorization", "")
+        scheme, separator, supplied = authorization.partition(" ")
+        if (
+            not separator
+            or scheme.casefold() != "bearer"
+            or not hmac.compare_digest(supplied, expected or "")
+        ):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Valid bearer authentication is required for metrics."},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
     return PlainTextResponse(
         request_metrics.render(),
         media_type="text/plain; version=0.0.4; charset=utf-8",
