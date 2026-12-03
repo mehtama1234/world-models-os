@@ -7,7 +7,7 @@ This is an engineering status ledger for the North Star in [the overall review](
 
 ## Current milestone
 
-**Worker route observability — implemented and CI-validated.** The worker cockpit can query up to 200 persisted routing receipts (25 by default), including failed attempts and local fallbacks. Receipts expose UTC creation time, requested operation and adapter alongside attempted and selected worker, revision, observed latency, fallback reason, safe error category, and estimated cost. Unknown budget metrics do not satisfy explicit cost or latency constraints.
+**Worker route observability — locally validated.** The worker cockpit can query up to 200 persisted routing receipts (25 by default), including failed attempts and local fallbacks. Receipts expose UTC creation time, requested operation and adapter alongside attempted and selected worker, revision, observed latency, fallback reason, safe error category, and estimated cost. A route-metrics endpoint reports nearest-rank latency percentiles, sample count, fallback count, and failures for the recent window. It labels these as descriptive router measurements, not representative site evidence, and keeps cost per certified decision `UNKNOWN`. Unknown budget metrics do not satisfy explicit cost or latency constraints.
 
 | Evidence | Scope |
 |---|---|

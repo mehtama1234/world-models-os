@@ -25,6 +25,12 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert recent.json()[0]["created_at"].endswith("+00:00")
     assert api.get("workers/routes?limit=0").status_code == 422
     assert api.get("workers/routes?limit=201").status_code == 422
+    metrics = api.get("workers/route-metrics").json()
+    assert metrics["route_count"] >= 1
+    assert metrics["latency_sample_count"] >= 1
+    assert metrics["route_latency_ms"]["p95"] >= metrics["route_latency_ms"]["p50"]
+    assert metrics["cost_per_1000_certified_decisions"] == "UNKNOWN"
+    assert "not representative" in metrics["evidence_scope"]
 
 
 def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):

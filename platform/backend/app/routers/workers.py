@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import math
 from datetime import datetime, timezone
 from time import perf_counter
 from typing import Literal
@@ -166,6 +167,42 @@ def list_workers():
 def list_route_receipts(limit: int = Query(default=25, ge=1, le=200)):
     with db.engine.connect() as conn:
         return db.recent_with_timestamps(conn, "worker_route", limit=limit)
+
+
+@router.get("/route-metrics")
+def route_metrics(limit: int = Query(default=200, ge=1, le=200)):
+    with db.engine.connect() as conn:
+        receipts = db.recent_with_timestamps(conn, "worker_route", limit=limit)
+    latencies = sorted(
+        float(row["observed_route_latency_ms"])
+        for row in receipts
+        if row.get("observed_route_latency_ms") is not None
+    )
+
+    def percentile(fraction):
+        if not latencies:
+            return None
+        return latencies[max(0, math.ceil(fraction * len(latencies)) - 1)]
+
+    return {
+        "window_size": limit,
+        "route_count": len(receipts),
+        "latency_sample_count": len(latencies),
+        "route_latency_ms": {
+            "p50": percentile(0.50),
+            "p95": percentile(0.95),
+            "p99": percentile(0.99),
+            "percentile_method": "nearest_rank",
+        },
+        "fallback_count": sum(row.get("fallback_reason") is not None for row in receipts),
+        "failed_route_count": sum(row.get("selected_worker") is None for row in receipts),
+        "cost_per_1000_certified_decisions": "UNKNOWN",
+        "cost_basis": "A billing basis and certified-decision denominator have not been supplied.",
+        "evidence_scope": (
+            "Descriptive measurements from recent persisted router receipts; "
+            "not representative site evidence or billed-cost accounting."
+        ),
+    }
 
 
 @router.post("/register")

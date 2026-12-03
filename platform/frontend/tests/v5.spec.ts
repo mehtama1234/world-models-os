@@ -8,7 +8,8 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   await page.goto("/workers");
   await expect(page.getByRole("heading", { name: "Federated worker mesh" })).toBeVisible();
   await expect(page.getByRole("row", { name: /World_On_Rails_Sim HEALTHY/ })).toBeVisible();
-  await expect(page.getByText("UNKNOWN", { exact: true })).toBeVisible();
+  await expect(page.getByText("Cost / 1,000 certified decisions", { exact: true })).toBeVisible();
+  await expect(page.getByText("not representative site evidence", { exact: false })).toBeVisible();
   const routed = page.waitForResponse(r => r.url().endsWith("/workers/route") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Run probe through SLA router" }).click();
   expect((await routed).status()).toBe(200);
