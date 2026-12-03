@@ -10,6 +10,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import JSON, Column, String, Table, select
 from sqlalchemy.dialects import postgresql, sqlite
@@ -224,6 +225,9 @@ def route_request(req: RouteRequest):
                                       w.get("cost_usd_per_call") or 0,
                                       w.get("queue_depth", 0), w["worker_id"]))
         selected = candidates[0]
+        attempted_worker = selected["worker_id"]
+        fallback_reason = None
+        worker_error_type = None
         try:
             if selected.get("source") == "local_kernel":
                 result = local[selected["adapter"]].invoke(req.operation, req.payload)
@@ -233,6 +237,12 @@ def route_request(req: RouteRequest):
                                       bearer_token=_worker_auth_tokens().get(selected["worker_id"]))
                 result = adapter.invoke(req.operation, req.payload)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            fallback_reason = (
+                "remote_worker_request_failed"
+                if selected.get("source") != "local_kernel"
+                else "local_worker_request_failed"
+            )
+            worker_error_type = type(exc).__name__
             if selected.get("source") != "local_kernel":
                 failed = _read(conn, selected["worker_id"])
                 failed["failures"] += 1
@@ -248,7 +258,34 @@ def route_request(req: RouteRequest):
                             "revision": fallback.revision, "hardware": "zero_gpu_cpu",
                             "cost_usd_per_call": 0.0, "source": "local_fallback"}
             else:
-                raise HTTPException(502, "Selected worker failed; no compatible local fallback") from exc
+                attempted = candidates[0]
+                cost = attempted.get("cost_usd_per_call")
+                receipt = db.save(
+                    conn,
+                    "worker_route",
+                    "route_id",
+                    {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
+                    {
+                        "attempted_worker": attempted_worker,
+                        "selected_worker": None,
+                        "revision": attempted["revision"],
+                        "hardware": attempted["hardware"],
+                        "latency_ms": None,
+                        "estimated_cost_usd": cost,
+                        "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
+                        "cost_per_1000_certified_decisions": "UNKNOWN",
+                        "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
+                        "fallback_reason": "no_compatible_local_fallback",
+                        "worker_error_type": worker_error_type,
+                    },
+                )
+                return JSONResponse(
+                    status_code=502,
+                    content={"detail": {
+                        "message": "Selected worker failed; no compatible local fallback",
+                        "route_id": receipt["route_id"],
+                    }},
+                )
         else:
             if selected.get("source") != "local_kernel":
                 remote = _read(conn, selected["worker_id"])
@@ -260,10 +297,13 @@ def route_request(req: RouteRequest):
         cost = selected.get("cost_usd_per_call")
         return db.save(conn, "worker_route", "route_id",
                        {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
-                       {"selected_worker": selected["worker_id"], "revision": selected["revision"],
+                       {"attempted_worker": attempted_worker,
+                        "selected_worker": selected["worker_id"], "revision": selected["revision"],
                         "hardware": selected["hardware"], "latency_ms": latency,
                         "estimated_cost_usd": cost,
                         "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
                         "cost_per_1000_certified_decisions": "UNKNOWN",
                         "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
+                        "fallback_reason": fallback_reason,
+                        "worker_error_type": worker_error_type,
                         "result": result})

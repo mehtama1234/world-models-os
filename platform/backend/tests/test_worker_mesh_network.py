@@ -99,6 +99,8 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
             recovered = api.post("workers/route", json=request)
             assert recovered.status_code == 200, recovered.text
             assert recovered.json()["hardware"] == "zero_gpu_cpu"
+            assert recovered.json()["attempted_worker"] == "loopback-edge-a"
+            assert recovered.json()["fallback_reason"] == "remote_worker_request_failed"
         primary_state = next(w for w in api.get("workers").json()["registered"]
                              if w["worker_id"] == "loopback-edge-a")
         assert primary_state["failures"] == 3
@@ -108,6 +110,8 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
         assert failover.status_code == 200, failover.text
         assert failover.json()["selected_worker"] == "loopback-edge-b"
         assert failover.json()["hardware"] == "edge_cpu"
+        assert failover.json()["attempted_worker"] == "loopback-edge-b"
+        assert failover.json()["fallback_reason"] is None
     finally:
         for worker in workers.values():
             if worker["thread"].is_alive():

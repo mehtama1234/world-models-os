@@ -49,8 +49,37 @@ def test_remote_worker_circuit_opens_and_uses_compatible_local_fallback(api, mon
         response = api.post("workers/route", json=payload)
         assert response.status_code == 200, response.text
         assert response.json()["hardware"] == "zero_gpu_cpu"
+        assert response.json()["attempted_worker"] == "0-edge"
+        assert response.json()["fallback_reason"] == "remote_worker_request_failed"
+        assert response.json()["worker_error_type"] == "ConnectError"
     worker = api.get("workers").json()["registered"][0]
     assert worker["breaker"] == "OPEN"
+
+
+def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatch):
+    from app.routers import workers as worker_router
+
+    monkeypatch.setattr(
+        worker_router.HTTPAdapter,
+        "invoke",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")),
+    )
+    api.post("workers/register", json={
+        "worker_id": "remote-only", "adapter": "Uninstalled_Model", "revision": "r1",
+        "endpoint": "http://127.0.0.1:1", "hardware": "edge_gpu", "operations": ["probe"],
+    })
+    api.post("workers/remote-only/heartbeat", json={"ready": True})
+    failed = api.post("workers/route", json={
+        "operation": "probe", "adapter": "Uninstalled_Model", "hardware": "edge_gpu",
+        "payload": {},
+    })
+    assert failed.status_code == 502
+    route_id = failed.json()["detail"]["route_id"]
+    record = api.get(f"artifacts/{route_id}").json()
+    assert record["result"]["attempted_worker"] == "remote-only"
+    assert record["result"]["selected_worker"] is None
+    assert record["result"]["fallback_reason"] == "no_compatible_local_fallback"
+    assert record["result"]["worker_error_type"] == "ConnectError"
 
 
 def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(api):
