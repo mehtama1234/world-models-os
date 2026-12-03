@@ -5,6 +5,7 @@ import socket
 import threading
 import time
 
+import pytest
 import uvicorn
 
 from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
@@ -122,3 +123,69 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
             if worker["thread"].is_alive():
                 worker["server"].should_exit = True
                 worker["thread"].join(timeout=5)
+
+
+def test_production_gateway_separates_api_admin_and_worker_credentials(api, monkeypatch):
+    api_token = "a" * 32
+    admin_token = "b" * 32
+    worker_token = "c" * 32
+    worker_id = "production-loopback-edge"
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", admin_token)
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({worker_id: worker_token}))
+
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    port, server, thread = _start_worker(adapter, worker_token)
+    api_headers = {"Authorization": f"Bearer {api_token}"}
+    try:
+        registration = api.post(
+            "workers/register",
+            json={
+                "worker_id": worker_id,
+                "adapter": adapter.name,
+                "revision": adapter.revision,
+                "endpoint": f"http://127.0.0.1:{port}",
+                "hardware": "edge_cpu",
+                "operations": ["action"],
+            },
+            headers={
+                **api_headers,
+                "X-WorldOS-Worker-Admin-Token": f"Bearer {admin_token}",
+            },
+        )
+        assert registration.status_code == 200, registration.text
+        heartbeat = api.post(
+            f"workers/{worker_id}/heartbeat",
+            json={"ready": True, "latency_ms": 1},
+            headers={
+                **api_headers,
+                "X-WorldOS-Worker-Token": f"Bearer {worker_token}",
+            },
+        )
+        assert heartbeat.status_code == 200, heartbeat.text
+        routed = api.post(
+            "workers/route",
+            json={
+                "operation": "action",
+                "adapter": adapter.name,
+                "revision": adapter.revision,
+                "hardware": "edge_cpu",
+                "payload": {
+                    "observed_position": 0.25,
+                    "target_position": 1.0,
+                    "estimated_gain": 1.0,
+                    "mode": "fast_direct_wam",
+                },
+            },
+            headers=api_headers,
+        )
+        assert routed.status_code == 200, routed.text
+        assert routed.json()["selected_worker"] == worker_id
+        assert routed.json()["result"]["action"] == pytest.approx(0.8)
+        assert api.get("workers").json()["registered"][0]["auth_configured"] is True
+    finally:
+        server.should_exit = True
+        thread.join(timeout=2)

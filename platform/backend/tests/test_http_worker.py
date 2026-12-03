@@ -169,6 +169,39 @@ def test_worker_app_fails_startup_when_auth_is_required_without_token(monkeypatc
         create_worker_app(CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10))
 
 
+def test_production_worker_requires_strong_token_and_authenticates_invocations(monkeypatch):
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
+    monkeypatch.delenv("COSMO_WORKER_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="COSMO_WORKER_TOKEN is required"):
+        create_worker_app(adapter)
+
+    monkeypatch.setenv("COSMO_WORKER_TOKEN", "short-token")
+    with pytest.raises(ValueError, match="at least 32 ASCII characters"):
+        create_worker_app(adapter)
+
+    token = "w" * 32
+    worker_app = create_worker_app(adapter, bearer_token=token)
+    body = {
+        "version": 1,
+        "revision": adapter.revision,
+        "operation": "action",
+        "payload": {
+            "observed_position": 0.25,
+            "target_position": 1.0,
+            "estimated_gain": 1.0,
+            "mode": "fast_direct_wam",
+        },
+    }
+    with TestClient(worker_app) as client:
+        assert client.post("/invoke", json=body).status_code == 401
+        authorized = client.post(
+            "/invoke", json=body, headers={"Authorization": f"Bearer {token}"}
+        )
+        assert authorized.status_code == 200, authorized.text
+
+
 def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)

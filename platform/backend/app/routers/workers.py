@@ -70,8 +70,16 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _worker_environment() -> str:
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test", "staging", "production"}:
+        raise RuntimeError("WORLDOS_ENVIRONMENT must be development, test, staging, or production")
+    return environment
+
+
 def _worker_auth_tokens() -> dict[str, str]:
     """Read outbound worker credentials from deployment environment, never the DB."""
+    production = _worker_environment() == "production"
     raw = os.getenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
     try:
         tokens = json.loads(raw)
@@ -80,23 +88,41 @@ def _worker_auth_tokens() -> dict[str, str]:
     if not isinstance(tokens, dict) or any(
         not isinstance(key, str) or not key or not isinstance(value, str)
         or not value or not value.isascii()
+        or (production and len(value) < 32)
         for key, value in tokens.items()
     ):
         raise RuntimeError(
-            "WORLDOS_WORKER_AUTH_TOKENS must map worker IDs to non-empty ASCII tokens"
+            "WORLDOS_WORKER_AUTH_TOKENS must map worker IDs to non-empty ASCII tokens "
+            "of at least 32 characters in production"
         )
     return tokens
 
 
+def _configured_worker_token(worker_id: str) -> str | None:
+    try:
+        return _worker_auth_tokens().get(worker_id)
+    except RuntimeError as exc:
+        raise HTTPException(503, "Worker credential configuration is invalid") from exc
+
+
+def _worker_credentials_use_production_headers() -> bool:
+    return _worker_environment() == "production"
+
+
 def _worker_auth_required() -> bool:
+    environment = _worker_environment()
     raw = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
     if raw not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
         raise RuntimeError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value")
-    return raw in {"1", "true", "yes", "on"}
+    return environment == "production" or raw in {"1", "true", "yes", "on"}
 
 
 def _require_token(authorization: str | None, expected: str | None, subject: str) -> None:
-    if expected is None or not expected or not expected.isascii():
+    production = _worker_environment() == "production"
+    if (
+        expected is None or not expected or not expected.isascii()
+        or (production and len(expected) < 32)
+    ):
         raise HTTPException(503, f"Authentication is not configured for {subject}")
     supplied = authorization or ""
     if not supplied.isascii() or not hmac.compare_digest(supplied, f"Bearer {expected}"):
@@ -209,14 +235,18 @@ def route_metrics(limit: int = Query(default=200, ge=1, le=200)):
 def register_worker(
     req: RegisterWorker,
     authorization: str | None = Header(default=None),
+    worker_admin_token: str | None = Header(default=None, alias="X-WorldOS-Worker-Admin-Token"),
 ):
     if _worker_auth_required():
+        admin_credential = worker_admin_token
+        if admin_credential is None and not _worker_credentials_use_production_headers():
+            admin_credential = authorization
         _require_token(
-            authorization,
+            admin_credential,
             os.getenv("WORLDOS_WORKER_ADMIN_TOKEN"),
             "worker registration",
         )
-        if req.worker_id not in _worker_auth_tokens():
+        if _configured_worker_token(req.worker_id) is None:
             raise HTTPException(422, "A deployment-managed token is required for this worker")
     state = {**req.model_dump(), "last_heartbeat": _now(), "ready": False,
              "queue_depth": 0, "latency_ms": None, "failures": 0,
@@ -230,10 +260,16 @@ def heartbeat(
     worker_id: str,
     req: Heartbeat,
     authorization: str | None = Header(default=None),
+    worker_token: str | None = Header(default=None, alias="X-WorldOS-Worker-Token"),
 ):
     if _worker_auth_required():
+        heartbeat_credential = worker_token
+        if heartbeat_credential is None and not _worker_credentials_use_production_headers():
+            heartbeat_credential = authorization
         _require_token(
-            authorization, _worker_auth_tokens().get(worker_id), f"worker {worker_id} heartbeat"
+            heartbeat_credential,
+            _configured_worker_token(worker_id),
+            f"worker {worker_id} heartbeat",
         )
     with db.engine.begin() as conn:
         state = _read(conn, worker_id)
@@ -280,9 +316,16 @@ def route_request(req: RouteRequest):
             if selected.get("source") == "local_kernel":
                 result = local[selected["adapter"]].invoke(req.operation, req.payload)
             else:
+                try:
+                    auth_required = _worker_auth_required()
+                except RuntimeError as exc:
+                    raise HTTPException(503, "Worker authentication is not configured correctly") from exc
+                worker_token = _configured_worker_token(selected["worker_id"])
+                if auth_required and worker_token is None:
+                    raise HTTPException(503, "The selected worker has no deployment-managed token")
                 adapter = HTTPAdapter(selected["adapter"], selected["revision"],
                                       selected["operations"], selected["endpoint"] + "/invoke",
-                                      bearer_token=_worker_auth_tokens().get(selected["worker_id"]))
+                                      bearer_token=worker_token)
                 result = adapter.invoke(req.operation, req.payload)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             observed_worker_latency_ms = round((perf_counter() - attempt_started) * 1000, 3)

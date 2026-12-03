@@ -50,13 +50,19 @@ def create_worker_app(
     """Build a standalone FastAPI HTTPAdapter v1 worker app."""
     resolved = adapter if adapter is not None else _default_adapter_from_env()
     token = bearer_token if bearer_token is not None else os.getenv("COSMO_WORKER_TOKEN")
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test", "staging", "production"}:
+        raise ValueError("WORLDOS_ENVIRONMENT must be development, test, staging, or production")
     if token == "" or (token is not None and not token.isascii()):
         raise ValueError("COSMO_WORKER_TOKEN must be non-empty ASCII")
     require_auth = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
     if require_auth not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
         raise ValueError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value")
-    if require_auth in {"1", "true", "yes", "on"} and token is None:
+    auth_required = require_auth in {"1", "true", "yes", "on"} or environment == "production"
+    if auth_required and token is None:
         raise ValueError("COSMO_WORKER_TOKEN is required when worker authentication is required")
+    if environment == "production" and len(token or "") < 32:
+        raise ValueError("COSMO_WORKER_TOKEN must contain at least 32 ASCII characters in production")
 
     worker_app = FastAPI(
         title="WorldOS Cosmo HTTPAdapter Worker",

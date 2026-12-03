@@ -37,6 +37,10 @@ def normalize_worker_endpoint(endpoint: str) -> str:
 
     true_values = {"1", "true", "yes", "on"}
     false_values = {"0", "false", "no", "off"}
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test", "staging", "production"}:
+        raise ValueError("WORLDOS_ENVIRONMENT must be development, test, staging, or production.")
+    production = environment == "production"
     require_tls = os.getenv("WORLDOS_REQUIRE_WORKER_TLS", "false").strip().lower()
     require_auth = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
     if require_tls not in true_values | false_values:
@@ -44,7 +48,7 @@ def normalize_worker_endpoint(endpoint: str) -> str:
     if require_auth not in true_values | false_values:
         raise ValueError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value.")
     if (
-        (require_tls in true_values or require_auth in true_values)
+        (production or require_tls in true_values or require_auth in true_values)
         and not loopback
         and parsed.scheme.lower() != "https"
     ):

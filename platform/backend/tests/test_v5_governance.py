@@ -281,6 +281,76 @@ def test_worker_registration_requires_operator_token_when_auth_is_required(api, 
     assert wrong.status_code == 401
 
 
+def test_production_worker_registry_enforces_auth_and_fails_closed_on_old_entries(api, monkeypatch):
+    api_token = "a" * 32
+    admin_token = "b" * 32
+    worker_token = "c" * 32
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", admin_token)
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS", json.dumps({"prod-edge": worker_token})
+    )
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+
+    request = {
+        "worker_id": "prod-edge",
+        "adapter": "external-edge",
+        "revision": "r1",
+        "endpoint": "https://worker.example.org",
+        "hardware": "edge_gpu",
+        "operations": ["probe"],
+    }
+    api_headers = {"Authorization": f"Bearer {api_token}"}
+    missing_admin = api.post("workers/register", json=request, headers=api_headers)
+    assert missing_admin.status_code == 401
+    insecure = api.post(
+        "workers/register",
+        json={**request, "endpoint": "http://worker.example.org"},
+        headers={
+            **api_headers,
+            "X-WorldOS-Worker-Admin-Token": f"Bearer {admin_token}",
+        },
+    )
+    assert insecure.status_code == 422
+    assert "HTTPS" in insecure.text
+    registered = api.post(
+        "workers/register", json=request,
+        headers={
+            **api_headers,
+            "X-WorldOS-Worker-Admin-Token": f"Bearer {admin_token}",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+
+    heartbeat = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers=api_headers,
+    )
+    assert heartbeat.status_code == 401
+
+    heartbeat = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers={
+            **api_headers,
+            "X-WorldOS-Worker-Token": f"Bearer {worker_token}",
+        },
+    )
+    assert heartbeat.status_code == 200
+
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
+    route = api.post(
+        "workers/route",
+        json={"operation": "probe", "adapter": "external-edge", "hardware": "edge_gpu", "payload": {}},
+        headers=api_headers,
+    )
+    assert route.status_code == 503
+
+
 def test_existing_http_worker_is_quarantined_when_auth_policy_is_enabled(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", '{"legacy-edge":"worker-secret"}')
