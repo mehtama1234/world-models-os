@@ -5,6 +5,8 @@ claims_allowed: false
 
 ## 1. The practical question
 
+For the current milestone-by-milestone status and remaining external dependencies, see [North Star execution status](NORTH-STAR-EXECUTION-STATUS.md). This status ledger does not change the evidence limits below.
+
 When should a robotics team let a particular policy revision perform a particular physical job, and what is the smallest physical experiment that could change that decision?
 
 WorldOS should be the evidence and decision system around that choice. It should bind a frozen job, policy revisions, setup, pre-outcome predictions, physical observations, failure rules, and the resulting decision into a replayable record. It should show where that record stops supporting a conclusion. The system should choose a next experiment only when the experiment can resolve a predeclared uncertainty or decision.
