@@ -9,6 +9,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions: {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+      args: ["--disable-dev-shm-usage", "--disable-gpu"],
     },
   },
   projects: [

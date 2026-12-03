@@ -307,6 +307,7 @@ def plan_acquisition(
         "budget_pairs": budget,
         "total_allocated_pairs": sum(allocations),
         "recipes": recipes,
+        "guardrails": list(ANTI_TRAP_GUARDRAILS),
         "anti_trap_guardrails": list(ANTI_TRAP_GUARDRAILS),
         "scope_note": (
             "Descriptive finite-sample support planner; reduces archive uncertainty "

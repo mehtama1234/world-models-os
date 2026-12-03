@@ -1,0 +1,193 @@
+"""End-to-end tests for the standalone CosmoSmallWAMAdapter HTTPAdapter edge worker."""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from app.engines import adapters
+from app.engines.adapters import (
+    ActionOutput,
+    HTTPAdapter,
+    ProbeOutput,
+    RolloutOutput,
+    dispatch,
+)
+from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
+from app.engines.truthbench_runner import COMMANDS
+from app.workers.cosmo_http_worker import create_worker_app
+
+
+def _wire_httpx_to_worker(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
+    """Route httpx.post straight into TestClient(worker_app) with real HTTP serialization."""
+
+    def _fake_post(url: str, *, json: dict | None = None, timeout: float | None = None, **kwargs):
+        path = httpx.URL(url).path
+        return client.post(path, json=json)
+
+    monkeypatch.setattr(adapters.httpx, "post", _fake_post)
+
+
+def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
+    default_app = create_worker_app(CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10))
+    with TestClient(default_app) as client:
+        resp = client.get("/health")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body == {
+            "status": "ok",
+            "name": "Cosmo_Small_WAM",
+            "revision": "cosmo-small-wam-52m-dino-ddim10",
+            "operations": ["action", "probe", "rollout"],
+            "checkpoint_loaded": False,
+        }
+
+    # Verify optional env vars COSMO_USE_DINO, COSMO_DDIM_STEPS, COSMO_CHECKPOINT_DIR
+    (tmp_path / "wam.pt").write_bytes(b"weights")
+    (tmp_path / "vae.pt").write_bytes(b"weights")
+    monkeypatch.setenv("COSMO_USE_DINO", "false")
+    monkeypatch.setenv("COSMO_DDIM_STEPS", "6")
+    monkeypatch.setenv("COSMO_CHECKPOINT_DIR", str(tmp_path))
+
+    env_app = create_worker_app()
+    with TestClient(env_app) as client:
+        body = client.get("/health").raise_for_status().json()
+        assert body["status"] == "ok"
+        assert body["name"] == "Cosmo_Small_WAM_NoDINO"
+        assert body["revision"] == "cosmo-small-wam-52m-vae-ddim6"
+        assert body["operations"] == ["action", "probe", "rollout"]
+        assert body["checkpoint_loaded"] is True
+
+
+def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    worker_app = create_worker_app(adapter)
+
+    with TestClient(worker_app) as client:
+        _wire_httpx_to_worker(monkeypatch, client)
+
+        http_adapter = HTTPAdapter(
+            name="Cosmo_Edge_HTTP",
+            revision=adapter.revision,
+            operations=("action", "rollout", "probe"),
+            url="http://cosmo-edge.local/invoke",
+        )
+        reg = {http_adapter.name: http_adapter}
+
+        # 1. action
+        action_payload = {
+            "observed_position": 0.25,
+            "target_position": 1.0,
+            "estimated_gain": 1.0,
+            "mode": "fast_direct_wam",
+        }
+        action_res, action_rev = dispatch(reg, "Cosmo_Edge_HTTP", "action", action_payload)
+        parsed_action = ActionOutput.model_validate(action_res)
+        assert action_rev == adapter.revision
+        assert parsed_action.action == pytest.approx(0.8)
+        assert parsed_action.latency_ms == 100.0
+
+        # 2. rollout
+        rollout_payload = {
+            "seed": 42,
+            "n_points": 20,
+            "n_frames": 60,
+            "yaw_deg": 360.0,
+            "noise_2d_px": 1.2,
+            "noise_3d_m": 0.01,
+            "horizon_steps": 50,
+            "forcing_mode": "self_forcing",
+            "stress": 0.5,
+            "friction": 1.0,
+        }
+        rollout_res, rollout_rev = dispatch(reg, "Cosmo_Edge_HTTP", "rollout", rollout_payload)
+        parsed_rollout = RolloutOutput.model_validate(rollout_res)
+        assert rollout_rev == adapter.revision
+        assert parsed_rollout.status == "completed"
+        assert len(parsed_rollout.frames) == 61
+        assert parsed_rollout.metrics["cosmo_reanchor_required"] == 1.0
+        assert 0.0 < parsed_rollout.metrics["cosmo_horizon_confidence"] < 0.5
+
+        # 3. probe
+        probe_payload = {
+            "axis": "closed_loop_utility",
+            "command": COMMANDS["closed_loop_utility"],
+        }
+        probe_res, probe_rev = dispatch(reg, "Cosmo_Edge_HTTP", "probe", probe_payload)
+        parsed_probe = ProbeOutput.model_validate(probe_res)
+        assert probe_rev == adapter.revision
+        assert parsed_probe.visual_proxy == 76.0
+        assert len(parsed_probe.observations) == 100
+        assert sum(1 for x in parsed_probe.observations if x == 1) == 81
+
+
+def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    worker_app = create_worker_app(adapter)
+
+    with TestClient(worker_app) as client:
+        # Direct HTTP call with wrong revision returns 409 Conflict
+        direct_resp = client.post(
+            "/invoke",
+            json={
+                "version": 1,
+                "revision": "cosmo-small-wam-52m-vae-ddim3",
+                "operation": "action",
+                "payload": {
+                    "observed_position": 0.0,
+                    "target_position": 1.0,
+                    "estimated_gain": 1.0,
+                    "mode": "fast_direct_wam",
+                },
+            },
+        )
+        assert direct_resp.status_code == 409
+
+        # Invalid operation returns 422
+        invalid_op_resp = client.post(
+            "/invoke",
+            json={
+                "version": 1,
+                "revision": adapter.revision,
+                "operation": "teleport",
+                "payload": {},
+            },
+        )
+        assert invalid_op_resp.status_code == 422
+
+        # Invalid envelope version returns 422
+        invalid_ver_resp = client.post(
+            "/invoke",
+            json={
+                "version": 2,
+                "revision": adapter.revision,
+                "operation": "action",
+                "payload": {},
+            },
+        )
+        assert invalid_ver_resp.status_code == 422
+
+        # End-to-end through HTTPAdapter + dispatch raises HTTP 502
+        _wire_httpx_to_worker(monkeypatch, client)
+        stale_adapter = HTTPAdapter(
+            name="Cosmo_Edge_Stale",
+            revision="cosmo-small-wam-52m-vae-ddim3",
+            operations=("action",),
+            url="http://cosmo-edge.local/invoke",
+        )
+        reg = {stale_adapter.name: stale_adapter}
+        with pytest.raises(HTTPException) as exc_info:
+            dispatch(
+                reg,
+                "Cosmo_Edge_Stale",
+                "action",
+                {
+                    "observed_position": 0.0,
+                    "target_position": 1.0,
+                    "estimated_gain": 1.0,
+                    "mode": "fast_direct_wam",
+                },
+            )
+        assert exc_info.value.status_code == 502

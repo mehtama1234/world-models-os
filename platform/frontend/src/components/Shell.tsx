@@ -10,6 +10,7 @@ const nav = [
   ["/sandbox", "Executable sandbox"],
   ["/truthbench", "TruthBench"],
   ["/passport", "Release passport"],
+  ["/kernel", "World kernel"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();
