@@ -42,7 +42,7 @@ The worker cockpit also retains the previously validated observability milestone
 | `452eb58` — add verified SQLite backup and restore | Consistent non-overwriting snapshots, integrity and table-count checks, and restore to a new SQLite file; local acceptance and CLI smoke test passed; CI run 37 passed both jobs |
 | `84df9b0` — verify SQLite snapshot checksums | Adds an unsigned SHA-256 sidecar checked during inspect and restore; tests reject missing/mismatched metadata and changed database bytes; CI run 39 passed both jobs |
 | `3649e55` — require authenticated production workers | Production requires per-worker/admin tokens and HTTPS for remote endpoints; separates API and worker credential headers; missing credentials fail closed; local acceptance passed; CI run 42 passed both jobs |
-| Pending local validation — bind production Meaning Review to reviewer credentials | Production review POSTs require a deployment-managed token mapped to `reviewer_identity`, separate from the platform API token; missing, invalid, or unlisted credentials fail closed; 128 backend tests, live API, frontend build, 20 desktop/mobile browser tests, eight zero-GPU labs, and dependency audit passed locally; CI pending |
+| `b4fbac4` — bind production Meaning Review to reviewer credentials | Production review POSTs require a deployment-managed token mapped to `reviewer_identity`, separate from the platform API token; missing, invalid, or unlisted credentials fail closed; 128 backend tests, live API, frontend build, 20 desktop/mobile browser tests, eight zero-GPU labs, and dependency audit passed locally; CI run 44 passed both platform acceptance and findings-ledger jobs |
 
 ## North Star milestone ledger
 
