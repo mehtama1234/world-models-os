@@ -356,6 +356,13 @@ class Replication(Contract):
     study_key: Label
 
 
+class PromotionIntent(Contract):
+    objective: Literal["resolve_job_decision", "improve_field_support"]
+    budget_pairs: int = Field(ge=1, le=5, strict=True)
+    operator: Label
+    panel_index: int | None = Field(default=None, ge=0, strict=True)
+
+
 @router.post("/reference/replicate")
 def replicate(req: Replication):
     ref = reference()
@@ -435,3 +442,31 @@ def historical_site_transfer():
 @router.get("/promotion-replay")
 def historical_promotion():
     return promotion_replay()
+
+
+@router.post("/promotion-intent")
+def promotion_intent(req: PromotionIntent):
+    replay = promotion_replay()
+    choices = replay["next_experiments"]
+    if req.objective == "resolve_job_decision":
+        if req.panel_index is None:
+            raise HTTPException(422, "Choose a job panel for a decision experiment")
+        candidate = next((item for item in choices["decision_candidates"]
+                          if item["panel_index"] == req.panel_index), None)
+        if candidate is None:
+            raise HTTPException(422, "That job has no unresolved decision path at this budget")
+    else:
+        if req.panel_index is not None:
+            raise HTTPException(422, "A support experiment has no job panel")
+        candidate = choices["support_candidate"]
+    with db.engine.begin() as conn:
+        return db.save(
+            conn,
+            "promotion_intent",
+            "intent_id",
+            {**req.model_dump(), "replay_sha256": replay["sha256"]},
+            {"objective": req.objective, "budget_pairs": req.budget_pairs,
+             "operator": req.operator, "selected": candidate,
+             "replay_sha256": replay["sha256"],
+             "basis": "operator_selected_before_outcome_reveal"},
+        )

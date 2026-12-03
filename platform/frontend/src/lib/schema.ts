@@ -554,6 +554,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/picking/promotion-intent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Promotion Intent */
+        post: operations["promotion_intent_api_v1_picking_promotion_intent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/picking/pilots": {
         parameters: {
             query?: never;
@@ -928,6 +945,20 @@ export interface components {
             initial_state?: {
                 [key: string]: components["schemas"]["JsonValue"];
             } | null;
+        };
+        /** PromotionIntent */
+        PromotionIntent: {
+            /**
+             * Objective
+             * @enum {string}
+             */
+            objective: "resolve_job_decision" | "improve_field_support";
+            /** Budget Pairs */
+            budget_pairs: number;
+            /** Operator */
+            operator: string;
+            /** Panel Index */
+            panel_index?: number | null;
         };
         /** Protocol */
         Protocol: {
@@ -2444,6 +2475,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    promotion_intent_api_v1_picking_promotion_intent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionIntent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

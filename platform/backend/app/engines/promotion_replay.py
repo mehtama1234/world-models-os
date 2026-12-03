@@ -9,6 +9,7 @@ from itertools import combinations
 from .picking_replay import DATA, digest
 from .promotion import assess_promotion
 from .release_benchmark import STRATEGIES
+from .field_support import choose_next_experiments, support_report
 
 SIZE, ALLOWED, LOSS_LIMIT = 5, 2, 1
 FAMILIES = ("bowl", "drawer", "plate", "bin", "box", "cup", "other")
@@ -124,11 +125,14 @@ def evaluate(cohort):
              for outcome in ("candidate_wins", "candidate_losses", "both_pass", "both_fail")}
     first_hits = {name: sum(p["runs"][name][0]["next_session"] in p["hindsight"]["eligible_first_sessions"]
                             for p in panels) for name in STRATEGIES}
+    support = support_report(rows, forecast["calibration"], panels, forecast["policies"])
     return {"forecast": forecast, "forecast_sha256": digest(forecast),
             "calibration_end": last.isoformat() if last else None, "embargo": embargo, "tails": tails,
             "panels": panels, "guard_changed": sum(p["reference"] != p["absolute_only"] for p in panels),
             "joint_outcomes": joint, "hindsight_pairs": sum(p["hindsight"]["pairs"] for p in panels),
             "first_hits": first_hits,
+            "field_support": support,
+            "next_experiments": choose_next_experiments(panels, support),
             "scores": [score(panels, cap, name) for cap in range(SIZE + 1) for name in STRATEGIES]}
 
 

@@ -13,6 +13,8 @@ WorldOS bounds the final counts by allowing every unfinished pair to turn out ei
 
 Open `/promotion` for the registered public hardware comparison. The budget control uses equal matched-pair units for all three selectors. Inspect any checklist to compare the recommendation with its fully revealed physical record. [Registered decision and evaluation protocol](../vision/PAIRED-PROMOTION-PROTOCOL.md)
 
+The promotion report separates two questions. Finite bounds answer whether this registered job checklist can be released under its frozen floor and paired-loss limit. The field-support panel describes the observed archive with Wilson intervals, site shares, task-family counts and an effective site count. It keeps a deployment claim unknown when no partner sampling frame, sampling probabilities, or representative site coverage exists. The next-experiment panel lets the operator choose one objective before revealing its outcome. One choice resolves an open job certificate. The other adds a matched pair in the least-observed site/task stratum.
+
 ## Physical release pilot
 
 1. In `/picking`, freeze a release rule for each job batch. Identify the cell, gripper, revisions, forecast source, reset instructions, outcome, allowed failed pairs, and costs of missing a regression and holding a good candidate. For the one-item job, a release failure means lifting a count other than one or requiring intervention. The double-pick prediction itself forecasts lifting two or more.

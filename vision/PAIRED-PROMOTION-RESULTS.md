@@ -28,6 +28,12 @@ Every complete checklist called for a hold under the candidate job floor. Adding
 
 There were zero missed holds out of 11 hold-worthy jobs. There were zero release-worthy jobs, so the unnecessary-hold rate is unknown. The same finite-checklist bounds determine each order’s verdict. The observed difference measures the order in which evidence settled the question. Reset time, physical hours saved and an independent field failure rate remain unknown.
 
+## Decision certainty versus field support
+
+The complete checklists contain 55 evaluation observations across two sites. The effective site count is 1.47 because Frodobots supplies nine of eleven checklists and UT Austin supplies two. Descriptive Wilson intervals for the registered archive are shown in the promotion view. They are useful for showing the width of the evidence record. They do not estimate a partner production population.
+
+The support report marks the deployment claim unknown for three reasons. There is no partner production sampling frame. Sampling probabilities and the deployment site mix are absent. The public metadata does not contain comparable cycle and reset hours. The next-experiment selector therefore exposes a decision-certifying pair and a support-building pair as different objectives. The operator must choose the objective before the outcome is revealed.
+
 With hindsight, 32 pairs could have settled all 11 checklists. The first trial WorldOS selected belonged to at least one fastest proof in 10 of 11 checklists, as did the frozen-gap selector’s first trial. Chronological order did so in nine. Several first choices can qualify. For the first Frodobots checklist, WorldOS chose the book move and rotation. Both policies failed it. Four of the five tasks could start a fastest proof there, and WorldOS reached hold after three pairs. [Physical session](https://huggingface.co/datasets/RoboArena/DataDump_02-03-2026/blob/1e7e7d092bf21eadec5816cc6603476cbe1eee10/evaluation_sessions/4ae7b456-b09b-443e-9ede-b8598d5746dd/metadata.yaml)
 
 ## Inspect and reproduce

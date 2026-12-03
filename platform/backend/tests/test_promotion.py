@@ -101,6 +101,33 @@ def test_archive_split_schedules_and_denominators(api):
     assert data["joint_outcomes"] == {"candidate_wins": 2, "candidate_losses": 4, "both_fail": 47, "both_pass": 2}
     assert data["hindsight_pairs"] == 32
     assert data["first_hits"] == {"WorldOS": 10, "Frozen gap": 10, "Checklist": 9}
+    support = data["field_support"]
+    assert support["evaluation_observations"] == 55
+    assert support["evaluation_sites"] == ["frodobots", "ut austin"]
+    assert support["outcomes"]["candidate_success"]["count"] == 4
+    assert support["outcomes"]["incumbent_only_regression"]["count"] == 4
+    assert support["outcomes"]["shared_failure"]["count"] == 47
+    assert support["outcomes"]["tie"]["count"] == 49
+    assert support["claim_unknown_reasons"]
+    support = data["next_experiments"]["support_candidate"]
+    assert support["site"] in data["field_support"]["evaluation_sites"]
+    assert support["condition"] is not None
+    assert support["site"] + " " + support["condition"]
+    selected_support = next(item for item in data["field_support"]["least_supported_strata"]
+                            if item["site"] == support["site"] and item["condition"] == support["condition"])
+    assert selected_support["observations"] == min(
+        item["observations"] for item in data["field_support"]["least_supported_strata"]
+    )
+    assert data["next_experiments"]["decision_candidates"]
+    intent = api.post("picking/promotion-intent", json={
+        "objective": "improve_field_support", "budget_pairs": 2, "operator": "fixture",
+    })
+    assert intent.status_code == 200, intent.text
+    assert intent.json()["selected"]["site"] == support["site"]
+    assert api.post("picking/promotion-intent", json={
+        "objective": "resolve_job_decision", "budget_pairs": 2, "operator": "fixture",
+        "panel_index": 999,
+    }).status_code == 422
     rows = data["sessions"]
     assert rows and data["panels"]
     calibration = set(data["forecast"]["calibration"])

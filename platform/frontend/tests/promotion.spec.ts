@@ -7,6 +7,10 @@ test("inspect paired hardware outcomes and freeze the promotion guard", async ({
   await page.goto("/promotion");
   const comparison = page.getByRole("region", {name: "Equal-budget comparison"});
   await expect(comparison.getByRole("cell", {name: "WorldOS"})).toBeVisible();
+  await expect(page.getByRole("region", {name: "Field support and confidence"}))
+    .toContainText("55 evaluation observations");
+  await expect(page.getByRole("region", {name: "Next experiment choice"}))
+    .toContainText("Support candidate");
   await comparison.getByRole("slider").focus();
   await comparison.getByRole("slider").press("End");
   await expect(comparison.getByText("5 pairs", {exact: true})).toBeVisible();
