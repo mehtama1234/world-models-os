@@ -6,12 +6,14 @@ import { base, useRead } from "@/lib/api";
 type Step = {state: string; spent_pairs: number; next_session?: string; criterion?: string;
   success_bounds: number[]; loss_bounds: number[]};
 type Panel = {site: string; sessions: string[]; reference: string; absolute_only: string;
+  hindsight: {pairs: number; eligible_first_sessions: string[]};
   counts: Record<string, number>; runs: Record<string, Step[]>};
 type Row = {session: string; instruction: string; condition: string; source_sha256: string;
   attempts: Record<string, {success: number; slot: string}>};
 type Score = {strategy: string; budget: number; conclusive: number; spent_pairs: number; missed: number;
   unnecessary_holds: number; hold_jobs: number; release_jobs: number; loss: number};
 type Replay = {dataset: string; revision: string; policies: string[]; registration: string; sha256: string;
+  joint_outcomes: Record<string, number>; hindsight_pairs: number; first_hits: Record<string, number>;
   guard_changed: number; panels: Panel[]; scores: Score[]; sessions: Row[]; tails: string[]; embargo: string[];
   forecast: {calibration: string[]; predictions: Record<string, Record<string, number>>};
   protocol: {pairs: number; required_successes: number; loss_limit: number; miss_cost: number; unnecessary_hold_cost: number}};
@@ -40,6 +42,9 @@ export default function Promotion() {
           site checklists supplied the reference decisions. {data.embargo.length} sessions overlapped calibration time
           and {data.tails.length} fell outside complete checklists.</p>
         <p>The paired loss limit changed {data.guard_changed} reference decisions relative to the job floor alone.</p>
+        <p>Across the evaluation pairs, only the incumbent completed {data.joint_outcomes.candidate_losses} tasks,
+          only the candidate completed {data.joint_outcomes.candidate_wins}, both completed {data.joint_outcomes.both_pass},
+          and both failed {data.joint_outcomes.both_fail}.</p>
         <a href={"https://github.com/mehtama1234/world-models-os/blob/" + data.registration + "/vision/PAIRED-PROMOTION-PROTOCOL.md"}>Frozen protocol</a>
         {" · "}<a href={base + "/picking/promotion-replay"}>Download replay and source hashes</a>
       </section>
@@ -55,6 +60,11 @@ export default function Promotion() {
             <td>{s.unnecessary_holds} / {s.release_jobs}</td><td>{s.loss}</td></tr>)}</tbody></table></div>
         <p>Unresolved jobs default to hold. A missed hold costs {data.protocol.miss_cost} relative units and an unnecessary hold costs{" "}
           {data.protocol.unnecessary_hold_cost}. One matched pair costs two archived attempts. Physical hours are unknown.</p>
+        <details><summary>First choices compared with hindsight</summary>
+          <p>After revealing every physical outcome, the shortest proofs total {data.hindsight_pairs} pairs.
+            Several trials may start a shortest proof.</p>
+          <ul>{Object.entries(data.first_hits).map(([name, n]) => <li key={name}>{name} · {n} of {data.panels.length} first choices could start a shortest proof.</li>)}</ul>
+        </details>
       </section>
       {panel && <section className="panel"><h2>Inspect a checklist</h2>
         {data.guard_changed > 0 && <label><input type="checkbox" checked={changedOnly}
@@ -72,6 +82,11 @@ export default function Promotion() {
           <p>Job floor alone · {panel.absolute_only}. Both requirements · {panel.reference}.</p>
           <p>Candidate wins {panel.counts.candidate_wins} · incumbent wins {panel.counts.candidate_losses} ·
             joint successes {panel.counts.both_pass} · joint failures {panel.counts.both_fail}.</p>
+          <p>The fastest proof using the measured outcomes took {panel.hindsight.pairs} pairs.
+            Any of {panel.hindsight.eligible_first_sessions.length} first tasks could start such a proof.</p>
+          <ul>{Object.entries(panel.runs).map(([name, trace]) =>
+            <li key={name}>{name} · {panel.hindsight.eligible_first_sessions.includes(trace[0].next_session ?? "")
+              ? "first choice could start a fastest proof" : "first choice required extra pairs"} · {trace.at(-1)?.spent_pairs} pairs used.</li>)}</ul>
           <div className="tablewrap"><table><thead><tr><th>Hardware task</th>{data.policies.map(p =>
             <th key={p}>{p} forecast / measured</th>)}</tr></thead><tbody>
             {panel.sessions.map(id => {const r = rows.get(id)!; return <tr key={id}>

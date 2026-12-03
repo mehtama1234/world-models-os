@@ -23,6 +23,8 @@ def receipt_cases(conn, receipt_id):
                 "incumbent_observation": incumbent, "candidate_observation": candidate,
                 "forecast": condition, "forecast_source": study["forecast_source"],
                 "study_id": study["study_id"], "acceptance_rule": receipt["rule"],
+                **({"paired_outcome": receipt["decision"]["paired"]["outcomes"][condition["setup"]]}
+                   if "paired" in receipt["decision"] else {}),
             })
     return cases
 

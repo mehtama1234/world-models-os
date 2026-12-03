@@ -88,12 +88,19 @@ def test_study_stops_on_incumbent_only_win_and_seals_evidence(api):
     assert sealed["decision"]["paired"]["outcomes"] == {"bowl": "candidate_losses", "plate": "unresolved"}
     assert len(sealed["observations"]) == 2
     assert api.get("picking/decisions/" + sealed["decision_id"]).json() == sealed
+    cases = api.get("truthbench/picking-cases", params={"receipt": sealed["decision_id"]}).json()
+    assert cases[0]["paired_outcome"] == "candidate_losses"
 
 
 def test_archive_split_schedules_and_denominators(api):
     result = api.get("picking/promotion-replay")
     assert result.status_code == 200, result.text
     data = result.json()
+    assert data["source_extract_sha256"] == "df68aae051e48810c59b4d1fc62c82ccb7ed373567111c2c31328079f8b4b9e5"
+    assert data["forecast_sha256"] == "95d09584b01f70992a703aecbb0438bb7cad1c823d76a152fbe0e3a534f9af1f"
+    assert data["joint_outcomes"] == {"candidate_wins": 2, "candidate_losses": 4, "both_fail": 47, "both_pass": 2}
+    assert data["hindsight_pairs"] == 32
+    assert data["first_hits"] == {"WorldOS": 10, "Frozen gap": 10, "Checklist": 9}
     rows = data["sessions"]
     assert rows and data["panels"]
     calibration = set(data["forecast"]["calibration"])
@@ -119,6 +126,9 @@ def test_archive_split_schedules_and_denominators(api):
             assert trace[-1]["state"] == p["reference"]
             chosen = [s["next_session"] for s in trace[:-1]]
             assert len(chosen) == len(set(chosen)) and set(chosen) <= set(p["sessions"])
+            assert len(chosen) >= p["hindsight"]["pairs"]
+            if len(chosen) == p["hindsight"]["pairs"]:
+                assert chosen[0] in p["hindsight"]["eligible_first_sessions"]
     assert all(s["spent_pairs"] <= s["budget"] * len(data["panels"]) for s in data["scores"])
     assert all(s["release_jobs"] + s["hold_jobs"] == len(data["panels"]) for s in data["scores"])
     changed_rows = [r if r["session"] in calibration else {**r, "attempts": {

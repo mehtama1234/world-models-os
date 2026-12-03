@@ -1,6 +1,6 @@
 # Paired policy promotion on physical picking jobs
 
-review_status: "draft_awaiting_meaning_review"  
+review_status: "draft_awaiting_meaning_review"
 claims_allowed: false
 
 ## Question

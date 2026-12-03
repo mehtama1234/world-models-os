@@ -25,6 +25,10 @@ Measure reset time, operator time and delay to a release decision alongside infe
 
 The public RoboArena evaluation produced 15 complete five-pair job checklists across the Berkeley holdout and separate-site cohort. All 15 called for a hold. WorldOS and chronological order each needed 48 matched pairs to settle them. The archive leaves physical-hour savings and the rate of unnecessary holds unknown. The prospective pilot at `/pilot` lets a partner freeze the budget and miss tolerance, measure each comparison arm, and audit its decisions on separately drawn production picks. [Replay evidence and denominators](PICKING-REPLAY.md) · [Pilot procedure](../platform/README.md#physical-release-pilot)
 
+## When a candidate loses a capability
+
+The paired promotion workflow asks which tasks would lose an existing capability if the candidate replaced the incumbent. Freeze the minimum number of successful tasks and the maximum number of incumbent-only successes before testing. WorldOS reports gains, losses and shared outcomes, then recommends the cheapest matched experiment that could settle either criterion. The February hardware replay distinguished four incumbent-only successes from 47 shared failures across 55 evaluation pairs. [Paired promotion evidence](PAIRED-PROMOTION-RESULTS.md)
+
 ## First physical reference
 
 Our first reference cell is the published SIMPLER Google Robot setup. Table IV reports pick-success rates for RT-1 (Converged) and RT-1 (15%) under three can orientations. The standing-can simulation predicts a 23-point advantage for the converged checkpoint. The observed hardware rates favor the 15% checkpoint by eight points. Replicate that condition first, with the same reset and success rubric for each policy. The six historical pairs are aggregates. New run-level measurements require a separately frozen study. [SIMPLER, Table IV](https://simpler-env.github.io/simpler.pdf#page=19)

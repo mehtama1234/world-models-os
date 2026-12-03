@@ -5,7 +5,7 @@ import { ErrorText } from "./Shell";
 
 type PhysicalCase = {
   trial: string; setup: string; cell: string; incumbent: string; candidate: string;
-  basis: string; verdict: string; source_url?: string;
+  basis: string; verdict: string; source_url?: string; paired_outcome?: string;
   candidate_observation: {physical_run_ref?: string};
 };
 type Chain = {
@@ -33,6 +33,9 @@ export default function PhysicalFailures({ receipt }: { receipt: string | null }
         }}>{data?.map(c => <option key={c.trial} value={c.trial}>{c.setup} · {c.trial.slice(0, 8)}</option>)}</select>
       </label>
       <p>{selected.cell} · {selected.incumbent} / {selected.candidate} · recorded decision {selected.verdict}.</p>
+      {selected.paired_outcome && <p>{selected.paired_outcome === "candidate_losses"
+        ? "The incumbent completed this setup and the candidate failed it."
+        : "Both revisions failed this setup."}</p>}
       {selected.source_url ? <p><a href={selected.source_url}>Original hardware session</a></p> :
         <p>Physical run {selected.candidate_observation.physical_run_ref}.</p>}
       <button disabled={action.busy} onClick={() => void action.run(async () => {

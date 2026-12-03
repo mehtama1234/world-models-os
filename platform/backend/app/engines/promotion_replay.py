@@ -4,6 +4,7 @@ import json
 from collections import defaultdict
 from datetime import datetime
 from functools import lru_cache
+from itertools import combinations
 
 from .picking_replay import DATA, digest
 from .promotion import assess_promotion
@@ -53,6 +54,22 @@ def simulate_order(schedule, reveal, name):
         chosen["incumbent_failed"], chosen["candidate_failed"] = reveal(chosen["id"])
 
 
+def hindsight_proof(labels):
+    """Score first picks against the fastest actual certificates after selections are frozen."""
+    for n in range(1, len(labels) + 1):
+        first = set()
+        for subset in combinations(labels, n):
+            failures = sum(labels[key][1] for key in subset)
+            losses = sum(not labels[key][0] and labels[key][1] for key in subset)
+            unknown = len(labels) - n
+            if (failures > ALLOWED or losses > LOSS_LIMIT or
+                    (failures + unknown <= ALLOWED and losses + unknown <= LOSS_LIMIT)):
+                first.update(subset)
+        if first:
+            return {"pairs": n, "eligible_first_sessions": sorted(first)}
+    raise ValueError("A complete checklist must have a verdict")
+
+
 def panel(rows, forecast):
     incumbent, candidate = forecast["policies"]
     schedule, labels = [], {}
@@ -66,7 +83,7 @@ def panel(rows, forecast):
                               "candidate_failed": labels[case["id"]][1]} for case in schedule], ALLOWED, LOSS_LIMIT)
     return {"site": rows[0]["site"], "sessions": list(labels), "reference": full["state"],
             "absolute_only": "HOLD" if full["failures"] > ALLOWED else "RELEASE",
-            "counts": full["paired"]["counts"], "runs": runs}
+            "counts": full["paired"]["counts"], "runs": runs, "hindsight": hindsight_proof(labels)}
 
 
 def score(panels, cap, name):
@@ -103,9 +120,15 @@ def evaluate(cohort):
         used = len(group) // SIZE * SIZE
         panels.extend(panel(group[i:i + SIZE], forecast) for i in range(0, used, SIZE))
         tails.extend(r["session"] for r in group[used:])
+    joint = {outcome: sum(p["counts"][outcome] for p in panels)
+             for outcome in ("candidate_wins", "candidate_losses", "both_pass", "both_fail")}
+    first_hits = {name: sum(p["runs"][name][0]["next_session"] in p["hindsight"]["eligible_first_sessions"]
+                            for p in panels) for name in STRATEGIES}
     return {"forecast": forecast, "forecast_sha256": digest(forecast),
             "calibration_end": last.isoformat() if last else None, "embargo": embargo, "tails": tails,
             "panels": panels, "guard_changed": sum(p["reference"] != p["absolute_only"] for p in panels),
+            "joint_outcomes": joint, "hindsight_pairs": sum(p["hindsight"]["pairs"] for p in panels),
+            "first_hits": first_hits,
             "scores": [score(panels, cap, name) for cap in range(SIZE + 1) for name in STRATEGIES]}
 
 

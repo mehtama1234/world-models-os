@@ -1,0 +1,2205 @@
+{
+  "dataset": "https://huggingface.co/datasets/RoboArena/DataDump_02-03-2026",
+  "revision": "1e7e7d092bf21eadec5816cc6603476cbe1eee10",
+  "registration": "f0260876e94df50513692d4ce6af175bf0b075df",
+  "policies": [
+    "paligemma_fast_specialist_droid",
+    "pi0_droid"
+  ],
+  "coverage": {
+    "metadata_files": 3284,
+    "outside_task_or_site": 1398,
+    "prior_study": 106,
+    "before_cutoff": 696,
+    "other_policy_pair": 993,
+    "matched": 91
+  },
+  "pair_frequencies": [
+    {
+      "policies": [
+        "dam",
+        "paligemma_binning_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "dam",
+        "paligemma_diffusion_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "dam",
+        "paligemma_fast_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "dam",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 7
+    },
+    {
+      "policies": [
+        "dam",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 4
+    },
+    {
+      "policies": [
+        "dam",
+        "pi05_droid"
+      ],
+      "sessions": 4
+    },
+    {
+      "policies": [
+        "dam",
+        "pi0_droid"
+      ],
+      "sessions": 8
+    },
+    {
+      "policies": [
+        "dam",
+        "pi0_fast_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "floppy_bagel_525k_temp1p0"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "paligemma_diffusion_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "paligemma_fast_droid"
+      ],
+      "sessions": 6
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 5
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "pi05_droid"
+      ],
+      "sessions": 7
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "pi0_droid"
+      ],
+      "sessions": 4
+    },
+    {
+      "policies": [
+        "dreaming_zebra",
+        "pi0_fast_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "floppy_bagel_195k_temp1p0",
+        "paligemma_fast_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_195k_temp1p0",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_195k_temp1p0",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 2
+    },
+    {
+      "policies": [
+        "floppy_bagel_195k_temp1p0",
+        "pi0_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_285k_temp1p0",
+        "floppy_bagel_420k"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_285k_temp1p0",
+        "floppy_bagel_525k_temp1p0"
+      ],
+      "sessions": 2
+    },
+    {
+      "policies": [
+        "floppy_bagel_285k_temp1p0",
+        "paligemma_fast_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_285k_temp1p0",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_285k_temp1p0",
+        "pi0_fast_droid"
+      ],
+      "sessions": 2
+    },
+    {
+      "policies": [
+        "floppy_bagel_420k",
+        "paligemma_diffusion_droid"
+      ],
+      "sessions": 4
+    },
+    {
+      "policies": [
+        "floppy_bagel_420k",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 4
+    },
+    {
+      "policies": [
+        "floppy_bagel_420k",
+        "pi05_droid"
+      ],
+      "sessions": 4
+    },
+    {
+      "policies": [
+        "floppy_bagel_420k",
+        "pi0_fast_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_525k_temp1p0",
+        "paligemma_diffusion_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_525k_temp1p0",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_525k_temp1p0",
+        "pi05_droid"
+      ],
+      "sessions": 2
+    },
+    {
+      "policies": [
+        "floppy_bagel_525k_temp1p0",
+        "pi0_droid"
+      ],
+      "sessions": 3
+    },
+    {
+      "policies": [
+        "floppy_bagel_525k_temp1p0",
+        "pi0_fast_droid"
+      ],
+      "sessions": 2
+    },
+    {
+      "policies": [
+        "floppy_bagel_90k_temp1p0",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_90k_temp1p0",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "floppy_bagel_90k_temp1p0",
+        "pi0_fast_droid"
+      ],
+      "sessions": 1
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "paligemma_diffusion_droid"
+      ],
+      "sessions": 10
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "paligemma_fast_droid"
+      ],
+      "sessions": 36
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 27
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 34
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "pi05_droid"
+      ],
+      "sessions": 29
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "pi0_droid"
+      ],
+      "sessions": 24
+    },
+    {
+      "policies": [
+        "paligemma_binning_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 22
+    },
+    {
+      "policies": [
+        "paligemma_diffusion_droid",
+        "paligemma_fast_droid"
+      ],
+      "sessions": 34
+    },
+    {
+      "policies": [
+        "paligemma_diffusion_droid",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 35
+    },
+    {
+      "policies": [
+        "paligemma_diffusion_droid",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 42
+    },
+    {
+      "policies": [
+        "paligemma_diffusion_droid",
+        "pi05_droid"
+      ],
+      "sessions": 31
+    },
+    {
+      "policies": [
+        "paligemma_diffusion_droid",
+        "pi0_droid"
+      ],
+      "sessions": 28
+    },
+    {
+      "policies": [
+        "paligemma_diffusion_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 27
+    },
+    {
+      "policies": [
+        "paligemma_fast_droid",
+        "paligemma_fast_specialist_droid"
+      ],
+      "sessions": 89
+    },
+    {
+      "policies": [
+        "paligemma_fast_droid",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 36
+    },
+    {
+      "policies": [
+        "paligemma_fast_droid",
+        "pi05_droid"
+      ],
+      "sessions": 30
+    },
+    {
+      "policies": [
+        "paligemma_fast_droid",
+        "pi0_droid"
+      ],
+      "sessions": 72
+    },
+    {
+      "policies": [
+        "paligemma_fast_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 31
+    },
+    {
+      "policies": [
+        "paligemma_fast_specialist_droid",
+        "paligemma_vq_droid"
+      ],
+      "sessions": 21
+    },
+    {
+      "policies": [
+        "paligemma_fast_specialist_droid",
+        "pi05_droid"
+      ],
+      "sessions": 23
+    },
+    {
+      "policies": [
+        "paligemma_fast_specialist_droid",
+        "pi0_droid"
+      ],
+      "sessions": 91
+    },
+    {
+      "policies": [
+        "paligemma_fast_specialist_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 36
+    },
+    {
+      "policies": [
+        "paligemma_vq_droid",
+        "pi05_droid"
+      ],
+      "sessions": 29
+    },
+    {
+      "policies": [
+        "paligemma_vq_droid",
+        "pi0_droid"
+      ],
+      "sessions": 35
+    },
+    {
+      "policies": [
+        "paligemma_vq_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 34
+    },
+    {
+      "policies": [
+        "pi05_droid",
+        "pi0_droid"
+      ],
+      "sessions": 23
+    },
+    {
+      "policies": [
+        "pi05_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 18
+    },
+    {
+      "policies": [
+        "pi0_droid",
+        "pi0_fast_droid"
+      ],
+      "sessions": 35
+    }
+  ],
+  "sessions": [
+    {
+      "session": "d703fc0d-9f8b-4ec6-a2e8-543da2878b35",
+      "site": "stanford",
+      "start": "2025-08-07T21:26:20.956235+00:00",
+      "end": "2025-08-07T21:31:42.346911+00:00",
+      "instruction": "Put spoon on plate",
+      "condition": "plate",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "7b498ac8b3feeb0e9796ed6206dd11316d1c34644c2bdbedb64ed43ea4a0aea3"
+    },
+    {
+      "session": "9764cfdc-57d0-4095-904b-3c68ef9a99e4",
+      "site": "stanford",
+      "start": "2025-08-07T21:47:32.590656+00:00",
+      "end": "2025-08-07T21:52:12.923497+00:00",
+      "instruction": "put spoon on plate",
+      "condition": "plate",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        }
+      },
+      "source_sha256": "9d75052bb38c8d0c6a886d60d865346dcf1ebeb404ac97345c8b1d4c9f3abb94"
+    },
+    {
+      "session": "46021c04-0a4b-4f26-8050-138de071ebbe",
+      "site": "frodobots",
+      "start": "2025-08-12T09:01:20.616631+00:00",
+      "end": "2025-08-12T09:08:23.481557+00:00",
+      "instruction": "Put the building blocks on the cabinet into the open drawer and close the drawer.",
+      "condition": "drawer",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "73eeb58f6d42816132449b1cccb35224014b93498463b7cedd138347de4d5ba3"
+    },
+    {
+      "session": "ae0b1402-08d3-41f3-9e19-af2643d9978a",
+      "site": "ut austin",
+      "start": "2025-08-12T20:56:59.377470+00:00",
+      "end": "2025-08-12T21:03:37.887809+00:00",
+      "instruction": "Pick up the baguette.",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "b977ac0a415e9e811540e522c0ef840ec95fc283cb983f2676b5377ae803dc71"
+    },
+    {
+      "session": "d3dbf45f-d662-4759-a121-3dc8cd809654",
+      "site": "frodobots",
+      "start": "2025-08-19T09:07:33.593242+00:00",
+      "end": "2025-08-19T09:19:05.523624+00:00",
+      "instruction": "pick up the red block on the drawer, put it into the drawer, then close the drawer",
+      "condition": "drawer",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "eeee7ac5814f4c983665ab8355f28a716659eaa1c46563ca1d15c0174127ee5c"
+    },
+    {
+      "session": "e08644d1-23e6-4a6c-87a1-75fc4b3e3922",
+      "site": "frodobots",
+      "start": "2025-08-21T05:24:06.653649+00:00",
+      "end": "2025-08-21T05:38:17.030277+00:00",
+      "instruction": "put the all the blocks together",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "0dcf2c9fa2641dd88548832a64c5ce1450203f4f5d726de78057c8c9a61ef716"
+    },
+    {
+      "session": "bde277b5-5095-4953-974a-aace02f9f1f0",
+      "site": "ut austin",
+      "start": "2025-08-22T21:25:13.545918+00:00",
+      "end": "2025-08-22T21:30:21.369457+00:00",
+      "instruction": "Pick up the block.",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "b11018d05af4177234166afc37151a8b8d10a71671f99ab76e87b18c1bc6c059"
+    },
+    {
+      "session": "8b7d0903-9a2e-43ed-ac64-c97af95ddb57",
+      "site": "frodobots",
+      "start": "2025-08-25T07:39:23.077100+00:00",
+      "end": "2025-08-25T07:53:37.703562+00:00",
+      "instruction": "move the bottle from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 1
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "eb1d41a3ce097d3a554668532b3937cae9b6807424e9ebd9148f31107ed4c331"
+    },
+    {
+      "session": "4ff01977-4d3c-4bea-ad60-e61e498842ab",
+      "site": "frodobots",
+      "start": "2025-08-26T06:50:08.499387+00:00",
+      "end": "2025-08-26T07:03:01.807602+00:00",
+      "instruction": "move the small box from left to right and rotate it by 90 degrees",
+      "condition": "box",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "90140d95f59ec6cc7a0ce3ae934afe82414fcd8e33642445905b910929ae7cd7"
+    },
+    {
+      "session": "60e91566-6612-40df-a312-dc2fb2a3dfd9",
+      "site": "frodobots",
+      "start": "2025-08-27T06:41:17.063196+00:00",
+      "end": "2025-08-27T06:52:00.221269+00:00",
+      "instruction": "move all the tools from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "68462f811a62d5c24b9883061dce7e5d4dc436811c80e940165af727a7798c75"
+    },
+    {
+      "session": "b4cbfd4e-6fe6-46e5-b8d7-444246fd2693",
+      "site": "berkeley",
+      "start": "2025-08-27T21:00:28.434396+00:00",
+      "end": "2025-08-27T21:09:30.121548+00:00",
+      "instruction": "move the carrot into plate",
+      "condition": "plate",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "70fddd8720bb9b8ed2859036cb2d3ae06c9a3162e800ce35d222bb0687f65b44"
+    },
+    {
+      "session": "754df106-3274-4eb5-a651-dd7afc168eb7",
+      "site": "frodobots",
+      "start": "2025-08-28T01:39:39.122451+00:00",
+      "end": "2025-08-28T01:48:18.839736+00:00",
+      "instruction": "put the eraser on top of the drawer",
+      "condition": "drawer",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "63353e4c79122568f3c32ff657949040463c80cd3932266b71d1d0ca375d219a"
+    },
+    {
+      "session": "7fd807d2-750a-4238-a039-b9d0c9f3ca2a",
+      "site": "frodobots",
+      "start": "2025-08-28T08:14:25.970789+00:00",
+      "end": "2025-08-28T08:24:32.876790+00:00",
+      "instruction": "put the bread onto the pliers",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "6699b96c1500f5c947d5ad6519f066f392f9d83ed19ad1ac3771aa579df244cc"
+    },
+    {
+      "session": "5593a820-cc35-4aa7-acb6-49152ea75d19",
+      "site": "frodobots",
+      "start": "2025-08-29T05:40:00.241028+00:00",
+      "end": "2025-08-29T05:50:57.653507+00:00",
+      "instruction": "put the smallest box into the bowl",
+      "condition": "bowl",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "204dc55a1f15aaaa898b4265d4066781c40133f9e02114b3341275f475212385"
+    },
+    {
+      "session": "a26850bc-6648-406a-ab4b-9f82acc5f25f",
+      "site": "frodobots",
+      "start": "2025-09-01T07:58:05.260559+00:00",
+      "end": "2025-09-01T08:09:04.391411+00:00",
+      "instruction": "move the bigger PCB from left to right and rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "828020ecbf3775b1d220de39221323d3f8db0fee2ccaf9b7896bb21a72aaab40"
+    },
+    {
+      "session": "b792bcd7-ea34-434f-9487-06e64d871458",
+      "site": "frodobots",
+      "start": "2025-09-02T03:10:20.542382+00:00",
+      "end": "2025-09-02T03:22:41.152637+00:00",
+      "instruction": "move the marker pen from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "c66e5e626d6470b632b807dd114101a1800ac59deaf7e155598bde01b8242b48"
+    },
+    {
+      "session": "866f686d-b52c-439d-8682-8496cafe23e8",
+      "site": "frodobots",
+      "start": "2025-09-03T03:02:08.906206+00:00",
+      "end": "2025-09-03T03:12:45.702980+00:00",
+      "instruction": "put all fruits together",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "903330ec09f8fc05b35bdf784920a72ab6be7e15e4af45e37a4684e8c64da473"
+    },
+    {
+      "session": "2c9e9a71-6ca8-4fbf-86aa-b875a6a51c78",
+      "site": "frodobots",
+      "start": "2025-09-03T05:16:21.576478+00:00",
+      "end": "2025-09-03T05:30:19.752430+00:00",
+      "instruction": "move all the fruits from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "a63c086915a875a5f2546f2e92d43accdd0681a69974766e9ac4cd6a7ff712c1"
+    },
+    {
+      "session": "001abedf-36c5-4601-beb5-f2ee4a164edd",
+      "site": "frodobots",
+      "start": "2025-09-03T07:10:25.613360+00:00",
+      "end": "2025-09-03T07:19:32.118577+00:00",
+      "instruction": "move the small box from left to right and rotate it by 90 degrees",
+      "condition": "box",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "543e5f3f5c3eac9cf1fb99d24e4c9a12096a53beb38e11dc322bd208bacb3701"
+    },
+    {
+      "session": "afc13060-e6c8-4b9f-afe2-a3d143ce42ff",
+      "site": "frodobots",
+      "start": "2025-09-03T09:49:18.404838+00:00",
+      "end": "2025-09-03T10:07:09.958062+00:00",
+      "instruction": "put all the foods into the plate",
+      "condition": "plate",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "9bb3d3ae742c292b13eca876c1dcca7be606c98671ff8478e7a2ea37905a8d20"
+    },
+    {
+      "session": "61501b03-fb4f-421a-8e94-41af01f04ce8",
+      "site": "berkeley",
+      "start": "2025-09-03T22:11:48.238742+00:00",
+      "end": "2025-09-03T22:23:36.045105+00:00",
+      "instruction": "move the donut into bowl",
+      "condition": "bowl",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "a1e435886cc9f7cbb9ff1dee4b6a8512b66fa7cb063e5af04e6114569caf7971"
+    },
+    {
+      "session": "04feeb28-ddef-4904-b3f6-9cb34c2d1b48",
+      "site": "berkeley",
+      "start": "2025-09-03T22:26:08.024372+00:00",
+      "end": "2025-09-03T22:37:39.536844+00:00",
+      "instruction": "move the toothbrush into cup",
+      "condition": "cup",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "cef5be04ddd0dbb6de243f369b464e719fa2f90b9ddb61697996f3b2fa1798b1"
+    },
+    {
+      "session": "4b31f259-3163-4042-a37f-40298daba791",
+      "site": "berkeley",
+      "start": "2025-09-03T22:39:31.468842+00:00",
+      "end": "2025-09-03T22:49:17.678712+00:00",
+      "instruction": "move the brush to the brown bin",
+      "condition": "bin",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "454236ecf3b14daf4c51b70a41fd011101c56ef5ec9f9e4ae9b412bc161d1ac1"
+    },
+    {
+      "session": "a91a2256-9da8-4f65-bf0b-f89ee313dcea",
+      "site": "ut austin",
+      "start": "2025-09-05T01:07:45.581513+00:00",
+      "end": "2025-09-05T01:17:43.579159+00:00",
+      "instruction": "Place the blocks on each other.",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "015de338a66ab8253193c513be2c7fcca18f4453e912d9fe69f8c6310ff7972f"
+    },
+    {
+      "session": "43c3a93e-51ed-4218-ba23-597a502eb453",
+      "site": "ut austin",
+      "start": "2025-09-05T01:41:06.383574+00:00",
+      "end": "2025-09-05T01:49:24.446034+00:00",
+      "instruction": "Place the blocks on top of each other.",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "4f0c86a29edb56b0ab0da33697964bbed28d09f413cc912752a9a7c496a9643d"
+    },
+    {
+      "session": "b711ca74-1780-49a8-9342-ad58ee42fcd9",
+      "site": "ut austin",
+      "start": "2025-09-05T01:50:13.200307+00:00",
+      "end": "2025-09-05T01:59:25.738960+00:00",
+      "instruction": "Pick up the block closest to the bread and put it into the cup.",
+      "condition": "cup",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "0ea2838a775df1f91c230a6a1cfb20d2b4d0d985b97f3065eb036a1f4d2e1192"
+    },
+    {
+      "session": "35418fb5-2f24-4275-a9e1-23601f96a163",
+      "site": "frodobots",
+      "start": "2025-09-05T01:50:51.865228+00:00",
+      "end": "2025-09-05T01:58:06.684031+00:00",
+      "instruction": "move the smaller box from left to right",
+      "condition": "box",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 1
+        }
+      },
+      "source_sha256": "fe97a8119c02540a5831debdd376f99ada4eefd14db8b05ccaf13f4a704a50af"
+    },
+    {
+      "session": "2541c562-155e-4f8c-9163-df3a4b5c4a4c",
+      "site": "frodobots",
+      "start": "2025-09-05T03:37:04.334477+00:00",
+      "end": "2025-09-05T03:45:24.230580+00:00",
+      "instruction": "move the bottle from left to right and rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "20d9989231cd9b01f65840393f9836f096c7dfecf7b0b65ecc8ce364ba9a611b"
+    },
+    {
+      "session": "ce5a692e-1e90-45bd-811f-ca905c3510dc",
+      "site": "frodobots",
+      "start": "2025-09-05T05:19:34.217111+00:00",
+      "end": "2025-09-05T05:29:04.320705+00:00",
+      "instruction": "move the PCB from right to left",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "0eecaac4beb307e34553083f40d0ebce8fc854c924549769bd5f2ea70439e0ea"
+    },
+    {
+      "session": "a7f55e59-d53b-4721-9859-b0939ed51a39",
+      "site": "frodobots",
+      "start": "2025-09-05T08:14:27.559887+00:00",
+      "end": "2025-09-05T08:28:23.023750+00:00",
+      "instruction": "put the grapes onto the red block",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "ceae9bd43760401b1148802d58f1f4c50b7e51436320dcd0ce51ddefba73b315"
+    },
+    {
+      "session": "feff75ec-08cf-479a-b222-7038b35ac2fe",
+      "site": "ut austin",
+      "start": "2025-09-07T01:59:08.744035+00:00",
+      "end": "2025-09-07T02:08:59.545517+00:00",
+      "instruction": "Place the wooden shapes into the holder through the holes.",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "48b56891fd5764c05dcd3d4551edfcbb5fd5f5615f098be1a4c8caa4f5d8c226"
+    },
+    {
+      "session": "68d0abfd-11a1-435e-a385-095c65f1f32a",
+      "site": "ut austin",
+      "start": "2025-09-07T02:14:23.414604+00:00",
+      "end": "2025-09-07T02:22:46.198508+00:00",
+      "instruction": "Place the ball into the red cup.",
+      "condition": "cup",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "843958c2d8fd614ec6e37ab209e734e5632ac065a3224f451a20ac244a86cb23"
+    },
+    {
+      "session": "2adb4a2b-51dd-419f-ada4-949f186eba0f",
+      "site": "ut austin",
+      "start": "2025-09-07T17:41:58.258634+00:00",
+      "end": "2025-09-07T17:51:38.449947+00:00",
+      "instruction": "pick up the clear cup.",
+      "condition": "cup",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "21c95dbd7902c44e15af22d0309f2a38755e6ba03ad226485da511f54bb618e1"
+    },
+    {
+      "session": "6f02a852-d155-4f12-a374-b1c8b8d7d2f4",
+      "site": "frodobots",
+      "start": "2025-09-08T02:27:55.557002+00:00",
+      "end": "2025-09-08T02:37:25.700811+00:00",
+      "instruction": "put the tape onto the book",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "3e40318a7e013638fe4ee63baebe1393742de0e40031e885f05b1e2aea8c850a"
+    },
+    {
+      "session": "fd823bd1-8d23-483d-b286-d4b5f62a3b5b",
+      "site": "frodobots",
+      "start": "2025-09-08T03:44:35.144446+00:00",
+      "end": "2025-09-08T03:54:54.305985+00:00",
+      "instruction": "move all the fruits from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "963ca8d12dcdc995086b04ffd98c0b6a96369d9a7a68464bb2a96e3e8cc5c5a1"
+    },
+    {
+      "session": "4ae7b456-b09b-443e-9ede-b8598d5746dd",
+      "site": "frodobots",
+      "start": "2025-09-08T06:53:30.411299+00:00",
+      "end": "2025-09-08T07:06:12.270125+00:00",
+      "instruction": "move the book from left to right and rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "cf22657485bcf8a1e68042f44933b06745c61925c73f0f43215b86f2bbc65c2d"
+    },
+    {
+      "session": "34aad4f5-8b13-44b6-af85-4cb7c8c11458",
+      "site": "ut austin",
+      "start": "2025-09-08T18:06:16.945795+00:00",
+      "end": "2025-09-08T18:15:53.901743+00:00",
+      "instruction": "Pick up the block.",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "3f751283efa91187fc06fea6150da5d82f2b5f3c820878ceed38052eb7a65b81"
+    },
+    {
+      "session": "80e8e7ee-19a7-4c7b-af16-eb9d3e6ccd1e",
+      "site": "frodobots",
+      "start": "2025-09-09T01:52:07.191692+00:00",
+      "end": "2025-09-09T02:07:37.380508+00:00",
+      "instruction": "put the blue controller onto the book",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "01a46ad059b75a493734ce9a162b0c682fc8f0750996323905a8356fe7455c9d"
+    },
+    {
+      "session": "774f7db1-e749-465f-a7c9-d9220610c394",
+      "site": "frodobots",
+      "start": "2025-09-09T02:51:48.268005+00:00",
+      "end": "2025-09-09T03:06:39.931298+00:00",
+      "instruction": "move the red controller from left to right, then rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "3edb060f639dc419b214f92675a0838d5cde9be3dfb3ab847cf9758522eb0116"
+    },
+    {
+      "session": "636aa34e-bb42-49bd-9d28-0fcdd7825a5f",
+      "site": "frodobots",
+      "start": "2025-09-09T03:19:29.555945+00:00",
+      "end": "2025-09-09T03:33:25.857318+00:00",
+      "instruction": "move all the electronics products from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "48ad5be9971d9b0d2946cc95ed89d7d57d3f8befa757471c8bde857c7c6c2101"
+    },
+    {
+      "session": "b2f4a6f4-5ec2-45fd-8a9f-ed1e11471c0e",
+      "site": "frodobots",
+      "start": "2025-09-09T03:40:32.787975+00:00",
+      "end": "2025-09-09T03:52:20.707189+00:00",
+      "instruction": "pick up the towel then drop it",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        }
+      },
+      "source_sha256": "dcb230a28df72c7894b5444c4009466aa33e55b00ca35ea45d2b552df35895e8"
+    },
+    {
+      "session": "0cce6aee-92ce-4942-84b2-2b948c2cf114",
+      "site": "frodobots",
+      "start": "2025-09-09T05:08:42.623072+00:00",
+      "end": "2025-09-09T05:19:12.783627+00:00",
+      "instruction": "put the all the boxes together",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "bb57c76f3b01c2dcde096855f49d8dde2d73a1b2d8037672a0d7429a372cff13"
+    },
+    {
+      "session": "662b182f-b3ad-43e1-a567-307f68e94534",
+      "site": "frodobots",
+      "start": "2025-09-09T05:56:31.685799+00:00",
+      "end": "2025-09-09T06:07:04.359122+00:00",
+      "instruction": "pick up the towel, then wipe the book with the towel",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "39d9929b5157697311444d26482331de399df19100c55592d44918b553d3b164"
+    },
+    {
+      "session": "cde84f8d-d94d-4dde-9d9f-dad9b8f8dcb3",
+      "site": "frodobots",
+      "start": "2025-09-09T07:15:06.972048+00:00",
+      "end": "2025-09-09T07:31:25.057848+00:00",
+      "instruction": "move all tissues from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "957b8366de400b7e2c284c5b664da515c3f0defb4eb004afc7b16e0cfeb09854"
+    },
+    {
+      "session": "ae89ea52-215d-4208-871e-fe21ccc3d475",
+      "site": "frodobots",
+      "start": "2025-09-09T07:46:09.988344+00:00",
+      "end": "2025-09-09T07:57:22.604539+00:00",
+      "instruction": "move the cube backward",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "8e2164276d1cfc2d69c52eba45d62a2555d66f0fb5ab287ca95675d2ddccece0"
+    },
+    {
+      "session": "5361542c-c6bd-4716-996e-6e78785f2339",
+      "site": "frodobots",
+      "start": "2025-09-09T09:49:35.617459+00:00",
+      "end": "2025-09-09T10:00:07.753258+00:00",
+      "instruction": "put all the wooden blocks into the plate",
+      "condition": "plate",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "ff5af435a6b4a20d5a2d2e6fbfc7716ae04095a9944655a6f0cf761e6fbe80fb"
+    },
+    {
+      "session": "7c70445f-f0fd-42e0-b7bf-803750a9281b",
+      "site": "frodobots",
+      "start": "2025-09-10T01:41:25.368275+00:00",
+      "end": "2025-09-10T01:53:21.008922+00:00",
+      "instruction": "put all vegetables onto the book",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "4b71253781e4c4f0292445618d1916e273da47975349a6bc1c45a35c5e03c612"
+    },
+    {
+      "session": "e4a506c5-0740-4a79-8ced-c710e8293849",
+      "site": "frodobots",
+      "start": "2025-09-10T02:41:57.944280+00:00",
+      "end": "2025-09-10T02:50:11.431735+00:00",
+      "instruction": "move the carrot from left to right, then rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "1b8b58f49a08c7c2d770bc9505676592fa1f6da6c8c635970616119c1db2e485"
+    },
+    {
+      "session": "13ba38df-1173-4bd1-aa59-173462d001bf",
+      "site": "frodobots",
+      "start": "2025-09-10T03:13:14.946196+00:00",
+      "end": "2025-09-10T03:27:22.207216+00:00",
+      "instruction": "move all vegetables from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "77853fb918e7329ff036d9ef5285e21d3520849b276893c0a802f8002625912f"
+    },
+    {
+      "session": "83db1d41-564d-425f-8a8c-ca0f8f469b7c",
+      "site": "frodobots",
+      "start": "2025-09-10T06:52:02.844409+00:00",
+      "end": "2025-09-10T07:08:18.517480+00:00",
+      "instruction": "put the potato into the plate",
+      "condition": "plate",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 1
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "41bc1f8b08eb36e6e74a55620a08556e0c8ce7bad396b1d9d7b6cd2c4d6010ef"
+    },
+    {
+      "session": "360eb1c1-64da-4c8c-86ee-d4049afb6dd7",
+      "site": "frodobots",
+      "start": "2025-09-10T08:04:07.747864+00:00",
+      "end": "2025-09-10T08:14:10.683323+00:00",
+      "instruction": "move the game controller from left to right and rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "638f8f24c46fa618e8df9d5191ac092a1ece43485a6a403086d798cc424b039c"
+    },
+    {
+      "session": "8c1d0630-cec4-4c48-b108-35b5633b1270",
+      "site": "frodobots",
+      "start": "2025-09-10T08:36:54.587242+00:00",
+      "end": "2025-09-10T08:48:35.589372+00:00",
+      "instruction": "move all the boxes from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "1063ab20292748bfd25655a99fb10c91b2b84cf1e38ce78025c5ba4d7a2cbb11"
+    },
+    {
+      "session": "ee00b675-b9ed-4339-a16c-c74547e4fdff",
+      "site": "frodobots",
+      "start": "2025-09-10T09:34:52.302449+00:00",
+      "end": "2025-09-10T09:47:47.975904+00:00",
+      "instruction": "put all the wooden blocks onto the book",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "97de325e8390b3f1e10f8545fc527fffe1724925f7897c0a5bce8026cb7d4370"
+    },
+    {
+      "session": "e19de1e1-dd2c-4a50-8230-dc452b181ac7",
+      "site": "berkeley",
+      "start": "2025-09-10T20:50:58.890816+00:00",
+      "end": "2025-09-10T20:59:04.599930+00:00",
+      "instruction": "move the blue tape on the notebook",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 1
+        }
+      },
+      "source_sha256": "73249139f7b1559f27591518548b0e94abd3f4fac3168eccc3dbcbbc6bf8e8c9"
+    },
+    {
+      "session": "c22d009e-c0ce-4424-ae78-506259ac9d4e",
+      "site": "berkeley",
+      "start": "2025-09-10T22:54:10.808130+00:00",
+      "end": "2025-09-10T23:02:57.548241+00:00",
+      "instruction": "move the paper clipper into bowl",
+      "condition": "bowl",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "c244f2cb608f40c6d794ad71bec1683730bd0743008197dbdee79eb023ad5262"
+    },
+    {
+      "session": "3779ccbb-eecc-4d6c-8909-b310433c52ff",
+      "site": "ut austin",
+      "start": "2025-09-11T00:31:17.786968+00:00",
+      "end": "2025-09-11T00:40:28.134181+00:00",
+      "instruction": "Pick up the marker and place it in the wine cup.",
+      "condition": "cup",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "09f734569c701d7ec51302d08aaeb7fb5c0f4b0ecae0761a68d0a397a15fc612"
+    },
+    {
+      "session": "e6ff247b-4329-4dd3-93df-e9f5de4fb398",
+      "site": "frodobots",
+      "start": "2025-09-11T01:21:38.201719+00:00",
+      "end": "2025-09-11T01:35:47.722205+00:00",
+      "instruction": "move the bell pepper from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "ca1e31b855e599978701ccae61bcb493a0a60c834c35ad74d8672ed4643cc820"
+    },
+    {
+      "session": "9513a04e-cadc-48f3-8744-5b897651a084",
+      "site": "frodobots",
+      "start": "2025-09-11T02:51:55.104526+00:00",
+      "end": "2025-09-11T03:06:42.099603+00:00",
+      "instruction": "move the bunch of grapes from right to left, then rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "5009e7ed7111bfdfbe86e39092058101abdd485f40d6403b4733974ec966b034"
+    },
+    {
+      "session": "7499b4f4-361a-4a30-8878-18be81655cc6",
+      "site": "frodobots",
+      "start": "2025-09-11T03:43:55.982549+00:00",
+      "end": "2025-09-11T03:53:49.496762+00:00",
+      "instruction": "move all the vegetables from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "1db003ca1045c28c6ee3cdd6e8a2d1f4dcb256d204b134e079f41cac14fd098f"
+    },
+    {
+      "session": "7da42593-91e4-4e54-b890-ca039c505205",
+      "site": "frodobots",
+      "start": "2025-09-11T04:09:19.000174+00:00",
+      "end": "2025-09-11T04:17:12.904683+00:00",
+      "instruction": "move the mouse from left to right",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "b3baa90b324d429725e94a2d570b094d5aba2be46d677b7eaa7411b6fe518e74"
+    },
+    {
+      "session": "a309965d-c386-4807-a378-96e6befb4a79",
+      "site": "frodobots",
+      "start": "2025-09-11T05:13:09.126445+00:00",
+      "end": "2025-09-11T05:25:56.177512+00:00",
+      "instruction": "put the all the cups together",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "098b311c676f6f74d7fad372cf3cf222e8468d44fbc75fe206d20dbb3f1884f9"
+    },
+    {
+      "session": "a7b2463d-5f9a-4ca8-8965-ea4bd990392b",
+      "site": "frodobots",
+      "start": "2025-09-11T05:30:25.855650+00:00",
+      "end": "2025-09-11T05:42:02.046117+00:00",
+      "instruction": "put the black mouse onto the book",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "851af274ee61e8a1b8c7cf26e05aef009aa9d724532ba6bf1232637e8089ef14"
+    },
+    {
+      "session": "36ac6f58-daf9-4632-b529-80230183cfbf",
+      "site": "ut austin",
+      "start": "2025-09-12T00:09:44.679405+00:00",
+      "end": "2025-09-12T00:21:51.956516+00:00",
+      "instruction": "Place the cup on the mini coat hanger.",
+      "condition": "cup",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "5d46255b31680c333fd0171c2fee567371c90e491d089a3397b7c6ce64f981df"
+    },
+    {
+      "session": "0c9ad02b-46cd-4ce7-9b6b-54094c2c1680",
+      "site": "ut austin",
+      "start": "2025-09-12T00:23:07.937180+00:00",
+      "end": "2025-09-12T00:29:59.836905+00:00",
+      "instruction": "Place the cup on the mini coat hanger.",
+      "condition": "cup",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "a14fb0ec9dcff5c96460772220f3a60dbc69af5d5fb3504a25189345334a887f"
+    },
+    {
+      "session": "87194280-3756-4913-8af1-5ab8f9972179",
+      "site": "frodobots",
+      "start": "2025-09-12T01:23:35.282856+00:00",
+      "end": "2025-09-12T01:33:43.658397+00:00",
+      "instruction": "move the cube from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "17c5783a3cc26a753bdf16722f551dadfa503167448506a75d6a0f7a62732aa1"
+    },
+    {
+      "session": "4ac24aaf-91a0-4f13-9e9d-083b2b169b5d",
+      "site": "frodobots",
+      "start": "2025-09-12T01:34:27.525284+00:00",
+      "end": "2025-09-12T01:45:22.831565+00:00",
+      "instruction": "put all the fruits onto the book",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "fa2060c6cb75ae94e042713246553536bada0687a1dccb4427352f6d0b35f6e7"
+    },
+    {
+      "session": "76a1121f-5d88-44a9-a7e2-9c033bea7826",
+      "site": "frodobots",
+      "start": "2025-09-12T05:36:23.832536+00:00",
+      "end": "2025-09-12T05:46:32.872534+00:00",
+      "instruction": "move all the red blocks from left to right",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "482a8f0d557dbc051ce22bc150225ec22795568ef14c2ae968eb62ed6c5e49d3"
+    },
+    {
+      "session": "8bab6ba6-3d2f-4d26-9d92-fc2df12bbfbc",
+      "site": "frodobots",
+      "start": "2025-09-13T07:01:35.275611+00:00",
+      "end": "2025-09-13T07:12:35.830260+00:00",
+      "instruction": "put the all the fruits together",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "5dfd15606e18b1f6c09d0ab4e86a63ddec27bbf7713282ec595d31bbda1072c9"
+    },
+    {
+      "session": "671727de-b15b-49a6-ad37-4e5409ad81b6",
+      "site": "frodobots",
+      "start": "2025-09-13T08:06:40.920250+00:00",
+      "end": "2025-09-13T08:21:08.017493+00:00",
+      "instruction": "put the carrot into the plate",
+      "condition": "plate",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 1
+        }
+      },
+      "source_sha256": "a78a71091016178f5ba83e3f6d361d7fc8133e3cb1a53d46691b15fc3ae90ac8"
+    },
+    {
+      "session": "d71d6d3b-607a-40ff-a1bf-8179eb5b05c1",
+      "site": "frodobots",
+      "start": "2025-09-14T07:32:18.759396+00:00",
+      "end": "2025-09-14T07:43:10.511576+00:00",
+      "instruction": "move the controller from left to right, then rotate it by 90 degrees",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "05e18612f5eb7e783d51a86def24b03fb352849e1917aa5117c98e097556b74f"
+    },
+    {
+      "session": "e443080c-99fe-40e4-b843-df3e98007f7f",
+      "site": "frodobots",
+      "start": "2025-09-14T09:14:14.564186+00:00",
+      "end": "2025-09-14T09:23:43.376866+00:00",
+      "instruction": "put all the red blocks together",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "67419dc1ecd39a74f75e9afa3e10d17406759ed00548a360a64d87303796cfa6"
+    },
+    {
+      "session": "d3c90b0a-763b-4a28-9e79-bf39b86a63bb",
+      "site": "ut austin",
+      "start": "2025-09-15T20:01:51.541442+00:00",
+      "end": "2025-09-15T20:09:44.505225+00:00",
+      "instruction": "Place the cups inside of each other.",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "80ba83324ff149f6c3fd00ad81b8de5e604558bb0d313f2a3eb57817d4d6029b"
+    },
+    {
+      "session": "fbb05a61-651c-4279-a537-3856f2c27d2a",
+      "site": "ut austin",
+      "start": "2025-09-15T20:18:19.682065+00:00",
+      "end": "2025-09-15T20:24:01.286578+00:00",
+      "instruction": "Pick up the small cup behind the orange juice and place it into the pot.",
+      "condition": "cup",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 1
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 1
+        }
+      },
+      "source_sha256": "eeb0e21229a2d40e664242bacfce5abfe0756026df1573825086d953e580eb8e"
+    },
+    {
+      "session": "b76cd4be-3d77-4fc2-849b-748c3df47a8b",
+      "site": "ut austin",
+      "start": "2025-09-16T16:55:44.516902+00:00",
+      "end": "2025-09-16T17:02:15.607431+00:00",
+      "instruction": "Place the cup that is behind the orange juice into the pot.",
+      "condition": "cup",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "f284d8ec8d0e6b4e3b70f65d46535e00bca1d9fd8e2b72ece8763baab452375f"
+    },
+    {
+      "session": "5175c884-9bff-4a5d-935a-532f206eb65a",
+      "site": "ut austin",
+      "start": "2025-09-18T00:13:01.308815+00:00",
+      "end": "2025-09-18T00:20:32.240916+00:00",
+      "instruction": "Place half of the marshmellows into each of the bowls.",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "1a3f1a9fdaf9bbc5e92096a0542756aef98d7121024254fe9640579afb6f00f2"
+    },
+    {
+      "session": "8de12a6b-c513-4bf7-bd35-8ce73e61c5bd",
+      "site": "frodobots",
+      "start": "2025-09-22T08:15:37.647036+00:00",
+      "end": "2025-09-22T08:23:48.081599+00:00",
+      "instruction": "put the banana onto the white box",
+      "condition": "box",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "16c67652f369a3d4e401df03ac6ee515bb08592c7311b9aba818adda965d3a98"
+    },
+    {
+      "session": "69662a23-8176-43b9-9f39-976e156a3c43",
+      "site": "frodobots",
+      "start": "2025-09-26T06:07:47.362764+00:00",
+      "end": "2025-09-26T06:15:39.731296+00:00",
+      "instruction": "pick up the pillow",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "89e557acc68c6dd87ae794f369893c8265f2b3ded7ccc2b9ec11cab1b3732914"
+    },
+    {
+      "session": "7750012e-0eee-4bf8-b295-b3b658471a61",
+      "site": "berkeley",
+      "start": "2025-10-01T21:36:47.155315+00:00",
+      "end": "2025-10-01T21:47:15.683195+00:00",
+      "instruction": "move the tape into drawer",
+      "condition": "drawer",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "25614f38edd5124d57f9101b81a754088739310d6b1a6d98add497c0e728e14c"
+    },
+    {
+      "session": "c4dc21eb-cad1-4e11-a242-580091f065ff",
+      "site": "frodobots",
+      "start": "2025-10-11T01:28:46.533773+00:00",
+      "end": "2025-10-11T01:41:36.823269+00:00",
+      "instruction": "pick up the umbrella",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "00337b126f01216d531f66bfd274176d382a94009029e0a011c5ab5516c522bb"
+    },
+    {
+      "session": "19f8dedd-b2c5-4f3a-88c6-d16c62afaefa",
+      "site": "frodobots",
+      "start": "2025-10-11T01:49:23.846128+00:00",
+      "end": "2025-10-11T01:55:47.669499+00:00",
+      "instruction": "pick up the mouse",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "2eb65d9ac21552412956a28bf55feaf2c95b5fbb6db75a433faf3c76f1fcb37b"
+    },
+    {
+      "session": "cd02e946-38d1-471e-9ddc-a83a433dc8f1",
+      "site": "berkeley",
+      "start": "2025-10-13T22:05:37.943711+00:00",
+      "end": "2025-10-13T22:14:15.368629+00:00",
+      "instruction": "move the bowl to the dish rack",
+      "condition": "bowl",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "ebae613374a6596e98ddd4258c62580fbe53273670d1973469e4d4e96572fa95"
+    },
+    {
+      "session": "35ec1302-3f8c-49a0-867f-a5b2c16305a3",
+      "site": "frodobots",
+      "start": "2025-10-24T07:49:47.562518+00:00",
+      "end": "2025-10-24T07:57:36.207515+00:00",
+      "instruction": "put the number 1 block onto the red block",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "a700ebf5d4fd40b041b419cb6ed2d632e39311bb8c8b17fca70e6d31304c9934"
+    },
+    {
+      "session": "3735b610-63d2-4b98-9877-fe77760a9e80",
+      "site": "frodobots",
+      "start": "2025-10-29T03:48:25.841111+00:00",
+      "end": "2025-10-29T04:02:26.307466+00:00",
+      "instruction": "pick up the banana",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "4b53d92d46807b9fa19a53972ea4b314fdc7a8ee28ce140c0b09bf18184808cc"
+    },
+    {
+      "session": "001e18de-cdb1-48d8-aac1-d2e3ce096d01",
+      "site": "frodobots",
+      "start": "2025-11-03T06:39:56.297040+00:00",
+      "end": "2025-11-03T06:47:42.901554+00:00",
+      "instruction": "put the paper into the plate",
+      "condition": "plate",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "cf60b2ae3e6c65e64eae27145166220a9f7d77ee9abd89288551cd97fd803b9a"
+    },
+    {
+      "session": "583815f0-636b-48d6-aa9e-2a89e0bcbfe3",
+      "site": "frodobots",
+      "start": "2025-11-14T01:17:30.993698+00:00",
+      "end": "2025-11-14T01:25:37.349943+00:00",
+      "instruction": "put the marker pen onto the book",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "f0a5e1df89a418dd62959bbe0499e329c5aeb9ae2d63e747bc81c332d5b34871"
+    },
+    {
+      "session": "69522a8e-3b74-434d-84b9-3ca9fce273aa",
+      "site": "frodobots",
+      "start": "2025-11-17T08:33:29.225173+00:00",
+      "end": "2025-11-17T08:43:36.686135+00:00",
+      "instruction": "put the banana peel onto the banana",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "149193a5f8e79bb1b6e3f9a02dc9adfd460bda360d30a0afcd2e811c9c7fd399"
+    },
+    {
+      "session": "6aeea42c-f07f-4f9c-ac3c-e337841fda53",
+      "site": "frodobots",
+      "start": "2025-12-01T08:49:17.112612+00:00",
+      "end": "2025-12-01T08:59:00.444474+00:00",
+      "instruction": "put the bunch of grapes on the sofa",
+      "condition": "other",
+      "attempts": {
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "74e4ea81e456b39f63db71b25813b95d564fa7c2e259096afe9ce4ffdd8f502f"
+    },
+    {
+      "session": "a6adad90-dc46-4025-95b2-62d47dc40ec8",
+      "site": "frodobots",
+      "start": "2025-12-23T03:08:00.958975+00:00",
+      "end": "2025-12-23T03:22:41.276785+00:00",
+      "instruction": "put the cube into the plate",
+      "condition": "plate",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "2576d0e39275b0eff5b79d81fe416bea89747370384d8ad1cd6c50b77ecdc403"
+    },
+    {
+      "session": "1728bb63-de75-48bb-820d-4871dda49033",
+      "site": "frodobots",
+      "start": "2025-12-24T09:49:09.110297+00:00",
+      "end": "2025-12-24T09:56:04.990638+00:00",
+      "instruction": "pick up the towel",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "6d2b91337ecdd1c6bbb5874f95dbd0f6d2ffb091ddb3276037c4d7d9bcec7a08"
+    },
+    {
+      "session": "524d4fa0-10d4-424d-92b9-ca027ac4e6d2",
+      "site": "frodobots",
+      "start": "2025-12-25T02:14:20.643744+00:00",
+      "end": "2025-12-25T02:21:29.384819+00:00",
+      "instruction": "put the cube onto the book",
+      "condition": "other",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "B",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "A",
+          "success": 0
+        }
+      },
+      "source_sha256": "1388371de7b1af59fe4ada727772b55d142d7179c29925505fc21841298460d9"
+    },
+    {
+      "session": "1585cf22-3886-4a75-926d-8ce1ad0144f6",
+      "site": "kaist",
+      "start": "2026-02-02T11:40:31.841977+00:00",
+      "end": "2026-02-02T11:45:10.561563+00:00",
+      "instruction": "pick up the lemon and place it on the purple plate",
+      "condition": "plate",
+      "attempts": {
+        "pi0_droid": {
+          "slot": "A",
+          "success": 0
+        },
+        "paligemma_fast_specialist_droid": {
+          "slot": "B",
+          "success": 0
+        }
+      },
+      "source_sha256": "36193bfac2f7637dc092d504d6a56eefbd59a936c92a7e3b07f297ef28f72549"
+    }
+  ]
+}
