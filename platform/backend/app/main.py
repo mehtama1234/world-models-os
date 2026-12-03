@@ -1,11 +1,13 @@
 import hmac
 import os
+from time import perf_counter
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from . import db
 from .config import REDIS_URL
+from .request_metrics import request_metrics
 from .routers import (
     sim,
     wam,
@@ -92,6 +94,33 @@ async def authorize_api_writes(request, call_next):
                     headers={"WWW-Authenticate": "Bearer"},
                 )
     return await call_next(request)
+
+
+@app.middleware("http")
+async def collect_http_metrics(request, call_next):
+    """Observe request status and latency using route templates, never raw IDs."""
+    started = perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        if request.url.path.startswith("/api/v1/") and route.startswith("/") and not route.startswith("/api/v1/"):
+            route = f"/api/v1{route}"
+        request_metrics.observe(request.method, route, 500, perf_counter() - started)
+        raise
+    route = getattr(request.scope.get("route"), "path", "unmatched")
+    if request.url.path.startswith("/api/v1/") and route.startswith("/") and not route.startswith("/api/v1/"):
+        route = f"/api/v1{route}"
+    request_metrics.observe(request.method, route, response.status_code, perf_counter() - started)
+    return response
+
+
+@app.get("/api/v1/metrics", include_in_schema=False)
+def prometheus_metrics():
+    return PlainTextResponse(
+        request_metrics.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 for module in (
