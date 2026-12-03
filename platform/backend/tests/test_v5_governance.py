@@ -191,6 +191,39 @@ def test_worker_registration_requires_operator_token_when_auth_is_required(api, 
     assert wrong.status_code == 401
 
 
+def test_existing_http_worker_is_quarantined_when_auth_policy_is_enabled(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", '{"legacy-edge":"worker-secret"}')
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
+    register = api.post(
+        "workers/register",
+        json={
+            "worker_id": "legacy-edge",
+            "adapter": "external-only",
+            "revision": "r1",
+            "endpoint": "http://worker.example.org",
+            "hardware": "edge_gpu",
+            "operations": ["probe"],
+        },
+    )
+    assert register.status_code == 200, register.text
+    heartbeat = api.post(
+        "workers/legacy-edge/heartbeat",
+        json={"ready": True},
+    )
+    assert heartbeat.status_code == 200
+
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    listed = api.get("workers").json()["registered"][0]
+    assert listed["endpoint_policy_ok"] is False
+    assert listed["healthy"] is False
+    blocked = api.post("workers/route", json={
+        "adapter": "external-only", "revision": "r1", "hardware": "edge_gpu",
+        "operation": "probe", "payload": {},
+    })
+    assert blocked.status_code == 503
+
+
 def test_worker_tls_policy_accepts_loopback_for_local_development(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_TLS", "true")
     response = api.post(

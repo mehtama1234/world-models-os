@@ -137,9 +137,16 @@ def _all(conn):
         public_state = {k: v for k, v in state.items() if k != "auth_token"}
         public_state["auth_configured"] = state["worker_id"] in _worker_auth_tokens()
         auth_healthy = not _worker_auth_required() or public_state["auth_configured"]
+        try:
+            normalize_worker_endpoint(state["endpoint"])
+            endpoint_policy_ok = True
+        except (KeyError, TypeError, ValueError):
+            endpoint_policy_ok = False
         result.append({**public_state, "heartbeat_age_seconds": round(max(0, age), 3),
+                       "endpoint_policy_ok": endpoint_policy_ok,
                        "healthy": (age <= 30 and state["ready"]
-                                   and state["breaker"] != "OPEN" and auth_healthy)})
+                                   and state["breaker"] != "OPEN" and auth_healthy
+                                   and endpoint_policy_ok)})
     return result
 
 
