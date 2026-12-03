@@ -118,3 +118,71 @@ def test_worker_allowlist_is_exact_and_rejects_url_credentials(api, monkeypatch)
     })
     assert credentials.status_code == 422
 
+
+def test_production_worker_policy_requires_tls_and_deployment_token(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.delenv("WORLDOS_WORKER_AUTH_TOKENS", raising=False)
+    base = {
+        "worker_id": "secure-edge", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "hardware": "edge", "operations": ["probe"],
+    }
+    insecure = api.post(
+        "workers/register", json={**base, "endpoint": "http://worker.example.org"}
+    )
+    assert insecure.status_code == 422
+    assert "HTTPS" in insecure.text
+
+    missing_token = api.post(
+        "workers/register", json={**base, "endpoint": "https://worker.example.org"}
+    )
+    assert missing_token.status_code == 422
+    assert "deployment-managed token" in missing_token.text
+
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS",
+        '{"secure-edge":"high-entropy-test-token"}',
+    )
+    secure = api.post(
+        "workers/register", json={**base, "endpoint": "https://worker.example.org"}
+    )
+    assert secure.status_code == 200, secure.text
+    listed = api.get("workers").json()["registered"][0]
+    assert listed["auth_configured"] is True
+    assert "high-entropy-test-token" not in str(listed)
+
+
+def test_worker_tls_policy_accepts_loopback_for_local_development(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_TLS", "true")
+    response = api.post(
+        "workers/register",
+        json={
+            "worker_id": "local-dev",
+            "adapter": "World_On_Rails_Sim",
+            "revision": "r1",
+            "endpoint": "http://127.0.0.1:8010",
+            "hardware": "edge",
+            "operations": ["probe"],
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_tls_policy_can_be_required_without_auth_policy(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_TLS", "true")
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
+    response = api.post(
+        "workers/register",
+        json={
+            "worker_id": "tls-edge",
+            "adapter": "World_On_Rails_Sim",
+            "revision": "r1",
+            "endpoint": "http://worker.example.org",
+            "hardware": "edge",
+            "operations": ["probe"],
+        },
+    )
+    assert response.status_code == 422
+    assert "HTTPS" in response.text
+

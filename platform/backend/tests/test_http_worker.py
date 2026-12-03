@@ -162,6 +162,13 @@ def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
         assert result["action"] == pytest.approx(0.8)
 
 
+def test_worker_app_fails_startup_when_auth_is_required_without_token(monkeypatch):
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.delenv("COSMO_WORKER_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="COSMO_WORKER_TOKEN is required"):
+        create_worker_app(CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10))
+
+
 def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)

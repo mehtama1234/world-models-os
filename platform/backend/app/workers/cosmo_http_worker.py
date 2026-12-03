@@ -52,6 +52,11 @@ def create_worker_app(
     token = bearer_token if bearer_token is not None else os.getenv("COSMO_WORKER_TOKEN")
     if token == "" or (token is not None and not token.isascii()):
         raise ValueError("COSMO_WORKER_TOKEN must be non-empty ASCII")
+    require_auth = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
+    if require_auth not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+        raise ValueError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value")
+    if require_auth in {"1", "true", "yes", "on"} and token is None:
+        raise ValueError("COSMO_WORKER_TOKEN is required when worker authentication is required")
 
     worker_app = FastAPI(
         title="WorldOS Cosmo HTTPAdapter Worker",

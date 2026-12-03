@@ -84,6 +84,13 @@ def _worker_auth_tokens() -> dict[str, str]:
     return tokens
 
 
+def _worker_auth_required() -> bool:
+    raw = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
+    if raw not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+        raise RuntimeError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value")
+    return raw in {"1", "true", "yes", "on"}
+
+
 def _ensure(conn):
     workers.create(bind=conn, checkfirst=True)
 
@@ -116,8 +123,10 @@ def _all(conn):
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(state["last_heartbeat"])).total_seconds()
         public_state = {k: v for k, v in state.items() if k != "auth_token"}
         public_state["auth_configured"] = state["worker_id"] in _worker_auth_tokens()
+        auth_healthy = not _worker_auth_required() or public_state["auth_configured"]
         result.append({**public_state, "heartbeat_age_seconds": round(max(0, age), 3),
-                       "healthy": age <= 30 and state["ready"] and state["breaker"] != "OPEN"})
+                       "healthy": (age <= 30 and state["ready"]
+                                   and state["breaker"] != "OPEN" and auth_healthy)})
     return result
 
 
@@ -133,6 +142,8 @@ def list_workers():
 
 @router.post("/register")
 def register_worker(req: RegisterWorker):
+    if _worker_auth_required() and req.worker_id not in _worker_auth_tokens():
+        raise HTTPException(422, "A deployment-managed token is required for this worker")
     state = {**req.model_dump(), "last_heartbeat": _now(), "ready": False,
              "queue_depth": 0, "latency_ms": None, "failures": 0,
              "breaker": "CLOSED", "breaker_opened_at": None}

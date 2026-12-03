@@ -35,6 +35,23 @@ def normalize_worker_endpoint(endpoint: str) -> str:
     except ValueError:
         loopback = host == "localhost"
 
+    true_values = {"1", "true", "yes", "on"}
+    false_values = {"0", "false", "no", "off"}
+    require_tls = os.getenv("WORLDOS_REQUIRE_WORKER_TLS", "false").strip().lower()
+    require_auth = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
+    if require_tls not in true_values | false_values:
+        raise ValueError("WORLDOS_REQUIRE_WORKER_TLS must be a boolean value.")
+    if require_auth not in true_values | false_values:
+        raise ValueError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value.")
+    if (
+        (require_tls in true_values or require_auth in true_values)
+        and not loopback
+        and parsed.scheme.lower() != "https"
+    ):
+        raise ValueError(
+            "Remote worker endpoints must use HTTPS when authentication or TLS is required."
+        )
+
     allowed_hosts = {
         item.strip().rstrip(".").lower()
         for item in os.getenv("WORLDOS_WORKER_ALLOWED_HOSTS", "").split(",")
