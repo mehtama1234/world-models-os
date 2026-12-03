@@ -255,6 +255,20 @@
       "where_it_breaks": "Static/short-clip evaluation still under-tests multi-minute closed-loop control transfer.",
       "source_path": "../frontier-signal-atlas/data/sources/world-models/worldmodelbench-2502.20694.txt",
       "source_sha256": "4b96afa4e3fd4b6e6add3b26f64e1540106e9dbc28977401a83b2a17550bc75a"
+    },
+    {
+      "paper_id": "cosmo-small-wam-2026",
+      "title": "Cosmo_Small_WAM: Open Single-GPU 52M DiT World-Action Model (LIBERO + Real SO-101)",
+      "year": 2026,
+      "institution_type": "industry",
+      "theme": "3D & 4D Spatial-Physical Worlds",
+      "subtheme": "Compact Open-Weight World-Action Models & Sim-to-Real Verification",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "what_changed": "Trained a 52M adaLN-Zero DiT WAM + 41M VAE with UWM decoupled timesteps (world/policy/joint), 8-frame chunking, history noise/dropout, community wrist-camera pretraining (12.6k episodes), and frozen DINOv2-small features across 43 logged ablations.",
+      "measured_delta": "81.4% closed-loop success on 36 LIBERO tasks (50 eps each); ~50% real SO-101 cube stacking at ~100 ms per 8-action chunk (10 DDIM steps, 15 Hz on RTX 3090); exposed stark divergence between offline MSE/dream sharpness and real-robot grasping.",
+      "where_it_breaks": "0% zero-shot on unseen LIBERO instructions (pooled Qwen2.5 embedding); imagined scene layout drifts past ~20-50 steps; consecutive replans disagree and temporal ensembling degraded the strongest DINOv2 checkpoint.",
+      "source_path": "papers/sources/cosmo-small-wam/README.md",
+      "source_sha256": "6623c69d8c6ddc3f67cb130fe2f49fbc65f941278b1a71cac0ad86a106f3c76e"
     }
   ]
 }

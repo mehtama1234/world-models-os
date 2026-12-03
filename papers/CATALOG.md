@@ -2,7 +2,7 @@
 
 > **Review Gate:** `draft_awaiting_meaning_review` · `claims_allowed: false` · All metrics below are pinned to inspected local sources in [findings-ledger.json](findings-ledger.json).
 
-Instead of sorting papers chronologically, this catalog organizes the **18 landmark World Models papers & systems** by the **4 engineering trade-offs** a platform architect actually faces.
+Instead of sorting papers chronologically, this catalog organizes the **19 landmark World Models papers & open systems** by the **4 engineering trade-offs** a platform architect actually faces. See also the deep-dive ablation brief: [COSMO-SMALL-WAM-43-EXPERIMENTS.md](COSMO-SMALL-WAM-43-EXPERIMENTS.md).
 
 ---
 
@@ -36,6 +36,7 @@ Instead of sorting papers chronologically, this catalog organizes the **18 landm
 | **Online Latent MPC / CEM** | PlaNet, LeWM (`45,000` rollout steps/tick), MIT Cheetah 3 | High online search cost | Instant adaptation to brand-new goals & constraints | Compute wall & finite-horizon myopia without tail value |
 | **Synchronous Imagine-Then-Act WAM** | Naive Video-Action WAM | Slow (`810 ms` in Lecture 18) | Learns rich physics from video | Breaks closed-loop control clocks (`cost 2.062` in Lab 04) |
 | **Dual-Speed / Overlapped WAM** | **Fast-WAM (`190 ms`)**, **LingBot-VA** | **Fast (`190 ms`)** + async imagination | Retains video-pretrained physics at real-time control rates | Needs multi-step async planner for novel obstacle puzzles |
+| **Compact Open Single-GPU WAM** | **Cosmo_Small_WAM (`52M` DiT + DINOv2)** | **~100 ms** / 8-action chunk (`10 DDIM`, RTX 3090, 15 Hz) | **81.4%** 36-task LIBERO; **~50%** real SO-101 stacking (wrist cam) | 0% unseen instructions; dreams drift >20–50 steps; replan disagreement |
 
 ---
 
@@ -48,3 +49,4 @@ Instead of sorting papers chronologically, this catalog organizes the **18 landm
 | **WorldScore (ICCV 2025)** | `3,000` scenes, `19` 3D/4D/video models | Unifies controllability, quality, and dynamics across modalities | Cross-paradigm comparison |
 | **Physics-IQ Verified (2026)** | `57.6%` samples refined vs real filmed physics | Exposes **Kendall's $\tau = 0.46$** ranking shifts after removing confounders | Proves benchmark hygiene is mandatory |
 | **WorldMark (2026)** | `500` cases, `10` models, per-model adapters | Measures direction purity, response latency, motion stability & world memory | **Blueprint for Product D ("TruthBench")** |
+| **Cosmo_Small_WAM (`exp001`–`exp043`)** | `43` ablations (LIBERO + real SO-101 arm) | Offline MSE & sharper dreams (`exp032`/`033`/`035`) failed on real hardware; DINOv2 unlocked scaling | **Real-hardware proof of Visual-Proxy / Offline-MSE Inversion** |

@@ -140,3 +140,21 @@ To allow **Codex** to ship a working vertical slice fast while scaling cleanly t
 | **Sandbox Security (Product C)** | Untrusted synthesized Python world models execute with AST allowlisting, zero filesystem/network access, strict CPU/memory timeouts (`<= 500 ms` per step), and container/MicroVM isolation in production. |
 | **Zero-GPU Local Dev & CI Parity** | Every product ships with a deterministic pure-Python simulation backend adapter (reusing our verified `labs/lab01`..`lab08` physics/dynamics kernels) so the entire full-stack platform runs, demos, and passes E2E tests on any laptop or CI runner with **$0 GPU cost**. |
 | **Provenance & Auditability** | Every `WorldStateSnapshot`, `TruthBenchRun`, and `SandboxModel` records SHA-256 content hashes and explicit `review_status` so no unverified benchmark claim enters production reports. |
+
+---
+
+## 5. First Open-Weight GPU Adapter Contract: `CosmoSmallWAMAdapter`
+
+To ensure `BaseWorldModelAdapter` is grounded in a real, MIT-licensed, single-GPU PyTorch checkpoint rather than an abstract interface, WorldOS targets [`Mandred009/Cosmo_Small_WAM`](https://github.com/Mandred009/Cosmo_Small_WAM) (`Mandred009/cosmo-wam-so101-stack91-dino`, pinned in `papers/sources/cosmo-small-wam/wam.py`) as its **reference open-weight GPU adapter**:
+
+- **Dual-Mode Interface (`wam_sample`):**
+  - `mode="world"` (`t_act = 0`, clean actions) → feeds **Product A** counterfactual frame/state rollouts and **Product D** dream-vs-simulator divergence audits (`eval_dream` pattern).
+  - `mode="policy"` (`t_obs = T - 1`, noisy observations) → feeds **Product B** fast action-only ticks.
+  - `mode="joint"` (shared diffusion timestep, `steps=10`, `replan=4`) → predicts `(frames, actions, next_states)` in **~100 ms per 8-action chunk** on a single RTX 3090 (15 Hz execution) with live-vs-dream side-by-side preview.
+- **Canonical Tensor Contract:**
+  - Inputs: `history [B, K=8, 64, 16, 16]` (VAE posterior means), `past_actions [B, 7, act_dim]`, `state [B, obs_dim]`, `text [B, text_dim]` (frozen Qwen2.5-0.5B), optional `dino [B, 64, dino_dim]` (`facebook/dinov2-small` features of current frame).
+  - Outputs: `frames [B, 8*64, 16, 16]`, `actions [B, 8, act_dim]`, `next_states [B, 8, obs_dim]`.
+- **Empirical Guardrails (from `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md`):**
+  - Wrap outputs with the **AA203 Control-Invariant Shield** rather than blind temporal action ensembling (which degraded the strongest DINOv2 checkpoint `exp042`).
+  - Surface explicit horizon confidence decay (`< 20 steps` high layout trust; `> 50 steps` re-anchor required).
+

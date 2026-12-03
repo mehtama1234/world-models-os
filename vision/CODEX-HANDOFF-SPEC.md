@@ -93,7 +93,7 @@ Read all vision, architecture, contract, and first-principles files in this repo
 - `vision/CROSS-REPO-MECHANISMS.md`
 - `vision/contracts/api-fixtures.json`
 - `vision/CODEX-HANDOFF-SPEC.md`
-- `papers/findings-ledger.json` and `papers/CATALOG.md`
+- `papers/findings-ledger.json`, `papers/CATALOG.md`, and `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` (plus `papers/sources/cosmo-small-wam/wam.py`)
 - `labs/lab01_*.py` through `labs/lab08_*.py`
 
 Execute this in two clear phases without cutting corners:
@@ -101,7 +101,7 @@ Execute this in two clear phases without cutting corners:
 ### Phase 0 — Deepen & Extend the Platform North Star (`vision/NORTH-STAR-EXTENSIONS.md`)
 Before writing application code, critically extend the WorldOS platform vision per `vision/ADRS-AND-EXTENSION-CHARTER.md`:
 1. Design the **Closed-Loop Cross-Product Flywheel** (`POST /api/v1/flywheel/remediate`) linking Product D (TruthBench failure) -> Product A (Counterfactual 3D stress test) -> Product B (Fast-WAM + AA203 shield validation) -> Product C (Executable Sandbox regression invariant).
-2. Formalize the **BaseWorldModelAdapter** plugin protocol (so real GPU models like Cosmos-Predict2.5, PointWorld, V-JEPA 2-AC, and Fast-WAM plug in cleanly alongside deterministic Zero-GPU kernels).
+2. Formalize the **BaseWorldModelAdapter** plugin protocol (so real GPU models like **CosmoSmallWAMAdapter** wrapping `Mandred009/Cosmo_Small_WAM`, Cosmos-Predict2.5, PointWorld, V-JEPA 2-AC, and Fast-WAM plug in cleanly alongside deterministic Zero-GPU kernels, using the exact `wam.py` `world`/`policy`/`joint` tensor contract).
 3. Formalize Product B's **Safety & Fallback State Machine** (`NOMINAL_FAST_WAM` -> `ASYNC_OOD_WARNING` -> `AA203_INVARIANT_OVERRIDE` -> `SAFE_STOP_RECOVERY`) and a **Compute & Unit-Economics Model** (50-step diffusion vs 2-step Flow Map vs Fast-WAM vs JEPA).
 
 ### Phases 1–3 — Build & Verify the Full-Stack WorldOS MVP (`platform/`)
