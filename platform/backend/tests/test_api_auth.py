@@ -1,0 +1,51 @@
+import pytest
+
+TOKEN = "s" * 32
+
+
+@pytest.mark.parametrize(
+    "required,configured,authorization,status",
+    [
+        ("false", None, None, 404),
+        ("false", "short-token", None, 503),
+        ("false", "é" * 32, None, 503),
+        ("false", TOKEN, "Bearer wrong", 401),
+        ("false", TOKEN, f"Bearer {TOKEN}", 404),
+        ("true", None, None, 503),
+        ("true", TOKEN, None, 401),
+        ("true", TOKEN, f"Bearer {TOKEN}", 404),
+        ("maybe", TOKEN, f"Bearer {TOKEN}", 503),
+    ],
+)
+def test_api_write_authorization_configuration(api, monkeypatch, required, configured, authorization, status):
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", required)
+    if configured is None:
+        monkeypatch.delenv("WORLDOS_API_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("WORLDOS_API_TOKEN", configured)
+    headers = {"Authorization": authorization} if authorization else {}
+
+    response = api.post("__auth_probe", headers=headers)
+
+    assert response.status_code == status
+
+
+def test_api_reads_remain_public_when_write_auth_is_configured(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+
+    assert api.get("health").status_code == 200
+
+
+def test_cors_allows_gateway_bearer_header(api):
+    response = api.options(
+        "papers",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
