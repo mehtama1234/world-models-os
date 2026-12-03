@@ -21,7 +21,7 @@ The repository has moved through a clear sequence:
 2. **WorldOS v2 — diagnose and acquire.** Residual audits distinguish perception, dynamics, and horizon faults; acquisition prioritizes site/task strata; lineage checks guard train/validation splits; passports bind technical and physical gates.
 3. **WorldOS v3 — chain the evidence.** A kernel cycle persists stage artifacts and verifies a SHA-256 chain before technical release.
 4. **WorldOS v4 — govern deployment.** Progressive rollout monitors site telemetry, rolls back on explicit thresholds, and emits an acquisition plan for the failing stratum.
-5. **WorldOS v5 — recover and govern the distributed system.** The next step is to make the rollback loop complete, route workloads across compatible workers with observable trade-offs, and give people an explicit, auditable meaning-review workflow.
+5. **WorldOS v5 — recovery, worker routing, and review controls landed.** The repository now has a deterministic recovery path, a fail-closed worker protocol, route receipts, and an append-only Meaning Review workflow. These are implementation milestones; independent worker operation, production identity, qualified human review, and representative physical evidence remain open.
 
 The durable product asset is not a model leaderboard. It is a trustworthy history connecting a prediction to a physical outcome and the decision that followed.
 
@@ -102,7 +102,7 @@ Keep the deterministic adapter as the default. The optional `gpu` and `gpu-dino`
 3. **Resume semantics:** Define whether a recovery cycle certifies a whole deployment or only one site/task stratum. The safe default is exact stratum scope; broader unlock requires separate support evidence.
 4. **Meaning Review authority:** Name the governed source of truth and reviewer identity policy. A receipt is an audit record; claims remain disabled until the human workflow applies the decision.
 5. **Certified-decision economics:** Define the denominator, cost source, and time window before displaying a number. Without those, show the calculation inputs and `UNKNOWN`.
-6. **Physical episode ingestion:** Specify manifest schema, episode hash derivation, storage location, privacy boundary, retention, and duplicate handling before accepting raw media. Metadata-only manifests are sufficient for the first vertical slice.
+6. **Physical episode ingestion:** A metadata-only `POST /api/v1/episodes` now binds a site/task, source hash, run and policy/setup references, sampling frame, timestamp, and operator-reported consent/privacy/retention references. It rejects unknown fields (including media locations), keys duplicate handling by site and source hash, and labels every supplied governance/hash field unverified. This does not verify the hash against source bytes, verify consent, enforce retention, or accept raw media. Any future media path still needs an approved storage location, privacy boundary, retention enforcement, and duplicate policy before use.
 7. **GPU checkpoint compatibility:** The pinned WAM source and weights do not by themselves prove that this repo can safely instantiate the model. Verify the actual code, tensor shapes, license, and checkpoint digest before enabling execution.
 
 ## 8. Delivery sequence and acceptance
@@ -169,7 +169,7 @@ These files were read directly from the repository. `complete_source_read` appli
 | [Pinned public Cosmo model card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | `complete_source_read` |
 | [Pinned public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
 | [Pinned public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
-| `platform/backend/app/main.py` | `82c4116e0da3f889ccaa23fe4ac24f3c0f3db0d242e376684f816230cc7ee3a3` | `complete_source_read` |
+| `platform/backend/app/main.py` | `73edc88439612c5d99b669f8eade417e440c3bd980b55275106ee79b8fda243d` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `7bbb587ea785d557d6e596a13e856f0c52e4b11c9b9469afa884edbd0553f791` | `complete_source_read` |
 
 No deterministic verification script is needed for this strategy memo. Implementation acceptance belongs to `vision/verify_platform.sh` and the lab runner.
