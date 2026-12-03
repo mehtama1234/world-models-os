@@ -1,14 +1,23 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api, base, S, useAction } from "@/lib/api";
-import {
-  Heading,
-  Metric,
-  ErrorText,
-  Slider,
-  AdapterSelect,
-} from "@/components/Shell";
+import { api, base, S, useAction, useRead } from "@/lib/api";
+import { Heading, Metric, ErrorText, Slider } from "@/components/Shell";
+
+const DEFAULT_ACTION_ADAPTERS = [
+  "Hybrid_3D_WAM",
+  "Cosmo_Small_WAM",
+  "Cosmo_Small_WAM_NoDINO",
+] as const;
+
+const ADAPTER_NOTES: Record<string, string> = {
+  Cosmo_Small_WAM:
+    "52M DiT + frozen DINOv2-small (~100 ms, 20-step layout trust / 50-step drift boundary).",
+  Cosmo_Small_WAM_NoDINO:
+    "52M DiT VAE-only ablation (exp040: degrades under visual setup shift).",
+};
+
 export default function Monitor() {
+  const health = useRead<S["Health"]>("/health");
   const [adapter, setAdapter] = useState("Hybrid_3D_WAM");
   const [mode, setMode] = useState("fast_direct_wam"),
     [gain, setGain] = useState(0.45),
@@ -16,6 +25,14 @@ export default function Monitor() {
     [connected, setConnected] = useState(false);
   const id = useRef(""),
     action = useAction();
+  const adapterOptions = Array.from(
+    new Set([
+      ...DEFAULT_ACTION_ADAPTERS,
+      ...(health.data?.adapter_registry
+        .filter((w) => w.operations.includes("action"))
+        .map((w) => w.name) ?? []),
+    ]),
+  );
   function add(t: S["Tick"]) {
     setTicks((prev) =>
       prev.some((x) => x.tick_id === t.tick_id)
@@ -71,11 +88,21 @@ export default function Monitor() {
       <div className="controls">
         <aside className="panel">
           <h2>Control loop</h2>
-          <AdapterSelect
-            operation="action"
-            value={adapter}
-            onChange={setAdapter}
-          />
+          <label>
+            Model adapter
+            <select
+              value={adapter}
+              onChange={(e) => setAdapter(e.target.value)}
+            >
+              {adapterOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+            {ADAPTER_NOTES[adapter] && <small>{ADAPTER_NOTES[adapter]}</small>}
+            <ErrorText value={health.error} />
+          </label>
           <label>
             Policy
             <select value={mode} onChange={(e) => setMode(e.target.value)}>

@@ -49,6 +49,9 @@ test("five live views, safety intervention and persisted remediation", async ({
   ).toBeVisible();
   await fits();
   await page.getByRole("link", { name: "Executable sandbox" }).click();
+  await expect(
+    page.getByRole("button", { name: "Run dry-run", exact: true }),
+  ).toBeEnabled({ timeout: 20000 });
   await clickAndAwaitRun("Run dry-run", "/sandbox/dry-run");
   await expect(
     page.getByText("First invariant violation at step 2"),

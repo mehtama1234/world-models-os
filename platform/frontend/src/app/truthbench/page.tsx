@@ -32,8 +32,11 @@ export default function TruthBench() {
       score: t.score,
       gate: t.threshold,
     }));
-  async function certify() {
-    const result = await api<S["Report"]>("/truthbench/runs", {});
+  async function certify(adapters?: string[]) {
+    const result = await api<S["Report"]>(
+      "/truthbench/runs",
+      adapters ? { adapters } : {},
+    );
     setReport(result);
     setAdapter(result.results[0].adapter);
     setCaseIndex(0);
@@ -57,8 +60,19 @@ export default function TruthBench() {
       </Heading>
       <Suspense fallback={null}><PhysicalFailurePanel /></Suspense>
       <div className="tools">
-        <button disabled={act.busy} onClick={() => act.run(certify)}>
+        <button disabled={act.busy} onClick={() => act.run(() => certify())}>
           Run certification
+        </button>
+        <button
+          className="accent"
+          disabled={act.busy}
+          onClick={() =>
+            act.run(() =>
+              certify(["Cosmo_Small_WAM_NoDINO", "Cosmo_Small_WAM"]),
+            )
+          }
+        >
+          Run Cosmo DINOv2 vs VAE ablation
         </button>
         <small>Four-axis reference suite</small>
       </div>

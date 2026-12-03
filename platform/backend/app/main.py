@@ -4,7 +4,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from . import db
 from .config import REDIS_URL
-from .routers import sim, wam, sandbox, truthbench, flywheel, picking, papers, pilots
+from .routers import (
+    sim,
+    wam,
+    sandbox,
+    truthbench,
+    flywheel,
+    picking,
+    papers,
+    pilots,
+    residuals,
+    acquisition,
+    passport,
+)
 
 
 @asynccontextmanager
@@ -23,7 +35,7 @@ async def lifespan(app):
         db.engine.dispose()
 
 
-app = FastAPI(title="WorldOS", version="1.0", lifespan=lifespan)
+app = FastAPI(title="WorldOS", version="2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
@@ -32,5 +44,17 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["content-type"],
 )
-for module in (papers, sim, wam, sandbox, truthbench, flywheel, picking, pilots):
+for module in (
+    papers,
+    sim,
+    wam,
+    sandbox,
+    truthbench,
+    flywheel,
+    picking,
+    pilots,
+    residuals,
+    acquisition,
+    passport,
+):
     app.include_router(module.router, prefix="/api/v1")
