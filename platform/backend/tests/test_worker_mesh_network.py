@@ -83,6 +83,9 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
         assert routed.json()["selected_worker"] == "loopback-edge-a"
         assert routed.json()["hardware"] == "edge_cpu"
         assert routed.json()["result"]["action"] > 0
+        assert routed.json()["reported_latency_ms"] == routed.json()["result"]["latency_ms"]
+        assert routed.json()["observed_worker_latency_ms"] >= 0
+        assert routed.json()["observed_route_latency_ms"] >= routed.json()["observed_worker_latency_ms"]
 
         listed = api.get("workers").json()["registered"]
         assert all(worker["auth_configured"] for worker in listed)
@@ -101,6 +104,8 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
             assert recovered.json()["hardware"] == "zero_gpu_cpu"
             assert recovered.json()["attempted_worker"] == "loopback-edge-a"
             assert recovered.json()["fallback_reason"] == "remote_worker_request_failed"
+            assert recovered.json()["observed_worker_latency_ms"] >= 0
+            assert recovered.json()["observed_route_latency_ms"] >= recovered.json()["observed_worker_latency_ms"]
         primary_state = next(w for w in api.get("workers").json()["registered"]
                              if w["worker_id"] == "loopback-edge-a")
         assert primary_state["failures"] == 3

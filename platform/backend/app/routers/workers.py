@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import Literal
 
 import httpx
@@ -228,6 +229,8 @@ def route_request(req: RouteRequest):
         attempted_worker = selected["worker_id"]
         fallback_reason = None
         worker_error_type = None
+        route_started = perf_counter()
+        attempt_started = perf_counter()
         try:
             if selected.get("source") == "local_kernel":
                 result = local[selected["adapter"]].invoke(req.operation, req.payload)
@@ -237,6 +240,7 @@ def route_request(req: RouteRequest):
                                       bearer_token=_worker_auth_tokens().get(selected["worker_id"]))
                 result = adapter.invoke(req.operation, req.payload)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            observed_worker_latency_ms = round((perf_counter() - attempt_started) * 1000, 3)
             fallback_reason = (
                 "remote_worker_request_failed"
                 if selected.get("source") != "local_kernel"
@@ -260,6 +264,7 @@ def route_request(req: RouteRequest):
             else:
                 attempted = candidates[0]
                 cost = attempted.get("cost_usd_per_call")
+                observed_route_latency_ms = round((perf_counter() - route_started) * 1000, 3)
                 receipt = db.save(
                     conn,
                     "worker_route",
@@ -271,6 +276,9 @@ def route_request(req: RouteRequest):
                         "revision": attempted["revision"],
                         "hardware": attempted["hardware"],
                         "latency_ms": None,
+                        "reported_latency_ms": None,
+                        "observed_worker_latency_ms": observed_worker_latency_ms,
+                        "observed_route_latency_ms": observed_route_latency_ms,
                         "estimated_cost_usd": cost,
                         "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
                         "cost_per_1000_certified_decisions": "UNKNOWN",
@@ -287,6 +295,7 @@ def route_request(req: RouteRequest):
                     }},
                 )
         else:
+            observed_worker_latency_ms = round((perf_counter() - attempt_started) * 1000, 3)
             if selected.get("source") != "local_kernel":
                 remote = _read(conn, selected["worker_id"])
                 remote["failures"] = 0
@@ -294,12 +303,16 @@ def route_request(req: RouteRequest):
                 remote["breaker_opened_at"] = None
                 _put(conn, selected["worker_id"], remote)
         latency = result.get("latency_ms")
+        observed_route_latency_ms = round((perf_counter() - route_started) * 1000, 3)
         cost = selected.get("cost_usd_per_call")
         return db.save(conn, "worker_route", "route_id",
                        {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
                        {"attempted_worker": attempted_worker,
                         "selected_worker": selected["worker_id"], "revision": selected["revision"],
                         "hardware": selected["hardware"], "latency_ms": latency,
+                        "reported_latency_ms": latency,
+                        "observed_worker_latency_ms": observed_worker_latency_ms,
+                        "observed_route_latency_ms": observed_route_latency_ms,
                         "estimated_cost_usd": cost,
                         "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
                         "cost_per_1000_certified_decisions": "UNKNOWN",
