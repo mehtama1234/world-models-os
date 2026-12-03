@@ -58,7 +58,7 @@ Install `platform/backend[services]` for optional services. Set `DATABASE_URL=po
 
 ## Remote workers
 
-Set `WORLDOS_ADAPTERS` to a JSON array of operator-managed HTTP workers. Each object has `name`, `revision`, `operations` and `url`. The gateway POSTs `{version:1,revision,operation,payload}` and expects `{revision,result}`. For `action`, return a finite scalar `action` and nonnegative `latency_ms`. For `probe`, return a visual score and finite case observations for the supplied canonical command. For `rollout`, use the OpenAPI Simulation output fields before persistence. The kernel adds the artifact ID, digest, revision and review flags. Unsupported capabilities return 422. Unavailable action workers put the runtime in safe stop.
+Set `WORLDOS_ADAPTERS` to a JSON array of operator-managed HTTP workers. Each object has `name`, `revision`, `operations` and `url`. Loopback hosts are allowed for laptop development and CI; remote worker hosts must be listed exactly in `WORLDOS_WORKER_ALLOWED_HOSTS` as a comma-separated set of hostnames or IP addresses. Subdomains are not implicitly trusted. Endpoints reject credentials, query strings, fragments, and schemes other than HTTP or HTTPS. The gateway POSTs `{version:1,revision,operation,payload}` and expects `{revision,result}`. For `action`, return a finite scalar `action` and nonnegative `latency_ms`. For `probe`, return a visual score and finite case observations for the supplied canonical command. For `rollout`, use the OpenAPI Simulation output fields before persistence. The kernel adds the artifact ID, digest, revision and review flags. Unsupported capabilities return 422. Unavailable action workers put the runtime in safe stop.
 
 ## Reproduce a remediation
 

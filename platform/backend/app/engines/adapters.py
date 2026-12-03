@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, FiniteFloat
 from .cosmo_wam_adapter import CosmoSmallWAMAdapter
 from .counterfactual_3d import rollout
 from .truthbench_runner import PROFILES, probe
+from .worker_url_policy import normalize_worker_endpoint
 
 Operation = Literal["rollout", "action", "probe"]
 
@@ -55,6 +56,7 @@ class LocalAdapter:
 
 class HTTPAdapter:
     def __init__(self, name, revision, operations, url):
+        url = normalize_worker_endpoint(url)
         self.name, self.revision, self.operations, self.url = (
             name,
             revision,

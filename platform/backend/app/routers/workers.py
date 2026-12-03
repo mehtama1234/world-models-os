@@ -7,12 +7,13 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import JSON, Column, String, Table, select
 from sqlalchemy.dialects import postgresql, sqlite
 
 from .. import db
 from ..engines.adapters import HTTPAdapter, registry as local_registry
+from ..engines.worker_url_policy import normalize_worker_endpoint
 
 router = APIRouter(prefix="/workers", tags=["workers"])
 workers = Table(
@@ -33,6 +34,14 @@ class RegisterWorker(BaseModel):
     hardware: str = Field(default="edge", min_length=1, max_length=80)
     operations: list[Operation] = Field(min_length=1)
     cost_usd_per_call: float | None = Field(default=None, ge=0)
+
+    @field_validator("endpoint")
+    @classmethod
+    def endpoint_must_be_allowed(cls, value):
+        try:
+            return normalize_worker_endpoint(value)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 class Heartbeat(BaseModel):

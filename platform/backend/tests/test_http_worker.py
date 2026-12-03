@@ -64,6 +64,7 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
 
 
 def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
     worker_app = create_worker_app(adapter)
 
@@ -126,6 +127,7 @@ def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
 
 
 def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
     worker_app = create_worker_app(adapter)
 

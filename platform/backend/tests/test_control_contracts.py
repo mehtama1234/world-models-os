@@ -8,6 +8,7 @@ from app.schemas import Wam
 
 
 def test_control_adapter_timeout_stops_and_records_revision(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.invalid")
     worker = HTTPAdapter(
         "lab-policy", "checkpoint-8", ["action"], "https://worker.invalid"
     )
@@ -43,6 +44,7 @@ def test_concurrent_ticks_keep_both_updates_and_ignore_late_verifier(api):
 
 
 def test_worker_rejects_invalid_revision_and_incomplete_frames(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.invalid")
     worker = HTTPAdapter("renderer", "rev2", ["rollout"], "https://worker.invalid")
     monkeypatch.setitem(sim.workers, worker.name, worker)
     for revision, payload in [("rev1", {}), ("rev2", {"frames": [], "metrics": {}})]:

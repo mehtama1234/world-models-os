@@ -18,6 +18,7 @@ def test_inversion_and_reports(api):
 
 
 def test_external_worker(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.invalid")
     worker = HTTPAdapter("custom", "rev1", ["probe"], "https://worker.invalid")
     monkeypatch.setitem(workers, worker.name, worker)
 

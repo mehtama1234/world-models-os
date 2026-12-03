@@ -84,3 +84,37 @@ def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api
     assert response.status_code == 503
     assert "COSMO_CHECKPOINT_DIR" in response.json()["detail"]
 
+
+def test_worker_registry_rejects_remote_targets_without_an_operator_allowlist(api, monkeypatch):
+    monkeypatch.delenv("WORLDOS_WORKER_ALLOWED_HOSTS", raising=False)
+    response = api.post("workers/register", json={
+        "worker_id": "untrusted", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "endpoint": "http://169.254.169.254/latest/meta-data", "hardware": "edge",
+        "operations": ["probe"],
+    })
+    assert response.status_code == 422
+    assert "WORLDOS_WORKER_ALLOWED_HOSTS" in response.text
+
+
+def test_worker_allowlist_is_exact_and_rejects_url_credentials(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+    valid = api.post("workers/register", json={
+        "worker_id": "allowed", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "endpoint": "https://worker.example.org:8443/api/", "hardware": "edge",
+        "operations": ["probe"],
+    })
+    assert valid.status_code == 200, valid.text
+    assert valid.json()["endpoint"] == "https://worker.example.org:8443/api"
+    subdomain = api.post("workers/register", json={
+        "worker_id": "suffix", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "endpoint": "https://other.worker.example.org", "hardware": "edge",
+        "operations": ["probe"],
+    })
+    assert subdomain.status_code == 422
+    credentials = api.post("workers/register", json={
+        "worker_id": "creds", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "endpoint": "https://user:secret@worker.example.org", "hardware": "edge",
+        "operations": ["probe"],
+    })
+    assert credentials.status_code == 422
+

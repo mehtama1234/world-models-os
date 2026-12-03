@@ -77,7 +77,7 @@ Do not let a caller pass booleans such as `lineage_passed`, `chain_valid`, or `p
 
 ### 6.2 Evolve the existing adapter boundary into a worker mesh
 
-The platform already documents operator-managed HTTP workers in `platform/README.md`, and the API has a standalone HTTPAdapter worker. Build on that protocol instead of creating a second, incompatible registry. Add persisted worker identity, heartbeat freshness, revision pinning, hardware and operation declarations, queue depth, timeouts, and circuit-breaker state.
+The platform already documents operator-managed HTTP workers in `platform/README.md`, and the API has a standalone HTTPAdapter worker. Build on that protocol instead of creating a second, incompatible registry. Add persisted worker identity, heartbeat freshness, revision pinning, hardware and operation declarations, queue depth, timeouts, and circuit-breaker state. Treat endpoint registration as an egress boundary: allow loopback for development, require an exact operator host allowlist for remote workers, and reject embedded credentials and URL suffix tricks. This application-layer guard does not replace production network egress rules, worker authentication, or TLS identity checks.
 
 Keep hard real-time action selection local to the site and fail closed if its safety path is unavailable. Route noncritical rollout, probe, or audit tasks by compatible hardware, latency budget, and cost. Make the selected worker and every fallback visible in the receipt. A deterministic local adapter must always exercise the same routing contract in CI.
 
