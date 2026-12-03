@@ -165,7 +165,7 @@ def list_workers():
 @router.get("/routes")
 def list_route_receipts():
     with db.engine.connect() as conn:
-        return db.recent(conn, "worker_route", limit=25)
+        return db.recent_with_timestamps(conn, "worker_route", limit=25)
 
 
 @router.post("/register")

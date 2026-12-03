@@ -80,3 +80,20 @@ def recent(conn, kind, limit=50):
             .limit(limit)
         )
     )
+
+
+def recent_with_timestamps(conn, kind, limit=50):
+    """Return recent artifacts with their persisted creation time in UTC."""
+    rows = conn.execute(
+        select(records.c.result, records.c.created_at)
+        .where(records.c.kind == kind)
+        .order_by(records.c.created_at.desc(), records.c.id)
+        .limit(limit)
+    )
+    result = []
+    for row in rows:
+        created_at = row.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        result.append({**row.result, "created_at": created_at.astimezone(timezone.utc).isoformat()})
+    return result

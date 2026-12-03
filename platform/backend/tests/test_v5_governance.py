@@ -22,6 +22,7 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert recent.json()[0]["selected_worker"] == "World_On_Rails_Sim"
     assert recent.json()[0]["operation"] == "probe"
     assert recent.json()[0]["adapter"] == "World_On_Rails_Sim"
+    assert recent.json()[0]["created_at"].endswith("+00:00")
 
 
 def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
