@@ -63,10 +63,13 @@ async def authorize_api_writes(request, call_next):
         required_value = os.getenv("WORLDOS_REQUIRE_API_AUTH", "false").strip().lower()
         true_values = {"1", "true", "yes", "on"}
         false_values = {"0", "false", "no", "off"}
+        environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
         expected = os.getenv("WORLDOS_API_TOKEN")
         if (
-            required_value not in true_values | false_values
+            environment not in {"development", "test", "staging", "production"}
+            or required_value not in true_values | false_values
             or (required_value in true_values and not expected)
+            or (environment == "production" and not expected)
             or (expected is not None and (len(expected) < 32 or not expected.isascii()))
         ):
             return JSONResponse(

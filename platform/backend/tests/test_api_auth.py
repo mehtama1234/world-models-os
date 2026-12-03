@@ -18,6 +18,7 @@ TOKEN = "s" * 32
     ],
 )
 def test_api_write_authorization_configuration(api, monkeypatch, required, configured, authorization, status):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "development")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", required)
     if configured is None:
         monkeypatch.delenv("WORLDOS_API_TOKEN", raising=False)
@@ -31,6 +32,7 @@ def test_api_write_authorization_configuration(api, monkeypatch, required, confi
 
 
 def test_api_reads_remain_public_when_write_auth_is_configured(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "development")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
     monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
 
@@ -38,6 +40,7 @@ def test_api_reads_remain_public_when_write_auth_is_configured(api, monkeypatch)
 
 
 def test_api_write_gate_wraps_real_mutation(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "development")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
     monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
     payload = {"suite_id": "core_4axis_v1"}
@@ -47,6 +50,21 @@ def test_api_write_gate_wraps_real_mutation(api, monkeypatch):
 
     assert denied.status_code == 401
     assert accepted.status_code == 200
+
+
+def test_production_environment_requires_valid_gateway_token(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.delenv("WORLDOS_API_TOKEN", raising=False)
+
+    assert api.post("__auth_probe").status_code == 503
+
+    monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+    assert api.post("__auth_probe").status_code == 401
+    assert api.post("__auth_probe", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 404
+
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "prodution")
+    assert api.post("__auth_probe", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 503
 
 
 def test_cors_allows_gateway_bearer_header(api):
