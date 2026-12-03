@@ -4,11 +4,10 @@ Wraps Mandred009/Cosmo_Small_WAM (MIT, 52M adaLN-Zero DiT WAM + 41M VAE +
 optional frozen facebook/dinov2-small current-frame features) behind WorldOS's
 BaseWorldModelAdapter protocol.
 
-The adapter currently provides deterministic, pure-Python behavior calibrated
-to the pinned 43-experiment ledger. It can detect whether checkpoint files are
-present, but does not load or execute them. The pinned repository lacks the VAE
-implementation and exporter needed to validate the complete checkpoint format;
-the optional real-PyTorch bridge remains a separate implementation task.
+The default adapter provides deterministic, pure-Python behavior calibrated to
+the pinned 43-experiment ledger. It does not load or execute checkpoint files.
+Checkpoint-backed inference is implemented separately in `torch_cosmo_bridge`
+and exposed through an explicit opt-in API endpoint.
 """
 
 from __future__ import annotations

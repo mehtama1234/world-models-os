@@ -91,7 +91,7 @@ Keep drafts at `draft_awaiting_meaning_review` and `claims_allowed: false` until
 
 ### 6.4 Add an optional, honest GPU bridge
 
-Keep the deterministic adapter as the default. A GPU extra may add lazy PyTorch loading when the specified checkpoint files and a compatible upstream implementation are present. Pin the checkpoint digest and source revision. Report the actual device and mode. Fail clearly on incompatible checkpoint formats. Never return calibrated synthetic outputs with a “GPU” label, and never make GPU availability a CI prerequisite.
+Keep the deterministic adapter as the default. The optional `gpu` and `gpu-dino` extras now load exported WAM/VAE checkpoints lazily through an explicit inference endpoint, pin the loaded model revision, report the device, and reject unsupported checkpoint layouts. Deployment checkpoint digests still need to be recorded and reviewed before any resulting actions can enter a physical release decision. Never return calibrated synthetic outputs with a “GPU” label, and never make GPU availability a CI prerequisite.
 
 ## 7. Decisions and tensions to resolve in the architecture
 

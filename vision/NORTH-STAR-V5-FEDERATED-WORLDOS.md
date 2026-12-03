@@ -31,9 +31,9 @@ The research ledger and this vision retain `draft_awaiting_meaning_review` and `
 
 ## 4. Optional PyTorch bridge
 
-An optional `gpu` dependency extra may load `wam.pt` and `vae.pt` from `COSMO_CHECKPOINT_DIR` when PyTorch and the checkpoint files are available. Loading must be lazy, revision-pinned, and explicit about missing files, unsupported checkpoint layouts, device, and model mode. The deterministic calibrated adapter remains the default and the complete local/CI path. GPU loading must never be triggered merely by installing the base package.
+Install `pip install '.[gpu]'` for PyTorch inference, or `pip install '.[gpu-dino]'` for checkpoints trained with DINOv2. Set `COSMO_CHECKPOINT_DIR` to a directory with the upstream export format (`wam.pt` and `vae.pt`); model loading is lazy and GPU is selected only when CUDA is available (override with `COSMO_DEVICE`). `POST /api/v1/torch/action` accepts the checkpoint's instruction, exactly `history_len` RGB frames at the configured image size, the last `history_len - 1` action vectors, and the current state. It returns the sampled action chunk, latency, device, checkpoint-backed flag, loaded revision, and combined SHA-256 fingerprint of the checkpoint files. This is an explicit inference endpoint; it does not pass through the scalar safety controller or qualify a physical release. The deterministic calibrated adapter remains the default and the complete local/CI path. Installing the base package never imports PyTorch.
 
-The pinned source describes a WAM tensor interface for `world`, `policy`, and `joint` modes. The repository checkpoint loader must verify the upstream module's actual constructor and weight format before enabling inference; placeholder/random model outputs cannot be labeled as checkpoint-backed results.
+The bridge uses `torch.load(..., weights_only=True)`, strict state-dict loading, the pinned WAM sampler, and the exported checkpoint statistics and diffusion schedule. Only the policy sampler is exposed; world/joint generation remains unavailable through the action API. Missing files, an unsupported checkpoint, missing optional dependencies, device errors, or incompatible inputs fail explicitly. No random or calibrated outputs are labeled as checkpoint-backed.
 
 ## Evidence and limits
 
@@ -43,6 +43,7 @@ The existing kernel, fleet, acquisition, and HTTP worker implementations are the
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
+| [Vendored VAE model implementation](../papers/sources/cosmo-small-wam/vae_model.py) (from `https://github.com/Mandred009/Cosmo_Small_WAM/blob/main/vae_model.py`) | `dc903ce33da0422baba64373f9fe253d90b1cf351b9bb8f56da02e12bef3f8f9` | complete source read |
 | `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `bb37e9c5145431e80256d1c17791b2335b7e76a44eaa8474ae88b1d72624aab7` | `complete_source_read` |
 | `vision/ADRS-AND-EXTENSION-CHARTER.md` | `1c66726d17c796d758f5efceac8d14dba9bb96090dc7bc72db82d8ab87260286` | `complete_source_read` |
 | `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` | `b47a094bbfde3957e7966673a496fb78f73bcb6adb207d885f9eb6003da08d60` | `complete_source_read` |

@@ -1,0 +1,51 @@
+"""Explicit endpoint for the optional, checkpoint-backed PyTorch inference path."""
+
+import os
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from ..engines.torch_cosmo_bridge import TorchCosmoSmallWAMBridge
+
+router = APIRouter(prefix="/torch", tags=["optional-pytorch"])
+_bridge = (
+    TorchCosmoSmallWAMBridge(
+        os.environ["COSMO_CHECKPOINT_DIR"],
+        device=os.getenv("COSMO_DEVICE", "auto"),
+        ddim_steps=int(os.getenv("COSMO_DDIM_STEPS", "10")),
+    )
+    if os.getenv("COSMO_CHECKPOINT_DIR")
+    else None
+)
+
+
+class TorchActionRequest(BaseModel):
+    instruction: str = Field(min_length=1, max_length=500)
+    frames: list[Any]
+    past_actions: list[list[float]]
+    state: list[float]
+
+
+class TorchActionResponse(BaseModel):
+    actions: list[list[float]]
+    latency_ms: float
+    revision: str
+    checkpoint_sha256: str
+    checkpoint_backed: bool
+    device: str
+
+
+@router.post("/action", response_model=TorchActionResponse)
+def torch_action(req: TorchActionRequest):
+    if _bridge is None:
+        raise HTTPException(
+            503,
+            "Optional PyTorch inference is disabled. Set COSMO_CHECKPOINT_DIR to an exported checkpoint directory.",
+        )
+    try:
+        return _bridge.invoke("action", req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc

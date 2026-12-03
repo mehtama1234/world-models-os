@@ -72,3 +72,15 @@ def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(ap
         "rationale": "Stale review."})
     assert changed.status_code == 409
 
+
+def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api, monkeypatch):
+    from app.routers import torch_bridge
+
+    monkeypatch.setattr(torch_bridge, "_bridge", None)
+    response = api.post("torch/action", json={
+        "instruction": "pick up the cube",
+        "frames": [], "past_actions": [], "state": [],
+    })
+    assert response.status_code == 503
+    assert "COSMO_CHECKPOINT_DIR" in response.json()["detail"]
+
