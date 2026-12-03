@@ -162,6 +162,12 @@ def list_workers():
             for name, adapter in local_registry().items()]}
 
 
+@router.get("/routes")
+def list_route_receipts():
+    with db.engine.connect() as conn:
+        return db.recent(conn, "worker_route", limit=25)
+
+
 @router.post("/register")
 def register_worker(
     req: RegisterWorker,

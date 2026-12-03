@@ -16,6 +16,10 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert receipt["selected_worker"] == "World_On_Rails_Sim"
     assert receipt["estimated_cost_usd"] == 0.0
     assert receipt["cost_per_1000_certified_decisions"] == "UNKNOWN"
+    recent = api.get("workers/routes")
+    assert recent.status_code == 200
+    assert recent.json()[0]["route_id"] == receipt["route_id"]
+    assert recent.json()[0]["selected_worker"] == "World_On_Rails_Sim"
 
 
 def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
