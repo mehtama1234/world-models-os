@@ -31,7 +31,7 @@ The recovery cycle uses the existing `/kernel/cycle` engine and persisted stage 
 
 Expose `/review` and `/api/v1/reviews/*` for research entries and physical release passport wording. A review receipt binds target type and ID, the content SHA-256 presented to the reviewer, decision (`Accept`, `Revise`, or `Reject`), reviewer identity, rationale, timestamp, and previous receipt hash. Receipts form an append-only SHA-256 chain backed by SQLite artifacts.
 
-The research ledger and this vision retain `draft_awaiting_meaning_review` and `claims_allowed: false` until a human completes review in the governed source of truth. An API receipt documents the human decision; it does not silently rewrite source files. Meaning approval does not issue a passport or override any technical gate. Technical certification continues to derive from persisted evidence and chain verification.
+In production, review writes require a separate deployment-managed reviewer credential mapped to the submitted reviewer identity (`WORLDOS_REVIEWER_AUTH_TOKENS`, sent through `X-WorldOS-Reviewer-Token`). This is an additional possession check, not enterprise identity, SSO, or reviewer qualification. The research ledger and this vision retain `draft_awaiting_meaning_review` and `claims_allowed: false` until a human completes review in the governed source of truth. An API receipt documents the human decision; it does not silently rewrite source files. Meaning approval does not issue a passport or override any technical gate. Technical certification continues to derive from persisted evidence and chain verification.
 
 ## 4. Optional PyTorch bridge
 

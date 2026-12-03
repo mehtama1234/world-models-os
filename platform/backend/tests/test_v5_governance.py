@@ -143,7 +143,9 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     assert failed_summary["selected_worker"] is None
 
 
-def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(api):
+def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+    monkeypatch.setenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false")
     ledger = api.get("papers").json()
     entry = ledger["papers"][0]
     content_hash = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":"),
@@ -161,6 +163,60 @@ def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(ap
         "content_sha256": "0" * 64, "decision": "Accept", "reviewer_identity": "reviewer",
         "rationale": "Stale review."})
     assert changed.status_code == 409
+
+
+def test_production_meaning_review_requires_identity_bound_reviewer_token(api, monkeypatch):
+    api_token = "a" * 40
+    reviewer_token = "r" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", json.dumps({"reviewer@example.org": reviewer_token}))
+
+    ledger = api.get("papers", headers={"Authorization": f"Bearer {api_token}"}).json()
+    entry = ledger["papers"][0]
+    content_hash = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+    request = {"target_type": "finding", "target_id": entry["paper_id"],
+        "content_sha256": content_hash, "decision": "Accept", "reviewer_identity": "reviewer@example.org",
+        "rationale": "Reviewed the pinned source and wording."}
+    api_headers = {"Authorization": f"Bearer {api_token}"}
+    assert api.post("reviews", json=request, headers=api_headers).status_code == 401
+    assert api.post("reviews", json=request, headers={
+        **api_headers, "X-WorldOS-Reviewer-Token": "Bearer wrong-token",
+    }).status_code == 401
+    unauthorized = {**request, "reviewer_identity": "other@example.org"}
+    assert api.post("reviews", json=unauthorized, headers={
+        **api_headers, "X-WorldOS-Reviewer-Token": f"Bearer {reviewer_token}",
+    }).status_code == 403
+
+    accepted = api.post("reviews", json=request, headers={
+        **api_headers, "X-WorldOS-Reviewer-Token": f"Bearer {reviewer_token}",
+    })
+    assert accepted.status_code == 200, accepted.text
+    receipt = accepted.json()
+    assert receipt["review_status"] == "draft_awaiting_meaning_review"
+    assert receipt["claims_allowed"] is False
+    assert reviewer_token not in json.dumps(receipt)
+    assert api.get("reviews/verify-chain", headers=api_headers).json()["chain_valid"] is True
+
+
+def test_production_meaning_review_fails_closed_without_valid_reviewer_registry(api, monkeypatch):
+    api_token = "a" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", "{}")
+    ledger = api.get("papers", headers={"Authorization": f"Bearer {api_token}"}).json()
+    entry = ledger["papers"][0]
+    content_hash = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+    response = api.post("reviews", json={"target_type": "finding", "target_id": entry["paper_id"],
+        "content_sha256": content_hash, "decision": "Accept", "reviewer_identity": "reviewer@example.org",
+        "rationale": "Reviewed the pinned source and wording."}, headers={
+            "Authorization": f"Bearer {api_token}",
+        })
+    assert response.status_code == 503
 
 
 def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api, monkeypatch):

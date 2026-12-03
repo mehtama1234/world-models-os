@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -24,6 +26,60 @@ class ReviewInput(BaseModel):
     decision: Literal["Accept", "Revise", "Reject"]
     reviewer_identity: str = Field(min_length=1, max_length=200)
     rationale: str = Field(min_length=1, max_length=4000)
+
+
+def _review_environment() -> str:
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test", "staging", "production"}:
+        raise RuntimeError("WORLDOS_ENVIRONMENT must be development, test, staging, or production")
+    return environment
+
+
+def _review_auth_required() -> bool:
+    environment = _review_environment()
+    raw = os.getenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false").strip().lower()
+    if raw not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+        raise RuntimeError("WORLDOS_REQUIRE_REVIEWER_AUTH must be a boolean value")
+    return environment == "production" or raw in {"1", "true", "yes", "on"}
+
+
+def _reviewer_auth_tokens() -> dict[str, str]:
+    production = _review_environment() == "production"
+    raw = os.getenv("WORLDOS_REVIEWER_AUTH_TOKENS", "{}")
+    try:
+        tokens = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("WORLDOS_REVIEWER_AUTH_TOKENS must be a JSON object") from exc
+    if not isinstance(tokens, dict) or any(
+        not isinstance(identity, str) or not identity
+        or not isinstance(token, str) or not token or not token.isascii()
+        or (production and len(token) < 32)
+        for identity, token in tokens.items()
+    ):
+        raise RuntimeError(
+            "WORLDOS_REVIEWER_AUTH_TOKENS must map reviewer identities to non-empty ASCII tokens"
+            " of at least 32 characters in production"
+        )
+    return tokens
+
+
+def _authenticate_reviewer(identity: str, authorization: str | None) -> None:
+    try:
+        tokens = _reviewer_auth_tokens()
+    except RuntimeError as exc:
+        raise HTTPException(503, "Reviewer authentication is not configured correctly") from exc
+    if not tokens:
+        raise HTTPException(503, "No authorized reviewers are configured")
+    expected = tokens.get(identity)
+    if expected is None:
+        raise HTTPException(403, "This reviewer identity is not authorized")
+    supplied = authorization or ""
+    if not supplied.isascii() or not hmac.compare_digest(supplied, f"Bearer {expected}"):
+        raise HTTPException(
+            401,
+            "Valid reviewer authentication is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 def _canonical_hash(value):
@@ -50,7 +106,15 @@ def _target_content(req: ReviewInput, conn):
 
 
 @router.post("")
-def create_review(req: ReviewInput):
+def create_review(
+    req: ReviewInput,
+    reviewer_authorization: str | None = Header(default=None, alias="X-WorldOS-Reviewer-Token"),
+):
+    try:
+        if _review_auth_required():
+            _authenticate_reviewer(req.reviewer_identity, reviewer_authorization)
+    except RuntimeError as exc:
+        raise HTTPException(503, "Reviewer authentication is not configured correctly") from exc
     with db.engine.begin() as conn:
         content = _target_content(req, conn)
         actual = _canonical_hash(content)
