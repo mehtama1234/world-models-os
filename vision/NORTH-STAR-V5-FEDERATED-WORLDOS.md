@@ -15,6 +15,8 @@ Expose `/workers` and `/api/v1/workers/*`. A worker registration pins a unique w
 
 The router ranks healthy, compatible workers by requested latency budget, hardware needs, queue depth, and estimated spend. The deterministic local kernel is always an available zero-GPU fallback for supported operations. Edge workers may use the existing `HTTPAdapter v1` `/health` and `/invoke` contract. Remote GPU workers use the same contract and are never required by local CI. A per-worker circuit breaker opens after repeated transport or server failures and admits a probe after a cooldown; successful probes close it. Every routing decision records candidates, selected worker, pinned revision, observed latency, fallback reason, and cost estimate.
 
+The acceptance suite now starts a separate loopback HTTP worker, registers and routes a real request over the network, stops that worker, and verifies fallback to the local adapter. This exercises the wire protocol and first-failure behavior on one host. It is not evidence of multi-host partition tolerance, production worker authentication, or measured fleet economics.
+
 Report estimated cost per 1,000 certified decisions only when both per-invocation cost and the certified-decision denominator are present. Otherwise return `UNKNOWN` with the missing inputs. The existing ~100 ms ten-step Cosmo figure is a hardware-specific source claim, not a local SLA guarantee.
 
 ## 2. Closed-loop fleet rollback recovery
