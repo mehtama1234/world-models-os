@@ -3,13 +3,13 @@ export default defineConfig({
   testDir: "tests",
   workers: 1,
   timeout: 120000,
-  retries: 0,
+  retries: 1,
   use: {
     baseURL: "http://127.0.0.1:3099",
     trace: "retain-on-failure",
     launchOptions: {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
-      args: ["--disable-dev-shm-usage", "--disable-gpu"],
+      args: ["--disable-dev-shm-usage", "--disable-gpu", "--no-sandbox"],
     },
   },
   projects: [

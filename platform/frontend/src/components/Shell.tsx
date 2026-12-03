@@ -11,6 +11,7 @@ const nav = [
   ["/truthbench", "TruthBench"],
   ["/passport", "Release passport"],
   ["/kernel", "World kernel"],
+  ["/fleet", "Fleet rollout"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();

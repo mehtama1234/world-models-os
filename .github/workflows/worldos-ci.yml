@@ -1,0 +1,91 @@
+name: WorldOS CI Gate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worldos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zero-gpu-labs:
+    name: Zero-GPU Labs & Findings Ledger Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run all Zero-GPU verification labs
+        run: python3 labs/run_all_labs.py
+
+      - name: Verify findings-ledger.json schema and claims_allowed gate
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          ledger_path = Path("papers/findings-ledger.json")
+          data = json.loads(ledger_path.read_text(encoding="utf-8"))
+          assert isinstance(data, dict), "findings-ledger.json must be a JSON object"
+          assert data.get("claims_allowed") is False, (
+              f"Expected claims_allowed=false, got {data.get('claims_allowed')!r}"
+          )
+          papers = data.get("papers")
+          assert isinstance(papers, list) and len(papers) > 0, (
+              "findings-ledger.json must contain a non-empty 'papers' list"
+          )
+          print(
+              f"OK: {ledger_path} parsed cleanly "
+              f"(papers={len(papers)}, review_status={data.get('review_status')!r}, "
+              f"claims_allowed={data.get('claims_allowed')})"
+          )
+          PY
+
+  platform-acceptance:
+    name: Platform Acceptance (Pytest, Live FastAPI, Next.js Build, Playwright E2E)
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: platform/frontend/package-lock.json
+
+      - name: Install backend with test extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e './platform/backend[test]'
+
+      - name: Install frontend dependencies and Playwright Chromium
+        working-directory: platform/frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run full WorldOS platform acceptance suite
+        run: bash vision/verify_platform.sh

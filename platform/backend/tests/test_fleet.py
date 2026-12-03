@@ -1,0 +1,319 @@
+"""End-to-end tests for Multi-Site Progressive Fleet Rollout & Auto-Rollback Control Plane."""
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, delete
+
+from app import db
+from app.routers import fleet as fleet_router
+from app.routers import kernel as kernel_router
+
+
+@pytest.fixture
+def fleet_api(tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///" + str(tmp_path / "fleet_test.db"))
+    db.meta.create_all(engine)
+    monkeypatch.setattr(db, "engine", engine)
+
+    test_app = FastAPI()
+    test_app.include_router(kernel_router.router, prefix="/api/v1")
+    test_app.include_router(fleet_router.router, prefix="/api/v1")
+    with TestClient(test_app, base_url="http://testserver/api/v1/") as client:
+        yield client, engine
+    engine.dispose()
+
+
+CLEAN_TRAIN = [
+    {"episode_id": "tr_1", "source_episode_hash": "src_a"},
+    {"episode_id": "tr_2", "source_episode_hash": "src_b"},
+]
+CLEAN_VAL = [
+    {"episode_id": "va_1", "source_episode_hash": "src_c"},
+]
+LEAKED_VAL = [
+    {"episode_id": "va_leak", "source_episode_hash": "src_a"},
+]
+STRATA = [
+    {
+        "site": "hq_cell_a",
+        "task_family": "bin_picking",
+        "observed_pairs": 12,
+        "failures": 1,
+    },
+    {
+        "site": "external_warehouse_b",
+        "task_family": "bin_picking",
+        "observed_pairs": 10,
+        "failures": 2,
+    },
+]
+SITES = ["hq_cell_a", "external_warehouse_b", "partner_dock_c"]
+
+
+def _run_cycle(client, **overrides):
+    payload = {
+        "scenario": "hybrid_certified_fleet_release",
+        "adapter": "Hybrid_3D_WAM",
+        "horizon_steps": 20,
+        "use_dino": True,
+        "setup_shift": 0.0,
+        "dynamics_shift": 0.0,
+        "replan_stride": 4,
+        "train_episodes": CLEAN_TRAIN,
+        "val_episodes": CLEAN_VAL,
+        "planned_steps": 4800,
+        "strata": STRATA,
+        "budget_pairs": 24,
+        "physical_certificate_state": "RELEASE",
+        "field_frame_registered": True,
+    }
+    payload.update(overrides)
+    resp = client.post("kernel/cycle", json=payload)
+    assert resp.status_code == 200
+    return resp.json()
+
+
+def test_1_zero_trust_rejects_blocked_and_insufficient_field_support(fleet_api):
+    client, engine = fleet_api
+
+    # 1a. BLOCKED cycle (un-certified adapter + leaked validation split)
+    blocked = _run_cycle(
+        client,
+        scenario="blocked_rollout_check",
+        adapter="Cosmo_Small_WAM_NoDINO",
+        use_dino=False,
+        val_episodes=LEAKED_VAL,
+    )
+    assert blocked["passport"]["status"] == "BLOCKED"
+
+    resp_blocked = client.post(
+        "fleet/deployments",
+        json={
+            "cycle_id": blocked["cycle_id"],
+            "candidate_revision": "rev_cand_v2",
+            "incumbent_revision": "rev_stable_v1",
+            "sites": SITES,
+        },
+    )
+    assert resp_blocked.status_code == 409
+    assert "BLOCKED" in resp_blocked.json()["detail"]
+
+    # 1b. INSUFFICIENT_FIELD_SUPPORT cycle (missing registered field frame)
+    insufficient = _run_cycle(
+        client,
+        scenario="insufficient_field_support_check",
+        field_frame_registered=False,
+    )
+    assert insufficient["passport"]["status"] == "INSUFFICIENT_FIELD_SUPPORT"
+
+    resp_insuff = client.post(
+        "fleet/deployments",
+        json={
+            "cycle_id": insufficient["cycle_id"],
+            "candidate_revision": "rev_cand_v2",
+            "incumbent_revision": "rev_stable_v1",
+            "sites": SITES,
+        },
+    )
+    assert resp_insuff.status_code == 409
+    assert "INSUFFICIENT_FIELD_SUPPORT" in resp_insuff.json()["detail"]
+
+    # 1c. allow_shadow_if_unissued=True creates SHADOW_LOCKED deployment that cannot promote
+    shadow_resp = client.post(
+        "fleet/deployments",
+        json={
+            "cycle_id": insufficient["cycle_id"],
+            "candidate_revision": "rev_cand_v2",
+            "incumbent_revision": "rev_stable_v1",
+            "sites": SITES,
+            "allow_shadow_if_unissued": True,
+        },
+    )
+    assert shadow_resp.status_code == 200
+    shadow_dep = shadow_resp.json()
+    assert shadow_dep["fleet_status"] == "SHADOW_LOCKED"
+    assert shadow_dep["actuators_locked"] is True
+    assert shadow_dep["current_stage"] == "SHADOW"
+
+    promote_locked = client.post(f"fleet/deployments/{shadow_dep['deployment_id']}/promote")
+    assert promote_locked.status_code == 409
+
+    # 1d. Tampered kernel chain is rejected with HTTP 409 even for ISSUED passport
+    issued = _run_cycle(client, scenario="tampered_chain_check")
+    assert issued["passport"]["status"] == "ISSUED"
+    with engine.begin() as conn:
+        conn.execute(
+            delete(db.records).where(
+                db.records.c.id == issued["passport"]["passport_id"]
+            )
+        )
+    resp_tampered = client.post(
+        "fleet/deployments",
+        json={
+            "cycle_id": issued["cycle_id"],
+            "candidate_revision": "rev_cand_v2",
+            "incumbent_revision": "rev_stable_v1",
+            "sites": SITES,
+        },
+    )
+    assert resp_tampered.status_code == 409
+    assert "chain invalid" in resp_tampered.json()["detail"].lower()
+
+
+def test_2_certified_issued_cycle_promotes_cleanly_through_all_stages(fleet_api):
+    client, _ = fleet_api
+    issued = _run_cycle(client, scenario="clean_progressive_rollout")
+    assert issued["passport"]["status"] == "ISSUED"
+
+    create_resp = client.post(
+        "fleet/deployments",
+        json={
+            "cycle_id": issued["cycle_id"],
+            "candidate_revision": "hybrid_3d_wam_v4.2",
+            "incumbent_revision": "hybrid_3d_wam_v4.1",
+            "sites": SITES,
+        },
+    )
+    assert create_resp.status_code == 200
+    dep = create_resp.json()
+    dep_id = dep["deployment_id"]
+    assert dep_id.startswith("fleet_deployment_")
+    assert dep["current_stage"] == "SHADOW"
+    assert dep["fleet_status"] == "ACTIVE"
+    assert dep["actuators_locked"] is False
+    assert dep["auto_acquisition_plan"] is None
+    assert dep["events"] == []
+    for site in SITES:
+        assert dep["sites"][site]["stage"] == "SHADOW"
+        assert dep["sites"][site]["active_revision"] == "hybrid_3d_wam_v4.2"
+        assert dep["sites"][site]["status"] == "HEALTHY"
+
+    # Promote SHADOW -> CANARY_10 -> CANARY_50 -> FLEET_100
+    for expected_stage in ("CANARY_10", "CANARY_50", "FLEET_100"):
+        p_resp = client.post(f"fleet/deployments/{dep_id}/promote")
+        assert p_resp.status_code == 200
+        promoted = p_resp.json()
+        assert promoted["current_stage"] == expected_stage
+        assert promoted["fleet_status"] == "ACTIVE"
+        for site in SITES:
+            assert promoted["sites"][site]["stage"] == expected_stage
+
+    # Final promote at FLEET_100 marks deployment COMPLETED
+    done_resp = client.post(f"fleet/deployments/{dep_id}/promote")
+    assert done_resp.status_code == 200
+    done = done_resp.json()
+    assert done["current_stage"] == "FLEET_100"
+    assert done["fleet_status"] == "COMPLETED"
+    assert len(done["events"]) == 4
+
+    # GET single and GET list reflect latest persisted state
+    fetched = client.get(f"fleet/deployments/{dep_id}")
+    assert fetched.status_code == 200
+    assert fetched.json()["fleet_status"] == "COMPLETED"
+    assert fetched.json()["current_stage"] == "FLEET_100"
+
+    listed = client.get("fleet/deployments")
+    assert listed.status_code == 200
+    assert any(item["deployment_id"] == dep_id for item in listed.json())
+
+
+def test_3_live_telemetry_breach_rolls_back_site_halts_fleet_and_plans_acquisition(fleet_api):
+    client, engine = fleet_api
+    issued = _run_cycle(client, scenario="canary_rollback_stress")
+    assert issued["passport"]["status"] == "ISSUED"
+
+    create_resp = client.post(
+        "fleet/deployments",
+        json={
+            "cycle_id": issued["cycle_id"],
+            "candidate_revision": "hybrid_3d_wam_v4.3",
+            "incumbent_revision": "hybrid_3d_wam_v4.1",
+            "sites": SITES,
+        },
+    )
+    assert create_resp.status_code == 200
+    dep_id = create_resp.json()["deployment_id"]
+
+    # Advance to CANARY_10
+    prom = client.post(f"fleet/deployments/{dep_id}/promote")
+    assert prom.status_code == 200
+    assert prom.json()["current_stage"] == "CANARY_10"
+
+    # Nominal telemetry on hq_cell_a keeps fleet ACTIVE
+    ok_tel = client.post(
+        f"fleet/deployments/{dep_id}/telemetry",
+        json={
+            "site": "hq_cell_a",
+            "latency_ms": 118.5,
+            "shield_intervened_count": 2,
+            "total_ticks": 100,
+            "setup_shift": 0.05,
+            "dynamics_shift": 0.05,
+            "horizon_steps": 20,
+            "observed_pairs": 20,
+            "failures": 1,
+            "task_family": "bin_picking",
+        },
+    )
+    assert ok_tel.status_code == 200
+    ok_state = ok_tel.json()
+    assert ok_state["fleet_status"] == "ACTIVE"
+    assert ok_state["sites"]["hq_cell_a"]["status"] == "HEALTHY"
+    assert ok_state["auto_acquisition_plan"] is None
+
+    # Inject dynamics_shift=0.7 and latency_ms=235.0 on external_warehouse_b
+    bad_tel = client.post(
+        f"fleet/deployments/{dep_id}/telemetry",
+        json={
+            "site": "external_warehouse_b",
+            "latency_ms": 235.0,
+            "shield_intervened_count": 22,
+            "total_ticks": 100,
+            "setup_shift": 0.05,
+            "dynamics_shift": 0.7,
+            "horizon_steps": 30,
+            "observed_pairs": 20,
+            "failures": 6,
+            "task_family": "bin_picking",
+        },
+    )
+    assert bad_tel.status_code == 200
+    halted = bad_tel.json()
+
+    # Site flipped to ROLLED_BACK and restored to incumbent_revision
+    wh_b = halted["sites"]["external_warehouse_b"]
+    assert wh_b["stage"] == "ROLLED_BACK"
+    assert wh_b["status"] == "ROLLED_BACK"
+    assert wh_b["active_revision"] == "hybrid_3d_wam_v4.1"
+    assert wh_b["primary_fault"] == "dynamics_shift"
+
+    # Fleet halted
+    assert halted["fleet_status"] == "HALTED_ROLLBACK"
+
+    # Subsequent promote blocked with HTTP 409
+    blocked_promote = client.post(f"fleet/deployments/{dep_id}/promote")
+    assert blocked_promote.status_code == 409
+
+    # Auto-acquisition plan generated, persisted, and prioritizes external_warehouse_b
+    plan = halted["auto_acquisition_plan"]
+    assert plan is not None
+    assert plan["plan_id"].startswith("acquisition_")
+    assert plan["recipes"][0]["rank"] == 1
+    assert plan["recipes"][0]["site"] == "external_warehouse_b"
+    assert plan["recipes"][0]["residual_fault"] == "dynamics_shift"
+    assert plan["recipes"][0]["allocated_pairs"] > 0
+
+    with engine.connect() as conn:
+        stored_plan = db.get(conn, plan["plan_id"], "acquisition")
+        assert stored_plan["plan_id"] == plan["plan_id"]
+
+    # Unknown site returns 422; unknown deployment returns 404
+    unknown_site = client.post(
+        f"fleet/deployments/{dep_id}/telemetry",
+        json={"site": "nonexistent_site", "latency_ms": 100.0},
+    )
+    assert unknown_site.status_code == 422
+
+    missing_dep = client.get("fleet/deployments/fleet_deployment_missing")
+    assert missing_dep.status_code == 404
