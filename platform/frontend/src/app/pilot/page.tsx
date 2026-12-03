@@ -15,6 +15,8 @@ type Job = {job: string; sample: string[]; frame_size: number; suggested_arm_ord
     field_rate_bounds: number[]; verdict: string}};
 type Report = {pilot: {pilot_id: string; metric: string; candidate: string; cell: string;
   incumbent: string; miss_cost: number; unnecessary_hold_cost: number;
+  data_handling: {consent_status: string; consent_record_ref: string; privacy_review_ref: string;
+    retention_policy_ref: string; stored_scope: string; retention_enforced_by_worldos: boolean};
   protocol: {pilot_key: string; max_miss_rate: number; max_field_failure_rate: number; agreement_ref: string; frame_source: string}};
   jobs: Job[]; collection_complete: boolean; target_status: string;
   scores: Record<string, Score>; hours_reduction: number | null};
@@ -46,7 +48,9 @@ export default function Pilot() {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     const payload = {
-      pilot_key: f.get("key"), agreement_ref: f.get("agreement"), frame_source: f.get("source"),
+      pilot_key: f.get("key"), agreement_ref: f.get("agreement"),
+      consent_record_ref: f.get("consent"), privacy_review_ref: f.get("privacy"),
+      retention_policy_ref: f.get("retention"), frame_source: f.get("source"),
       max_field_failure_rate: Number(f.get("fieldRate")) / 100, max_miss_rate: Number(f.get("missRate")) / 100,
       pair_cap: Number(f.get("cap")), max_test_seconds_per_arm: Number(f.get("seconds")),
       sample_size: Number(f.get("draw")),
@@ -90,6 +94,9 @@ export default function Pilot() {
       <div className="grid2">
         <label>Pilot key<input required name="key" maxLength={180}/></label>
         <label>Partner agreement reference<input required name="agreement" maxLength={180}/></label>
+        <label>Consent record reference<input required name="consent" maxLength={180}/></label>
+        <label>Privacy review reference<input required name="privacy" maxLength={180}/></label>
+        <label>Retention policy reference<input required name="retention" maxLength={180}/></label>
         <label>Production sampling frame source<input required name="source" maxLength={180}/></label>
         <label>Maximum field failure rate (%)<input required type="number" name="fieldRate" min="0" max="99.999" step="any"/></label>
         <label>Agreed missed-regression tolerance (%)<input required type="number" name="missRate" min="0" max="99.999" step="any"/></label>
@@ -109,6 +116,8 @@ export default function Pilot() {
     </form> : <>
       <section className="panel"><h2>{report.pilot.protocol.pilot_key}</h2>
         <p>{report.pilot.incumbent} → {report.pilot.candidate} · {report.pilot.cell} · agreement {report.pilot.protocol.agreement_ref}</p>
+        <p>Consent {report.pilot.data_handling.consent_status.toLowerCase().replaceAll("_", " ")} · consent record {report.pilot.data_handling.consent_record_ref} · privacy review {report.pilot.data_handling.privacy_review_ref} · retention policy {report.pilot.data_handling.retention_policy_ref}.</p>
+        <p>{report.pilot.data_handling.stored_scope} Retention is not enforced by WorldOS.</p>
         <p>Field failure limit {rate(report.pilot.protocol.max_field_failure_rate)} · sampling frame {report.pilot.protocol.frame_source}.
           Missed-regression cost {report.pilot.miss_cost} · unnecessary-hold cost {report.pilot.unnecessary_hold_cost}.</p>
         <p>30% physical-hour savings target · {report.target_status.replaceAll("_", " ").toLowerCase()}.

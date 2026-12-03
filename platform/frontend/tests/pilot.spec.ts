@@ -14,7 +14,9 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   expect(template.ok()).toBeTruthy();
   await page.goto("/pilot");
   for (const [label, value] of Object.entries({
-    "Pilot key": key, "Partner agreement reference": "browser fixture", "Production sampling frame source": "test frame",
+    "Pilot key": key, "Partner agreement reference": "browser fixture",
+    "Consent record reference": "consent fixture", "Privacy review reference": "privacy fixture",
+    "Retention policy reference": "retention fixture", "Production sampling frame source": "test frame",
     "Maximum field failure rate (%)": "20", "Agreed missed-regression tolerance (%)": "1",
     "Matched pairs per arm per batch": "1", "Physical seconds per arm per batch": "120",
     "Audit picks drawn per batch": "1", "Production run IDs, one per line": key,

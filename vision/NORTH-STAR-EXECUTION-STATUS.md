@@ -7,7 +7,9 @@ This is an engineering status ledger for the North Star in [the overall review](
 
 ## Current milestone
 
-**Worker route observability — locally validated.** The worker cockpit can query up to 200 persisted routing receipts (25 by default), including failed attempts and local fallbacks. Receipts expose UTC creation time, requested operation and adapter alongside attempted and selected worker, revision, observed latency, fallback reason, safe error category, and estimated cost. A route-metrics endpoint reports nearest-rank latency percentiles, sample count, fallback count, and failures for the recent window. The detailed table and summary use the same selected window. Metrics are labeled as descriptive router measurements, not representative site evidence, and cost per certified decision remains `UNKNOWN`. Unknown budget metrics do not satisfy explicit cost or latency constraints.
+**Pilot protocol privacy references — locally validated; external approvals remain unverified.** Starting a physical pilot now requires operator-supplied references for the consent record, privacy review, and retention policy. The frozen pilot receipt explicitly marks consent as `OPERATOR_REPORTED_UNVERIFIED`, limits the represented data scope to run identifiers and operator-reported scalar measurements, states that raw media is not accepted, and records that WorldOS does not enforce retention. This makes the evidence prerequisites visible and auditable without treating references as approvals or claiming privacy controls that are not implemented. All 20 desktop/mobile browser checks and all 8 zero-GPU labs passed; backend suite and production frontend build passed in the acceptance script.
+
+The worker cockpit also retains the previously validated observability milestone: it can query up to 200 persisted routing receipts (25 by default), including failed attempts and local fallbacks. Receipts expose UTC creation time, requested operation and adapter alongside attempted and selected worker, revision, observed latency, fallback reason, safe error category, and estimated cost. A route-metrics endpoint reports nearest-rank latency percentiles, sample count, fallback count, and failures for the recent window. The detailed table and summary use the same selected window. Metrics are labeled as descriptive router measurements, not representative site evidence, and cost per certified decision remains `UNKNOWN`. Unknown budget metrics do not satisfy explicit cost or latency constraints.
 
 | Evidence | Scope |
 |---|---|
@@ -16,8 +18,9 @@ This is an engineering status ledger for the North Star in [the overall review](
 | `451a8ad` — include route identity in worker receipts | Adds operation/adapter to successful and failed receipts; local acceptance passed; CI run 17 passed |
 | `3f4cbaf` — expand worker route history window | UTC creation times and a bounded 25/100/200 history selector; local acceptance passed; CI run 21 passed |
 | `cb3b9ff` — summarize observed route latency | Adds descriptive nearest-rank latency percentiles and explicit sample/scope fields; local acceptance passed; CI run 23 passed |
+| `f33ae34` — align worker metrics history window | Table and summaries share the selected receipt window; local acceptance passed; CI run 24 passed |
 
-Latest local gates for `3f4cbaf`: 100 backend tests, live API smoke checks, production frontend build, 20 desktop/mobile Playwright checks, and all 8 zero-GPU labs passed. CI run 21 passed both platform acceptance and the findings-ledger gate.
+Latest local gates for the pilot privacy-reference change: 100 backend tests (1 skipped), live API smoke checks, production frontend build, 20 desktop/mobile Playwright checks, and all 8 zero-GPU labs passed. The change is not yet committed or pushed; CI evidence will be recorded after push.
 
 ## North Star milestone ledger
 

@@ -23,6 +23,9 @@ def protocol(api, jobs=("bad", "good"), conditions=1, population=1):
         batches.append({"template_id": template["study"]["study_id"],
                         "field_frame": [f"field-{job}-{i}" for i in range(population)]})
     return {"pilot_key": "test pilot", "agreement_ref": "test agreement only",
+            "consent_record_ref": "operator consent record ref",
+            "privacy_review_ref": "operator privacy review ref",
+            "retention_policy_ref": "operator retention policy ref",
             "frame_source": "test manifest", "batches": batches, "sample_size": 1,
             "max_field_failure_rate": .2, "max_miss_rate": .1,
             "pair_cap": conditions, "max_test_seconds_per_arm": 100}
@@ -48,7 +51,13 @@ def run_arm(api, study_id, fails=False, cycle=10):
 @pytest.mark.parametrize("miss,expected", [(False, "MET_IN_PILOT"), (True, "NOT_MET_IN_PILOT")])
 def test_compare_against_independent_census(api, miss, expected):
     spec = protocol(api)
+    missing_privacy = {**spec}
+    missing_privacy.pop("privacy_review_ref")
+    assert api.post("picking/pilots", json=missing_privacy).status_code == 422
     pilot = post(api, "picking/pilots", spec)
+    assert pilot["data_handling"]["consent_status"] == "OPERATOR_REPORTED_UNVERIFIED"
+    assert pilot["data_handling"]["retention_enforced_by_worldos"] is False
+    assert "raw media is not accepted" in pilot["data_handling"]["stored_scope"]
     path = "picking/pilots/" + pilot["pilot_id"]
     assert post(api, "picking/pilots", spec) == pilot
     assert api.post("picking/pilots", json={**spec, "agreement_ref": "changed"}).status_code == 409

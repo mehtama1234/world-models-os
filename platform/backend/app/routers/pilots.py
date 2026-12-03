@@ -29,6 +29,9 @@ class Batch(Contract):
 class Protocol(Contract):
     pilot_key: Label
     agreement_ref: Label
+    consent_record_ref: Label
+    privacy_review_ref: Label
+    retention_policy_ref: Label
     frame_source: Label
     max_field_failure_rate: float = Field(ge=0, lt=1)
     max_miss_rate: float = Field(ge=0, lt=1)
@@ -94,6 +97,14 @@ def start(req: Protocol):
             "protocol": spec, "jobs": jobs, "cell": scope[0], "metric": scope[2],
             "candidate": scope[3], "incumbent": scope[4],
             "miss_cost": scope[5], "unnecessary_hold_cost": scope[6],
+            "data_handling": {
+                "consent_status": "OPERATOR_REPORTED_UNVERIFIED",
+                "consent_record_ref": req.consent_record_ref,
+                "privacy_review_ref": req.privacy_review_ref,
+                "retention_policy_ref": req.retention_policy_ref,
+                "stored_scope": "Run identifiers and operator-reported scalar measurements; raw media is not accepted.",
+                "retention_enforced_by_worldos": False,
+            },
             "hours_reduction_target": 0.30, "version": 1,
             "frozen_at": datetime.now(UTC).isoformat(),
         })
