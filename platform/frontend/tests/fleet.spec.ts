@@ -53,6 +53,8 @@ test("multi-site fleet rollout enforces zero-trust passport gate, promotes canar
   await expect(page.getByTestId("fleet-auto-acquisition")).toContainText(
     "external_warehouse_b",
   );
+  await expect(page.getByRole("heading", { name: "Re-certify and resume external_warehouse_b" })).toBeVisible();
+  await expect(page.getByLabel("Sealed physical certificate ID")).toBeVisible();
   await fits();
 
   // Note: the intentional 409 from Test zero-trust blocked gate logs a browser resource error;

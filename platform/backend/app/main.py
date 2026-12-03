@@ -18,6 +18,8 @@ from .routers import (
     passport,
     kernel,
     fleet,
+    workers,
+    reviews,
 )
 
 
@@ -37,7 +39,7 @@ async def lifespan(app):
         db.engine.dispose()
 
 
-app = FastAPI(title="WorldOS", version="4.0", lifespan=lifespan)
+app = FastAPI(title="WorldOS", version="5.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
@@ -60,5 +62,7 @@ for module in (
     passport,
     kernel,
     fleet,
+    workers,
+    reviews,
 ):
     app.include_router(module.router, prefix="/api/v1")

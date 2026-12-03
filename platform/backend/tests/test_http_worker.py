@@ -41,6 +41,7 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
             "name": "Cosmo_Small_WAM",
             "revision": "cosmo-small-wam-52m-dino-ddim10",
             "operations": ["action", "probe", "rollout"],
+            "checkpoint_present": False,
             "checkpoint_loaded": False,
         }
 
@@ -58,7 +59,8 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
         assert body["name"] == "Cosmo_Small_WAM_NoDINO"
         assert body["revision"] == "cosmo-small-wam-52m-vae-ddim6"
         assert body["operations"] == ["action", "probe", "rollout"]
-        assert body["checkpoint_loaded"] is True
+        assert body["checkpoint_present"] is True
+        assert body["checkpoint_loaded"] is False
 
 
 def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):

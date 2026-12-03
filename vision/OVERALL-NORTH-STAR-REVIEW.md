@@ -1,0 +1,170 @@
+# WorldOS — Overall North Star Review and Pursuit Plan
+
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
+## 1. The practical question
+
+When should a robotics team let a particular policy revision perform a particular physical job, and what is the smallest physical experiment that could change that decision?
+
+WorldOS should be the evidence and decision system around that choice. It should bind a frozen job, policy revisions, setup, pre-outcome predictions, physical observations, failure rules, and the resulting decision into a replayable record. It should show where that record stops supporting a conclusion. The system should choose a next experiment only when the experiment can resolve a predeclared uncertainty or decision.
+
+This is the most coherent center of gravity in the repository. Simulation, world-action models, executable rules, TruthBench, the kernel, acquisition, passports, and fleet monitoring are useful insofar as they strengthen this decision loop. They are not separate product promises.
+
+## 2. What the repository already establishes
+
+The repository has moved through a clear sequence:
+
+1. **WorldOS v1 — compare predictions with physical outcomes.** Products A–D provide counterfactual simulation, action runtime, executable transition rules, and multi-axis evaluation. The picking and pilot workflows make matched physical evidence and sampling limitations visible.
+2. **WorldOS v2 — diagnose and acquire.** Residual audits distinguish perception, dynamics, and horizon faults; acquisition prioritizes site/task strata; lineage checks guard train/validation splits; passports bind technical and physical gates.
+3. **WorldOS v3 — chain the evidence.** A kernel cycle persists stage artifacts and verifies a SHA-256 chain before technical release.
+4. **WorldOS v4 — govern deployment.** Progressive rollout monitors site telemetry, rolls back on explicit thresholds, and emits an acquisition plan for the failing stratum.
+5. **WorldOS v5 — recover and govern the distributed system.** The next step is to make the rollback loop complete, route workloads across compatible workers with observable trade-offs, and give people an explicit, auditable meaning-review workflow.
+
+The durable product asset is not a model leaderboard. It is a trustworthy history connecting a prediction to a physical outcome and the decision that followed.
+
+## 3. Strategic thesis
+
+WorldOS earns trust by making four boundaries explicit:
+
+- **Prediction versus observation:** A simulated or imagined result never becomes a physical outcome by presentation alone.
+- **Technical validity versus human meaning:** Hashes and tests establish integrity and gate results; a human decides whether a written claim means what it says.
+- **Finite evidence versus field generalization:** A bounded job certificate does not establish a population rate without a defensible sampling frame.
+- **Availability versus permission to act:** A healthy worker or a completed kernel cycle does not independently authorize robot actuation.
+
+Every interface should make these distinctions easy to inspect and hard to erase.
+
+## 4. The product loop to pursue
+
+```mermaid
+flowchart LR
+  A[Freeze job, setup, revisions, and failure rule] --> B[Predict before outcome]
+  B --> C[Select smallest decision-changing physical test]
+  C --> D[Collect matched, identified physical outcomes]
+  D --> E[Check lineage, support, and invariants]
+  E --> F[Issue bounded decision receipt]
+  F --> G[Monitor approved site and task strata]
+  G -->|drift or regression| H[Rollback and preserve incumbent]
+  H --> I[Collect fresh pairs for failing stratum]
+  I --> E
+```
+
+The loop must remain useful when GPU models, partner data, or site sampling frames are absent. In those cases, deterministic kernels can exercise the control flow, while the interface says exactly which real-world evidence is missing.
+
+## 5. How each current product serves the thesis
+
+| Capability | Job in the decision loop | Evidence boundary to preserve |
+|---|---|---|
+| Picking / paired promotion | Freeze the comparison, failure rule, and finite decision | Unfinished pairs must remain unresolved; finite job results are not field rates |
+| Pilot / field support | Measure decision cost and separately sampled outcomes | Partner frame quality controls generalization; missing timing stays unknown |
+| Product A simulation | Generate counterfactuals and choose informative follow-up tests | Simulated outcomes are not physical validation |
+| Product B runtime / shield | Enforce action latency and invariant safety bounds | A shield pass does not prove task success or deployment coverage |
+| Product C sandbox | Make executable assumptions and counterexamples inspectable | A code model covers only the rules it represents |
+| Product D TruthBench | Detect control, conservation, geometry, and utility failures | Visual proxies or one aggregate score cannot certify a release |
+| Residuals / acquisition | Attribute observed mismatch and prioritize new physical evidence | Priority is a collection heuristic, not an expected field improvement claim |
+| Kernel / passport | Bind persisted checks into a verifiable technical gate | Chain integrity is not a human meaning approval or a population claim |
+| Fleet | Monitor, roll back, and bound approved deployment | Success at one observed site does not transfer automatically to another |
+| Worker mesh | Select an available compatible implementation for a declared task | Routing estimates and worker health do not establish certification |
+| Meaning Review | Record a human decision about the interpretation and wording | Editorial acceptance cannot alter technical artifacts or issue a passport |
+
+## 6. Recommended WorldOS v5 scope
+
+### 6.1 Complete recovery after rollback
+
+Treat `HALTED_ROLLBACK` as a durable state with a specific failing site/task stratum. Accept new episodes only with stable source identifiers and hashes, verify disjoint train/validation lineage, enforce a proportional step budget, run a fresh kernel cycle, and verify every linked artifact. Resume only against the exact failed site after a valid chain and an `ISSUED` passport clear the required gates. Keep the incumbent active until this transition completes.
+
+Do not let a caller pass booleans such as `lineage_passed`, `chain_valid`, or `passport_issued` as proof. Recompute those values from persisted artifacts at resume time. Preserve all earlier rollback events and link the recovery cycle and new receipt into the event history.
+
+### 6.2 Evolve the existing adapter boundary into a worker mesh
+
+The platform already documents operator-managed HTTP workers in `platform/README.md`, and the API has a standalone HTTPAdapter worker. Build on that protocol instead of creating a second, incompatible registry. Add persisted worker identity, heartbeat freshness, revision pinning, hardware and operation declarations, queue depth, timeouts, and circuit-breaker state.
+
+Keep hard real-time action selection local to the site and fail closed if its safety path is unavailable. Route noncritical rollout, probe, or audit tasks by compatible hardware, latency budget, and cost. Make the selected worker and every fallback visible in the receipt. A deterministic local adapter must always exercise the same routing contract in CI.
+
+Define the reported cost metric carefully: state whether one “decision” means one candidate/site decision or one completed certified study, count only issued receipts in the denominator, and identify the billing inputs. Return `UNKNOWN` when cost or denominator is unavailable. Do not imply an estimated edge cost is an observed saving.
+
+### 6.3 Add a human Meaning Review ledger
+
+Store append-only receipts with target type and content hash, reviewer identity, `Accept` / `Revise` / `Reject`, rationale, time, and previous receipt hash. The receipt must bind the exact text seen by the reviewer. A changed document requires a new hash and a new decision. Research ledger status and passport technical status remain separate fields.
+
+Keep drafts at `draft_awaiting_meaning_review` and `claims_allowed: false` until the human review process updates the source of truth. An API decision receipt should not silently edit `papers/findings-ledger.json`, change a release gate, or turn an unrepresentative archive into a population claim.
+
+### 6.4 Add an optional, honest GPU bridge
+
+Keep the deterministic adapter as the default. A GPU extra may add lazy PyTorch loading when the specified checkpoint files and a compatible upstream implementation are present. Pin the checkpoint digest and source revision. Report the actual device and mode. Fail clearly on incompatible checkpoint formats. Never return calibrated synthetic outputs with a “GPU” label, and never make GPU availability a CI prerequisite.
+
+## 7. Decisions and tensions to resolve in the architecture
+
+1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
+2. **Mutable fleet state versus immutable evidence:** Fleet state is currently mutable while artifacts are content-addressed. Each transition should append a verifiable event and bind immutable receipts without pretending the mutable projection itself is the evidence chain.
+3. **Resume semantics:** Define whether a recovery cycle certifies a whole deployment or only one site/task stratum. The safe default is exact stratum scope; broader unlock requires separate support evidence.
+4. **Meaning Review authority:** Name the governed source of truth and reviewer identity policy. A receipt is an audit record; claims remain disabled until the human workflow applies the decision.
+5. **Certified-decision economics:** Define the denominator, cost source, and time window before displaying a number. Without those, show the calculation inputs and `UNKNOWN`.
+6. **Physical episode ingestion:** Specify manifest schema, episode hash derivation, storage location, privacy boundary, retention, and duplicate handling before accepting raw media. Metadata-only manifests are sufficient for the first vertical slice.
+7. **GPU checkpoint compatibility:** The pinned WAM source and weights do not by themselves prove that this repo can safely instantiate the model. Verify the actual code, tensor shapes, license, and checkpoint digest before enabling execution.
+
+## 8. Delivery sequence and acceptance
+
+### Stage 0 — preserve the baseline
+
+- Run all eight deterministic labs.
+- Run the existing backend, live API, Next.js build, and desktop/mobile browser gate.
+- Record versions and any environment difference from Python 3.12 / Node 22 / Chromium.
+
+### Stage 1 — v5 contracts and persisted engines
+
+- Add worker registration, heartbeat, route decision, failure, and circuit-breaker contracts.
+- Add review receipt persistence and hash-chain verification.
+- Add recovery submission, lineage validation, fresh kernel cycle, and fail-closed resume.
+- Add tests for stale workers, revision mismatch, breaker fallback, tampering, split leakage, budget shortfall, blocked passport, and successful site-scoped recovery.
+
+### Stage 2 — cockpit
+
+- Add `/workers` and `/review`, extend `/fleet` with the recovery path, and keep the existing editorial shell.
+- Load all displayed data from API calls. Show the evidence source and unknown states directly.
+- Verify 1280×800 and 390×844 viewports, no horizontal overflow, and zero browser console errors.
+
+### Stage 3 — optional model bridge
+
+- Add the optional `gpu` extra and lazy loader only after checkpoint compatibility is verified.
+- Verify both deterministic CPU behavior and GPU-available loading without requiring GPU in baseline CI.
+
+### Stage 4 — release
+
+- Run `python3 labs/run_all_labs.py` and `PATH="$PWD/.venv/bin:$PATH" bash vision/verify_platform.sh`.
+- Confirm source review flags remain draft-only.
+- Commit and push only after the local acceptance gate passes; then verify `WorldOS CI Gate` succeeds on the pushed commit.
+
+## 9. Disproof tests for this North Star
+
+The strategic claim is that a unified evidence and decision loop is more useful than disconnected evaluation reports. The claim should be revised or narrowed if a prospective partner pilot finds any of these:
+
+- An ordinary checklist or replay selects equally informative physical trials at the same predeclared budget, with no reduction in decision delay or evidence gaps.
+- Operators cannot reproduce a release decision from the stored setup, forecast, outcomes, rules, and receipts.
+- A claimed recovery resumes a site with stale, cross-stratum, or tampered evidence.
+- Worker routing changes a revision, drops a safety constraint, or reports an estimated cost as measured spend.
+- Meaning Review leaves readers unable to distinguish editorial approval from technical certification.
+- Field claims remain labeled as representative despite an absent or biased sampling frame.
+
+If the evidence loop does not change the next physical experiment or make a decision more auditable, the platform has not demonstrated its central purpose.
+
+## 10. Source pins and inspection scope
+
+These files were read directly from the repository. `complete_source_read` applies to the listed files; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+
+| Source | SHA-256 | Inspection scope |
+|---|---|---|
+| `AGENTS.md` | `fd9b953b7c6204152897cfff85c65d4dc48873fd65ae8c5f2b17f0f94a1a8f34` | `complete_source_read` |
+| `vision/NORTH-STAR-VISION.md` | `eb1cdb8d79b795e17e5516fbf56673fa777d750d356d531212397fd82194b195` | `complete_source_read` |
+| `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `b1ac2fada0c5a247c717fd26e080656b93e194f8eb2b9c57eca2a63d16b4b417` | `complete_source_read` |
+| `vision/ADRS-AND-EXTENSION-CHARTER.md` | `1c66726d17c796d758f5efceac8d14dba9bb96090dc7bc72db82d8ab87260286` | `complete_source_read` |
+| `vision/NORTH-STAR-V2-WORLD-KERNEL.md` | `ce76d12d3397c083097606dbdf2ea678afcc7ea33b3e2c4206d1c9d823d1dd0f` | `complete_source_read` |
+| `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `bb37e9c5145431e80256d1c17791b2335b7e76a44eaa8474ae88b1d72624aab7` | `complete_source_read` |
+| `vision/PAIRED-PROMOTION-PROTOCOL.md` | `6a7ce3731cff9c0b37f4cce2a537d319c4eac602c3c61ee34a64a42a4f5418ce` | `complete_source_read` |
+| `papers/CATALOG.md` | `d85226d69e6ba2b58e12e247b8d4441a3c781e2a4ad5cf6ecabfe12a70d894ea` | `complete_source_read` |
+| `papers/findings-ledger.json` | `8f9e837370e2bc1aea03d4478d711a1a6ddb780af26481cd1554d9a8a0bc0288` | `complete_source_read` |
+| `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` | `b47a094bbfde3957e7966673a496fb78f73bcb6adb207d885f9eb6003da08d60` | `complete_source_read` |
+| `platform/backend/app/main.py` | `82c4116e0da3f889ccaa23fe4ac24f3c0f3db0d242e376684f816230cc7ee3a3` | `complete_source_read` |
+| `platform/backend/app/workers/cosmo_http_worker.py` | `7bbb587ea785d557d6e596a13e856f0c52e4b11c9b9469afa884edbd0553f791` | `complete_source_read` |
+
+No deterministic verification script is needed for this strategy memo. Implementation acceptance belongs to `vision/verify_platform.sh` and the lab runner.

@@ -1,17 +1,14 @@
-"""Open-weight Cosmo_Small_WAM adapter & dream-vs-simulator divergence audit.
+"""Deterministic Cosmo_Small_WAM calibration adapter and divergence audit.
 
 Wraps Mandred009/Cosmo_Small_WAM (MIT, 52M adaLN-Zero DiT WAM + 41M VAE +
 optional frozen facebook/dinov2-small current-frame features) behind WorldOS's
 BaseWorldModelAdapter protocol.
 
-Operates in two clean modes:
-1. Zero-GPU empirical calibration mode (default): deterministic, pure-Python
-   execution calibrated directly to the pinned 43-experiment ablation ledger in
-   `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` (`exp001`-`exp043`).
-2. Real PyTorch checkpoint mode: activated when `checkpoint_dir` containing
-   exported `wam.pt` / `vae.pt` is supplied and `torch` is installed, using the
-   exact `WAMDiT` / `wam_sample` `world` / `policy` / `joint` tensor contract
-   pinned in `papers/sources/cosmo-small-wam/wam.py`.
+The adapter currently provides deterministic, pure-Python behavior calibrated
+to the pinned 43-experiment ledger. It can detect whether checkpoint files are
+present, but does not load or execute them. The pinned repository lacks the VAE
+implementation and exporter needed to validate the complete checkpoint format;
+the optional real-PyTorch bridge remains a separate implementation task.
 """
 
 from __future__ import annotations
@@ -54,6 +51,7 @@ class CosmoSmallWAMAdapter:
         self.ddim_steps = max(1, int(ddim_steps))
         self.temporal_ensemble = temporal_ensemble
         self.checkpoint_dir = checkpoint_dir
+        self.checkpoint_loaded = False
         self.revision = (
             f"cosmo-small-wam-52m-{'dino' if use_dino else 'vae'}-ddim{self.ddim_steps}"
         )

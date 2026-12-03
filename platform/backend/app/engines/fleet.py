@@ -406,3 +406,46 @@ def promote_deployment(conn, deployment_id: str) -> dict[str, Any]:
     )
 
     return _upsert_state(conn, deployment_id, state)
+
+
+def resume_after_recertification(conn, deployment_id: str, site: str,
+                                 task_family: str, cycle: dict[str, Any],
+                                 verification: dict[str, Any],
+                                 physical_episodes: dict[str, Any]) -> dict[str, Any]:
+    """Append a verified, stratum-scoped recovery and re-enable only its site."""
+    if not verification.get("chain_valid") or cycle.get("passport", {}).get("status") != "ISSUED":
+        raise HTTPException(409, "Recovery evidence is not certified")
+    state = get_deployment(conn, deployment_id)
+    if state.get("fleet_status") != "HALTED_ROLLBACK":
+        raise HTTPException(409, "Deployment is not halted for rollback")
+    target = state.get("sites", {}).get(site)
+    if not target or target.get("status") != "ROLLED_BACK":
+        raise HTTPException(409, "Site is not rolled back")
+    if target.get("task_family") != task_family:
+        raise HTTPException(409, "Recovery stratum does not match the rolled-back task")
+    receipt_inputs = {
+        "deployment_id": deployment_id, "site": site, "task_family": task_family,
+        "cycle_id": cycle["cycle_id"], "chain_sha256": cycle["chain_sha256"],
+        "passport_id": cycle["passport"]["passport_id"],
+        "verified_stages": verification["verified_stages"],
+        "physical_episodes": physical_episodes,
+    }
+    receipt = db.save(conn, "fleet_recovery", "recovery_id", receipt_inputs,
+                      {"chain_valid": True, "passport_status": "ISSUED"})
+    target.update({"stage": "SHADOW", "status": "HEALTHY",
+                   "active_revision": state["candidate_revision"],
+                   "rollback_triggers": [], "last_recovery_id": receipt["recovery_id"]})
+    state["cycle_id"] = cycle["cycle_id"]
+    state["chain_sha256"] = cycle["chain_sha256"]
+    state["passport_id"] = cycle["passport"]["passport_id"]
+    state["passport_status"] = "ISSUED"
+    state["fleet_status"] = "ACTIVE"
+    state["current_stage"] = "SHADOW"
+    state["auto_acquisition_plan"] = None
+    _append_event(state, "RECOVERY_RESUME", {
+        "site": site, "task_family": task_family,
+        "cycle_id": cycle["cycle_id"], "chain_sha256": cycle["chain_sha256"],
+        "passport_id": cycle["passport"]["passport_id"],
+        "recovery_id": receipt["recovery_id"], "resumed_stage": "SHADOW",
+    })
+    return _upsert_state(conn, deployment_id, state)

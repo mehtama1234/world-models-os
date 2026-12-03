@@ -8,6 +8,8 @@ Open **/picking** in the [WorldOS cockpit](platform/README.md) to compare two RT
 
 - **[vision/](vision/)** — Platform North-Star Strategy, Full-Stack System Design, Product A–D PRDs, Cross-Repo Math Reference, ADRs & Codex Handoff:
   - [`NORTH-STAR-VISION.md`](vision/NORTH-STAR-VISION.md) — release decision and physical evaluation strategy
+  - [`OVERALL-NORTH-STAR-REVIEW.md`](vision/OVERALL-NORTH-STAR-REVIEW.md) — repo-wide product thesis, v5 pursuit plan, evidence boundaries, and disproof tests
+  - [`NORTH-STAR-V5-FEDERATED-WORLDOS.md`](vision/NORTH-STAR-V5-FEDERATED-WORLDOS.md) — worker mesh, rollback recovery, Meaning Review, and optional GPU bridge
   - [`SYSTEM-DESIGN-ARCHITECTURE.md`](vision/SYSTEM-DESIGN-ARCHITECTURE.md) — Backend (FastAPI/WebSocket/SQLite→Postgres) + Frontend (Next.js/React/Three.js/Recharts) architecture
   - [`PRODUCTS-A-B-C-D-SPECS.md`](vision/PRODUCTS-A-B-C-D-SPECS.md) — PRDs for **A (Counterfactual Safety Sim)**, **B (Dual-Speed Fast-WAM Runtime)**, **C (Executable World Sandbox)**, **D (TruthBench Certification Cloud)**
   - [`ADRS-AND-EXTENSION-CHARTER.md`](vision/ADRS-AND-EXTENSION-CHARTER.md) — Strict ADRs & Vision-Deepening Charter

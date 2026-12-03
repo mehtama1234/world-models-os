@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, delete
 from app import db
 from app.routers import fleet as fleet_router
 from app.routers import kernel as kernel_router
+from app.routers import picking as picking_router
 
 
 @pytest.fixture
@@ -18,6 +19,7 @@ def fleet_api(tmp_path, monkeypatch):
 
     test_app = FastAPI()
     test_app.include_router(kernel_router.router, prefix="/api/v1")
+    test_app.include_router(picking_router.router, prefix="/api/v1")
     test_app.include_router(fleet_router.router, prefix="/api/v1")
     with TestClient(test_app, base_url="http://testserver/api/v1/") as client:
         yield client, engine
@@ -134,6 +136,7 @@ def test_1_zero_trust_rejects_blocked_and_insufficient_field_support(fleet_api):
     shadow_dep = shadow_resp.json()
     assert shadow_dep["fleet_status"] == "SHADOW_LOCKED"
     assert shadow_dep["actuators_locked"] is True
+
     assert shadow_dep["current_stage"] == "SHADOW"
 
     promote_locked = client.post(f"fleet/deployments/{shadow_dep['deployment_id']}/promote")
@@ -160,6 +163,78 @@ def test_1_zero_trust_rejects_blocked_and_insufficient_field_support(fleet_api):
     assert resp_tampered.status_code == 409
     assert "chain invalid" in resp_tampered.json()["detail"].lower()
 
+
+def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api):
+    client, _ = fleet_api
+    cycle = _run_cycle(client, scenario="recovery_seed")
+    created = client.post("fleet/deployments", json={
+        "cycle_id": cycle["cycle_id"], "candidate_revision": "candidate-v5",
+        "incumbent_revision": "incumbent-v4", "sites": ["hq_cell_a"],
+    })
+    assert created.status_code == 200, created.text
+    deployment_id = created.json()["deployment_id"]
+    rolled_back = client.post(f"fleet/deployments/{deployment_id}/telemetry", json={
+        "site": "hq_cell_a", "latency_ms": 300, "observed_pairs": 2,
+        "failures": 0, "task_family": "bin_picking",
+    })
+    assert rolled_back.status_code == 200
+    assert rolled_back.json()["fleet_status"] == "HALTED_ROLLBACK"
+
+    study = client.post("picking/studies", json={
+        "study_key": "recovery-physical-cert", "cell": "hq_cell_a", "gripper": "g1",
+        "incumbent": "incumbent-v4", "candidate": "candidate-v5",
+        "forecast_source": "recovery-test", "metric": "pick_success",
+        "release_rule": {"allowed_failed_pairs": 0},
+        "conditions": [
+            {"setup": "bin_picking_pair_1", "incumbent_probability": 0.7,
+             "candidate_probability": 0.7, "minutes_per_trial": 1},
+            {"setup": "bin_picking_pair_2", "incumbent_probability": 0.7,
+             "candidate_probability": 0.7, "minutes_per_trial": 1},
+        ],
+    })
+    assert study.status_code == 200, study.text
+    physical_refs = [f"recovery-run-{i}" for i in range(4)]
+    from datetime import datetime, timezone
+    for trial, run_ref in zip(study.json()["trials"], physical_refs):
+        measured = client.post(
+            f"picking/studies/{study.json()['study']['study_id']}/trials/{trial['trial_id']}/observation",
+            json={"physical_run_ref": run_ref, "operator": "test-operator",
+                  "measured_at": datetime.now(timezone.utc).isoformat(),
+                  "items_lifted": 1, "pick_succeeded": True,
+                  "cycle_seconds": 1, "intervened": False},
+        )
+        assert measured.status_code == 200, measured.text
+    certificate = client.post(f"picking/studies/{study.json()['study']['study_id']}/decision")
+    assert certificate.status_code == 200, certificate.text
+    assert certificate.json()["decision"]["state"] == "RELEASE"
+    certificate_id = certificate.json()["decision_id"]
+
+    leaked = client.post(f"fleet/deployments/{deployment_id}/resume", json={
+        "site": "hq_cell_a", "task_family": "bin_picking",
+        "train_episodes": [
+            {"episode_id": "fresh-tr-1", "source_episode_hash": "same-source", "physical_run_ref": "run-1"},
+            {"episode_id": "fresh-tr-2", "source_episode_hash": "tr-source-2", "physical_run_ref": "run-2"},
+        ],
+        "val_episodes": [{"episode_id": "fresh-va-1", "source_episode_hash": "same-source", "physical_run_ref": "run-3"}],
+        "planned_steps": 4800, "physical_certificate_id": certificate_id,
+    })
+    assert leaked.status_code == 409
+
+    resumed = client.post(f"fleet/deployments/{deployment_id}/resume", json={
+        "site": "hq_cell_a", "task_family": "bin_picking",
+        "train_episodes": [
+            {"episode_id": "fresh-tr-1", "source_episode_hash": "fresh-source-1", "physical_run_ref": physical_refs[0]},
+            {"episode_id": "fresh-tr-2", "source_episode_hash": "fresh-source-2", "physical_run_ref": physical_refs[1]},
+        ],
+        "val_episodes": [{"episode_id": "fresh-va-1", "source_episode_hash": "fresh-source-3", "physical_run_ref": physical_refs[2]}],
+        "planned_steps": 4800, "physical_certificate_id": certificate_id,
+    })
+    assert resumed.status_code == 200, resumed.text
+    result = resumed.json()
+    assert result["fleet_status"] == "ACTIVE"
+    assert result["sites"]["hq_cell_a"]["stage"] == "SHADOW"
+    assert result["sites"]["hq_cell_a"]["active_revision"] == "candidate-v5"
+    assert result["events"][-1]["type"] == "RECOVERY_RESUME"
 
 def test_2_certified_issued_cycle_promotes_cleanly_through_all_stages(fleet_api):
     client, _ = fleet_api

@@ -1,0 +1,74 @@
+"""Focused v5 worker routing and human Meaning Review coverage."""
+
+import hashlib
+import json
+
+import httpx
+
+
+def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
+    response = api.post("workers/route", json={
+        "operation": "probe", "adapter": "World_On_Rails_Sim",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+    })
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt["selected_worker"] == "World_On_Rails_Sim"
+    assert receipt["estimated_cost_usd"] == 0.0
+    assert receipt["cost_per_1000_certified_decisions"] == "UNKNOWN"
+
+
+def test_worker_heartbeat_freshness_and_revision_pinning(api):
+    registered = api.post("workers/register", json={
+        "worker_id": "edge-a", "adapter": "Cosmo_Small_WAM",
+        "revision": "r42", "endpoint": "http://127.0.0.1:1",
+        "hardware": "edge_gpu", "operations": ["action"],
+    })
+    assert registered.status_code == 200
+    response = api.post("workers/edge-a/heartbeat", json={"ready": True, "latency_ms": 120})
+    assert response.status_code == 200
+    workers = api.get("workers").json()["registered"]
+    assert workers[0]["healthy"] is True
+    mismatch = api.post("workers/route", json={"operation": "action", "adapter": "Cosmo_Small_WAM",
+        "revision": "wrong-revision", "hardware": "edge_gpu", "payload": {}})
+    assert mismatch.status_code == 503
+
+
+def test_remote_worker_circuit_opens_and_uses_compatible_local_fallback(api, monkeypatch):
+    from app.routers import workers as worker_router
+
+    monkeypatch.setattr(worker_router.HTTPAdapter, "invoke",
+                        lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")))
+    api.post("workers/register", json={"worker_id": "0-edge", "adapter": "World_On_Rails_Sim",
+        "revision": "remote-r1", "endpoint": "http://127.0.0.1:1", "hardware": "edge_gpu",
+        "operations": ["probe"], "cost_usd_per_call": 0})
+    api.post("workers/0-edge/heartbeat", json={"ready": True, "latency_ms": 4})
+    payload = {"operation": "probe", "adapter": "World_On_Rails_Sim",
+               "payload": {"axis": "control_purity", "command": "MOVE_FWD"}}
+    for _ in range(3):
+        response = api.post("workers/route", json=payload)
+        assert response.status_code == 200, response.text
+        assert response.json()["hardware"] == "zero_gpu_cpu"
+    worker = api.get("workers").json()["registered"][0]
+    assert worker["breaker"] == "OPEN"
+
+
+def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(api):
+    ledger = api.get("papers").json()
+    entry = ledger["papers"][0]
+    content_hash = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+    response = api.post("reviews", json={"target_type": "finding", "target_id": entry["paper_id"],
+        "content_sha256": content_hash, "decision": "Accept", "reviewer_identity": "reviewer@example.org",
+        "rationale": "Reviewed the pinned source and wording."})
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt["review_status"] == "draft_awaiting_meaning_review"
+    assert receipt["decision"] == "Accept"
+    assert receipt["claims_allowed"] is False
+    assert len(receipt["receipt_sha256"]) == 64
+    changed = api.post("reviews", json={"target_type": "finding", "target_id": entry["paper_id"],
+        "content_sha256": "0" * 64, "decision": "Accept", "reviewer_identity": "reviewer",
+        "rationale": "Stale review."})
+    assert changed.status_code == 409
+

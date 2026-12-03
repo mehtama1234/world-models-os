@@ -58,7 +58,8 @@ def create_worker_app(adapter: CosmoSmallWAMAdapter | None = None) -> FastAPI:
             "name": resolved.name,
             "revision": resolved.revision,
             "operations": sorted(resolved.operations),
-            "checkpoint_loaded": resolved.has_local_checkpoint(),
+            "checkpoint_present": resolved.has_local_checkpoint(),
+            "checkpoint_loaded": resolved.checkpoint_loaded,
         }
 
     @worker_app.post("/invoke")

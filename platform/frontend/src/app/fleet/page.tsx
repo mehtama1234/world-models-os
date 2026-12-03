@@ -13,6 +13,7 @@ interface KernelCycleMinimal {
 
 interface SiteState {
   site: string;
+  task_family: string;
   stage: string;
   active_revision: string;
   status: string;
@@ -93,6 +94,10 @@ export default function FleetRolloutPage() {
   const gateAction = useAction();
   const promoteAction = useAction();
   const driftAction = useAction();
+  const recoveryAction = useAction();
+  const [trainManifest, setTrainManifest] = useState("[]");
+  const [validationManifest, setValidationManifest] = useState("[]");
+  const [physicalCertificateId, setPhysicalCertificateId] = useState("");
 
   function testBlockedGate() {
     setGateRejection("");
@@ -196,11 +201,27 @@ export default function FleetRolloutPage() {
     launchAction.busy ||
     gateAction.busy ||
     promoteAction.busy ||
-    driftAction.busy;
+    driftAction.busy || recoveryAction.busy;
+  const recoveryBusy = recoveryAction.busy;
   const siteList = deployment ? Object.values(deployment.sites) : [];
   const autoPlan = deployment?.auto_acquisition_plan ?? null;
   const guardrails =
     autoPlan?.guardrails ?? autoPlan?.anti_trap_guardrails ?? [];
+  const haltedSite = siteList.find(s => s.status === "ROLLED_BACK");
+
+  function resumeRolledBackSite() {
+    if (!deployment || !haltedSite) return;
+    void recoveryAction.run(async () => {
+      const updated = await api<FleetDeployment>(
+        `/fleet/deployments/${encodeURIComponent(deployment.deployment_id)}/resume`,
+        { site: haltedSite.site, task_family: haltedSite.task_family,
+          train_episodes: JSON.parse(trainManifest), val_episodes: JSON.parse(validationManifest),
+          planned_steps: 4800, target_steps_per_demo: 2400,
+          physical_certificate_id: physicalCertificateId },
+      );
+      setDeployment(updated);
+    });
+  }
 
   return (
     <>
@@ -415,6 +436,17 @@ export default function FleetRolloutPage() {
                   ))}
                 </ul>
               )}
+            </section>
+          )}
+          {haltedSite && (
+            <section className="panel" aria-label="Rollback recovery" style={{ marginTop: "18px" }}>
+              <h2>Re-certify and resume {haltedSite.site}</h2>
+              <p className="muted">Submit fresh physical episode manifests for {haltedSite.task_family} and the sealed picking decision receipt for this candidate and site. Each episode needs an ID, source hash, and physical run reference already included in that receipt. Train and validation sources must be disjoint; 2,400 steps per unique training demo are required.</p>
+              <label>Sealed physical certificate ID<input value={physicalCertificateId} onChange={e=>setPhysicalCertificateId(e.target.value)} /></label>
+              <label>Training episodes (JSON)<textarea rows={5} value={trainManifest} onChange={e=>setTrainManifest(e.target.value)} /></label>
+              <label>Validation episodes (JSON)<textarea rows={4} value={validationManifest} onChange={e=>setValidationManifest(e.target.value)} /></label>
+              <ErrorText value={recoveryAction.error} />
+              <button className="accent" disabled={recoveryBusy||!physicalCertificateId} onClick={resumeRolledBackSite}>Run fresh kernel cycle and resume in shadow</button>
             </section>
           )}
         </section>

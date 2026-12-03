@@ -1,0 +1,189 @@
+"""Federated HTTP worker registry and request router (WorldOS v5)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Literal
+
+import httpx
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import JSON, Column, String, Table, select
+from sqlalchemy.dialects import postgresql, sqlite
+
+from .. import db
+from ..engines.adapters import HTTPAdapter, registry as local_registry
+
+router = APIRouter(prefix="/workers", tags=["workers"])
+workers = Table(
+    "worker_registry", db.meta,
+    Column("worker_id", String(120), primary_key=True),
+    Column("state", JSON, nullable=False),
+    extend_existing=True,
+)
+
+Operation = Literal["action", "rollout", "probe"]
+
+
+class RegisterWorker(BaseModel):
+    worker_id: str = Field(min_length=1, max_length=120)
+    adapter: str = Field(min_length=1, max_length=120)
+    revision: str = Field(min_length=1, max_length=160)
+    endpoint: str = Field(min_length=1, max_length=500)
+    hardware: str = Field(default="edge", min_length=1, max_length=80)
+    operations: list[Operation] = Field(min_length=1)
+    cost_usd_per_call: float | None = Field(default=None, ge=0)
+
+
+class Heartbeat(BaseModel):
+    ready: bool = True
+    queue_depth: int = Field(default=0, ge=0)
+    latency_ms: float | None = Field(default=None, ge=0)
+
+
+class RouteRequest(BaseModel):
+    operation: Operation
+    payload: dict
+    adapter: str | None = None
+    revision: str | None = None
+    hardware: str | None = None
+    max_latency_ms: float | None = Field(default=None, gt=0)
+    max_cost_usd: float | None = Field(default=None, ge=0)
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _ensure(conn):
+    workers.create(bind=conn, checkfirst=True)
+
+
+def _read(conn, worker_id):
+    _ensure(conn)
+    row = conn.scalar(select(workers.c.state).where(workers.c.worker_id == worker_id))
+    if row is None:
+        raise HTTPException(404, "Unknown worker")
+    return row
+
+
+def _put(conn, worker_id, state):
+    _ensure(conn)
+    dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
+    conn.execute(dialect.insert(workers).values(worker_id=worker_id, state=state)
+                 .on_conflict_do_update(index_elements=["worker_id"], set_={"state": state}))
+    return state
+
+
+def _all(conn):
+    _ensure(conn)
+    result = []
+    for state in conn.scalars(select(workers.c.state).order_by(workers.c.worker_id)):
+        if state["breaker"] == "OPEN" and state.get("breaker_opened_at"):
+            opened = datetime.fromisoformat(state["breaker_opened_at"])
+            if (datetime.now(timezone.utc) - opened).total_seconds() >= 30:
+                state["breaker"] = "HALF_OPEN"
+                _put(conn, state["worker_id"], state)
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(state["last_heartbeat"])).total_seconds()
+        result.append({**state, "heartbeat_age_seconds": round(max(0, age), 3),
+                       "healthy": age <= 30 and state["ready"] and state["breaker"] != "OPEN"})
+    return result
+
+
+@router.get("")
+def list_workers():
+    with db.engine.connect() as conn:
+        return {"registered": _all(conn), "local": [
+            {"worker_id": name, "adapter": name, "revision": adapter.revision,
+             "operations": sorted(adapter.operations), "hardware": "zero_gpu_cpu",
+             "healthy": True, "cost_usd_per_call": 0.0, "source": "local_kernel"}
+            for name, adapter in local_registry().items()]}
+
+
+@router.post("/register")
+def register_worker(req: RegisterWorker):
+    state = {**req.model_dump(), "last_heartbeat": _now(), "ready": False,
+             "queue_depth": 0, "latency_ms": None, "failures": 0,
+             "breaker": "CLOSED", "breaker_opened_at": None}
+    with db.engine.begin() as conn:
+        return _put(conn, req.worker_id, state)
+
+
+@router.post("/{worker_id}/heartbeat")
+def heartbeat(worker_id: str, req: Heartbeat):
+    with db.engine.begin() as conn:
+        state = _read(conn, worker_id)
+        state.update(req.model_dump(), last_heartbeat=_now())
+        return _put(conn, worker_id, state)
+
+
+@router.post("/route")
+def route_request(req: RouteRequest):
+    with db.engine.begin() as conn:
+        candidates = [w for w in _all(conn) if w["healthy"]
+                     and req.operation in w["operations"]
+                     and (not req.adapter or w["adapter"] == req.adapter)
+                     and (not req.revision or w["revision"] == req.revision)
+                     and (not req.hardware or w["hardware"] == req.hardware)
+                     and (req.max_cost_usd is None or w["cost_usd_per_call"] is None
+                          or w["cost_usd_per_call"] <= req.max_cost_usd)
+                     and (req.max_latency_ms is None or w["latency_ms"] is None
+                          or w["latency_ms"] <= req.max_latency_ms)]
+        local = local_registry()
+        if not req.hardware or req.hardware == "zero_gpu_cpu":
+            candidates.extend({"worker_id": name, "adapter": name, "revision": adapter.revision,
+                               "operations": list(adapter.operations), "hardware": "zero_gpu_cpu",
+                               "healthy": True, "cost_usd_per_call": 0.0, "queue_depth": 0,
+                               "latency_ms": 0, "source": "local_kernel"}
+                              for name, adapter in local.items()
+                              if req.operation in adapter.operations
+                              and (not req.adapter or name == req.adapter)
+                              and (not req.revision or adapter.revision == req.revision))
+        if not candidates:
+            raise HTTPException(503, "No healthy worker matches the pinned request")
+        candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,
+                                      w.get("cost_usd_per_call") or 0,
+                                      w.get("queue_depth", 0), w["worker_id"]))
+        selected = candidates[0]
+        try:
+            if selected.get("source") == "local_kernel":
+                result = local[selected["adapter"]].invoke(req.operation, req.payload)
+            else:
+                adapter = HTTPAdapter(selected["adapter"], selected["revision"],
+                                      selected["operations"], selected["endpoint"] + "/invoke")
+                result = adapter.invoke(req.operation, req.payload)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            if selected.get("source") != "local_kernel":
+                failed = _read(conn, selected["worker_id"])
+                failed["failures"] += 1
+                if failed["failures"] >= 3:
+                    failed["breaker"] = "OPEN"
+                    failed["breaker_opened_at"] = _now()
+                _put(conn, selected["worker_id"], failed)
+            # Retry on the deterministic local adapter only when it satisfies the pinned contract.
+            fallback = local.get(selected["adapter"])
+            if fallback and req.operation in fallback.operations and (not req.revision or req.revision == fallback.revision):
+                result = fallback.invoke(req.operation, req.payload)
+                selected = {"worker_id": selected["adapter"], "adapter": selected["adapter"],
+                            "revision": fallback.revision, "hardware": "zero_gpu_cpu",
+                            "cost_usd_per_call": 0.0, "source": "local_fallback"}
+            else:
+                raise HTTPException(502, "Selected worker failed; no compatible local fallback") from exc
+        else:
+            if selected.get("source") != "local_kernel":
+                remote = _read(conn, selected["worker_id"])
+                remote["failures"] = 0
+                remote["breaker"] = "CLOSED"
+                remote["breaker_opened_at"] = None
+                _put(conn, selected["worker_id"], remote)
+        latency = result.get("latency_ms")
+        cost = selected.get("cost_usd_per_call")
+        return db.save(conn, "worker_route", "route_id",
+                       {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
+                       {"selected_worker": selected["worker_id"], "revision": selected["revision"],
+                        "hardware": selected["hardware"], "latency_ms": latency,
+                        "estimated_cost_usd": cost,
+                        "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
+                        "cost_per_1000_certified_decisions": "UNKNOWN",
+                        "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
+                        "result": result})
