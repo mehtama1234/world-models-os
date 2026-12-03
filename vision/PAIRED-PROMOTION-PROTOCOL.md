@@ -21,6 +21,12 @@ Give all orders the same budget from zero to five matched physical pairs. Checkl
 
 The target is an auditable comparison on this finite archive. A hypothetical budget counts physical pairs the evaluator would have revealed. Production sampling, measured reset hours, checkpoint hashes and prospective field validation require separate evidence. Publish the results even if the paired guard changes no verdict or the checklist matches or beats WorldOS.
 
+## Field-transfer assessment
+
+Keep the finite checklist verdict separate from deployment support. Define the evaluation archive as all complete holdout panels after the frozen calibration period. Report the number of observations, sites, task families and site/task strata. Report each site share and the effective site count, computed as (1 / sum_s p_s^2). Report descriptive 95% Wilson intervals for candidate success, incumbent-only regression, shared failure and outcome agreement. These intervals describe the registered archive under an iid approximation. They are not production-population confidence claims.
+
+Set the deployment claim to **UNKNOWN** unless the evaluation has a partner production sampling frame, known sampling probabilities or an explicit site mix, at least three observed sites and at least three observed task families. Keep reset and cycle-hour claims unknown when comparable timing is absent. A support-building experiment adds one fresh matched pair in the least-observed site/task stratum. A decision-certifying experiment follows the frozen WorldOS checklist path. The operator records which objective was selected before outcome reveal as an immutable intent receipt. A support experiment can reduce descriptive imbalance. It cannot establish a population rate without the missing sampling frame.
+
 ## Source revision correction before scoring
 
 Registration `e1c594b` originally pinned the dataset-card commit `bb28f12fba348f7e9424c0253c331b15c781940b`. The extractor found zero session metadata files there. The pin above identifies the completed upload of the same February snapshot. This correction precedes outcome extraction. All cohort, decision and scoring rules follow the original registration.
