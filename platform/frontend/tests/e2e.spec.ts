@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import ledger from "../../../papers/findings-ledger.json";
 test("five live views, safety intervention and persisted remediation", async ({
   page,
 }) => {
@@ -24,7 +25,7 @@ test("five live views, safety intervention and persisted remediation", async ({
     ).toBe(true);
   }
   await page.goto("/");
-  await expect(page.getByText("18 findings", { exact: false })).toBeVisible();
+  await expect(page.getByText(`${ledger.papers.length} findings`, { exact: false })).toBeVisible();
   await page.getByRole("searchbox").fill("fast-wam");
   await expect(page.getByText("1 finding", { exact: false })).toBeVisible();
   await expect(
