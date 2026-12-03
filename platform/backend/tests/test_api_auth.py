@@ -37,6 +37,18 @@ def test_api_reads_remain_public_when_write_auth_is_configured(api, monkeypatch)
     assert api.get("health").status_code == 200
 
 
+def test_api_write_gate_wraps_real_mutation(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+    payload = {"suite_id": "core_4axis_v1"}
+
+    denied = api.post("truthbench/runs", json=payload)
+    accepted = api.post("truthbench/runs", json=payload, headers={"Authorization": f"Bearer {TOKEN}"})
+
+    assert denied.status_code == 401
+    assert accepted.status_code == 200
+
+
 def test_cors_allows_gateway_bearer_header(api):
     response = api.options(
         "papers",

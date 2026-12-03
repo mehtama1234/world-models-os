@@ -11,7 +11,7 @@ This is an engineering status ledger for the North Star in [the overall review](
 
 The pilot protocol also requires operator-supplied consent, privacy-review, and retention-policy references. Pilot receipts mark consent `OPERATOR_REPORTED_UNVERIFIED`, represent only run identifiers and scalar operator measurements, state raw media is not accepted, and disclose that WorldOS does not enforce retention. References are not approvals or implemented privacy controls.
 
-Latest local gates for `2eb92c9`: 111 backend tests (1 skipped), live API smoke checks, production frontend build, 20 desktop/mobile Playwright checks, and all 8 zero-GPU labs passed. CI run 26 passed both platform acceptance and the findings-ledger/zero-GPU gate. The first verifier attempt could not launch Playwright because Chromium was missing in this refreshed environment; after installing the pinned browser, the full suite passed.
+Latest local gates for `2eb92c9` plus a follow-up endpoint integration test: 112 backend tests (1 skipped), live API smoke checks, production frontend build, 20 desktop/mobile Playwright checks, and all 8 zero-GPU labs passed. The test verifies that an unauthenticated TruthBench write is rejected and the same operation succeeds with the configured bearer token. CI run 26 passed both platform acceptance and the findings-ledger/zero-GPU gate. The first verifier attempt could not launch Playwright because Chromium was missing in this refreshed environment; after installing the pinned browser, the full suite passed.
 
 The worker cockpit also retains the previously validated observability milestone: it can query up to 200 persisted routing receipts (25 by default), including failed attempts and local fallbacks. Receipts expose UTC creation time, requested operation and adapter alongside attempted and selected worker, revision, observed latency, fallback reason, safe error category, and estimated cost. A route-metrics endpoint reports nearest-rank latency percentiles, sample count, fallback count, and failures for the recent window. The detailed table and summary use the same selected window. Metrics are labeled as descriptive router measurements, not representative site evidence, and cost per certified decision remains `UNKNOWN`. Unknown budget metrics do not satisfy explicit cost or latency constraints.
 
@@ -24,7 +24,7 @@ The worker cockpit also retains the previously validated observability milestone
 | `cb3b9ff` — summarize observed route latency | Adds descriptive nearest-rank latency percentiles and explicit sample/scope fields; local acceptance passed; CI run 23 passed |
 | `f33ae34` — align worker metrics history window | Table and summaries share the selected receipt window; local acceptance passed; CI run 24 passed |
 | `eb6206a` — record pilot consent and retention references | Makes operator-reported consent/privacy/retention references explicit; all local acceptance gates passed; CI run 25 passed both platform acceptance and findings-ledger jobs |
-| `2eb92c9` — gate API writes with gateway bearer auth | Adds optional fail-closed shared bearer authorization for API writes and CORS support; all local gates passed; CI run 26 passed both jobs |
+| `2eb92c9` — gate API writes with gateway bearer auth | Adds optional fail-closed shared bearer authorization for API writes and CORS support; follow-up integration test exercises an actual write; local gates pass; CI run 26 passed both jobs |
 
 ## North Star milestone ledger
 
