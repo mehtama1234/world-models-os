@@ -18,6 +18,8 @@ def test_loopback_worker_routes_over_authenticated_http_then_falls_back_after_ou
         "WORLDOS_WORKER_AUTH_TOKENS",
         json.dumps({"loopback-edge": "mesh-secret"}),
     )
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-secret")
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
@@ -35,16 +37,23 @@ def test_loopback_worker_routes_over_authenticated_http_then_falls_back_after_ou
             time.sleep(0.01)
         assert server.started, "loopback worker failed to start"
 
-        registered = api.post("workers/register", json={
-            "worker_id": "loopback-edge", "adapter": adapter.name,
-            "revision": adapter.revision, "endpoint": f"http://127.0.0.1:{port}",
-            "hardware": "edge_cpu", "operations": ["action"],
-            "cost_usd_per_call": 0.0,
-        })
+        registered = api.post(
+            "workers/register",
+            json={
+                "worker_id": "loopback-edge", "adapter": adapter.name,
+                "revision": adapter.revision, "endpoint": f"http://127.0.0.1:{port}",
+                "hardware": "edge_cpu", "operations": ["action"],
+                "cost_usd_per_call": 0.0,
+            },
+            headers={"Authorization": "Bearer operator-secret"},
+        )
         assert registered.status_code == 200, registered.text
-        assert api.post("workers/loopback-edge/heartbeat", json={
-            "ready": True, "latency_ms": 12,
-        }).status_code == 200
+        heartbeat = api.post(
+            "workers/loopback-edge/heartbeat",
+            json={"ready": True, "latency_ms": 12},
+            headers={"Authorization": "Bearer mesh-secret"},
+        )
+        assert heartbeat.status_code == 200, heartbeat.text
 
         request = {
             "operation": "action", "adapter": adapter.name,
