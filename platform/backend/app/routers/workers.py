@@ -10,7 +10,7 @@ from time import perf_counter
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import JSON, Column, String, Table, select
@@ -163,9 +163,9 @@ def list_workers():
 
 
 @router.get("/routes")
-def list_route_receipts():
+def list_route_receipts(limit: int = Query(default=25, ge=1, le=200)):
     with db.engine.connect() as conn:
-        return db.recent_with_timestamps(conn, "worker_route", limit=25)
+        return db.recent_with_timestamps(conn, "worker_route", limit=limit)
 
 
 @router.post("/register")

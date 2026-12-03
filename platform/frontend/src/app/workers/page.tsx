@@ -11,6 +11,7 @@ type RouteReceipt = { route_id: string; created_at: string; operation?: string; 
 export default function WorkersPage() {
   const [data, setData] = useState<Registry>();
   const [routes, setRoutes] = useState<RouteReceipt[]>([]);
+  const [routeLimit, setRouteLimit] = useState(25);
   const [error, setError] = useState("");
   const action = useAction();
   const [workerId, setWorkerId] = useState("edge-cosmo-a");
@@ -20,7 +21,7 @@ export default function WorkersPage() {
   const [routeAdapter, setRouteAdapter] = useState("World_On_Rails_Sim");
   const [routeReceipt, setRouteReceipt] = useState<Record<string, unknown>>();
   const routeAction = useAction();
-  async function refresh() { try { const [registry, recentRoutes] = await Promise.all([api<Registry>("/workers"), api<RouteReceipt[]>("/workers/routes")]); setData(registry); setRoutes(recentRoutes); setError(""); }
+  async function refresh() { try { const [registry, recentRoutes] = await Promise.all([api<Registry>("/workers"), api<RouteReceipt[]>(`/workers/routes?limit=${routeLimit}`)]); setData(registry); setRoutes(recentRoutes); setError(""); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); } }
   useEffect(() => { void refresh(); }, []);
   return <>
@@ -43,7 +44,7 @@ export default function WorkersPage() {
       <button disabled={routeAction.busy} onClick={()=>void routeAction.run(async()=>{try { setRouteReceipt(await api<Record<string,unknown>>("/workers/route",{operation:"probe",adapter:routeAdapter,payload:{axis:"control_purity",command:"MOVE_FWD"}})); } finally { await refresh(); } })}>Run probe through SLA router</button>
       {routeReceipt&&<div className="panel" style={{marginTop:"14px",overflowWrap:"anywhere"}}><strong>Route receipt</strong><pre>{JSON.stringify(routeReceipt,null,2)}</pre><p>Cost per 1,000 certified decisions: <strong>UNKNOWN</strong></p></div>}
     </section>
-    <section className="panel"><h2>Recent route decisions</h2><p>Last 25 persisted attempts, including failures and fallbacks.</p><div className="tablewrap"><table><thead><tr><th>Time (UTC)</th><th>Route</th><th>Attempted → selected</th><th>Adapter · revision</th><th>Observed latency</th><th>Fallback / error</th><th>Estimated cost</th></tr></thead><tbody>{routes.map(r=><tr key={r.route_id}><td><time dateTime={r.created_at}>{new Date(r.created_at).toLocaleString()}</time></td><td>{r.route_id.slice(0,12)}<br/>{r.operation ?? "—"}</td><td>{r.attempted_worker ?? "—"} → {r.selected_worker ?? "NONE"}</td><td>{r.adapter ?? "—"}<br/>{r.revision ?? "—"}</td><td>worker {r.observed_worker_latency_ms == null ? "—" : `${r.observed_worker_latency_ms} ms`}<br/>route {r.observed_route_latency_ms == null ? "—" : `${r.observed_route_latency_ms} ms`}</td><td>{r.fallback_reason ?? "—"}{r.worker_error_type ? <><br/>{r.worker_error_type}</> : null}</td><td>{r.estimated_cost_usd == null ? "UNKNOWN" : `$${r.estimated_cost_usd}`}</td></tr>)}</tbody></table></div></section>
+    <section className="panel"><h2>Recent route decisions</h2><p>Persisted attempts, including failures and fallbacks.</p><div className="controls"><label>History window<select value={routeLimit} onChange={e=>setRouteLimit(Number(e.target.value))}><option value={25}>Last 25</option><option value={100}>Last 100</option><option value={200}>Last 200</option></select></label><button disabled={routeAction.busy} onClick={()=>void refresh()}>Refresh history</button></div><div className="tablewrap"><table><thead><tr><th>Time (UTC)</th><th>Route</th><th>Attempted → selected</th><th>Adapter · revision</th><th>Observed latency</th><th>Fallback / error</th><th>Estimated cost</th></tr></thead><tbody>{routes.map(r=><tr key={r.route_id}><td><time dateTime={r.created_at}>{new Date(r.created_at).toLocaleString()}</time></td><td>{r.route_id.slice(0,12)}<br/>{r.operation ?? "—"}</td><td>{r.attempted_worker ?? "—"} → {r.selected_worker ?? "NONE"}</td><td>{r.adapter ?? "—"}<br/>{r.revision ?? "—"}</td><td>worker {r.observed_worker_latency_ms == null ? "—" : `${r.observed_worker_latency_ms} ms`}<br/>route {r.observed_route_latency_ms == null ? "—" : `${r.observed_route_latency_ms} ms`}</td><td>{r.fallback_reason ?? "—"}{r.worker_error_type ? <><br/>{r.worker_error_type}</> : null}</td><td>{r.estimated_cost_usd == null ? "UNKNOWN" : `$${r.estimated_cost_usd}`}</td></tr>)}</tbody></table></div></section>
     <section className="panel"><h2>Decision cost</h2><p>Cost per 1,000 certified decisions is <strong>UNKNOWN</strong> until a certified-decision denominator and billing basis are recorded. Worker route receipts retain estimated per-call cost and observed latency separately.</p></section>
   </>;
 }
