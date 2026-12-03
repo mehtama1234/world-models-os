@@ -7,6 +7,7 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, FiniteFloat
 
+from .cosmo_wam_adapter import CosmoSmallWAMAdapter
 from .counterfactual_3d import rollout
 from .truthbench_runner import PROFILES, probe
 
@@ -81,6 +82,12 @@ class HTTPAdapter:
 
 def registry():
     result = {name: LocalAdapter(name) for name in PROFILES}
+    result["Cosmo_Small_WAM"] = CosmoSmallWAMAdapter(
+        "Cosmo_Small_WAM", use_dino=True, ddim_steps=10
+    )
+    result["Cosmo_Small_WAM_NoDINO"] = CosmoSmallWAMAdapter(
+        "Cosmo_Small_WAM_NoDINO", use_dino=False, ddim_steps=10
+    )
     for config in json.loads(os.getenv("WORLDOS_ADAPTERS", "[]")):
         worker = HTTPAdapter(**config)
         if worker.name in result or not worker.operations <= {

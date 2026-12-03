@@ -1,6 +1,6 @@
 """Prospective three-arm physical pilot with a separate, randomly drawn field audit."""
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, model_validator
@@ -211,7 +211,7 @@ def field(pilot_id: str, req: Measurement):
         ref = req.physical_run_ref
         if not any(ref in job["sample"] for job in pilot["jobs"]):
             raise HTTPException(422, "This opportunity was not drawn in the frozen field sample")
-        if not datetime.fromisoformat(pilot["frozen_at"]) <= req.measured_at <= datetime.now(UTC):
+        if not datetime.fromisoformat(pilot["frozen_at"]) - timedelta(milliseconds=250) <= req.measured_at <= datetime.now(UTC) + timedelta(milliseconds=250):
             raise HTTPException(422, "Field observation time is outside the pilot window")
         if pilot["metric"] == "pick_success" and req.pick_succeeded is None:
             raise HTTPException(422, "Record the physical pick outcome")

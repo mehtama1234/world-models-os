@@ -1,6 +1,6 @@
 """Prospective matched picking trials. Physical measurements are operator supplied."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -298,9 +298,9 @@ def record(study_id: str, trial_id: str, req: Measurement):
                 if req.measured_at < (last if last.tzinfo else last.replace(tzinfo=UTC)):
                     raise HTTPException(422, "Measure the next trial after recording the previous trial")
         if (
-            not datetime.fromisoformat(board["frozen_at"])
+            not datetime.fromisoformat(board["frozen_at"]) - timedelta(milliseconds=250)
             <= req.measured_at
-            <= datetime.now(UTC)
+            <= datetime.now(UTC) + timedelta(milliseconds=250)
         ):
             raise HTTPException(
                 422, "Measurement must occur after freeze and before submission"

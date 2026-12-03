@@ -41,7 +41,7 @@ def probe(name, payload):
 
 
 def bench(req, registry):
-    names = req.adapters or [n for n, a in registry.items() if "probe" in a.operations]
+    names = req.adapters or [n for n in PROFILES if n in registry]
     if len(set(names)) != len(names):
         raise HTTPException(422, "Duplicate adapter")
     results = []
