@@ -1,5 +1,6 @@
 """Local-network integration coverage for the federated worker route and fallback."""
 
+import json
 import socket
 import threading
 import time
@@ -10,14 +11,20 @@ from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
 from app.workers.cosmo_http_worker import create_worker_app
 
 
-def test_loopback_worker_routes_over_http_then_falls_back_after_outage(api):
+def test_loopback_worker_routes_over_authenticated_http_then_falls_back_after_outage(
+    api, monkeypatch
+):
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS",
+        json.dumps({"loopback-edge": "mesh-secret"}),
+    )
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
 
     server = uvicorn.Server(uvicorn.Config(
-        create_worker_app(adapter), host="127.0.0.1", port=port,
+        create_worker_app(adapter, bearer_token="mesh-secret"), host="127.0.0.1", port=port,
         log_level="critical", lifespan="off",
     ))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -52,6 +59,9 @@ def test_loopback_worker_routes_over_http_then_falls_back_after_outage(api):
         assert routed.json()["selected_worker"] == "loopback-edge"
         assert routed.json()["hardware"] == "edge_cpu"
         assert routed.json()["result"]["action"] > 0
+        registered_worker = api.get("workers").json()["registered"][0]
+        assert registered_worker["auth_configured"] is True
+        assert "mesh-secret" not in str(registered_worker)
 
         server.should_exit = True
         thread.join(timeout=5)

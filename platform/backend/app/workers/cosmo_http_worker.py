@@ -6,10 +6,11 @@ Run with:
 
 from __future__ import annotations
 
+import hmac
 import os
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
@@ -42,9 +43,15 @@ def _default_adapter_from_env() -> CosmoSmallWAMAdapter:
     )
 
 
-def create_worker_app(adapter: CosmoSmallWAMAdapter | None = None) -> FastAPI:
+def create_worker_app(
+    adapter: CosmoSmallWAMAdapter | None = None,
+    bearer_token: str | None = None,
+) -> FastAPI:
     """Build a standalone FastAPI HTTPAdapter v1 worker app."""
     resolved = adapter if adapter is not None else _default_adapter_from_env()
+    token = bearer_token if bearer_token is not None else os.getenv("COSMO_WORKER_TOKEN")
+    if token == "" or (token is not None and not token.isascii()):
+        raise ValueError("COSMO_WORKER_TOKEN must be non-empty ASCII")
 
     worker_app = FastAPI(
         title="WorldOS Cosmo HTTPAdapter Worker",
@@ -63,7 +70,18 @@ def create_worker_app(adapter: CosmoSmallWAMAdapter | None = None) -> FastAPI:
         }
 
     @worker_app.post("/invoke")
-    def invoke(envelope: InvokeEnvelope) -> dict[str, Any]:
+    def invoke(
+        envelope: InvokeEnvelope,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        if token is not None and not hmac.compare_digest(
+            authorization or "", f"Bearer {token}"
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail="Worker authentication required",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         if envelope.revision != resolved.revision:
             raise HTTPException(
                 status_code=409,

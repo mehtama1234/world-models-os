@@ -22,7 +22,7 @@ def test_external_worker(api, monkeypatch):
     worker = HTTPAdapter("custom", "rev1", ["probe"], "https://worker.invalid")
     monkeypatch.setitem(workers, worker.name, worker)
 
-    def respond(url, json, timeout):
+    def respond(url, json, timeout, headers=None):
         assert json["revision"] == "rev1" and json["payload"]["command"]
         return httpx.Response(
             200,

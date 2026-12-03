@@ -25,7 +25,7 @@ def _wire_httpx_to_worker(monkeypatch: pytest.MonkeyPatch, client: TestClient) -
 
     def _fake_post(url: str, *, json: dict | None = None, timeout: float | None = None, **kwargs):
         path = httpx.URL(url).path
-        response = client.post(path, json=json)
+        response = client.post(path, json=json, headers=kwargs.get("headers"))
         # Starlette can use a different HTTPX implementation than the worker
         # adapter. Re-wrap the in-memory response with the adapter's HTTPX type.
         return httpx.Response(
@@ -132,6 +132,34 @@ def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
         assert parsed_probe.visual_proxy == 76.0
         assert len(parsed_probe.observations) == 100
         assert sum(1 for x in parsed_probe.observations if x == 1) == 81
+
+
+def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    worker_app = create_worker_app(adapter, bearer_token="test-secret")
+    with TestClient(worker_app) as client:
+        body = {
+            "version": 1, "revision": adapter.revision, "operation": "action",
+            "payload": {"observed_position": 0.25, "target_position": 1.0,
+                        "estimated_gain": 1.0, "mode": "fast_direct_wam"},
+        }
+        unauthenticated = client.post("/invoke", json=body)
+        assert unauthenticated.status_code == 401
+        assert unauthenticated.headers["www-authenticate"] == "Bearer"
+        rejected = client.post(
+            "/invoke", json=body, headers={"Authorization": "Bearer wrong-secret"}
+        )
+        assert rejected.status_code == 401
+
+        _wire_httpx_to_worker(monkeypatch, client)
+        http_adapter = HTTPAdapter(
+            name="Cosmo_Edge_HTTP", revision=adapter.revision,
+            operations=("action",), url="http://cosmo-edge.local/invoke",
+            bearer_token="test-secret",
+        )
+        result = http_adapter.invoke("action", body["payload"])
+        assert result["action"] == pytest.approx(0.8)
 
 
 def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):

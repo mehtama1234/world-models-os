@@ -55,7 +55,7 @@ class LocalAdapter:
 
 
 class HTTPAdapter:
-    def __init__(self, name, revision, operations, url):
+    def __init__(self, name, revision, operations, url, bearer_token=None):
         url = normalize_worker_endpoint(url)
         self.name, self.revision, self.operations, self.url = (
             name,
@@ -63,8 +63,14 @@ class HTTPAdapter:
             frozenset(operations),
             url,
         )
+        self.bearer_token = bearer_token
 
     def invoke(self, operation, payload):
+        headers = (
+            {"Authorization": f"Bearer {self.bearer_token}"}
+            if self.bearer_token
+            else None
+        )
         response = httpx.post(
             self.url,
             json={
@@ -73,6 +79,7 @@ class HTTPAdapter:
                 "operation": operation,
                 "payload": payload,
             },
+            headers=headers,
             timeout=0.18 if operation == "action" else 10,
         )
         response.raise_for_status()

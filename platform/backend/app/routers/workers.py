@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -64,6 +66,24 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _worker_auth_tokens() -> dict[str, str]:
+    """Read outbound worker credentials from deployment environment, never the DB."""
+    raw = os.getenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
+    try:
+        tokens = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("WORLDOS_WORKER_AUTH_TOKENS must be a JSON object") from exc
+    if not isinstance(tokens, dict) or any(
+        not isinstance(key, str) or not key or not isinstance(value, str)
+        or not value or not value.isascii()
+        for key, value in tokens.items()
+    ):
+        raise RuntimeError(
+            "WORLDOS_WORKER_AUTH_TOKENS must map worker IDs to non-empty ASCII tokens"
+        )
+    return tokens
+
+
 def _ensure(conn):
     workers.create(bind=conn, checkfirst=True)
 
@@ -94,7 +114,9 @@ def _all(conn):
                 state["breaker"] = "HALF_OPEN"
                 _put(conn, state["worker_id"], state)
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(state["last_heartbeat"])).total_seconds()
-        result.append({**state, "heartbeat_age_seconds": round(max(0, age), 3),
+        public_state = {k: v for k, v in state.items() if k != "auth_token"}
+        public_state["auth_configured"] = state["worker_id"] in _worker_auth_tokens()
+        result.append({**public_state, "heartbeat_age_seconds": round(max(0, age), 3),
                        "healthy": age <= 30 and state["ready"] and state["breaker"] != "OPEN"})
     return result
 
@@ -159,7 +181,8 @@ def route_request(req: RouteRequest):
                 result = local[selected["adapter"]].invoke(req.operation, req.payload)
             else:
                 adapter = HTTPAdapter(selected["adapter"], selected["revision"],
-                                      selected["operations"], selected["endpoint"] + "/invoke")
+                                      selected["operations"], selected["endpoint"] + "/invoke",
+                                      bearer_token=_worker_auth_tokens().get(selected["worker_id"]))
                 result = adapter.invoke(req.operation, req.payload)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             if selected.get("source") != "local_kernel":
