@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 from datetime import datetime, timezone
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import JSON, Column, String, Table, select
 from sqlalchemy.dialects import postgresql, sqlite
@@ -91,6 +92,18 @@ def _worker_auth_required() -> bool:
     return raw in {"1", "true", "yes", "on"}
 
 
+def _require_token(authorization: str | None, expected: str | None, subject: str) -> None:
+    if expected is None or not expected or not expected.isascii():
+        raise HTTPException(503, f"Authentication is not configured for {subject}")
+    supplied = authorization or ""
+    if not supplied.isascii() or not hmac.compare_digest(supplied, f"Bearer {expected}"):
+        raise HTTPException(
+            401,
+            f"Valid bearer authentication is required for {subject}",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 def _ensure(conn):
     workers.create(bind=conn, checkfirst=True)
 
@@ -141,9 +154,18 @@ def list_workers():
 
 
 @router.post("/register")
-def register_worker(req: RegisterWorker):
-    if _worker_auth_required() and req.worker_id not in _worker_auth_tokens():
-        raise HTTPException(422, "A deployment-managed token is required for this worker")
+def register_worker(
+    req: RegisterWorker,
+    authorization: str | None = Header(default=None),
+):
+    if _worker_auth_required():
+        _require_token(
+            authorization,
+            os.getenv("WORLDOS_WORKER_ADMIN_TOKEN"),
+            "worker registration",
+        )
+        if req.worker_id not in _worker_auth_tokens():
+            raise HTTPException(422, "A deployment-managed token is required for this worker")
     state = {**req.model_dump(), "last_heartbeat": _now(), "ready": False,
              "queue_depth": 0, "latency_ms": None, "failures": 0,
              "breaker": "CLOSED", "breaker_opened_at": None}
@@ -152,7 +174,15 @@ def register_worker(req: RegisterWorker):
 
 
 @router.post("/{worker_id}/heartbeat")
-def heartbeat(worker_id: str, req: Heartbeat):
+def heartbeat(
+    worker_id: str,
+    req: Heartbeat,
+    authorization: str | None = Header(default=None),
+):
+    if _worker_auth_required():
+        _require_token(
+            authorization, _worker_auth_tokens().get(worker_id), f"worker {worker_id} heartbeat"
+        )
     with db.engine.begin() as conn:
         state = _read(conn, worker_id)
         state.update(req.model_dump(), last_heartbeat=_now())

@@ -122,6 +122,7 @@ def test_worker_allowlist_is_exact_and_rejects_url_credentials(api, monkeypatch)
 def test_production_worker_policy_requires_tls_and_deployment_token(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-admin-secret")
     monkeypatch.delenv("WORLDOS_WORKER_AUTH_TOKENS", raising=False)
     base = {
         "worker_id": "secure-edge", "adapter": "World_On_Rails_Sim", "revision": "r1",
@@ -134,7 +135,9 @@ def test_production_worker_policy_requires_tls_and_deployment_token(api, monkeyp
     assert "HTTPS" in insecure.text
 
     missing_token = api.post(
-        "workers/register", json={**base, "endpoint": "https://worker.example.org"}
+        "workers/register",
+        json={**base, "endpoint": "https://worker.example.org"},
+        headers={"Authorization": "Bearer operator-admin-secret"},
     )
     assert missing_token.status_code == 422
     assert "deployment-managed token" in missing_token.text
@@ -144,12 +147,48 @@ def test_production_worker_policy_requires_tls_and_deployment_token(api, monkeyp
         '{"secure-edge":"high-entropy-test-token"}',
     )
     secure = api.post(
-        "workers/register", json={**base, "endpoint": "https://worker.example.org"}
+        "workers/register",
+        json={**base, "endpoint": "https://worker.example.org"},
+        headers={"Authorization": "Bearer operator-admin-secret"},
     )
     assert secure.status_code == 200, secure.text
     listed = api.get("workers").json()["registered"][0]
     assert listed["auth_configured"] is True
     assert "high-entropy-test-token" not in str(listed)
+
+    heartbeat = {"ready": True, "queue_depth": 0, "latency_ms": 12}
+    assert api.post("workers/secure-edge/heartbeat", json=heartbeat).status_code == 401
+    wrong = api.post(
+        "workers/secure-edge/heartbeat",
+        json=heartbeat,
+        headers={"Authorization": "Bearer wrong-token"},
+    )
+    assert wrong.status_code == 401
+    valid = api.post(
+        "workers/secure-edge/heartbeat",
+        json=heartbeat,
+        headers={"Authorization": "Bearer high-entropy-test-token"},
+    )
+    assert valid.status_code == 200
+
+
+def test_worker_registration_requires_operator_token_when_auth_is_required(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-admin-secret")
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", '{"secured":"worker-token"}')
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+    request = {
+        "worker_id": "secured", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "endpoint": "https://worker.example.org", "hardware": "edge", "operations": ["probe"],
+    }
+    missing = api.post("workers/register", json=request)
+    assert missing.status_code == 401
+    wrong = api.post(
+        "workers/register",
+        json=request,
+        headers={"Authorization": "Bearer wrong-token"},
+    )
+    assert wrong.status_code == 401
 
 
 def test_worker_tls_policy_accepts_loopback_for_local_development(api, monkeypatch):
