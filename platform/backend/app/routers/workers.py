@@ -206,10 +206,12 @@ def route_request(req: RouteRequest):
                      and (not req.adapter or w["adapter"] == req.adapter)
                      and (not req.revision or w["revision"] == req.revision)
                      and (not req.hardware or w["hardware"] == req.hardware)
-                     and (req.max_cost_usd is None or w["cost_usd_per_call"] is None
-                          or w["cost_usd_per_call"] <= req.max_cost_usd)
-                     and (req.max_latency_ms is None or w["latency_ms"] is None
-                          or w["latency_ms"] <= req.max_latency_ms)]
+                     and (req.max_cost_usd is None
+                          or (w["cost_usd_per_call"] is not None
+                              and w["cost_usd_per_call"] <= req.max_cost_usd))
+                     and (req.max_latency_ms is None
+                          or (w["latency_ms"] is not None
+                              and w["latency_ms"] <= req.max_latency_ms))]
         local = local_registry()
         if not req.hardware or req.hardware == "zero_gpu_cpu":
             candidates.extend({"worker_id": name, "adapter": name, "revision": adapter.revision,

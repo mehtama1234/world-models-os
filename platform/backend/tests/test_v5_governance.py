@@ -18,6 +18,47 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert receipt["cost_per_1000_certified_decisions"] == "UNKNOWN"
 
 
+def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
+    cases = [
+        ("latency-unknown", 0.01, None, {"max_latency_ms": 20}),
+        ("cost-unknown", None, 5.0, {"max_cost_usd": 0.1}),
+    ]
+    for worker_id, cost, latency, budget in cases:
+        registered = api.post("workers/register", json={
+            "worker_id": worker_id,
+            "adapter": worker_id,
+            "revision": "r1",
+            "endpoint": "http://127.0.0.1:1",
+            "hardware": "edge_gpu",
+            "operations": ["probe"],
+            "cost_usd_per_call": cost,
+        })
+        assert registered.status_code == 200, registered.text
+        heartbeat = api.post(
+            f"workers/{worker_id}/heartbeat",
+            json={"ready": True, "latency_ms": latency},
+        )
+        assert heartbeat.status_code == 200
+        response = api.post("workers/route", json={
+            "operation": "probe",
+            "adapter": worker_id,
+            "hardware": "edge_gpu",
+            "payload": {},
+            **budget,
+        })
+        assert response.status_code == 503
+
+    local = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "World_On_Rails_Sim",
+        "hardware": "zero_gpu_cpu",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+        "max_latency_ms": 1,
+        "max_cost_usd": 0,
+    })
+    assert local.status_code == 200, local.text
+
+
 def test_worker_heartbeat_freshness_and_revision_pinning(api):
     registered = api.post("workers/register", json={
         "worker_id": "edge-a", "adapter": "Cosmo_Small_WAM",
