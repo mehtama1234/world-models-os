@@ -1,4 +1,4 @@
-"""Local-network integration coverage for the federated worker route and fallback."""
+"""Local-network coverage for authenticated worker routing and failover."""
 
 import json
 import socket
@@ -11,53 +11,68 @@ from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
 from app.workers.cosmo_http_worker import create_worker_app
 
 
-def test_loopback_worker_routes_over_authenticated_http_then_falls_back_after_outage(
-    api, monkeypatch
-):
-    monkeypatch.setenv(
-        "WORLDOS_WORKER_AUTH_TOKENS",
-        json.dumps({"loopback-edge": "mesh-secret"}),
-    )
-    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
-    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-secret")
-    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+def _start_worker(adapter, token):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
-
     server = uvicorn.Server(uvicorn.Config(
-        create_worker_app(adapter, bearer_token="mesh-secret"), host="127.0.0.1", port=port,
-        log_level="critical", lifespan="off",
+        create_worker_app(adapter, bearer_token=token),
+        host="127.0.0.1", port=port, log_level="critical", lifespan="off",
     ))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    try:
-        deadline = time.monotonic() + 5
-        while not server.started and thread.is_alive() and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert server.started, "loopback worker failed to start"
+    deadline = time.monotonic() + 5
+    while not server.started and thread.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.started, f"loopback worker {adapter.name} failed to start"
+    return port, server, thread
 
-        registered = api.post(
-            "workers/register",
-            json={
-                "worker_id": "loopback-edge", "adapter": adapter.name,
-                "revision": adapter.revision, "endpoint": f"http://127.0.0.1:{port}",
-                "hardware": "edge_cpu", "operations": ["action"],
-                "cost_usd_per_call": 0.0,
-            },
-            headers={"Authorization": "Bearer operator-secret"},
-        )
-        assert registered.status_code == 200, registered.text
-        heartbeat = api.post(
-            "workers/loopback-edge/heartbeat",
-            json={"ready": True, "latency_ms": 12},
-            headers={"Authorization": "Bearer mesh-secret"},
-        )
-        assert heartbeat.status_code == 200, heartbeat.text
+
+def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(api, monkeypatch):
+    worker_ids = ("loopback-edge-a", "loopback-edge-b")
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({
+        worker_id: f"token-{worker_id}" for worker_id in worker_ids
+    }))
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-secret")
+    primary_adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    secondary_adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    primary = _start_worker(primary_adapter, "token-loopback-edge-a")
+    secondary = _start_worker(secondary_adapter, "token-loopback-edge-b")
+    workers = {
+        "loopback-edge-a": {
+            "port": primary[0], "server": primary[1], "thread": primary[2], "cost": 0.0,
+        },
+        "loopback-edge-b": {
+            "port": secondary[0], "server": secondary[1], "thread": secondary[2], "cost": 0.01,
+        },
+    }
+    try:
+        for worker_id, worker in workers.items():
+            registered = api.post(
+                "workers/register",
+                json={
+                    "worker_id": worker_id,
+                    "adapter": primary_adapter.name,
+                    "revision": primary_adapter.revision,
+                    "endpoint": f"http://127.0.0.1:{worker['port']}",
+                    "hardware": "edge_cpu",
+                    "operations": ["action"],
+                    "cost_usd_per_call": worker["cost"],
+                },
+                headers={"Authorization": "Bearer operator-secret"},
+            )
+            assert registered.status_code == 200, registered.text
+            heartbeat = api.post(
+                f"workers/{worker_id}/heartbeat",
+                json={"ready": True, "latency_ms": 12},
+                headers={"Authorization": f"Bearer token-{worker_id}"},
+            )
+            assert heartbeat.status_code == 200, heartbeat.text
 
         request = {
-            "operation": "action", "adapter": adapter.name,
-            "revision": adapter.revision, "hardware": "edge_cpu",
+            "operation": "action", "adapter": primary_adapter.name,
+            "revision": primary_adapter.revision, "hardware": "edge_cpu",
             "payload": {
                 "observed_position": 0.25, "target_position": 1.0,
                 "estimated_gain": 1.0, "mode": "fast_direct_wam",
@@ -65,25 +80,36 @@ def test_loopback_worker_routes_over_authenticated_http_then_falls_back_after_ou
         }
         routed = api.post("workers/route", json=request)
         assert routed.status_code == 200, routed.text
-        assert routed.json()["selected_worker"] == "loopback-edge"
+        assert routed.json()["selected_worker"] == "loopback-edge-a"
         assert routed.json()["hardware"] == "edge_cpu"
         assert routed.json()["result"]["action"] > 0
-        registered_worker = api.get("workers").json()["registered"][0]
-        assert registered_worker["auth_configured"] is True
-        assert "mesh-secret" not in str(registered_worker)
 
-        server.should_exit = True
-        thread.join(timeout=5)
-        assert not thread.is_alive(), "loopback worker failed to stop"
+        listed = api.get("workers").json()["registered"]
+        assert all(worker["auth_configured"] for worker in listed)
+        assert "token-loopback-edge-a" not in str(listed)
+        assert "token-loopback-edge-b" not in str(listed)
 
-        recovered = api.post("workers/route", json=request)
-        assert recovered.status_code == 200, recovered.text
-        assert recovered.json()["selected_worker"] == adapter.name
-        assert recovered.json()["hardware"] == "zero_gpu_cpu"
-        worker = api.get("workers").json()["registered"][0]
-        assert worker["failures"] == 1
-        assert worker["breaker"] == "CLOSED"
+        workers["loopback-edge-a"]["server"].should_exit = True
+        workers["loopback-edge-a"]["thread"].join(timeout=5)
+        assert not workers["loopback-edge-a"]["thread"].is_alive()
+
+        # The router keeps the preferred worker through transient failures, uses its
+        # local fallback, and opens the breaker after the configured three failures.
+        for _ in range(3):
+            recovered = api.post("workers/route", json=request)
+            assert recovered.status_code == 200, recovered.text
+            assert recovered.json()["hardware"] == "zero_gpu_cpu"
+        primary_state = next(w for w in api.get("workers").json()["registered"]
+                             if w["worker_id"] == "loopback-edge-a")
+        assert primary_state["failures"] == 3
+        assert primary_state["breaker"] == "OPEN"
+
+        failover = api.post("workers/route", json=request)
+        assert failover.status_code == 200, failover.text
+        assert failover.json()["selected_worker"] == "loopback-edge-b"
+        assert failover.json()["hardware"] == "edge_cpu"
     finally:
-        if thread.is_alive():
-            server.should_exit = True
-            thread.join(timeout=5)
+        for worker in workers.values():
+            if worker["thread"].is_alive():
+                worker["server"].should_exit = True
+                worker["thread"].join(timeout=5)
