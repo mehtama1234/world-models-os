@@ -20,6 +20,8 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert recent.status_code == 200
     assert recent.json()[0]["route_id"] == receipt["route_id"]
     assert recent.json()[0]["selected_worker"] == "World_On_Rails_Sim"
+    assert recent.json()[0]["operation"] == "probe"
+    assert recent.json()[0]["adapter"] == "World_On_Rails_Sim"
 
 
 def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
@@ -125,6 +127,11 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     assert record["result"]["selected_worker"] is None
     assert record["result"]["fallback_reason"] == "no_compatible_local_fallback"
     assert record["result"]["worker_error_type"] == "ConnectError"
+    recent = api.get("workers/routes")
+    failed_summary = next(item for item in recent.json() if item["route_id"] == route_id)
+    assert failed_summary["operation"] == "probe"
+    assert failed_summary["adapter"] == "Uninstalled_Model"
+    assert failed_summary["selected_worker"] is None
 
 
 def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(api):

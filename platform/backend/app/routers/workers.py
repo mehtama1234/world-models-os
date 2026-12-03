@@ -279,6 +279,8 @@ def route_request(req: RouteRequest):
                     "route_id",
                     {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
                     {
+                        "operation": req.operation,
+                        "adapter": req.adapter or attempted["adapter"],
                         "attempted_worker": attempted_worker,
                         "selected_worker": None,
                         "revision": attempted["revision"],
@@ -316,6 +318,8 @@ def route_request(req: RouteRequest):
         return db.save(conn, "worker_route", "route_id",
                        {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
                        {"attempted_worker": attempted_worker,
+                        "operation": req.operation,
+                        "adapter": req.adapter or selected["adapter"],
                         "selected_worker": selected["worker_id"], "revision": selected["revision"],
                         "hardware": selected["hardware"], "latency_ms": latency,
                         "reported_latency_ms": latency,
