@@ -13,9 +13,9 @@ This is an engineering status ledger for the North Star in [the overall review](
 |---|---|
 | `255d1aea` — reject unknown worker metrics under explicit budgets | Backend budget behavior; local suite and pushed CI run passed |
 | `018e66b` — expose recent worker route receipts | Bounded history endpoint and worker cockpit; local acceptance passed; pushed CI run 16 passed |
-| `451a8ad` — include route identity in worker receipts | Adds operation/adapter to successful and failed receipts; local acceptance passed; CI run 17 was still running at the last check |
+| `451a8ad` — include route identity in worker receipts | Adds operation/adapter to successful and failed receipts; local acceptance passed; CI run 17 passed |
 
-Latest local gates for `451a8ad`: 100 backend tests, live API smoke checks, production frontend build, 20 desktop/mobile Playwright checks, and all 8 zero-GPU labs passed. The findings-ledger CI gate passed. Verify the final platform CI result before treating this milestone as fully validated.
+Latest local gates for `451a8ad`: 100 backend tests, live API smoke checks, production frontend build, 20 desktop/mobile Playwright checks, and all 8 zero-GPU labs passed. CI run 17 passed both platform acceptance and the findings-ledger gate.
 
 ## North Star milestone ledger
 
