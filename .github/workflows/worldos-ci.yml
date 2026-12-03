@@ -85,6 +85,7 @@ jobs:
         working-directory: platform/frontend
         run: |
           npm ci
+          npm audit --audit-level=moderate
           npx playwright install --with-deps chromium
 
       - name: Run full WorldOS platform acceptance suite
