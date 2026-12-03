@@ -1,0 +1,146 @@
+from datetime import UTC, datetime
+
+import pytest
+
+
+def post(api, path, payload):
+    response = api.post(path, json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def protocol(api, jobs=("bad", "good"), conditions=1, population=1):
+    batches = []
+    for job in jobs:
+        template = post(api, "picking/studies", {
+            "study_key": job, "cell": "test cell", "gripper": "parallel jaws",
+            "incumbent": "v1", "candidate": "v2", "forecast_source": "test predictor",
+            "conditions": [{"setup": f"bin {i}", "incumbent_probability": .1,
+                            "candidate_probability": .3, "minutes_per_trial": 1}
+                           for i in range(conditions)],
+            "release_rule": {"allowed_failed_pairs": 0, "miss_cost": 10, "unnecessary_hold_cost": 1},
+        })
+        batches.append({"template_id": template["study"]["study_id"],
+                        "field_frame": [f"field-{job}-{i}" for i in range(population)]})
+    return {"pilot_key": "test pilot", "agreement_ref": "test agreement only",
+            "frame_source": "test manifest", "batches": batches, "sample_size": 1,
+            "max_field_failure_rate": .2, "max_miss_rate": .1,
+            "pair_cap": conditions, "max_test_seconds_per_arm": 100}
+
+
+def measurement(ref, items=1, cycle=10):
+    return {"physical_run_ref": ref, "operator": "test operator", "items_lifted": items,
+            "intervened": False, "cycle_seconds": cycle, "reset_seconds": 2,
+            "measured_at": datetime.now(UTC).isoformat()}
+
+
+def run_arm(api, study_id, fails=False, cycle=10):
+    path = f"picking/studies/{study_id}"
+    board = api.get(path).json()
+    while board["next_trial"]:
+        trial = board["next_trial"]
+        fails_here = fails and trial["revision"] == "v2"
+        payload = measurement(trial["trial_id"], 2 if fails_here else 1, cycle)
+        board = post(api, f"{path}/trials/{trial['trial_id']}/observation", payload)
+    return board
+
+
+@pytest.mark.parametrize("miss,expected", [(False, "MET_IN_PILOT"), (True, "NOT_MET_IN_PILOT")])
+def test_compare_against_independent_census(api, miss, expected):
+    spec = protocol(api)
+    pilot = post(api, "picking/pilots", spec)
+    path = "picking/pilots/" + pilot["pilot_id"]
+    assert post(api, "picking/pilots", spec) == pilot
+    assert api.post("picking/pilots", json={**spec, "agreement_ref": "changed"}).status_code == 409
+    assert api.post("picking/pilots", json={**spec, "pilot_key": "redraw"}).status_code == 409
+    rows = api.get("picking/studies").json()
+    assert len(rows) == 8 and sum(r["release_template"] for r in rows) == 2
+    early = post(api, path + "/receipts", {})
+    assert early["target_status"] == "INSUFFICIENT_EVIDENCE"
+    assert api.post(path + "/field", json=measurement("field-bad-0")).status_code == 409
+    assert api.post(path + "/field", json=measurement("unregistered")).status_code == 422
+    for job in pilot["jobs"]:
+        for name, study_id in job["arms"].items():
+            board = api.get("picking/studies/" + study_id).json()
+            trial = board["next_trial"]["trial_id"]
+            url = f"picking/studies/{study_id}/trials/{trial}/observation"
+            assert api.post(url, json=measurement(job["sample"][0])).status_code == 409
+            bad = job["job"] == "bad" and not (miss and name == "WorldOS")
+            run_arm(api, study_id, bad, 6 if name == "WorldOS" else 10)
+    for job in pilot["jobs"]:
+        data = measurement(job["sample"][0], 2 if job["job"] == "bad" else 1)
+        report = post(api, path + "/field", data)
+        assert post(api, path + "/field", data)["sha256"] == report["sha256"]
+        assert api.post(path + "/field", json={**data, "operator": "other"}).status_code == 409
+    assert report["target_status"] == expected
+    assert report["hours_reduction"] == pytest.approx(1 / 3)
+    score = report["scores"]["WorldOS"]
+    assert (score["miss_denominator"], score["hold_denominator"]) == (1, 1)
+    assert score["loss"] == 10 * miss and score["miss_rate"] == int(miss)
+    assert score["operator_seconds"] is None and score["inference_usd"] is None
+    assert all(r["decision_delay_seconds"] >= 0 for j in report["jobs"] for r in j["results"].values())
+    assert api.get(path + "/receipts/" + early["receipt_id"]).json() == early
+    final = post(api, path + "/receipts", {})
+    assert final["receipt_id"] != early["receipt_id"]
+
+
+def test_budget_order_chronology_and_incomplete_field_support(api):
+    spec = protocol(api, jobs=("one",), conditions=3, population=4)
+    spec["max_test_seconds_per_arm"] = 15
+    pilot = post(api, "picking/pilots", spec)
+    path = "picking/pilots/" + pilot["pilot_id"]
+    job = pilot["jobs"][0]
+    for study_id in job["arms"].values():
+        prefix = "picking/studies/" + study_id
+        board = api.get(prefix).json()
+        trial = board["next_trial"]["trial_id"]
+        wrong = next(t["trial_id"] for t in board["trials"] if t["trial_id"] != trial)
+        assert api.post(f"{prefix}/trials/{wrong}/observation", json=measurement("wrong")).status_code == 409
+        url = f"{prefix}/trials/{trial}/observation"
+        data = measurement(trial)
+        assert api.post(url, json={**data, "reset_seconds": None}).status_code == 422
+        second = post(api, url, data)["next_trial"]["trial_id"]
+        assert api.post(f"{prefix}/trials/{second}/observation",
+                        json={**data, "physical_run_ref": second}).status_code == 422
+        board = run_arm(api, study_id)
+        assert board["release_decision"]["state"] == "PENDING"
+        assert board["release_decision"]["pilot_action"] == "HOLD"
+        assert board["release_decision"]["completed_pairs"] == 1
+    report = post(api, path + "/field", measurement(job["sample"][0]))
+    audit = report["jobs"][0]["audit"]
+    assert audit["field_rate_bounds"] == [0, .75]
+    assert audit["estimated_field_rate"] == 0 and audit["verdict"] == "UNKNOWN"
+    assert report["target_status"] == "INSUFFICIENT_EVIDENCE"
+    assert all(r["time_overrun"] for r in report["jobs"][0]["results"].values())
+
+
+def test_orders_choose_distinct_trials_under_identical_costs(api):
+    spec = protocol(api, jobs=("template",), conditions=3)
+    old = api.get("picking/studies/" + spec["batches"][0]["template_id"]).json()["study"]
+    choices = [
+        {"setup": setup, "incumbent_probability": incumbent,
+         "candidate_probability": candidate, "minutes_per_trial": 1}
+        for setup, incumbent, candidate in [("tray", .05, .25), ("shelf", .95, .1), ("bin", .8, .9)]
+    ]
+    frozen = post(api, "picking/studies", {
+        **{k: old[k] for k in ("cell", "gripper", "incumbent", "candidate", "forecast_source", "release_rule")},
+        "study_key": "ordered job", "conditions": choices,
+    })
+    spec["batches"][0]["template_id"] = frozen["study"]["study_id"]
+    pilot = post(api, "picking/pilots", spec)
+    first = {"Checklist": "tray", "Frozen gap": "shelf", "WorldOS": "bin"}
+    for name, sid in pilot["jobs"][0]["arms"].items():
+        path = "picking/studies/" + sid
+        board = api.get(path).json()
+        assert board["next_trial"]["setup"] == first[name]
+        if name != "WorldOS":
+            assert board["release_decision"]["plan"] is None
+        while trial := board["next_trial"]:
+            fails = trial["setup"] == "bin" and trial["revision"] == "v2"
+            board = post(api, f"{path}/trials/{trial['trial_id']}/observation",
+                         measurement(trial["trial_id"], 2 if fails else 1))
+        assert board["release_decision"]["pilot_action"] == "HOLD"
+    report = api.get("picking/pilots/" + pilot["pilot_id"]).json()
+    assert {k: v["pairs"] for k, v in report["scores"].items()} == {"WorldOS": 1, "Frozen gap": 3, "Checklist": 3}
+    assert report["hours_reduction"] == pytest.approx(2 / 3)
+    assert report["target_status"] == "INSUFFICIENT_EVIDENCE"

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
-from sqlalchemy import Column, String, Table, UniqueConstraint, select
+from sqlalchemy import Column, String, Table, UniqueConstraint, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 
 from .. import db
@@ -153,6 +153,7 @@ def read_board(conn, study_id):
                 )
             )
     next_trial = max(choices)[-1] if choices else None
+    gap_choice = next_trial
     decision = None
     if study.get("release_rule"):
         decision = study_release(study, trials)
@@ -175,6 +176,28 @@ def read_board(conn, study_id):
             setup = decision["plan"]["case_ids"][0]
             next_trial = next(choice[-1] for choice in choices if choice[-1]["setup"] == setup)
             next_trial["reason"] = "First trial on the shortest estimated path to a checklist decision"
+        arm = study.get("pilot_arm")
+        if arm:
+            seconds = sum(obs["cycle_seconds"] + obs["reset_seconds"] for obs in measurements)
+            capped = (decision["completed_pairs"] >= arm["pair_cap"] or
+                      (seconds >= arm["max_test_seconds"] and not any(c[0] for c in choices)))
+            if capped or decision["state"] != "PENDING":
+                next_trial = None
+            elif any(c[0] for c in choices):
+                next_trial = next(c[-1].copy() for c in choices if c[0])
+                next_trial["reason"] = "Complete the matched pair"
+            elif arm["strategy"] == "Checklist":
+                next_trial = choices[0][-1].copy()
+                next_trial["reason"] = "Next pair in the frozen operator checklist"
+            elif arm["strategy"] == "Frozen gap":
+                next_trial = gap_choice.copy()
+                next_trial["reason"] = "Complete the pair or test the largest frozen gap per minute"
+            if (not next_trial or arm["strategy"] != "WorldOS" or
+                    decision["plan"]["case_ids"][0] != next_trial["setup"]):
+                decision["plan"] = None
+            decision["pilot_action"] = (
+                "HOLD" if capped and decision["state"] == "PENDING" else decision["state"]
+            )
     return {
         "release_decision": decision,
         "study": study,
@@ -188,48 +211,55 @@ def read_board(conn, study_id):
 def list_studies():
     with db.engine.connect() as conn:
         return [
-            dict(r)
-            for r in conn.execute(
-                select(studies).order_by(studies.c.frozen_at.desc())
-            ).mappings()
+            {"study_key": row.study_key, "artifact": row.artifact, "frozen_at": row.frozen_at,
+             "release_template": bool(row.result.get("release_rule") and not row.result.get("pilot_arm"))}
+            for row in conn.execute(select(studies, db.records.c.result)
+                                    .join(db.records, db.records.c.id == studies.c.artifact)
+                                    .order_by(studies.c.frozen_at.desc()))
         ]
 
 
 @router.post("/studies")
 def freeze(req: Study):
     with db.engine.begin() as conn:
-        payload = req.model_dump(exclude_none=True)
-        artifact = db.save(
-            conn,
-            "picking",
-            "study_id",
-            payload,
-            {
-                **payload,
-                "outcome_rule": "items_lifted >= 2"
-                if req.metric == "double_pick"
-                else "operator-scored pick success",
-                "protocol_version": 2 if req.release_rule else 1,
-            },
+        return freeze_study(conn, req)
+
+
+def freeze_study(conn, req, arm=None):
+    payload = req.model_dump(exclude_none=True)
+    if arm:
+        payload["pilot_arm"] = arm
+    artifact = db.save(
+        conn,
+        "picking",
+        "study_id",
+        payload,
+        {
+            **payload,
+            "outcome_rule": "items_lifted >= 2"
+            if req.metric == "double_pick"
+            else "operator-scored pick success",
+            "protocol_version": 2 if req.release_rule else 1,
+        },
+    )
+    key = artifact["study_id"]
+    insert_once(
+        conn,
+        studies,
+        study_key=req.study_key,
+        artifact=key,
+        frozen_at=datetime.now(UTC).isoformat(),
+    )
+    if (
+        conn.scalar(
+            select(studies.c.artifact).where(studies.c.study_key == req.study_key)
         )
-        key = artifact["study_id"]
-        insert_once(
-            conn,
-            studies,
-            study_key=req.study_key,
-            artifact=key,
-            frozen_at=datetime.now(UTC).isoformat(),
+        != key
+    ):
+        raise HTTPException(
+            409, "Study already frozen. Use a new study key for revised forecasts."
         )
-        if (
-            conn.scalar(
-                select(studies.c.artifact).where(studies.c.study_key == req.study_key)
-            )
-            != key
-        ):
-            raise HTTPException(
-                409, "Study already frozen. Use a new study key for revised forecasts."
-            )
-        return read_board(conn, key)
+    return read_board(conn, key)
 
 
 @router.get("/studies/{study_id}")
@@ -241,10 +271,23 @@ def board(study_id: str):
 @router.post("/studies/{study_id}/trials/{trial_id}/observation")
 def record(study_id: str, trial_id: str, req: Measurement):
     with db.engine.begin() as conn:
+        # Serialize selection and observation writes for a budgeted study.
+        conn.execute(update(studies).where(studies.c.artifact == study_id).values(artifact=studies.c.artifact))
         board = read_board(conn, study_id)
         trial = next((t for t in board["trials"] if t["trial_id"] == trial_id), None)
         if trial is None:
             raise HTTPException(404, "Unknown frozen trial")
+        if board["study"].get("pilot_arm") and trial["observation"] is None:
+            if req.reset_seconds is None:
+                raise HTTPException(422, "Pilot timing requires measured reset seconds")
+            if (board["next_trial"] or {}).get("trial_id") != trial_id:
+                raise HTTPException(409, "This trial is outside the frozen pilot order or budget")
+            prior_ids = [t["observation"]["observation_id"] for t in board["trials"] if t["observation"]]
+            if prior_ids:
+                last = conn.scalar(select(db.records.c.created_at).where(db.records.c.id.in_(prior_ids))
+                                   .order_by(db.records.c.created_at.desc()).limit(1))
+                if req.measured_at < (last if last.tzinfo else last.replace(tzinfo=UTC)):
+                    raise HTTPException(422, "Measure the next trial after recording the previous trial")
         if (
             not datetime.fromisoformat(board["frozen_at"])
             <= req.measured_at

@@ -1,0 +1,244 @@
+"""Prospective three-arm physical pilot with a separate, randomly drawn field audit."""
+import secrets
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, HTTPException
+from pydantic import Field, model_validator
+from sqlalchemy import Column, String, Table, select, update
+
+from .. import db
+from ..engines.release import candidate_failure
+from ..engines.release_benchmark import STRATEGIES
+from ..schemas import Contract
+from .picking import Label, Measurement, Study, freeze_study, insert_once, pairs, read_board
+
+router = APIRouter(prefix="/picking/pilots")
+registry = Table(
+    "picking_pilots", db.meta,
+    Column("pilot_key", String(180), primary_key=True),
+    Column("protocol", String(64), nullable=False),
+    Column("artifact", String(80)),
+)
+
+
+class Batch(Contract):
+    template_id: Label
+    field_frame: list[Label] = Field(min_length=1, max_length=1000)
+
+
+class Protocol(Contract):
+    pilot_key: Label
+    agreement_ref: Label
+    frame_source: Label
+    max_field_failure_rate: float = Field(ge=0, lt=1)
+    max_miss_rate: float = Field(ge=0, lt=1)
+    pair_cap: int = Field(ge=1, le=24, strict=True)
+    max_test_seconds_per_arm: float = Field(gt=0, le=86400 * 48)
+    sample_size: int = Field(ge=1, le=1000, strict=True)
+    batches: list[Batch] = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        refs = [ref for batch in self.batches for ref in batch.field_frame]
+        if len(refs) != len(set(refs)):
+            raise ValueError("Field opportunities must be distinct across the pilot")
+        if len({b.template_id for b in self.batches}) != len(self.batches):
+            raise ValueError("Each batch needs its own frozen job template")
+        if any(len(b.field_frame) < self.sample_size for b in self.batches):
+            raise ValueError("Field sample exceeds its frame")
+        return self
+
+
+@router.post("")
+def start(req: Protocol):
+    spec = req.model_dump()
+    signature = db.digest(spec)
+    with db.engine.begin() as conn:
+        insert_once(conn, registry, pilot_key=req.pilot_key, protocol=signature)
+        saved = conn.execute(select(registry).where(registry.c.pilot_key == req.pilot_key)
+                             .with_for_update()).mappings().one()
+        if saved["protocol"] != signature:
+            raise HTTPException(409, "Pilot key already has a different frozen protocol")
+        if saved["artifact"]:
+            return db.get(conn, saved["artifact"], "pilot")
+        rng = secrets.SystemRandom()
+        jobs = []
+        scope = None
+        for batch in req.batches:
+            source = db.get(conn, batch.template_id, "picking")
+            rule = source.get("release_rule")
+            if not rule or source.get("pilot_arm") or req.pair_cap > len(source["conditions"]):
+                raise HTTPException(422, "Choose a release study with enough pairs for the cap")
+            common = [source[k] for k in ("cell", "gripper", "metric", "candidate", "incumbent")]
+            common.extend(rule[k] for k in ("miss_cost", "unnecessary_hold_cost"))
+            if scope is not None and common != scope:
+                raise HTTPException(422, "Batches must share policies, cell, metric, gripper and loss costs")
+            scope = common
+            arms = {}
+            for strategy in rng.sample(STRATEGIES, len(STRATEGIES)):
+                fields = {k: source[k] for k in Study.model_fields if k in source}
+                fields["study_key"] = "pilot-" + db.digest([signature, batch.template_id, strategy])
+                arm = freeze_study(conn, Study(**fields), {
+                    "strategy": strategy, "pair_cap": req.pair_cap, "pilot_key": req.pilot_key,
+                    "max_test_seconds": req.max_test_seconds_per_arm,
+                    "template_id": batch.template_id,
+                })
+                arms[strategy] = arm["study"]["study_id"]
+            jobs.append({"template_id": batch.template_id, "job": source["study_key"],
+                         "arms": arms, "suggested_arm_order": list(arms),
+                         "sample": rng.sample(batch.field_frame, req.sample_size),
+                         "frame_size": len(batch.field_frame)})
+        frozen = db.save(conn, "pilot", "pilot_id", spec, {
+            "protocol": spec, "jobs": jobs, "cell": scope[0], "metric": scope[2],
+            "candidate": scope[3], "incumbent": scope[4],
+            "miss_cost": scope[5], "unnecessary_hold_cost": scope[6],
+            "hours_reduction_target": 0.30, "version": 1,
+            "frozen_at": datetime.now(UTC).isoformat(),
+        })
+        pid = frozen["pilot_id"]
+        for batch in req.batches:
+            for ref in batch.field_frame:
+                key = db.digest([pid, ref])
+                # A reservation points to the frozen protocol until its measurement is sealed.
+                insert_once(conn, pairs, trial=key, study=pid, artifact=pid, cell=scope[0], physical_run_ref=ref)
+                if conn.scalar(select(pairs.c.trial).where(pairs.c.trial == key)) is None:
+                    raise HTTPException(409, "Field opportunity already reserved or used for testing")
+        conn.execute(update(registry).where(registry.c.pilot_key == req.pilot_key).values(artifact=pid))
+        return frozen
+
+
+@router.get("")
+def list_pilots():
+    with db.engine.connect() as conn:
+        return list(conn.execute(select(registry.c.pilot_key, registry.c.artifact)
+                                 .order_by(registry.c.pilot_key)).mappings())
+
+
+def arm_result(conn, study_id):
+    board = read_board(conn, study_id)
+    decision = board["release_decision"]
+    result = {"study_id": study_id, "action": decision["pilot_action"],
+              "pairs": decision["completed_pairs"], "costs": decision["measured_costs"],
+              "decision_delay_seconds": None}
+    ids = [t["observation"]["observation_id"] for t in board["trials"] if t["observation"]]
+    if ids and result["action"] != "PENDING":
+        last = conn.scalar(select(db.records.c.created_at).where(db.records.c.id.in_(ids))
+                           .order_by(db.records.c.created_at.desc()).limit(1))
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=UTC)
+        result["decision_delay_seconds"] = (last - datetime.fromisoformat(board["frozen_at"])).total_seconds()
+    result["observations"] = ids
+    times = result["costs"]
+    result["time_overrun"] = (times["cycle_seconds"]["total"] + times["reset_seconds"]["total"]
+                              > board["study"]["pilot_arm"]["max_test_seconds"]) if ids else False
+    return result
+
+
+def report(conn, pilot):
+    pid = pilot["pilot_id"]
+    spec = pilot["protocol"]
+    audits = dict(conn.execute(select(pairs.c.physical_run_ref, pairs.c.artifact)
+                               .where(pairs.c.study == pid, pairs.c.artifact != pid)).all())
+    jobs = []
+    for job in pilot["jobs"]:
+        arms = {name: arm_result(conn, sid) for name, sid in job["arms"].items()}
+        readings = {ref: db.get(conn, audits[ref], "field_obs") for ref in job["sample"] if ref in audits}
+        n = len(readings)
+        failed = sum(r["failed"] for r in readings.values())
+        population = job["frame_size"]
+        lower, upper = failed / population, (failed + population - n) / population
+        # Missing sample outcomes can be informative. Publish the sample mean only after full return.
+        complete = n == len(job["sample"])
+        truth = "UNKNOWN"
+        if complete:
+            if lower > spec["max_field_failure_rate"]:
+                truth = "HOLD"
+            elif upper <= spec["max_field_failure_rate"]:
+                truth = "RELEASE"
+        jobs.append({**job, "results": arms, "audit": {
+            "observations": readings, "failures": failed, "received": n,
+            "estimated_field_rate": failed / n if complete else None,
+            "field_rate_bounds": [lower, upper], "verdict": truth,
+        }})
+    ready = sum(j["audit"]["verdict"] == "RELEASE" for j in jobs)
+    bad = sum(j["audit"]["verdict"] == "HOLD" for j in jobs)
+    finished = all(r["action"] != "PENDING" for j in jobs for r in j["results"].values())
+    adjudicated = ready + bad == len(jobs) and finished
+    scores = {}
+    for name in STRATEGIES:
+        states = [j["results"][name] for j in jobs]
+        totals = {}
+        for field in ("cycle_seconds", "reset_seconds", "operator_seconds", "inference_usd"):
+            values = [s["costs"][field]["total"] for s in states]
+            totals[field] = sum(values) if finished and None not in values else None
+        missed = sum(j["audit"]["verdict"] == "HOLD" and j["results"][name]["action"] == "RELEASE" for j in jobs)
+        held = sum(j["audit"]["verdict"] == "RELEASE" and j["results"][name]["action"] == "HOLD" for j in jobs)
+        hours = None
+        if totals["cycle_seconds"] is not None and totals["reset_seconds"] is not None:
+            hours = (totals["cycle_seconds"] + totals["reset_seconds"]) / 3600
+        scores[name] = {"physical_hours": hours, **totals, "pairs": sum(s["pairs"] for s in states),
+                        "misses": missed if adjudicated else None, "miss_denominator": bad,
+                        "unnecessary_holds": held if adjudicated else None, "hold_denominator": ready,
+                        "unnecessary_hold_rate": held / ready if adjudicated and ready else None,
+                        "miss_rate": missed / bad if adjudicated and bad else None,
+                        "loss": missed * pilot["miss_cost"] + held * pilot["unnecessary_hold_cost"] if adjudicated else None}
+    world, checklist = scores["WorldOS"], scores["Checklist"]
+    savings = None
+    if checklist["physical_hours"] and world["physical_hours"] is not None:
+        savings = 1 - world["physical_hours"] / checklist["physical_hours"]
+    status = "INSUFFICIENT_EVIDENCE"
+    if savings is not None and ready and world["miss_rate"] is not None and checklist["miss_rate"] is not None:
+        within_budget = all(not r["time_overrun"] for j in jobs for r in j["results"].values())
+        status = ("MET_IN_PILOT" if within_budget and savings + 1e-12 >= pilot["hours_reduction_target"] and
+                  max(world["miss_rate"], checklist["miss_rate"]) <= spec["max_miss_rate"] else "NOT_MET_IN_PILOT")
+    output = {"pilot": pilot, "jobs": jobs, "collection_complete": finished,
+              "scores": scores, "hours_reduction": savings, "target_status": status}
+    return {**output, "sha256": db.digest(output)}
+
+
+@router.get("/{pilot_id}")
+def read(pilot_id: str):
+    with db.engine.connect() as conn:
+        return report(conn, db.get(conn, pilot_id, "pilot"))
+
+
+@router.post("/{pilot_id}/field")
+def field(pilot_id: str, req: Measurement):
+    with db.engine.begin() as conn:
+        pilot = db.get(conn, pilot_id, "pilot")
+        ref = req.physical_run_ref
+        if not any(ref in job["sample"] for job in pilot["jobs"]):
+            raise HTTPException(422, "This opportunity was not drawn in the frozen field sample")
+        if not datetime.fromisoformat(pilot["frozen_at"]) <= req.measured_at <= datetime.now(UTC):
+            raise HTTPException(422, "Field observation time is outside the pilot window")
+        if pilot["metric"] == "pick_success" and req.pick_succeeded is None:
+            raise HTTPException(422, "Record the physical pick outcome")
+        if not report(conn, pilot)["collection_complete"]:
+            raise HTTPException(409, "Finish the comparison arms before revealing field outcomes")
+        payload = req.model_dump(mode="json", exclude_none=True)
+        obs = db.save(conn, "field_obs", "observation_id", {"pilot_id": pilot_id, **payload},
+                      {**payload, "pilot_id": pilot_id, "candidate": pilot["candidate"],
+                       "failed": candidate_failure(pilot["metric"], payload),
+                       "basis": "operator_reported_random_field_sample"})
+        key = db.digest([pilot_id, ref])
+        conn.execute(update(pairs).where(pairs.c.trial == key, pairs.c.artifact == pilot_id)
+                     .values(artifact=obs["observation_id"]))
+        if conn.scalar(select(pairs.c.artifact).where(pairs.c.trial == key)) != obs["observation_id"]:
+            raise HTTPException(409, "Field outcome is already sealed")
+        return report(conn, pilot)
+
+
+@router.post("/{pilot_id}/receipts")
+def seal(pilot_id: str):
+    with db.engine.begin() as conn:
+        result = report(conn, db.get(conn, pilot_id, "pilot"))
+        return db.save(conn, "pilot_report", "receipt_id", {"report": result["sha256"]}, result)
+
+
+@router.get("/{pilot_id}/receipts/{receipt_id}")
+def receipt(pilot_id: str, receipt_id: str):
+    with db.engine.connect() as conn:
+        result = db.get(conn, receipt_id, "pilot_report")
+        if result["pilot"]["pilot_id"] != pilot_id:
+            raise HTTPException(404, "Receipt belongs to a different pilot")
+        return result

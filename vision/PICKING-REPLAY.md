@@ -86,6 +86,10 @@ Run `python platform/backend/scripts/import_roboarena.py ../arena-metadata --ext
 
 The regenerated external cohort file has SHA-256 `3d241419d55012bda61712d979ad0b5586d6547a63ab1db809cfc4585f801134` with LF line endings. Its 53 session IDs are disjoint from the 53 Berkeley sessions. Source inspection covered the matched session metadata and binary outcome fields at the pinned dataset revision.
 
+Across **all 53 eligible external sessions**, including the eight outside complete checklists, `pi0_fast_droid` failed the full task in 28 attempts (52.8%) and `pi0_droid` in 39 (73.6%). The denominator for each policy is one observed execution in each matched session. These are census rates for the registered archive filter. The source supplies neither production sampling probabilities nor a partner workload mix. A release lead can reproduce both counts by summing each policy’s zero-valued success labels in the site-transfer response. [Pinned source metadata](https://huggingface.co/datasets/RoboArena/DataDump_08-05-2025/tree/012901aa47d29f34ccfa8c9472587a97e52a3d62/evaluation_sessions)
+
+Across Berkeley and the external sites, WorldOS and the chronological checklist each used 48 pairs to settle 15 hold decisions. The frozen-gap baseline used 52. Comparable cycle-plus-reset hours and a miss tolerance agreed before testing are missing. The proposed 30% hours reduction therefore remains unverified. Use the [physical release pilot](../platform/README.md#physical-release-pilot) to collect the missing measurements and independently audit the decisions.
+
 ## Replay a physical failure through the four products
 
 Open TruthBench and select a failed candidate trial. The default list contains only paired hardware sessions actually revealed by the WorldOS order in the Berkeley release benchmark. For operator studies, follow the TruthBench link on a saved decision receipt. The case list reads the receipt's observation IDs so a later measurement cannot enter an earlier decision.

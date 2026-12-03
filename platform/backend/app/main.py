@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from . import db
 from .config import REDIS_URL
-from .routers import sim, wam, sandbox, truthbench, flywheel, picking, papers
+from .routers import sim, wam, sandbox, truthbench, flywheel, picking, papers, pilots
 
 
 @asynccontextmanager
@@ -32,5 +32,5 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["content-type"],
 )
-for module in (papers, sim, wam, sandbox, truthbench, flywheel, picking):
+for module in (papers, sim, wam, sandbox, truthbench, flywheel, picking, pilots):
     app.include_router(module.router, prefix="/api/v1")

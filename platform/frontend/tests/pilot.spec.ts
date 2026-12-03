@@ -1,0 +1,67 @@
+import { test, expect } from "@playwright/test";
+
+test("freeze a comparison, open its assigned trial and seal the field audit", async ({page, request}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  const key = "acceptance-" + info.project.name + "-" + Date.now();
+  const path = "/api/v1/picking";
+  const template = await request.post(path + "/studies", {data: {
+    study_key: key, cell: "test cell", gripper: "test gripper", incumbent: "test-a", candidate: "test-b",
+    forecast_source: "browser fixture", release_rule: {allowed_failed_pairs: 0},
+    conditions: [{setup: "test bin", incumbent_probability: .1, candidate_probability: .2, minutes_per_trial: 1}],
+  }});
+  expect(template.ok()).toBeTruthy();
+  await page.goto("/pilot");
+  for (const [label, value] of Object.entries({
+    "Pilot key": key, "Partner agreement reference": "browser fixture", "Production sampling frame source": "test frame",
+    "Maximum field failure rate (%)": "20", "Agreed missed-regression tolerance (%)": "1",
+    "Matched pairs per arm per batch": "1", "Physical seconds per arm per batch": "120",
+    "Audit picks drawn per batch": "1", "Production run IDs, one per line": key,
+  })) await page.getByLabel(label, {exact: true}).fill(value);
+  await page.getByLabel("Frozen study template").selectOption({label: key});
+  const create = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/picking/pilots"));
+  await page.getByRole("button", {name: "Freeze pilot"}).click();
+  const response = await create;
+  expect(response.ok()).toBeTruthy();
+  const pilot = await response.json();
+  await expect(page.getByText(/insufficient evidence/i)).toBeVisible();
+  await page.getByRole("listitem").getByRole("link", {name: "WorldOS", exact: true}).click();
+  await expect(page.getByText(/Pilot arm WorldOS/)).toBeVisible();
+  await expect(page.getByLabel("Reset seconds")).toHaveAttribute("required", "");
+  for (const study of Object.values<string>(pilot.jobs[0].arms)) {
+    const arm = path + "/studies/" + study;
+    let board = await (await request.get(arm)).json();
+    while (board.next_trial) {
+      const trial = board.next_trial.trial_id;
+      const obs = await request.post(arm + "/trials/" + trial + "/observation", {data: {
+        operator: "browser fixture", physical_run_ref: key + "-" + trial, measured_at: new Date().toISOString(),
+        items_lifted: 1, cycle_seconds: 2, reset_seconds: 1, intervened: false,
+      }});
+      expect(obs.status(), await obs.text()).toBe(200);
+      board = await obs.json();
+    }
+  }
+  await page.goto("/pilot");
+  await page.getByLabel("Saved pilot").selectOption(pilot.pilot_id);
+  await page.getByLabel("Field operator", {exact: true}).fill("browser fixture");
+  const when = await page.evaluate(() => {
+    const now = new Date();
+    const input = document.createElement("input");
+    input.type = "datetime-local";
+    input.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+    return input.value;
+  });
+  await page.getByLabel("Field measurement time (local)").fill(when);
+  await page.getByLabel("Field cycle seconds").fill("2");
+  await page.getByLabel("Field items lifted").fill("1");
+  await page.getByRole("button", {name: "Record field outcome"}).click();
+  await expect(page.getByText(/Field verdict RELEASE/)).toBeVisible();
+  await page.getByRole("button", {name: "Seal pilot report"}).click();
+  const receipt = page.getByRole("link", {name: "Open sealed pilot report"});
+  await expect(receipt).toBeVisible();
+  const record = await (await request.get((await receipt.getAttribute("href"))!)).json();
+  expect(record.target_status).toBe("INSUFFICIENT_EVIDENCE");
+  expect(record.scores.WorldOS.miss_denominator).toBe(0);
+  expect(errors).toEqual([]);
+});

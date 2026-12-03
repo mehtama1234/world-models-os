@@ -24,6 +24,7 @@ type Trial = {
   };
 };
 type Decision = {
+  pilot_action?: string;
   measured_costs: Record<string, {reported: number; total: number | null}>;
   observed_trials: number; seconds_to_latest_measurement: number | null;
   state: "PENDING" | "HOLD" | "RELEASE";
@@ -40,6 +41,7 @@ type Board = {
     forecast_source: string;
     metric: string;
     study_key: string;
+    pilot_arm?: {strategy: string; pair_cap: number; max_test_seconds: number};
   };
   frozen_at: string;
   trials: Trial[];
@@ -85,6 +87,10 @@ export default function Picking() {
   const [receipt, setReceipt] = useState<Receipt>();
   useEffect(() => {
     let active = true;
+    const initial = new URLSearchParams(window.location.search).get("study");
+    if (initial) api<Board>("/picking/studies/" + encodeURIComponent(initial))
+      .then(b => {if (active) setBoard(b);})
+      .catch(e => {if (active) setLoadError(e.message);});
     api<Entry[]>("/picking/studies")
       .then((rows) => {
         if (active) setEntries(rows);
@@ -156,6 +162,7 @@ export default function Picking() {
         Compare two policy revisions on the same reset conditions. Freeze
         forecasts before collecting measurements.
       </Heading>
+      <p><a href="/pilot">Physical pilot and field audit</a></p>
       {!board && <PickingReplay />}
       {!board && <ReleaseBenchmark />}
       {!board && (
@@ -277,7 +284,8 @@ export default function Picking() {
               Score each case after both policies run. The frozen checklist allows {board.release_decision.allowed} failed pairs.</p>
             <p>{board.release_decision.completed_pairs} of {board.release_decision.total_pairs} pairs completed.
               Failures across the whole checklist could range from {board.release_decision.failures} to {board.release_decision.upper}.</p>
-            {board.release_decision.plan && <p>If each listed candidate {board.release_decision.plan.target === "HOLD" ? "fails" : "passes"},
+            {board.study.pilot_arm && <p>Pilot arm {board.study.pilot_arm.strategy} · cap {board.study.pilot_arm.pair_cap} pairs and {board.study.pilot_arm.max_test_seconds} physical seconds · action {board.release_decision.pilot_action}.</p>}
+            {board.release_decision.plan && board.next_trial && (!board.study.pilot_arm || board.study.pilot_arm.strategy === "WorldOS") && <p>If each listed candidate {board.release_decision.plan.target === "HOLD" ? "fails" : "passes"},
               the decision becomes {board.release_decision.plan.target} after {board.release_decision.plan.pairs} more matched pairs
               and an estimated {board.release_decision.plan.minutes} minutes. Run in order: {board.release_decision.plan.case_ids.join(" → ")}.</p>}
             <details><summary>Measured time and cost</summary>
@@ -332,8 +340,8 @@ export default function Picking() {
                   <input type="checkbox" name="intervened" /> Operator
                   intervened
                 </label>
-                {board.release_decision && <details><summary>Record time and inference spend</summary>
-                  <label>Reset seconds <input type="number" min="0" max="86400" step="any" name="reset_seconds" /></label>
+                {board.release_decision && <details open={board.study.pilot_arm ? true : undefined}><summary>Record time and inference spend</summary>
+                  <label>Reset seconds <input type="number" required={!!board.study.pilot_arm} min="0" max="86400" step="any" name="reset_seconds" /></label>
                   <label>Operator seconds <input type="number" min="0" max="86400" step="any" name="operator_seconds" /></label>
                   <label>Inference spend (USD) <input type="number" min="0" step="any" name="inference_usd" /></label>
                 </details>}
@@ -352,7 +360,7 @@ export default function Picking() {
             </section>
           ) : (
             <p className="readout">
-              {board.release_decision ? "The frozen checklist has a conclusive decision." : "Matched trials complete. Review the evidence before planning independent repetitions."}
+              {board.study.pilot_arm && board.release_decision?.state === "PENDING" ? "Test budget reached. The pilot records a hold." : board.release_decision ? "The frozen checklist has a conclusive decision." : "Matched trials complete. Review the evidence before planning independent repetitions."}
             </p>
           )}
           <section className="section">

@@ -23,6 +23,8 @@ Compare WorldOS, the team's checklist and a simple replay baseline at equal phys
 
 Measure reset time, operator time and delay to a release decision alongside inference spend. If ordinary replay selects equally informative trials, use it. If reliable observations are the limiting input, invest in measurement first. The enduring asset is a history of what each model predicted, what physically happened, and which experiment resolved the disagreement.
 
+The public RoboArena evaluation produced 15 complete five-pair job checklists across the Berkeley holdout and separate-site cohort. All 15 called for a hold. WorldOS and chronological order each needed 48 matched pairs to settle them. The archive leaves physical-hour savings and the rate of unnecessary holds unknown. The prospective pilot at `/pilot` lets a partner freeze the budget and miss tolerance, measure each comparison arm, and audit its decisions on separately drawn production picks. [Replay evidence and denominators](PICKING-REPLAY.md) · [Pilot procedure](../platform/README.md#physical-release-pilot)
+
 ## First physical reference
 
 Our first reference cell is the published SIMPLER Google Robot setup. Table IV reports pick-success rates for RT-1 (Converged) and RT-1 (15%) under three can orientations. The standing-can simulation predicts a 23-point advantage for the converged checkpoint. The observed hardware rates favor the 15% checkpoint by eight points. Replicate that condition first, with the same reset and success rubric for each policy. The six historical pairs are aggregates. New run-level measurements require a separately frozen study. [SIMPLER, Table IV](https://simpler-env.github.io/simpler.pdf#page=19)

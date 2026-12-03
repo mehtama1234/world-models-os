@@ -5,6 +5,18 @@ Start at **/picking** for the physical evaluation workflow. The public reference
 
 Run the platform from a checkout containing `papers/`, `labs/` and `vision/contracts/`. The four reference adapters run on CPU. TruthBench’s reference scores come from synthetic cases. The 182.4 ms fast decode and 810 ms slow decode are modeled service times.
 
+## Physical release pilot
+
+1. In `/picking`, freeze a release rule for each job batch. Identify the cell, gripper, revisions, forecast source, reset instructions, outcome, allowed failed pairs, and costs of missing a regression and holding a good candidate. For the one-item job, a release failure means lifting a count other than one or requiring intervention. The double-pick prediction itself forecasts lifting two or more.
+2. In `/pilot`, register the agreement reference, maximum acceptable candidate field failure rate, maximum tolerable missed-regression rate, common pair and physical-time limits, and a complete list of future production run IDs per batch. Record how the partner obtained that list. WorldOS draws a uniform sample without replacement per batch and reserves the frame IDs. The sample’s coverage of deployment depends on the partner’s frame. A biased list gives a biased estimate.
+3. Follow the suggested randomized arm order. Checklist follows the frozen template order. Frozen gap prioritizes predicted disagreement per estimated minute. WorldOS chooses the shortest estimated path that could settle the release question. Each arm gets fresh physical trials and completes a matched pair before starting another. Record cycle time and nonoverlapping reset time separately. Report operator time and inference USD when measured. At either cap, an unresolved decision defaults to hold. Completing a pair can overrun the time cap, which the report flags.
+4. After all arms finish, enter the candidate outcomes on the independently reserved sample. For each job the report gives the sample failure fraction after all drawn picks return. For a finite frame with N runs, n observations and f failures, the possible field rate ranges from f/N to (f + N − n)/N. The job is adjudicated only if the complete sample puts the entire range on one side of the agreed threshold. These bounds include every possible outcome on the unobserved runs.
+5. Seal a report to retain the exact evidence available at the decision. For each order, the report counts released bad jobs, held good jobs, the applicable denominators, and their predeclared weighted cost. Time to decision runs from the study freeze to the server recording its final trial and includes scheduling delays. Physical-test hours sum cycle and reset seconds for the comparison arms. The independent field audit is common evaluation overhead. Missing optional measurements stay unknown.
+
+The 30% target compares WorldOS physical-test hours with the checklist on these registered jobs. A positive verdict requires both good and bad adjudicated jobs, complete timing, both methods within the agreed observed miss tolerance, and all arms within the physical budget. The frozen-gap results and unnecessary holds are reported alongside that verdict. A single pilot measures its own jobs. Field rates for a production fleet and generalizable time savings require representative replication across jobs and shifts.
+
+The public replay has attributable physical outcomes and lacks measured reset hours, an agreed miss tolerance and an independent deployment sample. Its physical-hour verdict is **insufficient evidence**. No partner observations ship with the application. [Public replay](../vision/PICKING-REPLAY.md)
+
 ## Local setup
 
 Use Python 3.12, Node 22 and npm. From the repository root:
