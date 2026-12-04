@@ -71,7 +71,7 @@ If any required owner, site authority, identity control, alert route, telemetry 
 1. Confirm the source commit and image digest match the reviewed release record. Verify the hosted CI result against that exact commit; a green run on another revision does not qualify it.
 2. Verify the kernel evidence chain and passport for the candidate revision. A locked shadow deployment may be used to collect non-actuating telemetry when the passport is not issued; it must remain locked and cannot be promoted to actuation.
 3. Verify the current fleet event chain and confirm the incumbent revision is available at each site. Confirm the physical site's independent stop mechanism and rollback owner are reachable.
-4. Call `GET /api/v1/ready` through the deployed API path. Require HTTP 200 and record its non-secret status; HTTP 503 is a hold. This covers only database connectivity and API write-auth configuration, so it does not replace the separate worker, device, telemetry, alert, safety, or evidence checks below.
+4. Call `GET /api/v1/ready` through the deployed API path. Require HTTP 200 and record its non-secret status; HTTP 503 is a hold. Production readiness also requires a reachable PostgreSQL backend; SQLite is development-only. This does not replace the separate worker, device, telemetry, alert, safety, or evidence checks below.
 5. Verify production API and worker authentication, TLS and network policy, metrics authorization, alert delivery, and backup/restore evidence. Record the underlying governed evidence references, not credentials or customer data.
 6. Capture the pre-release baseline and confirm that live measurements can be distinguished from worker-reported values, simulations, and replay artifacts.
 

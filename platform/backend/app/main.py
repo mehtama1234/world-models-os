@@ -163,29 +163,43 @@ def prometheus_metrics(request: Request):
 
 @app.get("/api/v1/ready", include_in_schema=False)
 def readiness():
-    """Report only application DB and write-auth readiness, never physical readiness."""
+    """Report application DB, production persistence, and write-auth readiness."""
     _, _, auth_invalid = _api_auth_configuration()
+    production = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower() == "production"
     auth_state = "misconfigured" if auth_invalid else (
         "configured" if os.getenv("WORLDOS_API_TOKEN") else "not_required"
     )
     database_state = "ready"
+    database_backend = getattr(getattr(db.engine, "dialect", None), "name", "unknown")
     try:
         with db.engine.connect() as conn:
             conn.exec_driver_sql("SELECT 1")
     except Exception:
         database_state = "unavailable"
 
+    persistence_state = {
+        "postgresql": "ready",
+        "sqlite": "development_only",
+    }.get(database_backend, "unavailable")
+    if not production:
+        persistence_state = "not_required"
+
     checks = {
         "database": database_state,
+        "production_persistence": persistence_state,
         "api_write_authorization": auth_state,
     }
-    ready = database_state == "ready" and not auth_invalid
+    ready = (
+        database_state == "ready"
+        and not auth_invalid
+        and (not production or persistence_state == "ready")
+    )
     return JSONResponse(
         status_code=200 if ready else 503,
         content={
             "status": "ready" if ready else "not_ready",
             "checks": checks,
-            "scope": "application database and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
+            "scope": "application database connectivity, production PostgreSQL persistence, and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
         },
     )
 

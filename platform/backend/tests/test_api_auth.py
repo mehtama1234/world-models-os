@@ -51,9 +51,10 @@ def test_readiness_reports_database_and_auth_without_exposing_secrets(api, monke
         "status": "ready",
         "checks": {
             "database": "ready",
+            "production_persistence": "not_required",
             "api_write_authorization": "not_required",
         },
-        "scope": "application database and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
+        "scope": "application database connectivity, production PostgreSQL persistence, and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
     }
 
 
@@ -68,12 +69,35 @@ def test_readiness_fails_closed_for_production_without_write_auth(api, monkeypat
     assert response.json()["status"] == "not_ready"
     assert response.json()["checks"] == {
         "database": "ready",
+        "production_persistence": "development_only",
         "api_write_authorization": "misconfigured",
     }
     assert "WORLDOS_API_TOKEN" not in response.text
 
 
-def test_readiness_passes_production_with_configured_write_auth(api, monkeypatch):
+def test_production_readiness_rejects_sqlite_even_with_write_auth(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+
+    response = api.get("ready")
+
+    assert response.status_code == 503
+    assert response.json()["checks"]["production_persistence"] == "development_only"
+    assert TOKEN not in response.text
+
+
+def test_readiness_passes_production_with_postgresql_and_configured_write_auth(api, monkeypatch):
+    from types import SimpleNamespace
+    from app import db
+
+    sqlite_engine = db.engine
+    postgres_engine = SimpleNamespace(
+        dialect=SimpleNamespace(name="postgresql"),
+        connect=sqlite_engine.connect,
+        dispose=sqlite_engine.dispose,
+    )
+    monkeypatch.setattr(db, "engine", postgres_engine)
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
     monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
@@ -81,6 +105,7 @@ def test_readiness_passes_production_with_configured_write_auth(api, monkeypatch
     response = api.get("ready")
 
     assert response.status_code == 200
+    assert response.json()["checks"]["production_persistence"] == "ready"
     assert response.json()["checks"]["api_write_authorization"] == "configured"
     assert TOKEN not in response.text
 
@@ -111,6 +136,7 @@ def test_readiness_fails_when_database_is_unavailable(api, monkeypatch):
     assert response.status_code == 503
     assert response.json()["checks"] == {
         "database": "unavailable",
+        "production_persistence": "unavailable",
         "api_write_authorization": "configured",
     }
     assert "private database failure detail" not in response.text

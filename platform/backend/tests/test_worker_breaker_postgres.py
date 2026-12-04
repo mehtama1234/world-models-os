@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, delete, select
 
 from app import db
 from app.config import ROOT
+from app.main import readiness
 from app.routers import workers as worker_router
 from app.routers import reviews as review_router
 
@@ -26,6 +27,22 @@ def postgres_worker_engine(monkeypatch):
     monkeypatch.setattr(db, "engine", engine)
     yield engine
     engine.dispose()
+
+
+def test_production_readiness_accepts_reachable_postgresql(postgres_worker_engine, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", "p" * 32)
+
+    response = readiness()
+
+    assert response.status_code == 200
+    body = json.loads(response.body)
+    assert body["checks"] == {
+        "database": "ready",
+        "production_persistence": "ready",
+        "api_write_authorization": "configured",
+    }
 
 
 def test_concurrent_failures_are_not_lost(postgres_worker_engine):
