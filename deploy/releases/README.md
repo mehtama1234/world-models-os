@@ -13,6 +13,14 @@ python3 deploy/releases/validate_record.py /tmp/worldos-release-record.json
 
 The template intentionally validates as `NOT_RUN`. A `PASS` decision requires the full source commit, immutable image digest, ordered UTC window, declared sites/task strata/hardware and candidate/incumbent revisions, all three required hosted CI jobs green for the same commit, every release check set to `PASS`, and at least one governed evidence reference with a 64-character lowercase SHA-256 digest for each check. Unknown or missing checks, duplicate JSON keys, and malformed or incomplete fields fail validation. These digests are supplied by the operator; the validator does not fetch evidence or recalculate hashes. Use references into the governed evidence system; never include credentials or raw customer data in this file. Keep `HOLD` or `NOT_RUN` when a criterion is unresolved.
 
+Generate each evidence pin from a local file using the helper below. It reads the file in bounded chunks and prints only the governed reference and digest; it does not copy or upload the file:
+
+```bash
+python3 deploy/releases/pin_evidence.py /secure/export.json --ref evidence://release/record-id
+```
+
+Copy the JSON object into the relevant check's `evidence` array. Re-run the command against the same governed artifact before submission if the file changes. The helper does not determine whether the file is a trustworthy or representative source.
+
 The validator checks structure and internal consistency only. It does not open or authenticate referenced evidence, confirm that an external CI run belongs to the stated commit, assess reviewer qualifications, or prove production readiness. The evidence owner and independent reviewer remain responsible for those checks.
 
 ## Entry conditions

@@ -1,7 +1,10 @@
 import json
+import hashlib
+import tempfile
 import unittest
 from pathlib import Path
 
+from pin_evidence import pin_file
 from validate_record import _unique_object, validate_record
 
 
@@ -67,6 +70,26 @@ class ReleaseRecordTests(unittest.TestCase):
     def test_duplicate_json_keys_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
             _unique_object([("decision", "PASS"), ("decision", "NOT_RUN")])
+
+    def test_evidence_pin_hashes_binary_files_without_exposing_content(self):
+        content = bytes(range(256)) * 9000
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.bin"
+            path.write_bytes(content)
+            result = pin_file(path, "evidence://release/record-17")
+        self.assertEqual(result, {
+            "ref": "evidence://release/record-17",
+            "sha256": hashlib.sha256(content).hexdigest(),
+        })
+        self.assertNotIn("content", result)
+        self.assertNotIn(str(path), result.values())
+
+    def test_evidence_pin_rejects_empty_governed_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.bin"
+            path.write_bytes(b"evidence")
+            with self.assertRaisesRegex(ValueError, "must not be empty"):
+                pin_file(path, " ")
 
     def test_pass_requires_successful_ci_for_same_commit(self):
         self.test_pass_requires_all_checks_and_evidence()
