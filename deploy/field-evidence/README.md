@@ -57,6 +57,32 @@ python3 deploy/field-evidence/audit_episode_receipt_link.py \
 
 The audit requires the API response to retain its explicit unverified/not-fetched statuses, binds the exact local receipt bytes to the recorded receipt digest, reruns source-byte verification, and checks for exactly one matching source digest. Its deterministic report contains no local file paths or source content and labels its result `LOCALLY_RECOMPUTED_UNSIGNED`. It demonstrates consistency of the supplied files only: the response and unsigned receipt can be forged, and the tool does not authenticate WorldOS, the receipt author, a governed reference, source origin, immutable storage, consent/privacy/retention, or sampling representativeness. Keep the output inside the partner's governed boundary. The API continues to report `OPERATOR_SUPPLIED_UNVERIFIED` and `NOT_FETCHED`; neither the verifier nor this audit upgrades trust or establishes field evidence.
 
+## Reconcile the frozen trial frame offline
+
+`reconcile_trial_frame.py` checks that a study's stratum targets, frozen assignments, and trial-status ledger agree. The metadata-only inputs use opaque study, stratum, and trial references:
+
+- A frame declares the protocol SHA-256 and each stratum's `target_evaluable_trials`.
+- The frozen assignment file binds to the exact frame bytes and assigns every planned opaque trial reference to one declared stratum. Assigned count must meet or exceed that stratum's target.
+- The trial ledger binds to the exact assignment bytes and gives each assigned trial one status: `COMPLETED`, `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED`.
+
+Create and later recheck a deterministic local reconciliation report:
+
+```bash
+python3 deploy/field-evidence/reconcile_trial_frame.py \
+  --create /secure/governed/reports/trial-reconciliation.json \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-status-ledger.json
+
+python3 deploy/field-evidence/reconcile_trial_frame.py \
+  --verify /secure/governed/reports/trial-reconciliation.json \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-status-ledger.json
+```
+
+The report distinguishes `TARGET_COUNT_MET`, `TARGET_COUNT_GAP`, and `INCOMPLETE_LEDGER`, includes per-stratum counts for every status, and refuses to overwrite an existing report. A failed trial counts as an evaluable outcome; an abort, missing record, exclusion, or unaccounted assignment remains visible and does not count toward the target. A count target is not a representative sample: this tool cannot judge the sampling frame, selection bias, consent, privacy, safety approval, outcome validity, or physical evidence authenticity. Keep inputs and reports in the partner's governed system. CI uses synthetic fixtures only.
+
 ## Entry conditions
 
 The partner's authorized research, privacy, safety, and site owners must approve the protocol before collection. Record these in the partner's governed system:
