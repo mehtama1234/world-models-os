@@ -172,6 +172,62 @@ def test_remote_worker_failure_does_not_bypass_explicit_route_constraints(
     assert receipt["fallback_reason"] == "no_compatible_local_fallback"
 
 
+def test_malformed_remote_response_is_persisted_as_worker_failure(api, monkeypatch):
+    from app.engines import adapters
+
+    class MalformedResponse:
+        status_code = 200
+        headers = {}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            yield b'{"revision":"remote-r1","result":NaN}'
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield MalformedResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    registered = api.post("workers/register", json={
+        "worker_id": "malformed-response-edge",
+        "adapter": "World_On_Rails_Sim",
+        "revision": "remote-r1",
+        "endpoint": "http://127.0.0.1:8010",
+        "hardware": "edge_gpu",
+        "operations": ["probe"],
+        "cost_usd_per_call": 0.01,
+    })
+    assert registered.status_code == 200, registered.text
+    heartbeat = api.post(
+        "workers/malformed-response-edge/heartbeat",
+        json={"ready": True, "latency_ms": 4},
+    )
+    assert heartbeat.status_code == 200
+
+    failed = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "World_On_Rails_Sim",
+        "hardware": "edge_gpu",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+    })
+
+    assert failed.status_code == 502
+    route_id = failed.json()["detail"]["route_id"]
+    receipt = api.get(f"artifacts/{route_id}").json()["result"]
+    assert receipt["attempted_worker"] == "malformed-response-edge"
+    assert receipt["selected_worker"] is None
+    assert receipt["worker_error_type"] == "ValueError"
+    worker = next(
+        item for item in api.get("workers").json()["registered"]
+        if item["worker_id"] == "malformed-response-edge"
+    )
+    assert worker["failures"] == 1
+
+
 def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatch):
     from app.routers import workers as worker_router
 
