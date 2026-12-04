@@ -912,6 +912,27 @@ def test_worker_registration_requires_operator_token_when_auth_is_required(api, 
     assert wrong.status_code == 401
 
 
+@pytest.mark.parametrize("tokens", [
+    '{"dup":"first","dup":"second"}',
+    '{"dup":{"current":"first","current":"second"}}',
+])
+def test_worker_registration_rejects_duplicate_auth_token_json_keys(api, monkeypatch, tokens):
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-admin-secret")
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", tokens)
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
+    request = {
+        "worker_id": "dup", "adapter": "World_On_Rails_Sim", "revision": "r1",
+        "endpoint": "https://worker.example.org", "hardware": "edge", "operations": ["probe"],
+    }
+    response = api.post(
+        "workers/register", json=request,
+        headers={"Authorization": "Bearer operator-admin-secret"},
+    )
+    assert response.status_code == 503
+    assert "credential configuration is invalid" in response.text
+
+
 def test_production_worker_registry_enforces_auth_and_fails_closed_on_old_entries(api, monkeypatch):
     api_token = "a" * 32
     admin_token = "b" * 32

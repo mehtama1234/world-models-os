@@ -92,14 +92,25 @@ def _worker_environment() -> str:
     return environment
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
 def _worker_auth_tokens() -> dict[str, dict]:
     """Read outbound worker credentials from deployment environment, never the DB."""
     production = _worker_environment() == "production"
     raw = os.getenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
     try:
-        tokens = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("WORLDOS_WORKER_AUTH_TOKENS must be a JSON object") from exc
+        tokens = json.loads(raw, object_pairs_hook=_unique_json_object)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise RuntimeError(
+            "WORLDOS_WORKER_AUTH_TOKENS must be valid JSON without duplicate keys"
+        ) from exc
     if not isinstance(tokens, dict):
         raise RuntimeError(
             "WORLDOS_WORKER_AUTH_TOKENS must map worker IDs to token configurations"
