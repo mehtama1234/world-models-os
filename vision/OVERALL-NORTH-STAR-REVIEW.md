@@ -154,16 +154,16 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. `complete_source_read` applies to the listed files; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-04, the six stale local-source digests were revalidated against complete reads of their current contents; all other listed digests remain unchanged. `complete_source_read` applies to the listed files; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
 | `AGENTS.md` | `fd9b953b7c6204152897cfff85c65d4dc48873fd65ae8c5f2b17f0f94a1a8f34` | `complete_source_read` |
 | `vision/NORTH-STAR-VISION.md` | `eb1cdb8d79b795e17e5516fbf56673fa777d750d356d531212397fd82194b195` | `complete_source_read` |
-| `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `b1ac2fada0c5a247c717fd26e080656b93e194f8eb2b9c57eca2a63d16b4b417` | `complete_source_read` |
-| `vision/ADRS-AND-EXTENSION-CHARTER.md` | `1c66726d17c796d758f5efceac8d14dba9bb96090dc7bc72db82d8ab87260286` | `complete_source_read` |
-| `vision/NORTH-STAR-V2-WORLD-KERNEL.md` | `ce76d12d3397c083097606dbdf2ea678afcc7ea33b3e2c4206d1c9d823d1dd0f` | `complete_source_read` |
-| `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `bb37e9c5145431e80256d1c17791b2335b7e76a44eaa8474ae88b1d72624aab7` | `complete_source_read` |
+| `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `2c3be4f38954aebfba61384afbd98f6547e166a973f8ffc8c21a0fcc2edf7c9c` | `complete_source_read` |
+| `vision/ADRS-AND-EXTENSION-CHARTER.md` | `aa53995f8c852a61987b5a8e555a9047c35c06026aadf153d84d6086068988d8` | `complete_source_read` |
+| `vision/NORTH-STAR-V2-WORLD-KERNEL.md` | `0ba8f1e9c47505d398b90aae6b8a3887210aba702072a351cffbf39ebddc79e1` | `complete_source_read` |
+| `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `60ea037062ad6b018cbe6a2d1d4789e48c1e790b4d682c93f7d3358d76ee29ad` | `complete_source_read` |
 | `vision/PAIRED-PROMOTION-PROTOCOL.md` | `6a7ce3731cff9c0b37f4cce2a537d319c4eac602c3c61ee34a64a42a4f5418ce` | `complete_source_read` |
 | `papers/CATALOG.md` | `d85226d69e6ba2b58e12e247b8d4441a3c781e2a4ad5cf6ecabfe12a70d894ea` | `complete_source_read` |
 | `papers/findings-ledger.json` | `8f9e837370e2bc1aea03d4478d711a1a6ddb780af26481cd1554d9a8a0bc0288` | `complete_source_read` |
@@ -171,7 +171,7 @@ These files were read directly from the repository. `complete_source_read` appli
 | [Pinned public Cosmo model card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | `complete_source_read` |
 | [Pinned public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
 | [Pinned public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
-| `platform/backend/app/main.py` | `73edc88439612c5d99b669f8eade417e440c3bd980b55275106ee79b8fda243d` | `complete_source_read` |
-| `platform/backend/app/workers/cosmo_http_worker.py` | `7bbb587ea785d557d6e596a13e856f0c52e4b11c9b9469afa884edbd0553f791` | `complete_source_read` |
+| `platform/backend/app/main.py` | `49e9dd16b9d88001766cc3a4b77d12de25a30438cbec0489094f70201e9d9c54` | `complete_source_read` |
+| `platform/backend/app/workers/cosmo_http_worker.py` | `fc0ff530f9d625085ead50c4df45372a9677ac1d909e66bb1980c97eba3832ee` | `complete_source_read` |
 
 No deterministic verification script is needed for this strategy memo. Implementation acceptance belongs to `vision/verify_platform.sh` and the lab runner.
