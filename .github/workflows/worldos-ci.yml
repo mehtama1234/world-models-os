@@ -14,7 +14,9 @@ permissions:
 
 concurrency:
   group: worldos-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Delayed push events can arrive out of order; queue validation runs instead
+  # of canceling an active full acceptance job for an older commit.
+  cancel-in-progress: false
 
 jobs:
   zero-gpu-labs:
