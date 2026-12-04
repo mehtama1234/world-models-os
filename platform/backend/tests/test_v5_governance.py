@@ -308,6 +308,46 @@ def test_worker_route_bounds_same_request_remote_attempts(api, monkeypatch):
     assert workers["route-c"]["failures"] == 0
 
 
+def test_route_latency_metrics_use_gateway_observation_not_worker_report(api, monkeypatch):
+    from app.routers import workers as worker_router
+
+    def report_inflated_latency(*_args, **_kwargs):
+        return {"latency_ms": 12345.0, "result": {"ok": True}}
+
+    monkeypatch.setattr(worker_router.HTTPAdapter, "invoke", report_inflated_latency)
+    registered = api.post("workers/register", json={
+        "worker_id": "reported-latency-edge",
+        "adapter": "Uninstalled_Model",
+        "revision": "remote-r1",
+        "endpoint": "http://127.0.0.1:8041",
+        "hardware": "edge_gpu",
+        "operations": ["probe"],
+    })
+    assert registered.status_code == 200, registered.text
+    assert api.post(
+        "workers/reported-latency-edge/heartbeat",
+        json={"ready": True, "latency_ms": 12},
+    ).status_code == 200
+
+    routed = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "Uninstalled_Model",
+        "hardware": "edge_gpu",
+        "payload": {},
+    })
+    assert routed.status_code == 200, routed.text
+    receipt = routed.json()
+    assert receipt["reported_latency_ms"] == 12345.0
+    assert receipt["observed_worker_latency_ms"] < 12345.0
+    assert receipt["observed_route_latency_ms"] >= receipt["observed_worker_latency_ms"]
+
+    metrics = api.get("workers/route-metrics").json()
+    assert metrics["latency_sample_count"] == 1
+    for percentile in ("p50", "p95", "p99"):
+        assert metrics["route_latency_ms"][percentile] == receipt["observed_route_latency_ms"]
+    assert metrics["route_latency_ms"]["p99"] != receipt["reported_latency_ms"]
+
+
 def test_worker_route_cost_is_unknown_when_any_fallback_attempt_lacks_estimate(api, monkeypatch):
     from app.routers import workers as worker_router
 
