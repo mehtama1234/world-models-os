@@ -52,3 +52,23 @@ test("Meaning Review warns when receipt chain verification fails", async ({ page
   await expect(warning).toContainText("Review chain integrity: failed.");
   await expect(warning).toContainText("Do not rely on these receipts until the chain is investigated.");
 });
+
+test("Meaning Review warns when receipt chain verification is unavailable", async ({ page }) => {
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/reviews/verify-chain")) {
+      return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "unavailable" }) });
+    }
+    if (path.endsWith("/papers")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ papers: [] }) });
+    }
+    if (path.endsWith("/reviews")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    }
+    return route.continue();
+  });
+  await page.goto("/review");
+  const warning = page.locator("p[role='alert']");
+  await expect(warning).toContainText("Review chain integrity: unavailable.");
+  await expect(warning).toContainText("Verification is unavailable; do not rely on these receipts.");
+});

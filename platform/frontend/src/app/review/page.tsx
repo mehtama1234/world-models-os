@@ -7,7 +7,7 @@ type Finding = { paper_id: string; title: string; [key: string]: unknown };
 type Ledger = { papers: Finding[] };
 type Receipt = { review_id: string; target_id: string; target_type: string; decision: string;
   reviewer_identity: string; rationale: string; receipt_sha256: string; claims_allowed: false };
-type ChainVerification = { chain_valid: boolean; checked: { review_id: string | null; valid: boolean }[] };
+type ChainStatus = "checking" | "verified" | "failed" | "unavailable";
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.entries(value as Record<string, unknown>).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>`${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
@@ -22,10 +22,18 @@ export default function ReviewPage() {
   const [papers,setPapers]=useState<Finding[]>([]),[selected,setSelected]=useState("");
   const [receipts,setReceipts]=useState<Receipt[]>([]),[reviewer,setReviewer]=useState("");
   const [decision,setDecision]=useState("Accept"),[rationale,setRationale]=useState("");
-  const [chain,setChain]=useState<ChainVerification|null>(null);
+  const [chainStatus,setChainStatus]=useState<ChainStatus>("checking");
   const [error,setError]=useState(""); const action=useAction();
   const finding=papers.find(p=>p.paper_id===selected);
-  async function refresh(){ const [ledger,history,verification]=await Promise.all([api<Ledger>("/papers"),api<Receipt[]>("/reviews"),api<ChainVerification>("/reviews/verify-chain")]); setPapers(ledger.papers); setReceipts(history); setChain(verification); if(!selected&&ledger.papers[0])setSelected(ledger.papers[0].paper_id); }
+  async function refresh(){
+    const [ledger,history]=await Promise.all([api<Ledger>("/papers"),api<Receipt[]>("/reviews")]);
+    setPapers(ledger.papers); setReceipts(history);
+    try {
+      const verification=await api<{chain_valid:boolean}>("/reviews/verify-chain");
+      setChainStatus(verification.chain_valid ? "verified" : "failed");
+    } catch { setChainStatus("unavailable"); }
+    if(!selected&&ledger.papers[0])setSelected(ledger.papers[0].paper_id);
+  }
   useEffect(()=>{void refresh().catch(e=>setError(String(e)));},[]);
   return <>
     <Heading section="WorldOS v5 · Governance" title="Human Meaning Review">Review the exact content hash that you read. This receipt records editorial judgment only; it does not change source files, technical gates, or passport status.</Heading>
@@ -39,9 +47,10 @@ export default function ReviewPage() {
       <button disabled={action.busy||!finding||!reviewer||!rationale} onClick={()=>void action.run(async()=>{const content_sha256=await digest(finding);await api("/reviews",{target_type:"finding",target_id:finding!.paper_id,content_sha256,decision,reviewer_identity:reviewer,rationale});await refresh();})}>Save review receipt</button>
     </section>
     <section className="panel"><h2>Append-only review receipts</h2>
-      <p role={chain && !chain.chain_valid ? "alert" : "status"} aria-live="polite">
-        Review chain integrity: {chain === null ? "checking" : chain.chain_valid ? "verified" : "failed"}.
-        {chain && !chain.chain_valid ? " Do not rely on these receipts until the chain is investigated." : ""}
+      <p role={chainStatus === "failed" || chainStatus === "unavailable" ? "alert" : "status"} aria-live="polite">
+        Review chain integrity: {chainStatus}.
+        {chainStatus === "failed" ? " Do not rely on these receipts until the chain is investigated." : ""}
+        {chainStatus === "unavailable" ? " Verification is unavailable; do not rely on these receipts." : ""}
       </p>
       <div className="tablewrap"><table><thead><tr><th>Decision</th><th>Target</th><th>Reviewer</th><th>Receipt SHA-256</th></tr></thead><tbody>{receipts.map(r=><tr key={r.review_id}><td>{r.decision}</td><td>{r.target_type}: {r.target_id}</td><td>{r.reviewer_identity}<br/>{r.rationale}</td><td><code>{r.receipt_sha256}</code></td></tr>)}</tbody></table></div><p>All drafts remain <code>draft_awaiting_meaning_review</code> and <code>claims_allowed: false</code> until the governed human process updates the source of truth.</p></section>
   </>;
