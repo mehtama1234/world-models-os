@@ -1,0 +1,142 @@
+"""Docker-network partition/recovery acceptance for remote HTTP workers.
+
+This simulates separate network namespaces on one Docker host. It is not
+independent-host, organizational, production-security, or field evidence.
+"""
+
+import json
+import os
+import socket
+import subprocess
+import time
+import uuid
+
+import httpx
+import pytest
+
+
+IMAGE = os.getenv("WORLDOS_MESH_TEST_IMAGE")
+pytestmark = pytest.mark.skipif(not IMAGE, reason="run scripts/verify_worker_mesh_docker.sh")
+
+
+def _port():
+    with socket.socket() as candidate:
+        candidate.bind(("127.0.0.1", 0))
+        return candidate.getsockname()[1]
+
+
+def _docker(*args, check=True):
+    return subprocess.run(
+        ["docker", *args], check=check, capture_output=True, text=True, timeout=30,
+    )
+
+
+def _wait_healthy(port, container):
+    deadline = time.monotonic() + 20
+    last_error = "no response"
+    while time.monotonic() < deadline:
+        result = _docker("inspect", "--format", "{{.State.Running}}", container, check=False)
+        if result.returncode or result.stdout.strip() != "true":
+            raise AssertionError(f"worker container stopped during startup: {container}")
+        try:
+            response = httpx.get(f"http://127.0.0.1:{port}/health", timeout=0.3)
+            if response.status_code == 200:
+                assert response.json()["revision"] == "docker-mesh-r1"
+                return
+            last_error = f"HTTP {response.status_code}"
+        except httpx.HTTPError as exc:
+            last_error = type(exc).__name__
+        time.sleep(0.1)
+    raise AssertionError(f"worker did not become healthy on port {port}: {last_error}")
+
+
+def test_authenticated_workers_fail_over_during_container_network_partition_and_recover(
+    api, monkeypatch,
+):
+    if not IMAGE:
+        pytest.skip("run scripts/verify_worker_mesh_docker.sh")
+
+    suffix = uuid.uuid4().hex[:12]
+    network = f"worldos-mesh-{suffix}"
+    workers = [
+        {"id": f"mesh-primary-{suffix}", "port": _port(), "token": f"worker-primary-{suffix}"},
+        {"id": f"mesh-backup-{suffix}", "port": _port(), "token": f"worker-backup-{suffix}"},
+    ]
+    names = {worker["id"]: f"worldos-{worker['id']}" for worker in workers}
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+    monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", f"admin-{suffix}")
+    monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({
+        worker["id"]: worker["token"] for worker in workers
+    }))
+
+    _docker("network", "create", network)
+    try:
+        for worker in workers:
+            name = names[worker["id"]]
+            _docker(
+                "run", "--detach", "--name", name, "--network", network,
+                "--publish", f"127.0.0.1:{worker['port']}:8000",
+                "--env", "WORLDOS_ENVIRONMENT=test",
+                "--env", "WORLDOS_REQUIRE_WORKER_AUTH=true",
+                "--env", f"COSMO_WORKER_TOKEN={worker['token']}",
+                "--env", f"WORLDOS_MESH_WORKER_ID={worker['id']}",
+                IMAGE,
+            )
+            _wait_healthy(worker["port"], name)
+
+            registered = api.post("workers/register", json={
+                "worker_id": worker["id"],
+                "adapter": "Docker_Mesh_Probe",
+                "revision": "docker-mesh-r1",
+                "endpoint": f"http://127.0.0.1:{worker['port']}",
+                "hardware": "edge_cpu",
+                "operations": ["probe"],
+                "cost_usd_per_call": 0.01 if worker is workers[0] else 0.02,
+            }, headers={"Authorization": f"Bearer admin-{suffix}"})
+            assert registered.status_code == 200, registered.text
+            heartbeat = api.post(
+                f"workers/{worker['id']}/heartbeat",
+                json={"ready": True},
+                headers={"Authorization": f"Bearer {worker['token']}"},
+            )
+            assert heartbeat.status_code == 200, heartbeat.text
+
+        request = {
+            "operation": "probe",
+            "adapter": "Docker_Mesh_Probe",
+            "revision": "docker-mesh-r1",
+            "hardware": "edge_cpu",
+            "payload": {"probe": "non-actuating"},
+        }
+        routed = api.post("workers/route", json=request)
+        assert routed.status_code == 200, routed.text
+        assert routed.json()["selected_worker"] == workers[0]["id"]
+        assert routed.json()["result"]["container_hostname"]
+
+        primary_name = names[workers[0]["id"]]
+        _docker("network", "disconnect", network, primary_name)
+        partitioned = api.post("workers/route", json=request)
+        assert partitioned.status_code == 200, partitioned.text
+        receipt = partitioned.json()
+        assert receipt["attempted_workers"] == [workers[0]["id"], workers[1]["id"]]
+        assert receipt["selected_worker"] == workers[1]["id"]
+        assert receipt["fallback_reason"] == "remote_worker_failover"
+        assert receipt["worker_attempts"][0]["error_type"] == "ConnectError"
+
+        _docker("network", "connect", network, primary_name)
+        recovered = api.post("workers/route", json=request)
+        assert recovered.status_code == 200, recovered.text
+        assert recovered.json()["attempted_workers"] == [workers[0]["id"]]
+        assert recovered.json()["selected_worker"] == workers[0]["id"]
+        assert recovered.json()["result"]["worker_id"] == workers[0]["id"]
+
+        _docker("restart", primary_name)
+        _wait_healthy(workers[0]["port"], primary_name)
+        restarted = api.post("workers/route", json=request)
+        assert restarted.status_code == 200, restarted.text
+        assert restarted.json()["selected_worker"] == workers[0]["id"]
+    finally:
+        for name in names.values():
+            _docker("rm", "--force", name, check=False)
+        _docker("network", "rm", network, check=False)

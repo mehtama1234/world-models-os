@@ -207,5 +207,9 @@ jobs:
           docker build -f app/engines/Dockerfile.sandbox -t worldos-sandbox:ci app/engines
           echo "WORLDOS_SANDBOX_TEST_IMAGE=$(docker image inspect --format '{{.Id}}' worldos-sandbox:ci)" >> "$GITHUB_ENV"
 
+      - name: Exercise worker failover across Docker network partitions
+        working-directory: platform/backend
+        run: bash scripts/verify_worker_mesh_docker.sh
+
       - name: Run full WorldOS platform acceptance suite
         run: bash vision/verify_platform.sh

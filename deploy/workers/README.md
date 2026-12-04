@@ -2,6 +2,8 @@
 
 This runbook prepares an operator to deploy and evaluate remote workers. It is not evidence that a remote mesh has been deployed, independently operated, or validated. Loopback tests and this procedure do not establish field readiness. Do not send actuation requests during connectivity, failover, rotation, or load acceptance.
 
+The repository also includes a non-actuating Docker topology simulation. From the repository root, run `bash platform/backend/scripts/verify_worker_mesh_docker.sh` to exercise authenticated routing, a container-network partition, backup selection, network restoration, and worker-container restart. It uses two containers on one Docker host and a small HTTP protocol fixture. It does not satisfy any separate-host, TLS identity, operator independence, sustained-load, production billing, or physical field acceptance criterion below.
+
 ## Entry conditions
 
 The deployment owner records these before starting:
