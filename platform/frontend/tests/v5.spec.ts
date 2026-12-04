@@ -7,11 +7,13 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/workers");
   await expect(page.getByRole("heading", { name: "Federated worker mesh" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /World_On_Rails_Sim HEALTHY/ })).toBeVisible();
+  const localWorker = page.getByRole("row", { name: /World_On_Rails_Sim HEALTHY/ });
+  await expect(localWorker).toBeVisible();
+  await expect(localWorker).toContainText("UNKNOWN");
   await expect(page.getByText("Cost / 1,000 certified decisions", { exact: true })).toBeVisible();
   await expect(page.getByText("not representative site evidence", { exact: false })).toBeVisible();
   const routed = page.waitForResponse(r => r.url().endsWith("/workers/route") && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Run probe through SLA router" }).click();
+  await page.getByRole("button", { name: "Run probe through worker router" }).click();
   expect((await routed).status()).toBe(200);
   const history = page.waitForResponse(r => r.url().endsWith("/workers/routes?limit=100"));
   const metrics = page.waitForResponse(r => r.url().endsWith("/workers/route-metrics?limit=100"));

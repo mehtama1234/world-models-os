@@ -53,7 +53,11 @@ class RegisterWorker(BaseModel):
 class Heartbeat(BaseModel):
     ready: bool = True
     queue_depth: int = Field(default=0, ge=0)
-    latency_ms: float | None = Field(default=None, ge=0)
+    latency_ms: float | None = Field(
+        default=None,
+        ge=0,
+        description="Worker-reported latency; gateway observations are recorded in route receipts.",
+    )
 
 
 class RouteRequest(BaseModel):
@@ -62,7 +66,14 @@ class RouteRequest(BaseModel):
     adapter: str | None = None
     revision: str | None = None
     hardware: str | None = None
-    max_latency_ms: float | None = Field(default=None, gt=0)
+    max_latency_ms: float | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Candidate filter on reported latency, not an end-to-end SLA guarantee. "
+            "Candidates with unknown reported latency do not satisfy this bound."
+        ),
+    )
     max_cost_usd: float | None = Field(default=None, ge=0)
 
 
@@ -347,11 +358,12 @@ def route_request(req: RouteRequest):
             candidates.extend({"worker_id": name, "adapter": name, "revision": adapter.revision,
                                "operations": list(adapter.operations), "hardware": "zero_gpu_cpu",
                                "healthy": True, "cost_usd_per_call": 0.0, "queue_depth": 0,
-                               "latency_ms": 0, "source": "local_kernel"}
+                               "latency_ms": None, "source": "local_kernel"}
                               for name, adapter in local.items()
                               if req.operation in adapter.operations
                               and (not req.adapter or name == req.adapter)
-                              and (not req.revision or adapter.revision == req.revision))
+                              and (not req.revision or adapter.revision == req.revision)
+                              and req.max_latency_ms is None)
         if not candidates:
             raise HTTPException(503, "No healthy worker matches the pinned request")
         candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,

@@ -76,7 +76,17 @@ def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
         "max_latency_ms": 1,
         "max_cost_usd": 0,
     })
-    assert local.status_code == 200, local.text
+    assert local.status_code == 503
+
+    local_without_latency_budget = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "World_On_Rails_Sim",
+        "hardware": "zero_gpu_cpu",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+        "max_cost_usd": 0,
+    })
+    assert local_without_latency_budget.status_code == 200, local_without_latency_budget.text
+    assert local_without_latency_budget.json()["selected_worker"] == "World_On_Rails_Sim"
 
 
 def test_worker_heartbeat_freshness_and_revision_pinning(api):
