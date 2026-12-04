@@ -58,6 +58,13 @@ class BindImageSbomTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bomFormat"):
             load_cyclonedx(self.sbom_path)
 
+    def test_accepts_current_cyclonedx_17_output(self):
+        bom = json.loads(self.sbom_bytes)
+        bom["specVersion"] = "1.7"
+        self.sbom_path.write_text(json.dumps(bom), encoding="utf-8")
+        _, parsed = load_cyclonedx(self.sbom_path)
+        self.assertEqual(parsed["specVersion"], "1.7")
+
     def test_docker_identity_requires_immutable_id_and_revision_label(self):
         inspected = {
             "Id": self.image_id,

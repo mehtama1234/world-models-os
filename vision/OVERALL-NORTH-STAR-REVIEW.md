@@ -197,7 +197,7 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | [Pinned public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
-| `deploy/releases/bind_image_sbom.py` | `4a93177a7b9ff2c302f139fa97499ccece91755562cbc7306f080720a276ddfe` | `complete_source_read` |
+| `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `6f577468184301ac6e40be72e7977daeb60f99c7fa033aa9fd4c391816a5d9ba` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `79b2197edecc5f393a5f6349369d35a84a59b5cbe8acfea9d4be3cf4ddcae5b0` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |

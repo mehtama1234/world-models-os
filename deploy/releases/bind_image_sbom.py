@@ -38,8 +38,8 @@ def load_cyclonedx(path: Path) -> tuple[bytes, dict[str, Any]]:
         raise ValueError(f"SBOM is not valid unambiguous JSON: {exc}") from exc
     if not isinstance(bom, dict) or bom.get("bomFormat") != "CycloneDX":
         raise ValueError("SBOM bomFormat must be CycloneDX")
-    if bom.get("specVersion") not in {"1.5", "1.6"}:
-        raise ValueError("SBOM specVersion must be CycloneDX 1.5 or 1.6")
+    if bom.get("specVersion") not in {"1.5", "1.6", "1.7"}:
+        raise ValueError("SBOM specVersion must be CycloneDX 1.5, 1.6, or 1.7")
     metadata = bom.get("metadata")
     component = metadata.get("component") if isinstance(metadata, dict) else None
     if not isinstance(component, dict) or not isinstance(component.get("name"), str):
