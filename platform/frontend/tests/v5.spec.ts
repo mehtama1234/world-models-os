@@ -31,6 +31,39 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   expect(errors).toEqual([]);
 });
 
+test("failed worker route labels declared cost as the first attempted rate", async ({ page }) => {
+  const workerId = `ui-failed-cost-${crypto.randomUUID()}`;
+  const backend = "http://127.0.0.1:8099/api/v1";
+  const registered = await page.request.post(`${backend}/workers/register`, { data: {
+    worker_id: workerId,
+    adapter: workerId,
+    revision: "r1",
+    endpoint: "http://127.0.0.1:1",
+    hardware: "edge_gpu",
+    operations: ["probe"],
+    cost_usd_per_call: 0.015,
+  } });
+  expect(registered.status()).toBe(200);
+  const heartbeat = await page.request.post(`${backend}/workers/${workerId}/heartbeat`, {
+    data: { ready: true },
+  });
+  expect(heartbeat.status()).toBe(200);
+  const failedRoute = await page.request.post(`${backend}/workers/route`, { data: {
+    operation: "probe",
+    adapter: workerId,
+    hardware: "edge_gpu",
+    payload: {},
+  } });
+  expect(failedRoute.status()).toBe(502);
+
+  await page.goto("/workers");
+  const history = page.getByRole("heading", { name: "Recent route decisions" }).locator("xpath=..");
+  const failedRow = history.getByRole("row").filter({ hasText: workerId });
+  await expect(failedRow).toContainText("declared estimate $0.015");
+  await expect(failedRow).toContainText("first attempted rate $0.015");
+  await expect(failedRow).not.toContainText("selected worker rate");
+});
+
 test("Meaning Review warns when receipt chain verification fails", async ({ page }) => {
   await page.route("**/api/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
