@@ -850,6 +850,59 @@ def test_passport_issue_body_limit_counts_chunked_request_bytes():
     assert sent[0]["status"] == 413
 
 
+def test_api_write_routes_have_default_declared_body_limit(api):
+    from app.request_limits import DEFAULT_API_WRITE_BODY_LIMIT_BYTES
+
+    response = api.post(
+        "episodes",
+        content=b" " * (DEFAULT_API_WRITE_BODY_LIMIT_BYTES + 1),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert "16 MiB" in response.json()["detail"]
+
+
+def test_api_write_default_body_limit_covers_chunked_requests_but_not_reads():
+    import asyncio
+    from app.request_limits import RequestBodyLimitMiddleware
+
+    class ReadBodyApp:
+        async def __call__(self, scope, receive, send):
+            while (await receive()).get("more_body"):
+                pass
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    middleware = RequestBodyLimitMiddleware(
+        ReadBodyApp(), limits={}, default_api_write_limit_bytes=3,
+    )
+
+    async def outcome(method, path):
+        messages = iter((
+            {"type": "http.request", "body": b"12", "more_body": True},
+            {"type": "http.request", "body": b"34", "more_body": False},
+        ))
+        sent = []
+
+        async def receive():
+            return next(messages)
+
+        async def send(message):
+            sent.append(message)
+
+        await middleware({
+            "type": "http", "method": method, "path": path, "headers": [],
+        }, receive, send)
+        return sent[0]["status"]
+
+    async def run():
+        return await outcome("POST", "/api/v1/episodes"), await outcome("GET", "/api/v1/episodes")
+
+    post_status, get_status = asyncio.run(run())
+    assert post_status == 413
+    assert get_status == 200
+
+
 def test_optional_pytorch_response_cannot_be_treated_as_physically_safe(api, monkeypatch):
     from app.routers import torch_bridge
 

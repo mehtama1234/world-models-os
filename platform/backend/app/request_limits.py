@@ -1,8 +1,9 @@
-"""Small streaming request-body limits for model-serving ASGI routes."""
+"""Streaming request-body limits for API mutation routes."""
 
 from starlette.responses import JSONResponse
 
 MODEL_INFERENCE_BODY_LIMIT_BYTES = 16 * 1024 * 1024
+DEFAULT_API_WRITE_BODY_LIMIT_BYTES = MODEL_INFERENCE_BODY_LIMIT_BYTES
 PASSPORT_REQUEST_BODY_LIMIT_BYTES = 1 * 1024 * 1024
 
 
@@ -13,16 +14,32 @@ class _RequestBodyTooLarge(Exception):
 class RequestBodyLimitMiddleware:
     """Reject oversized fixed-length and streamed request bodies before parsing."""
 
-    def __init__(self, app, *, limits: dict[str, int]):
+    def __init__(
+        self,
+        app,
+        *,
+        limits: dict[str, int],
+        default_api_write_limit_bytes: int | None = DEFAULT_API_WRITE_BODY_LIMIT_BYTES,
+    ):
         self.app = app
         self.limits = limits
+        self.default_api_write_limit_bytes = default_api_write_limit_bytes
 
     @staticmethod
     async def _reject(scope, receive, send, status: int, detail: str):
         await JSONResponse(status_code=status, content={"detail": detail})(scope, receive, send)
 
     async def __call__(self, scope, receive, send):
-        limit = self.limits.get(f"{scope.get('method')} {scope.get('path')}")
+        method = scope.get("method")
+        path = scope.get("path", "")
+        limit = self.limits.get(f"{method} {path}")
+        if (
+            limit is None
+            and self.default_api_write_limit_bytes is not None
+            and path.startswith("/api/v1/")
+            and method not in {"GET", "HEAD", "OPTIONS"}
+        ):
+            limit = self.default_api_write_limit_bytes
         if scope.get("type") != "http" or limit is None:
             await self.app(scope, receive, send)
             return
