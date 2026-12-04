@@ -259,11 +259,11 @@ def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api
 
 
 def test_optional_pytorch_route_rejects_oversized_request_bodies(api):
-    from app.main import TorchActionBodyLimitMiddleware
+    from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
 
     response = api.post(
         "torch/action",
-        content=b" " * (TorchActionBodyLimitMiddleware.MAX_BODY_BYTES + 1),
+        content=b" " * (MODEL_INFERENCE_BODY_LIMIT_BYTES + 1),
         headers={"Content-Type": "application/json"},
     )
 
@@ -273,7 +273,7 @@ def test_optional_pytorch_route_rejects_oversized_request_bodies(api):
 
 def test_optional_pytorch_body_limit_counts_chunked_request_bytes():
     import asyncio
-    from app.main import TorchActionBodyLimitMiddleware
+    from app.request_limits import RequestBodyLimitMiddleware
 
     class ReadBodyApp:
         async def __call__(self, scope, receive, send):
@@ -281,8 +281,7 @@ def test_optional_pytorch_body_limit_counts_chunked_request_bytes():
                 pass
             await send({"type": "http.response.start", "status": 200, "headers": []})
 
-    middleware = TorchActionBodyLimitMiddleware(ReadBodyApp())
-    middleware.MAX_BODY_BYTES = 3
+    middleware = RequestBodyLimitMiddleware(ReadBodyApp(), limits={"POST /api/v1/torch/action": 3})
     messages = iter((
         {"type": "http.request", "body": b"12", "more_body": True},
         {"type": "http.request", "body": b"34", "more_body": False},

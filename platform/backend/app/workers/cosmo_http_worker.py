@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from threading import BoundedSemaphore
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
@@ -15,6 +16,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
+from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES, RequestBodyLimitMiddleware
 
 WorkerOperation = Literal["action", "rollout", "probe"]
 
@@ -100,6 +102,11 @@ def create_worker_app(
         title="WorldOS Cosmo HTTPAdapter Worker",
         version="1.0.0",
     )
+    invoke_slots = BoundedSemaphore(value=1)
+    worker_app.state.invoke_slots = invoke_slots
+    worker_app.add_middleware(RequestBodyLimitMiddleware, limits={
+        "POST /invoke": MODEL_INFERENCE_BODY_LIMIT_BYTES,
+    })
 
     @worker_app.get("/health")
     def health() -> dict[str, Any]:
@@ -144,10 +151,19 @@ def create_worker_app(
                 status_code=422,
                 detail=f"Unsupported operation: {envelope.operation}",
             )
+        if not invoke_slots.acquire(blocking=False):
+            raise HTTPException(
+                status_code=429,
+                detail="Worker is busy; retry after the active invocation completes.",
+                headers={"Retry-After": "1"},
+            )
         try:
-            result = resolved.invoke(envelope.operation, envelope.payload)
-        except (ValueError, KeyError, TypeError) as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            try:
+                result = resolved.invoke(envelope.operation, envelope.payload)
+            except (ValueError, KeyError, TypeError) as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+        finally:
+            invoke_slots.release()
         return {
             "version": 1,
             "revision": resolved.revision,

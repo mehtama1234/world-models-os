@@ -19,6 +19,7 @@ from app.engines.adapters import (
 )
 from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
 from app.engines.truthbench_runner import COMMANDS
+from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
 from app.workers.cosmo_http_worker import create_worker_app
 
 
@@ -71,6 +72,31 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
         assert body["operations"] == ["action", "probe", "rollout"]
         assert body["checkpoint_present"] is True
         assert body["checkpoint_loaded"] is False
+
+
+def test_worker_bounds_invoke_body_and_concurrency():
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    worker_app = create_worker_app(adapter)
+    with TestClient(worker_app) as client:
+        oversized = client.post(
+            "/invoke",
+            content=b" " * (MODEL_INFERENCE_BODY_LIMIT_BYTES + 1),
+            headers={"Content-Type": "application/json"},
+        )
+        assert oversized.status_code == 413
+
+        assert worker_app.state.invoke_slots.acquire(blocking=False)
+        try:
+            busy = client.post("/invoke", json={
+                "version": 1,
+                "revision": adapter.revision,
+                "operation": "action",
+                "payload": {},
+            })
+        finally:
+            worker_app.state.invoke_slots.release()
+        assert busy.status_code == 429
+        assert busy.headers["retry-after"] == "1"
 
 
 def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
