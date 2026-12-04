@@ -23,6 +23,7 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   await fits();
   await page.getByRole("link", { name: "Meaning review" }).click();
   await expect(page.getByRole("heading", { name: "Human Meaning Review" })).toBeVisible();
+  await expect(page.getByText("Review chain integrity: verified.", { exact: true })).toBeVisible();
   await expect(page.getByText("claims_allowed: false", { exact: false })).toBeVisible();
   await fits();
   expect(errors).toEqual([]);
