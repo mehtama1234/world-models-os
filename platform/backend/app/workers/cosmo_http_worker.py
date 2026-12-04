@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException
@@ -46,15 +47,46 @@ def _default_adapter_from_env() -> CosmoSmallWAMAdapter:
 def create_worker_app(
     adapter: CosmoSmallWAMAdapter | None = None,
     bearer_token: str | None = None,
+    previous_bearer_token: str | None = None,
+    previous_token_expires_at: str | None = None,
 ) -> FastAPI:
     """Build a standalone FastAPI HTTPAdapter v1 worker app."""
     resolved = adapter if adapter is not None else _default_adapter_from_env()
     token = bearer_token if bearer_token is not None else os.getenv("COSMO_WORKER_TOKEN")
+    previous_token = (
+        previous_bearer_token
+        if previous_bearer_token is not None
+        else os.getenv("COSMO_WORKER_PREVIOUS_TOKEN")
+    )
+    previous_expiry_raw = (
+        previous_token_expires_at
+        if previous_token_expires_at is not None
+        else os.getenv("COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT")
+    )
     environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
     if environment not in {"development", "test", "staging", "production"}:
         raise ValueError("WORLDOS_ENVIRONMENT must be development, test, staging, or production")
     if token == "" or (token is not None and not token.isascii()):
         raise ValueError("COSMO_WORKER_TOKEN must be non-empty ASCII")
+    if (previous_token is None) != (previous_expiry_raw is None):
+        raise ValueError(
+            "COSMO_WORKER_PREVIOUS_TOKEN and COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT must be set together"
+        )
+    if previous_token is not None:
+        if token is None or not previous_token or not previous_token.isascii():
+            raise ValueError("Previous worker token requires a current non-empty ASCII token")
+        if environment == "production" and len(previous_token) < 32:
+            raise ValueError("Previous worker token must contain at least 32 characters in production")
+        try:
+            previous_expiry = datetime.fromisoformat(previous_expiry_raw.replace("Z", "+00:00"))
+        except (AttributeError, ValueError) as exc:
+            raise ValueError("COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT must be ISO-8601") from exc
+        if previous_expiry.tzinfo is None or previous_expiry.utcoffset() is None:
+            raise ValueError("COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT must include a timezone")
+        if previous_expiry > datetime.now(timezone.utc) + timedelta(hours=24):
+            raise ValueError("Previous worker token overlap cannot exceed 24 hours")
+    else:
+        previous_expiry = None
     require_auth = os.getenv("WORLDOS_REQUIRE_WORKER_AUTH", "false").strip().lower()
     if require_auth not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
         raise ValueError("WORLDOS_REQUIRE_WORKER_AUTH must be a boolean value")
@@ -85,9 +117,15 @@ def create_worker_app(
         envelope: InvokeEnvelope,
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        if token is not None and not hmac.compare_digest(
-            authorization or "", f"Bearer {token}"
-        ):
+        supplied = authorization or ""
+        accepted_tokens = [token] if token is not None else []
+        if previous_token and previous_expiry and datetime.now(timezone.utc) < previous_expiry:
+            accepted_tokens.append(previous_token)
+        matches = False
+        if token is not None and supplied.isascii():
+            for candidate in accepted_tokens:
+                matches = hmac.compare_digest(supplied, f"Bearer {candidate}") | matches
+        if token is not None and not matches:
             raise HTTPException(
                 status_code=401,
                 detail="Worker authentication required",

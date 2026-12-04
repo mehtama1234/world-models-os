@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -451,25 +452,76 @@ def test_production_worker_registry_enforces_auth_and_fails_closed_on_old_entrie
     )
     assert heartbeat.status_code == 200
 
-    # Replacing the deployment-managed token revokes the old credential on the
-    # next request while preserving the registered worker identity.
+    # The previous credential remains valid only through its explicit overlap.
     rotated_worker_token = "d" * 32
+    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
     monkeypatch.setenv(
         "WORLDOS_WORKER_AUTH_TOKENS",
-        json.dumps({"prod-edge": rotated_worker_token}),
+        json.dumps({"prod-edge": {
+            "current": rotated_worker_token,
+            "previous": {"token": worker_token, "expires_at": expires_at},
+        }}),
     )
-    old_credential = api.post(
+    overlap_credential = api.post(
         "workers/prod-edge/heartbeat",
         json={"ready": True, "latency_ms": 8},
         headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {worker_token}"},
     )
-    assert old_credential.status_code == 401
+    assert overlap_credential.status_code == 200
     rotated_credential = api.post(
         "workers/prod-edge/heartbeat",
         json={"ready": True, "latency_ms": 8},
         headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {rotated_worker_token}"},
     )
     assert rotated_credential.status_code == 200
+
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS",
+        json.dumps({"prod-edge": {
+            "current": rotated_worker_token,
+            "previous": {
+                "token": worker_token,
+                "expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+            },
+        }}),
+    )
+    expired_credential = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {worker_token}"},
+    )
+    assert expired_credential.status_code == 401
+
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS",
+        json.dumps({"prod-edge": {
+            "current": rotated_worker_token,
+            "previous": {"token": worker_token, "expires_at": "2030-01-01T00:00:00"},
+        }}),
+    )
+    malformed_expiry = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {rotated_worker_token}"},
+    )
+    assert malformed_expiry.status_code == 503
+
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS",
+        json.dumps({"prod-edge": {
+            "current": rotated_worker_token,
+            "previous": {
+                "token": worker_token,
+                "expires_at": (datetime.now(timezone.utc) + timedelta(hours=25)).isoformat(),
+            },
+        }}),
+    )
+    overlong_overlap = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {rotated_worker_token}"},
+    )
+    assert overlong_overlap.status_code == 503
 
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
     route = api.post(

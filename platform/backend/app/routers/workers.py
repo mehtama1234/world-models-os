@@ -6,7 +6,7 @@ import hmac
 import json
 import os
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from typing import Literal
 
@@ -77,7 +77,7 @@ def _worker_environment() -> str:
     return environment
 
 
-def _worker_auth_tokens() -> dict[str, str]:
+def _worker_auth_tokens() -> dict[str, dict]:
     """Read outbound worker credentials from deployment environment, never the DB."""
     production = _worker_environment() == "production"
     raw = os.getenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
@@ -85,24 +85,79 @@ def _worker_auth_tokens() -> dict[str, str]:
         tokens = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise RuntimeError("WORLDOS_WORKER_AUTH_TOKENS must be a JSON object") from exc
-    if not isinstance(tokens, dict) or any(
-        not isinstance(key, str) or not key or not isinstance(value, str)
-        or not value or not value.isascii()
-        or (production and len(value) < 32)
-        for key, value in tokens.items()
-    ):
+    if not isinstance(tokens, dict):
         raise RuntimeError(
-            "WORLDOS_WORKER_AUTH_TOKENS must map worker IDs to non-empty ASCII tokens "
-            "of at least 32 characters in production"
+            "WORLDOS_WORKER_AUTH_TOKENS must map worker IDs to token configurations"
         )
-    return tokens
+    normalized = {}
+    for worker_id, value in tokens.items():
+        if not isinstance(worker_id, str) or not worker_id:
+            raise RuntimeError("WORLDOS_WORKER_AUTH_TOKENS contains an invalid worker ID")
+        current = value if isinstance(value, str) else (
+            value.get("current") if isinstance(value, dict) else None
+        )
+        previous = value.get("previous") if isinstance(value, dict) else None
+        if isinstance(value, dict) and set(value) != {"current", "previous"}:
+            raise RuntimeError(
+                "Worker token configuration must contain current and previous fields"
+            )
+        if not isinstance(current, str) or not current or not current.isascii():
+            raise RuntimeError("Worker current token must be non-empty ASCII")
+        if production and len(current) < 32:
+            raise RuntimeError("Production worker tokens must contain at least 32 characters")
+        normalized[worker_id] = {"current": current, "previous": None}
+        if previous is not None:
+            if not isinstance(previous, dict) or set(previous) != {"token", "expires_at"}:
+                raise RuntimeError("Previous worker token requires token and expires_at")
+            token, expires_at = previous["token"], previous["expires_at"]
+            if not isinstance(token, str) or not token or not token.isascii():
+                raise RuntimeError("Previous worker token must be non-empty ASCII")
+            if production and len(token) < 32:
+                raise RuntimeError("Production worker tokens must contain at least 32 characters")
+            if not isinstance(expires_at, str):
+                raise RuntimeError("Previous worker token expires_at must be an ISO-8601 string")
+            try:
+                expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise RuntimeError("Previous worker token expires_at is invalid") from exc
+            if expiry.tzinfo is None or expiry.utcoffset() is None:
+                raise RuntimeError("Previous worker token expires_at must include a timezone")
+            if expiry > datetime.now(timezone.utc) + timedelta(hours=24):
+                raise RuntimeError("Previous worker token overlap cannot exceed 24 hours")
+            normalized[worker_id]["previous"] = {"token": token, "expires_at": expiry}
+    return normalized
 
 
 def _configured_worker_token(worker_id: str) -> str | None:
     try:
-        return _worker_auth_tokens().get(worker_id)
+        credentials = _worker_auth_tokens().get(worker_id)
+        return credentials["current"] if credentials else None
     except RuntimeError as exc:
         raise HTTPException(503, "Worker credential configuration is invalid") from exc
+
+
+def _require_worker_token(authorization: str | None, worker_id: str) -> None:
+    try:
+        credentials = _worker_auth_tokens().get(worker_id)
+    except RuntimeError as exc:
+        raise HTTPException(503, "Worker credential configuration is invalid") from exc
+    if credentials is None:
+        raise HTTPException(503, f"Authentication is not configured for worker {worker_id} heartbeat")
+    candidates = [credentials["current"]]
+    previous = credentials["previous"]
+    if previous and datetime.now(timezone.utc) < previous["expires_at"]:
+        candidates.append(previous["token"])
+    supplied = authorization or ""
+    matches = False
+    if supplied.isascii():
+        for token in candidates:
+            matches = hmac.compare_digest(supplied, f"Bearer {token}") | matches
+    if not matches:
+        raise HTTPException(
+            401,
+            f"Valid bearer authentication is required for worker {worker_id} heartbeat",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 def _worker_credentials_use_production_headers() -> bool:
@@ -266,11 +321,7 @@ def heartbeat(
         heartbeat_credential = worker_token
         if heartbeat_credential is None and not _worker_credentials_use_production_headers():
             heartbeat_credential = authorization
-        _require_token(
-            heartbeat_credential,
-            _configured_worker_token(worker_id),
-            f"worker {worker_id} heartbeat",
-        )
+        _require_worker_token(heartbeat_credential, worker_id)
     with db.engine.begin() as conn:
         state = _read(conn, worker_id)
         state.update(req.model_dump(), last_heartbeat=_now())

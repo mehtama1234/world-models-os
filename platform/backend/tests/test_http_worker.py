@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import httpx
 import pytest
 from fastapi import HTTPException
@@ -200,6 +202,66 @@ def test_production_worker_requires_strong_token_and_authenticates_invocations(m
             "/invoke", json=body, headers={"Authorization": f"Bearer {token}"}
         )
         assert authorized.status_code == 200, authorized.text
+
+
+def test_worker_accepts_previous_token_only_until_explicit_expiry(monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    body = {
+        "version": 1,
+        "revision": adapter.revision,
+        "operation": "action",
+        "payload": {
+            "observed_position": 0.25,
+            "target_position": 1.0,
+            "estimated_gain": 1.0,
+            "mode": "fast_direct_wam",
+        },
+    }
+    future_expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    monkeypatch.setenv("COSMO_WORKER_TOKEN", "new-current-token")
+    monkeypatch.setenv("COSMO_WORKER_PREVIOUS_TOKEN", "old-overlap-token")
+    monkeypatch.setenv("COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT", future_expiry)
+    overlap_worker = create_worker_app(adapter)
+    with TestClient(overlap_worker) as client:
+        old_during_overlap = client.post(
+            "/invoke", json=body,
+            headers={"Authorization": "Bearer old-overlap-token"},
+        )
+        new_during_overlap = client.post(
+            "/invoke", json=body,
+            headers={"Authorization": "Bearer new-current-token"},
+        )
+        assert old_during_overlap.status_code == 200
+        assert new_during_overlap.status_code == 200
+
+    expired_worker = create_worker_app(
+        adapter,
+        bearer_token="new-current-token",
+        previous_bearer_token="old-overlap-token",
+        previous_token_expires_at=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+    )
+    with TestClient(expired_worker) as client:
+        old_after_expiry = client.post(
+            "/invoke", json=body,
+            headers={"Authorization": "Bearer old-overlap-token"},
+        )
+        new_after_expiry = client.post(
+            "/invoke", json=body,
+            headers={"Authorization": "Bearer new-current-token"},
+        )
+        assert old_after_expiry.status_code == 401
+        assert new_after_expiry.status_code == 200
+
+    with pytest.raises(ValueError, match="overlap cannot exceed 24 hours"):
+        create_worker_app(
+            adapter,
+            bearer_token="new-current-token",
+            previous_bearer_token="old-overlap-token",
+            previous_token_expires_at=(
+                datetime.now(timezone.utc) + timedelta(hours=25)
+            ).isoformat(),
+        )
 
 
 def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):
