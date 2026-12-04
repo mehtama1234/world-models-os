@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Audit a local episode/receipt/source-file link without contacting WorldOS."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+from verify_source_files import RECEIPT_SCHEMA, verify_sources
+
+
+AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v1"
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+MAX_EPISODE_BYTES = 4 * 1024 * 1024
+MAX_RECEIPT_BYTES = 64 * 1024 * 1024
+MAX_AUDIT_BYTES = 4 * 1024 * 1024
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _load_object(path: Path, limit: int, label: str) -> tuple[bytes, dict[str, Any]]:
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"{label} exceeds {limit} bytes")
+    try:
+        value = json.loads(raw, object_pairs_hook=_unique_object)
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"{label} is not valid unambiguous JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return raw, value
+
+
+def _serialize(value: dict[str, Any]) -> bytes:
+    return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
+
+
+def _required_hash(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not SHA256.fullmatch(value):
+        raise ValueError(f"episode field {field} must be a lowercase SHA-256 digest")
+    return value
+
+
+def audit_link(
+    episode_path: Path,
+    receipt_path: Path,
+    manifest_path: Path,
+    evidence_root: Path,
+) -> dict[str, Any]:
+    _, episode = _load_object(episode_path, MAX_EPISODE_BYTES, "episode response")
+    receipt_bytes, receipt = _load_object(receipt_path, MAX_RECEIPT_BYTES, "source verification receipt")
+
+    episode_id = episode.get("episode_manifest_id")
+    episode_manifest_sha256 = _required_hash(episode.get("manifest_sha256"), "manifest_sha256")
+    if not isinstance(episode_id, str) or not episode_id.startswith("episode_manifest_"):
+        raise ValueError("episode response must contain an episode_manifest_id")
+    if episode.get("source_hash_status") != "OPERATOR_SUPPLIED_UNVERIFIED":
+        raise ValueError("episode source hash status is not the expected unverified state")
+    if episode.get("source_verification_receipt_link_status") != "REFERENCE_RECORDED_UNVERIFIED":
+        raise ValueError("episode does not contain an unverified source-receipt link")
+    if episode.get("source_verification_receipt_content_status") != "NOT_FETCHED":
+        raise ValueError("episode receipt content status is not NOT_FETCHED")
+
+    receipt_reference = episode.get("source_verification_receipt_ref")
+    if not isinstance(receipt_reference, str) or not receipt_reference:
+        raise ValueError("episode response is missing the partner receipt reference")
+    expected_receipt_sha256 = _required_hash(
+        episode.get("source_verification_receipt_sha256"),
+        "source_verification_receipt_sha256",
+    )
+    actual_receipt_sha256 = hashlib.sha256(receipt_bytes).hexdigest()
+    if actual_receipt_sha256 != expected_receipt_sha256:
+        raise ValueError("local receipt bytes do not match the episode's recorded receipt digest")
+
+    source_sha256 = _required_hash(episode.get("source_episode_sha256"), "source_episode_sha256")
+    claimed_source_sha256 = _required_hash(
+        episode.get("source_verification_claimed_source_sha256"),
+        "source_verification_claimed_source_sha256",
+    )
+    if claimed_source_sha256 != source_sha256:
+        raise ValueError("receipt's claimed source digest does not match the episode source digest")
+
+    if receipt.get("schema") != RECEIPT_SCHEMA or receipt.get("decision") != "PASS":
+        raise ValueError("receipt schema or decision is not a passing source-byte verification receipt")
+    recomputed_receipt = verify_sources(manifest_path, evidence_root)
+    if receipt != recomputed_receipt:
+        raise ValueError("receipt contents do not match the current source manifest and evidence bytes")
+    if receipt.get("manifest_sha256") is None:
+        raise ValueError("receipt is missing its source manifest digest")
+    matching_sources = [
+        item for item in receipt.get("files", [])
+        if isinstance(item, dict) and item.get("sha256") == source_sha256
+    ]
+    if len(matching_sources) != 1:
+        raise ValueError("receipt must contain exactly one verified source matching the episode digest")
+
+    source = matching_sources[0]
+    return {
+        "schema": AUDIT_SCHEMA,
+        "decision": "PASS",
+        "episode_manifest_id": episode_id,
+        "episode_manifest_sha256": episode_manifest_sha256,
+        "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+        "receipt_reference": receipt_reference,
+        "receipt_sha256": actual_receipt_sha256,
+        "receipt_content_status": "LOCALLY_RECOMPUTED_UNSIGNED",
+        "source_reference_in_receipt": source["reference"],
+        "source_sha256": source_sha256,
+        "source_size_bytes": source["size_bytes"],
+        "verified_file_count": receipt["verified_file_count"],
+        "scope": "The supplied episode response, local receipt, manifest, and local source bytes agree. This audit does not authenticate the API response, receipt author, governed reference, source origin, consent, privacy, retention, or sampling frame.",
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--create", type=Path, help="write a deterministic local cross-check report")
+    mode.add_argument("--verify", type=Path, help="compare a saved report with current inputs")
+    parser.add_argument("--episode", type=Path, required=True, help="saved metadata-only episode API response")
+    parser.add_argument("--receipt", type=Path, required=True, help="local partner-held verification receipt")
+    parser.add_argument("--manifest", type=Path, required=True, help="source manifest used by the verifier")
+    parser.add_argument("--root", type=Path, required=True, help="trusted local evidence root")
+    args = parser.parse_args(argv)
+    try:
+        expected = _serialize(audit_link(args.episode, args.receipt, args.manifest, args.root))
+        if args.create:
+            args.create.write_bytes(expected)
+            print(f"OK: wrote local episode/receipt audit to {args.create}")
+        else:
+            observed = json.loads(args.verify.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+            if _serialize(observed) != expected:
+                raise ValueError("saved audit does not match the current episode response and evidence bytes")
+            print("OK: episode link, receipt digest, and source bytes agree")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        print(f"ERROR: episode receipt-link audit failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

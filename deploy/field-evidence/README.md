@@ -36,7 +36,26 @@ python3 deploy/field-evidence/verify_source_files.py \
   --root /mnt/approved-evidence
 ```
 
-Use each receipt's opaque `reference` to map it to the corresponding physical run in the partner's governed system, and compare its digest with the `source_episode_sha256` submitted in the metadata-only WorldOS episode manifest. The episode intake form can record three optional receipt-link fields: the governed receipt reference, the receipt file's SHA-256, and the source SHA-256 claimed by the receipt. The API requires all three together and checks that the claimed source SHA-256 equals the episode hash. It stores them with `REFERENCE_RECORDED_UNVERIFIED` and `NOT_FETCHED` statuses; observation binding carries the same statuses. Keep the receipt and mapping in the partner system; do not send the local source manifest or file paths to the WorldOS API. This link records an operator assertion only. The tool compares exact bytes beneath the selected root; it does not establish who created or selected the files, whether the object version is immutable, or whether collection was authorized. It cannot verify consent, privacy, retention, site identity, sampling-frame quality, or physical representativeness. A local verification receipt does not change the API's `OPERATOR_SUPPLIED_UNVERIFIED` source-hash status or establish a field claim.
+Use each receipt's opaque `reference` to map it to the corresponding physical run in the partner's governed system, and compare its digest with the `source_episode_sha256` submitted in the metadata-only WorldOS episode manifest. The episode intake form can record three optional receipt-link fields: the governed receipt reference, the receipt file's SHA-256, and the source SHA-256 claimed by the receipt. The API requires all three together and checks that the claimed source SHA-256 equals the episode hash. It stores them with `REFERENCE_RECORDED_UNVERIFIED` and `NOT_FETCHED` statuses; observation binding carries the same statuses. Keep the receipt and mapping in the partner system; do not send the local source manifest or file paths to the WorldOS API. This link records an operator assertion only. To cross-check a saved metadata-only episode response, local receipt, source manifest, and source bytes without contacting WorldOS, use `audit_episode_receipt_link.py` on the partner machine:
+
+```bash
+python3 deploy/field-evidence/audit_episode_receipt_link.py \
+  --create /secure/governed/receipts/episode-link-audit.json \
+  --episode /secure/governed/exports/episode-response.json \
+  --receipt /secure/governed/receipts/source-verification.json \
+  --manifest /secure/governed/source-manifest.json \
+  --root /mnt/approved-evidence
+
+# Recompute the cross-check later and compare it with the saved report.
+python3 deploy/field-evidence/audit_episode_receipt_link.py \
+  --verify /secure/governed/receipts/episode-link-audit.json \
+  --episode /secure/governed/exports/episode-response.json \
+  --receipt /secure/governed/receipts/source-verification.json \
+  --manifest /secure/governed/source-manifest.json \
+  --root /mnt/approved-evidence
+```
+
+The audit requires the API response to retain its explicit unverified/not-fetched statuses, binds the exact local receipt bytes to the recorded receipt digest, reruns source-byte verification, and checks for exactly one matching source digest. Its deterministic report contains no local file paths or source content and labels its result `LOCALLY_RECOMPUTED_UNSIGNED`. It demonstrates consistency of the supplied files only: the response and unsigned receipt can be forged, and the tool does not authenticate WorldOS, the receipt author, a governed reference, source origin, immutable storage, consent/privacy/retention, or sampling representativeness. Keep the output inside the partner's governed boundary. The API continues to report `OPERATOR_SUPPLIED_UNVERIFIED` and `NOT_FETCHED`; neither the verifier nor this audit upgrades trust or establishes field evidence.
 
 ## Entry conditions
 

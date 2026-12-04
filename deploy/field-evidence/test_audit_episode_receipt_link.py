@@ -1,0 +1,101 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from audit_episode_receipt_link import audit_link, _serialize
+from verify_source_files import verify_sources
+
+
+class AuditEpisodeReceiptLinkTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.root = self.base / "approved-store"
+        self.root.mkdir()
+        self.source = self.root / "runs" / "run-001.bin"
+        self.source.parent.mkdir()
+        self.source.write_bytes(b"opaque physical evidence fixture\x00\x01")
+        self.source_hash = hashlib.sha256(self.source.read_bytes()).hexdigest()
+        self.manifest = self.base / "manifest.json"
+        self.manifest.write_text(json.dumps({
+            "schema": "worldos-field-evidence-source-manifest/v1",
+            "files": [{"reference": "opaque-run-001", "path": "runs/run-001.bin", "sha256": self.source_hash}],
+        }), encoding="utf-8")
+        self.receipt = self.base / "receipt.json"
+        self.receipt_bytes = _serialize(verify_sources(self.manifest, self.root))
+        self.receipt.write_bytes(self.receipt_bytes)
+        self.episode = self.base / "episode.json"
+        self.write_episode()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_episode(self, **updates):
+        value = {
+            "episode_manifest_id": "episode_manifest_0123456789abcdef",
+            "manifest_sha256": "a" * 64,
+            "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+            "source_episode_sha256": self.source_hash,
+            "source_verification_receipt_ref": "partner-receipt-001",
+            "source_verification_receipt_sha256": hashlib.sha256(self.receipt_bytes).hexdigest(),
+            "source_verification_claimed_source_sha256": self.source_hash,
+            "source_verification_receipt_link_status": "REFERENCE_RECORDED_UNVERIFIED",
+            "source_verification_receipt_content_status": "NOT_FETCHED",
+        }
+        value.update(updates)
+        self.episode.write_text(json.dumps(value), encoding="utf-8")
+
+    def audit(self):
+        return audit_link(self.episode, self.receipt, self.manifest, self.root)
+
+    def test_valid_inputs_produce_bounded_path_free_report(self):
+        report = self.audit()
+        self.assertEqual(report["decision"], "PASS")
+        self.assertEqual(report["receipt_content_status"], "LOCALLY_RECOMPUTED_UNSIGNED")
+        self.assertEqual(report["source_reference_in_receipt"], "opaque-run-001")
+        self.assertNotIn(str(self.root), json.dumps(report))
+        self.assertNotIn("runs/run-001.bin", json.dumps(report))
+
+    def test_receipt_digest_must_match_episode_link(self):
+        self.receipt.write_bytes(self.receipt_bytes + b" ")
+        with self.assertRaisesRegex(ValueError, "receipt bytes do not match"):
+            self.audit()
+
+    def test_source_bytes_are_recomputed(self):
+        self.source.write_bytes(b"changed source")
+        with self.assertRaisesRegex(ValueError, "source hash mismatch"):
+            self.audit()
+
+    def test_episode_source_and_receipt_claim_must_agree(self):
+        self.write_episode(source_verification_claimed_source_sha256="b" * 64)
+        with self.assertRaisesRegex(ValueError, "claimed source digest"):
+            self.audit()
+
+    def test_only_explicit_unverified_link_status_is_accepted(self):
+        self.write_episode(source_verification_receipt_content_status="FETCHED")
+        with self.assertRaisesRegex(ValueError, "NOT_FETCHED"):
+            self.audit()
+
+    def test_duplicate_episode_json_keys_fail_closed(self):
+        self.episode.write_text('{"manifest_sha256":"' + "a" * 64 + '","manifest_sha256":"' + "b" * 64 + '"}')
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            self.audit()
+
+    def test_duplicate_matching_source_digest_is_ambiguous(self):
+        value = json.loads(self.manifest.read_text())
+        item = dict(value["files"][0], reference="opaque-run-002")
+        item["path"] = "runs/run-002.bin"
+        (self.root / item["path"]).write_bytes(self.source.read_bytes())
+        value["files"].append(item)
+        self.manifest.write_text(json.dumps(value), encoding="utf-8")
+        self.receipt.write_bytes(_serialize(verify_sources(self.manifest, self.root)))
+        self.receipt_bytes = self.receipt.read_bytes()
+        self.write_episode(source_verification_receipt_sha256=hashlib.sha256(self.receipt_bytes).hexdigest())
+        with self.assertRaisesRegex(ValueError, "exactly one verified source"):
+            self.audit()
+
+
+if __name__ == "__main__":
+    unittest.main()
