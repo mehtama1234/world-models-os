@@ -353,6 +353,15 @@ def test_worker_route_releases_database_transaction_during_remote_inference(api,
     assert response.status_code == 200, response.text
 
 
+def test_worker_breaker_updates_request_a_postgresql_row_lock():
+    from sqlalchemy.dialects import postgresql
+    from app.routers import workers as worker_router
+
+    statement = worker_router._worker_state_update_statement("edge-a")
+    compiled = str(statement.compile(dialect=postgresql.dialect()))
+    assert "FOR UPDATE" in compiled
+
+
 def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatch):
     from app.routers import workers as worker_router
 

@@ -215,6 +215,22 @@ def _read(conn, worker_id):
     return row
 
 
+def _worker_state_update_statement(worker_id):
+    return (
+        select(workers.c.state)
+        .where(workers.c.worker_id == worker_id)
+        .with_for_update()
+    )
+
+
+def _read_for_update(conn, worker_id):
+    _ensure(conn)
+    row = conn.scalar(_worker_state_update_statement(worker_id))
+    if row is None:
+        raise HTTPException(404, "Unknown worker")
+    return row
+
+
 def _put(conn, worker_id, state):
     _ensure(conn)
     dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
@@ -266,7 +282,7 @@ def _invoke_remote_worker(req: RouteRequest, selected: dict):
 
 def _record_worker_failure(worker_id: str):
     with db.engine.begin() as conn:
-        failed = _read(conn, worker_id)
+        failed = _read_for_update(conn, worker_id)
         failed["failures"] += 1
         if failed["failures"] >= 3:
             failed["breaker"] = "OPEN"
@@ -276,7 +292,7 @@ def _record_worker_failure(worker_id: str):
 
 def _record_worker_success(worker_id: str):
     with db.engine.begin() as conn:
-        remote = _read(conn, worker_id)
+        remote = _read_for_update(conn, worker_id)
         remote["failures"] = 0
         remote["breaker"] = "CLOSED"
         remote["breaker_opened_at"] = None
