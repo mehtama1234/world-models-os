@@ -1,5 +1,6 @@
 import hmac
 import os
+from starlette.responses import JSONResponse
 from time import perf_counter
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -46,6 +47,75 @@ async def lifespan(app):
 
 
 app = FastAPI(title="WorldOS", version="5.0", lifespan=lifespan)
+
+
+class _TorchActionBodyTooLarge(Exception):
+    pass
+
+
+class TorchActionBodyLimitMiddleware:
+    """Bound JSON buffering for the optional image-heavy action endpoint."""
+
+    MAX_BODY_BYTES = 16 * 1024 * 1024
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (scope.get("type") != "http" or scope.get("method") != "POST"
+                or scope.get("path") != "/api/v1/torch/action"):
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        raw_length = headers.get(b"content-length")
+        if raw_length is not None:
+            try:
+                content_length = int(raw_length)
+            except ValueError:
+                response = JSONResponse(status_code=400, content={"detail": "Invalid Content-Length."})
+                await response(scope, receive, send)
+                return
+            if content_length < 0:
+                response = JSONResponse(status_code=400, content={"detail": "Invalid Content-Length."})
+                await response(scope, receive, send)
+                return
+            if content_length > self.MAX_BODY_BYTES:
+                response = JSONResponse(status_code=413, content={
+                    "detail": "Torch action request exceeds the 16 MiB body limit."
+                })
+                await response(scope, receive, send)
+                return
+
+        received = 0
+        response_started = False
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.MAX_BODY_BYTES:
+                    raise _TorchActionBodyTooLarge()
+            return message
+
+        async def tracked_send(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except _TorchActionBodyTooLarge:
+            if not response_started:
+                response = JSONResponse(status_code=413, content={
+                    "detail": "Torch action request exceeds the 16 MiB body limit."
+                })
+                await response(scope, receive, send)
+
+
+app.add_middleware(TorchActionBodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(

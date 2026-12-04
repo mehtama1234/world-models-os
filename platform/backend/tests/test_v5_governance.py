@@ -258,6 +258,50 @@ def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api
     assert "COSMO_CHECKPOINT_DIR" in response.json()["detail"]
 
 
+def test_optional_pytorch_route_rejects_oversized_request_bodies(api):
+    from app.main import TorchActionBodyLimitMiddleware
+
+    response = api.post(
+        "torch/action",
+        content=b" " * (TorchActionBodyLimitMiddleware.MAX_BODY_BYTES + 1),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert "16 MiB" in response.json()["detail"]
+
+
+def test_optional_pytorch_body_limit_counts_chunked_request_bytes():
+    import asyncio
+    from app.main import TorchActionBodyLimitMiddleware
+
+    class ReadBodyApp:
+        async def __call__(self, scope, receive, send):
+            while (await receive()).get("more_body"):
+                pass
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    middleware = TorchActionBodyLimitMiddleware(ReadBodyApp())
+    middleware.MAX_BODY_BYTES = 3
+    messages = iter((
+        {"type": "http.request", "body": b"12", "more_body": True},
+        {"type": "http.request", "body": b"34", "more_body": False},
+    ))
+    sent = []
+
+    async def receive():
+        return next(messages)
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(middleware({
+        "type": "http", "method": "POST", "path": "/api/v1/torch/action", "headers": [],
+    }, receive, send))
+
+    assert sent[0]["status"] == 413
+
+
 def test_optional_pytorch_response_cannot_be_treated_as_physically_safe(api, monkeypatch):
     from app.routers import torch_bridge
 
