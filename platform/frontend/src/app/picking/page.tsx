@@ -39,6 +39,8 @@ type Board = {
   study: {
     study_id: string;
     cell: string;
+    site?: string;
+    task_family?: string;
     gripper: string;
     forecast_source: string;
     metric: string;
@@ -120,6 +122,8 @@ export default function Picking() {
         metric,
         study_key: form.get("key"),
         cell: form.get("cell"),
+        ...(form.get("site") ? {site: form.get("site")} : {}),
+        ...(form.get("task_family") ? {task_family: form.get("task_family")} : {}),
         gripper: form.get("gripper"),
         incumbent: form.get("incumbent"),
         candidate: form.get("candidate"),
@@ -147,6 +151,7 @@ export default function Picking() {
       setBoard(
         await api<Board>(path, {
           physical_run_ref: f.get("ref"),
+          ...(f.get("episode_manifest_id") ? {episode_manifest_id: f.get("episode_manifest_id")} : {}),
           operator: f.get("operator"),
           ...Object.fromEntries(["reset_seconds", "operator_seconds", "inference_usd"]
             .filter(key => f.has(key) && f.get(key) !== "").map(key => [key, Number(f.get(key))])),
@@ -216,6 +221,8 @@ export default function Picking() {
             <div className="grid2">
               {field("Study key", "key")}
               {field("Cell identifier", "cell")}
+              <label>Physical site ID (for manifest binding)<input name="site" maxLength={180}/></label>
+              <label>Task family (for manifest binding)<input name="task_family" maxLength={180}/></label>
               {field("Gripper and configuration", "gripper")}
               {field("Forecast source and revision", "source")}
               {field("Incumbent revision", "incumbent")}
@@ -349,6 +356,7 @@ export default function Picking() {
                 <h3>Record measured outcome</h3>
                 <div className="grid2">
                   {field("Physical run log or evidence reference", "ref")}
+                  <label>Episode manifest ID (required for production observations)<input name="episode_manifest_id" maxLength={100}/></label>
                   {field("Operator", "operator")}
                   {field(
                     "Measurement time (local)",

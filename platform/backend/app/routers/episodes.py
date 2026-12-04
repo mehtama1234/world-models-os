@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
@@ -51,6 +52,59 @@ class EpisodeManifest(Contract):
     consent_record_ref: MetadataRef
     privacy_review_ref: MetadataRef
     retention_policy_ref: MetadataRef
+
+
+def manifest_binding(
+    conn,
+    *,
+    manifest_id: str | None,
+    physical_run_ref: str,
+    site: str | None,
+    task_family: str | None,
+    policy_revision: str | None,
+    setup_id: str | None = None,
+) -> dict:
+    """Match an observation to a registered manifest without upgrading its evidence status."""
+    required = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower() == "production"
+    if not manifest_id:
+        if required:
+            raise HTTPException(422, "Production physical observations require an episode manifest")
+        return {
+            "episode_manifest_id": None,
+            "episode_manifest_binding_status": "UNLINKED_RUN_REFERENCE_ONLY",
+            "field_validation_status": "NOT_ESTABLISHED",
+        }
+    if not site or not task_family or not policy_revision:
+        raise HTTPException(422, "Manifest-linked observations require frozen site, task, and policy revision")
+    manifest = db.get(conn, manifest_id, "episode_manifest")
+    inputs = conn.scalar(
+        select(db.records.c.inputs).where(
+            db.records.c.id == manifest_id,
+            db.records.c.kind == "episode_manifest",
+        )
+    ) or {}
+    expected = {
+        "site": site,
+        "task_family": task_family,
+        "physical_run_ref": physical_run_ref,
+        "policy_revision": policy_revision,
+    }
+    if setup_id is not None:
+        expected["setup_id"] = setup_id
+    mismatches = [key for key, value in expected.items() if inputs.get(key) != value]
+    if mismatches:
+        raise HTTPException(422, "Episode manifest does not match observation fields: " + ", ".join(mismatches))
+    return {
+        "episode_manifest_id": manifest_id,
+        "episode_manifest_sha256": manifest.get("manifest_sha256"),
+        "source_episode_sha256": inputs.get("source_episode_sha256"),
+        "source_hash_status": manifest.get("source_hash_status"),
+        "consent_status": manifest.get("consent_status"),
+        "privacy_review_status": manifest.get("privacy_review_status"),
+        "retention_status": manifest.get("retention_status"),
+        "episode_manifest_binding_status": "REFERENCE_MATCHED_SOURCE_UNVERIFIED",
+        "field_validation_status": "NOT_ESTABLISHED_BY_MANIFEST",
+    }
 
 
 @router.post("")

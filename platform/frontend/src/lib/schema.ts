@@ -1552,6 +1552,8 @@ export interface components {
             pick_succeeded?: boolean | null;
             /** Physical Run Ref */
             physical_run_ref: string;
+            /** Episode Manifest Id */
+            episode_manifest_id?: string | null;
             /** Operator */
             operator: string;
             /**
@@ -1693,6 +1695,10 @@ export interface components {
         Protocol: {
             /** Pilot Key */
             pilot_key: string;
+            /** Site */
+            site?: string | null;
+            /** Task Family */
+            task_family?: string | null;
             /** Agreement Ref */
             agreement_ref: string;
             /** Consent Record Ref */
@@ -2156,6 +2162,10 @@ export interface components {
         /** Study */
         Study: {
             release_rule?: components["schemas"]["ReleaseRule"] | null;
+            /** Site */
+            site?: string | null;
+            /** Task Family */
+            task_family?: string | null;
             /**
              * Metric
              * @default double_pick

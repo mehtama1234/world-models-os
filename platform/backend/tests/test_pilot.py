@@ -22,7 +22,8 @@ def protocol(api, jobs=("bad", "good"), conditions=1, population=1):
         })
         batches.append({"template_id": template["study"]["study_id"],
                         "field_frame": [f"field-{job}-{i}" for i in range(population)]})
-    return {"pilot_key": "test pilot", "agreement_ref": "test agreement only",
+    return {"pilot_key": "test pilot", "site": "test-site", "task_family": "bin-picking",
+            "agreement_ref": "test agreement only",
             "consent_record_ref": "operator consent record ref",
             "privacy_review_ref": "operator privacy review ref",
             "retention_policy_ref": "operator retention policy ref",

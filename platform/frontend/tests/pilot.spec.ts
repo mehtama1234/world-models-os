@@ -15,6 +15,7 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   await page.goto("/pilot");
   for (const [label, value] of Object.entries({
     "Pilot key": key, "Partner agreement reference": "browser fixture",
+    "Physical site ID (for manifest binding)": "browser-site", "Task family (for manifest binding)": "bin-picking",
     "Consent record reference": "consent fixture", "Privacy review reference": "privacy fixture",
     "Retention policy reference": "retention fixture", "Production sampling frame source": "test frame",
     "Maximum field failure rate (%)": "20", "Agreed missed-regression tolerance (%)": "1",

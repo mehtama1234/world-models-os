@@ -55,3 +55,149 @@ def test_episode_manifest_rejects_raw_media_and_source_hash_rebinding(api):
     assert source_reused.status_code == 409
     episode_rebound = api.post("episodes", json={**payload, "source_episode_sha256": "b" * 64})
     assert episode_rebound.status_code == 409
+
+
+def test_production_physical_observation_requires_matching_episode_manifest(api, monkeypatch):
+    api_token = "t" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    headers = {"Authorization": f"Bearer {api_token}"}
+    board = api.post("picking/studies", json={
+        "study_key": "manifest-bound-study",
+        "cell": "test-cell",
+        "site": "site-a",
+        "task_family": "bin-picking",
+        "gripper": "test-gripper",
+        "incumbent": "rev-a",
+        "candidate": "rev-b",
+        "forecast_source": "test fixture",
+        "conditions": [{
+            "setup": "setup-one",
+            "incumbent_probability": 0.1,
+            "candidate_probability": 0.2,
+            "minutes_per_trial": 3,
+        }],
+    }, headers=headers)
+    assert board.status_code == 200, board.text
+    trial = board.json()["next_trial"]
+    run_ref = "run-manifest-bound"
+    evidence = api.post("episodes", json=manifest(
+        physical_run_ref=run_ref,
+        policy_revision=trial["revision"],
+        setup_id=trial["setup"],
+    ), headers=headers)
+    assert evidence.status_code == 200, evidence.text
+    manifest_id = evidence.json()["episode_manifest_id"]
+    path = f"picking/studies/{board.json()['study']['study_id']}/trials/{trial['trial_id']}/observation"
+    measurement = {
+        "physical_run_ref": run_ref,
+        "operator": "test operator",
+        "measured_at": datetime.now(UTC).isoformat(),
+        "items_lifted": 1,
+        "cycle_seconds": 2,
+        "intervened": False,
+    }
+    assert api.post(path, json=measurement, headers=headers).status_code == 422
+    mismatch = api.post(path, json={**measurement, "episode_manifest_id": manifest_id,
+        "physical_run_ref": "another-run"}, headers=headers)
+    assert mismatch.status_code == 422
+    recorded = api.post(path, json={**measurement, "episode_manifest_id": manifest_id}, headers=headers)
+    assert recorded.status_code == 200, recorded.text
+    observation = recorded.json()["trials"][0]["observation"]
+    assert observation["episode_manifest_id"] == manifest_id
+    assert observation["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
+    assert observation["source_hash_status"] == "OPERATOR_SUPPLIED_UNVERIFIED"
+    assert observation["consent_status"] == "OPERATOR_REPORTED_UNVERIFIED"
+
+
+def test_production_pilot_arm_and_field_outcomes_keep_manifest_links(api, monkeypatch):
+    api_token = "p" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    headers = {"Authorization": f"Bearer {api_token}"}
+    template_response = api.post("picking/studies", json={
+        "study_key": "manifest-pilot-template",
+        "cell": "test-cell",
+        "gripper": "test-gripper",
+        "incumbent": "rev-a",
+        "candidate": "rev-b",
+        "forecast_source": "test fixture",
+        "release_rule": {"allowed_failed_pairs": 0},
+        "conditions": [{
+            "setup": "setup-one",
+            "incumbent_probability": 0.1,
+            "candidate_probability": 0.2,
+            "minutes_per_trial": 3,
+        }],
+    }, headers=headers)
+    assert template_response.status_code == 200, template_response.text
+    template_id = template_response.json()["study"]["study_id"]
+    pilot_response = api.post("picking/pilots", json={
+        "pilot_key": "manifest-linked-pilot",
+        "site": "site-a",
+        "task_family": "bin-picking",
+        "agreement_ref": "agreement-1",
+        "consent_record_ref": "consent-1",
+        "privacy_review_ref": "privacy-1",
+        "retention_policy_ref": "retention-1",
+        "frame_source": "frame-1",
+        "max_field_failure_rate": 0.5,
+        "max_miss_rate": 0.5,
+        "pair_cap": 1,
+        "max_test_seconds_per_arm": 120,
+        "sample_size": 1,
+        "batches": [{"template_id": template_id, "field_frame": ["field-run-1"]}],
+    }, headers=headers)
+    assert pilot_response.status_code == 200, pilot_response.text
+    pilot = pilot_response.json()
+    manifest_index = 0
+    for study_id in pilot["jobs"][0]["arms"].values():
+        board = api.get(f"picking/studies/{study_id}").json()
+        while board["next_trial"]:
+            trial = board["next_trial"]
+            run_ref = f"arm-run-{manifest_index}"
+            source_hash = f"{manifest_index + 1:064x}"
+            manifest_response = api.post("episodes", json=manifest(
+                site="site-a", task_family="bin-picking", episode_id=f"arm-episode-{manifest_index}",
+                source_episode_sha256=source_hash, physical_run_ref=run_ref,
+                policy_revision=trial["revision"], setup_id=trial["setup"],
+            ), headers=headers)
+            assert manifest_response.status_code == 200, manifest_response.text
+            observation = api.post(
+                f"picking/studies/{study_id}/trials/{trial['trial_id']}/observation",
+                json={
+                    "episode_manifest_id": manifest_response.json()["episode_manifest_id"],
+                    "physical_run_ref": run_ref,
+                    "operator": "test operator",
+                    "measured_at": datetime.now(UTC).isoformat(),
+                    "items_lifted": 1,
+                    "cycle_seconds": 2,
+                    "reset_seconds": 1,
+                    "intervened": False,
+                },
+                headers=headers,
+            )
+            assert observation.status_code == 200, observation.text
+            board = observation.json()
+            manifest_index += 1
+
+    field_manifest = api.post("episodes", json=manifest(
+        episode_id="field-episode-1", physical_run_ref="field-run-1",
+        policy_revision="rev-b", setup_id="field-setup",
+    ), headers=headers)
+    assert field_manifest.status_code == 200, field_manifest.text
+    field_observation = api.post(f"picking/pilots/{pilot['pilot_id']}/field", json={
+        "episode_manifest_id": field_manifest.json()["episode_manifest_id"],
+        "physical_run_ref": "field-run-1",
+        "operator": "test operator",
+        "measured_at": datetime.now(UTC).isoformat(),
+        "items_lifted": 1,
+        "cycle_seconds": 2,
+        "intervened": False,
+    }, headers=headers)
+    assert field_observation.status_code == 200, field_observation.text
+    audit_reading = field_observation.json()["jobs"][0]["audit"]["observations"]["field-run-1"]
+    assert audit_reading["episode_manifest_id"] == field_manifest.json()["episode_manifest_id"]
+    assert audit_reading["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"

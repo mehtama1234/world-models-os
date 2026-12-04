@@ -10,6 +10,7 @@ from .. import db
 from ..engines.release import candidate_failure
 from ..engines.release_benchmark import STRATEGIES
 from ..schemas import Contract
+from .episodes import manifest_binding
 from .picking import Label, Measurement, Study, freeze_study, insert_once, pairs, read_board
 
 router = APIRouter(prefix="/picking/pilots")
@@ -28,6 +29,8 @@ class Batch(Contract):
 
 class Protocol(Contract):
     pilot_key: Label
+    site: Label | None = None
+    task_family: Label | None = None
     agreement_ref: Label
     consent_record_ref: Label
     privacy_review_ref: Label
@@ -82,6 +85,10 @@ def start(req: Protocol):
             arms = {}
             for strategy in rng.sample(STRATEGIES, len(STRATEGIES)):
                 fields = {k: source[k] for k in Study.model_fields if k in source}
+                if req.site is not None:
+                    fields["site"] = req.site
+                if req.task_family is not None:
+                    fields["task_family"] = req.task_family
                 fields["study_key"] = "pilot-" + db.digest([signature, batch.template_id, strategy])
                 arm = freeze_study(conn, Study(**fields), {
                     "strategy": strategy, "pair_cap": req.pair_cap, "pilot_key": req.pilot_key,
@@ -229,10 +236,18 @@ def field(pilot_id: str, req: Measurement):
         if not report(conn, pilot)["collection_complete"]:
             raise HTTPException(409, "Finish the comparison arms before revealing field outcomes")
         payload = req.model_dump(mode="json", exclude_none=True)
+        episode_binding = manifest_binding(
+            conn,
+            manifest_id=req.episode_manifest_id,
+            physical_run_ref=ref,
+            site=pilot["protocol"].get("site"),
+            task_family=pilot["protocol"].get("task_family"),
+            policy_revision=pilot["candidate"],
+        )
         obs = db.save(conn, "field_obs", "observation_id", {"pilot_id": pilot_id, **payload},
                       {**payload, "pilot_id": pilot_id, "candidate": pilot["candidate"],
                        "failed": candidate_failure(pilot["metric"], payload),
-                       "basis": "operator_reported_random_field_sample"})
+                       "basis": "operator_reported_random_field_sample", **episode_binding})
         key = db.digest([pilot_id, ref])
         conn.execute(update(pairs).where(pairs.c.trial == key, pairs.c.artifact == pilot_id)
                      .values(artifact=obs["observation_id"]))

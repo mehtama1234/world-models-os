@@ -15,6 +15,7 @@ from ..engines.release import study_release
 from ..engines.promotion_replay import promotion_replay
 from ..engines.release_benchmark import benchmark, site_transfer
 from ..schemas import Contract
+from .episodes import manifest_binding
 
 router = APIRouter(prefix="/picking")
 Label = Annotated[
@@ -39,6 +40,8 @@ class ReleaseRule(Contract):
 
 class Study(Contract):
     release_rule: ReleaseRule | None = None
+    site: Label | None = None
+    task_family: Label | None = None
     metric: Literal["double_pick", "pick_success"] = "double_pick"
     study_key: Label
     cell: Label
@@ -70,6 +73,7 @@ class Measurement(Contract):
     inference_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     pick_succeeded: bool | None = None
     physical_run_ref: Label
+    episode_manifest_id: str | None = Field(default=None, min_length=1, max_length=100)
     operator: Label
     measured_at: AwareDatetime
     items_lifted: int = Field(ge=0, le=100, strict=True)
@@ -314,6 +318,15 @@ def record(study_id: str, trial_id: str, req: Measurement):
         )
         if outcome is None:
             raise HTTPException(422, "Report whether the physical pick succeeded")
+        episode_binding = manifest_binding(
+            conn,
+            manifest_id=req.episode_manifest_id,
+            physical_run_ref=req.physical_run_ref,
+            site=board["study"].get("site"),
+            task_family=board["study"].get("task_family"),
+            policy_revision=trial["revision"],
+            setup_id=trial["setup"],
+        )
         obs = db.save(
             conn,
             "pick_obs",
@@ -326,6 +339,7 @@ def record(study_id: str, trial_id: str, req: Measurement):
                 "double_pick": double,
                 "forecast_error": int(outcome) - trial["probability"],
                 "basis": "operator_reported_physical",
+                **episode_binding,
             },
         )
         insert_once(
