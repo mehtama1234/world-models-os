@@ -407,7 +407,15 @@ def route_request(req: RouteRequest):
                 _put(conn, selected["worker_id"], failed)
             # Retry on the deterministic local adapter only when it satisfies the pinned contract.
             fallback = local.get(selected["adapter"])
-            if fallback and req.operation in fallback.operations and (not req.revision or req.revision == fallback.revision):
+            fallback_compatible = (
+                fallback is not None
+                and req.operation in fallback.operations
+                and (not req.revision or req.revision == fallback.revision)
+                and (not req.hardware or req.hardware == "zero_gpu_cpu")
+                and req.max_latency_ms is None
+                and (req.max_cost_usd is None or 0.0 <= req.max_cost_usd)
+            )
+            if fallback_compatible:
                 result = fallback.invoke(req.operation, req.payload)
                 selected = {"worker_id": selected["adapter"], "adapter": selected["adapter"],
                             "revision": fallback.revision, "hardware": "zero_gpu_cpu",

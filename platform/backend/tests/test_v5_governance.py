@@ -127,6 +127,51 @@ def test_remote_worker_circuit_opens_and_uses_compatible_local_fallback(api, mon
     assert worker["breaker"] == "OPEN"
 
 
+@pytest.mark.parametrize("constraint", [
+    {"max_latency_ms": 20},
+    {"hardware": "edge_gpu"},
+])
+def test_remote_worker_failure_does_not_bypass_explicit_route_constraints(
+    api, monkeypatch, constraint
+):
+    from app.routers import workers as worker_router
+
+    monkeypatch.setattr(
+        worker_router.HTTPAdapter,
+        "invoke",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")),
+    )
+    registered = api.post("workers/register", json={
+        "worker_id": "bounded-fallback-edge",
+        "adapter": "World_On_Rails_Sim",
+        "revision": "remote-r1",
+        "endpoint": "http://127.0.0.1:1",
+        "hardware": "edge_gpu",
+        "operations": ["probe"],
+        "cost_usd_per_call": 0.01,
+    })
+    assert registered.status_code == 200, registered.text
+    heartbeat = api.post(
+        "workers/bounded-fallback-edge/heartbeat",
+        json={"ready": True, "latency_ms": 4},
+    )
+    assert heartbeat.status_code == 200
+
+    failed = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "World_On_Rails_Sim",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+        **constraint,
+    })
+
+    assert failed.status_code == 502
+    route_id = failed.json()["detail"]["route_id"]
+    receipt = api.get(f"artifacts/{route_id}").json()["result"]
+    assert receipt["attempted_worker"] == "bounded-fallback-edge"
+    assert receipt["selected_worker"] is None
+    assert receipt["fallback_reason"] == "no_compatible_local_fallback"
+
+
 def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatch):
     from app.routers import workers as worker_router
 

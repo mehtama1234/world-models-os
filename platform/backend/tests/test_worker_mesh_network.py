@@ -31,7 +31,7 @@ def _start_worker(adapter, token, port=None):
     return port, server, thread
 
 
-def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(api, monkeypatch):
+def test_authenticated_loopback_mesh_fails_closed_until_compatible_worker_recovers(api, monkeypatch):
     worker_ids = ("loopback-edge-a", "loopback-edge-b")
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({
         worker_id: f"token-{worker_id}" for worker_id in worker_ids
@@ -99,16 +99,16 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
         workers["loopback-edge-a"]["thread"].join(timeout=5)
         assert not workers["loopback-edge-a"]["thread"].is_alive()
 
-        # The router keeps the preferred worker through transient failures, uses its
-        # local fallback, and opens the breaker after the configured three failures.
+        # The router keeps the preferred worker through transient failures, but an
+        # edge_cpu request cannot silently fall back to the zero_gpu_cpu local adapter.
         for _ in range(3):
             recovered = api.post("workers/route", json=request)
-            assert recovered.status_code == 200, recovered.text
-            assert recovered.json()["hardware"] == "zero_gpu_cpu"
-            assert recovered.json()["attempted_worker"] == "loopback-edge-a"
-            assert recovered.json()["fallback_reason"] == "remote_worker_request_failed"
-            assert recovered.json()["observed_worker_latency_ms"] >= 0
-            assert recovered.json()["observed_route_latency_ms"] >= recovered.json()["observed_worker_latency_ms"]
+            assert recovered.status_code == 502, recovered.text
+            route_id = recovered.json()["detail"]["route_id"]
+            receipt = api.get(f"artifacts/{route_id}").json()["result"]
+            assert receipt["attempted_worker"] == "loopback-edge-a"
+            assert receipt["selected_worker"] is None
+            assert receipt["fallback_reason"] == "no_compatible_local_fallback"
         primary_state = next(w for w in api.get("workers").json()["registered"]
                              if w["worker_id"] == "loopback-edge-a")
         assert primary_state["failures"] == 3
@@ -127,9 +127,12 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
                          if w["worker_id"] == "loopback-edge-a")
         assert half_open["breaker"] == "HALF_OPEN"
         probe = api.post("workers/route", json=request)
-        assert probe.status_code == 200, probe.text
-        assert probe.json()["attempted_worker"] == "loopback-edge-a"
-        assert probe.json()["fallback_reason"] == "remote_worker_request_failed"
+        assert probe.status_code == 502, probe.text
+        route_id = probe.json()["detail"]["route_id"]
+        receipt = api.get(f"artifacts/{route_id}").json()["result"]
+        assert receipt["attempted_worker"] == "loopback-edge-a"
+        assert receipt["selected_worker"] is None
+        assert receipt["fallback_reason"] == "no_compatible_local_fallback"
         reopened = next(w for w in api.get("workers").json()["registered"]
                         if w["worker_id"] == "loopback-edge-a")
         assert reopened["failures"] == 4
