@@ -42,6 +42,24 @@ def test_episode_manifest_is_metadata_only_and_idempotent(api):
     assert api.get("episodes").status_code == 405
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("source_hash_status", "VERIFIED"),
+        ("consent_status", "CONSENTED"),
+        ("privacy_review_status", "APPROVED"),
+        ("retention_status", "ENFORCED"),
+        ("field_validation_status", "ESTABLISHED"),
+        ("raw_media_accepted", True),
+        ("retention_enforced_by_worldos", True),
+    ],
+)
+def test_episode_manifest_rejects_caller_supplied_evidence_statuses(api, field, value):
+    response = api.post("episodes", json=manifest(**{field: value}))
+
+    assert response.status_code == 422
+
+
 def test_episode_manifest_rejects_raw_media_and_source_hash_rebinding(api):
     payload = manifest()
     media = api.post("episodes", json={**payload, "raw_media_uri": "s3://bucket/private/video.mp4"})
