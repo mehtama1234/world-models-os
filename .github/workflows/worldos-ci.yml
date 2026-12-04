@@ -110,7 +110,7 @@ jobs:
 
   platform-acceptance:
     name: Platform Acceptance (Pytest, Live FastAPI, Next.js Build, Playwright E2E)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
@@ -143,13 +143,15 @@ jobs:
         working-directory: platform/frontend
         run: npm audit --audit-level=moderate
 
-      - name: Install Playwright system dependencies
-        working-directory: platform/frontend
-        run: npx playwright install-deps chromium
-
-      - name: Install Playwright Chromium browser
-        working-directory: platform/frontend
-        run: npx playwright install chromium
+      - name: Select preinstalled Chromium browser
+        run: |
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$browser" ]; then
+            echo "No preinstalled Chrome/Chromium browser found on ubuntu-24.04." >&2
+            exit 1
+          fi
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$browser" >> "$GITHUB_ENV"
+          "$browser" --version
 
       - name: Build the isolated sandbox runner image
         working-directory: platform/backend
