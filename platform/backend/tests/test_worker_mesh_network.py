@@ -31,7 +31,7 @@ def _start_worker(adapter, token, port=None):
     return port, server, thread
 
 
-def test_authenticated_loopback_mesh_fails_closed_until_compatible_worker_recovers(api, monkeypatch):
+def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, monkeypatch):
     worker_ids = ("loopback-edge-a", "loopback-edge-b")
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({
         worker_id: f"token-{worker_id}" for worker_id in worker_ids
@@ -99,16 +99,20 @@ def test_authenticated_loopback_mesh_fails_closed_until_compatible_worker_recove
         workers["loopback-edge-a"]["thread"].join(timeout=5)
         assert not workers["loopback-edge-a"]["thread"].is_alive()
 
-        # The router keeps the preferred worker through transient failures, but an
-        # edge_cpu request cannot silently fall back to the zero_gpu_cpu local adapter.
+        # The router tries one compatible remote backup in the same request. It
+        # must preserve edge_cpu and never substitute the zero_gpu_cpu local adapter.
         for _ in range(3):
             recovered = api.post("workers/route", json=request)
-            assert recovered.status_code == 502, recovered.text
-            route_id = recovered.json()["detail"]["route_id"]
-            receipt = api.get(f"artifacts/{route_id}").json()["result"]
-            assert receipt["attempted_worker"] == "loopback-edge-a"
-            assert receipt["selected_worker"] is None
-            assert receipt["fallback_reason"] == "no_compatible_local_fallback"
+            assert recovered.status_code == 200, recovered.text
+            assert recovered.json()["attempted_worker"] == "loopback-edge-a"
+            assert recovered.json()["attempted_workers"] == [
+                "loopback-edge-a", "loopback-edge-b",
+            ]
+            assert recovered.json()["selected_worker"] == "loopback-edge-b"
+            assert recovered.json()["hardware"] == "edge_cpu"
+            assert recovered.json()["fallback_reason"] == "remote_worker_failover"
+            assert recovered.json()["worker_attempts"][0]["error_type"] == "ConnectError"
+            assert recovered.json()["worker_attempts"][1]["error_type"] is None
         primary_state = next(w for w in api.get("workers").json()["registered"]
                              if w["worker_id"] == "loopback-edge-a")
         assert primary_state["failures"] == 3
@@ -127,12 +131,12 @@ def test_authenticated_loopback_mesh_fails_closed_until_compatible_worker_recove
                          if w["worker_id"] == "loopback-edge-a")
         assert half_open["breaker"] == "HALF_OPEN"
         probe = api.post("workers/route", json=request)
-        assert probe.status_code == 502, probe.text
-        route_id = probe.json()["detail"]["route_id"]
-        receipt = api.get(f"artifacts/{route_id}").json()["result"]
-        assert receipt["attempted_worker"] == "loopback-edge-a"
-        assert receipt["selected_worker"] is None
-        assert receipt["fallback_reason"] == "no_compatible_local_fallback"
+        assert probe.status_code == 200, probe.text
+        assert probe.json()["attempted_workers"] == [
+            "loopback-edge-a", "loopback-edge-b",
+        ]
+        assert probe.json()["selected_worker"] == "loopback-edge-b"
+        assert probe.json()["fallback_reason"] == "remote_worker_failover"
         reopened = next(w for w in api.get("workers").json()["registered"]
                         if w["worker_id"] == "loopback-edge-a")
         assert reopened["failures"] == 4
@@ -143,6 +147,7 @@ def test_authenticated_loopback_mesh_fails_closed_until_compatible_worker_recove
         assert failover.json()["selected_worker"] == "loopback-edge-b"
         assert failover.json()["hardware"] == "edge_cpu"
         assert failover.json()["attempted_worker"] == "loopback-edge-b"
+        assert failover.json()["attempted_workers"] == ["loopback-edge-b"]
         assert failover.json()["fallback_reason"] is None
 
         restarted = _start_worker(
