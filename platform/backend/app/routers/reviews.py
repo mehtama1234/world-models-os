@@ -151,6 +151,13 @@ def verify_review_chain():
     previous = None
     checked = []
     for inputs, result in rows:
+        if not isinstance(inputs, dict) or not isinstance(result, dict):
+            checked.append({
+                "review_id": result.get("review_id") if isinstance(result, dict) else None,
+                "valid": False,
+                "receipt_sha256": result.get("receipt_sha256") if isinstance(result, dict) else None,
+            })
+            return {"chain_valid": False, "checked": checked}
         expected = db.digest({"kind": "meaning_review", "inputs": inputs})
         output_fields = {
             "target_type", "target_id", "decision", "reviewer_identity", "rationale",

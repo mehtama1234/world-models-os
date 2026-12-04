@@ -147,13 +147,15 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     assert failed_summary["selected_worker"] is None
 
 
-@pytest.mark.parametrize("tampered_field,tampered_value", [
-    ("decision", "Reject"),
-    ("review_id", None),
-    ("claims_allowed", True),
+@pytest.mark.parametrize("record_part,field,value", [
+    ("result", "decision", "Reject"),
+    ("result", "review_id", None),
+    ("result", "claims_allowed", True),
+    ("inputs", None, []),
+    ("result", None, []),
 ])
 def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(
-    api, monkeypatch, tampered_field, tampered_value
+    api, monkeypatch, record_part, field, value
 ):
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
     monkeypatch.setenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false")
@@ -172,13 +174,13 @@ def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(
     assert len(receipt["receipt_sha256"]) == 64
     assert api.get("reviews/verify-chain").json()["chain_valid"] is True
     with db.engine.begin() as conn:
-        stored = conn.scalar(
-            db.select(db.records.c.result).where(db.records.c.id == receipt["review_id"])
-        )
+        column = db.records.c.inputs if record_part == "inputs" else db.records.c.result
+        stored = conn.scalar(db.select(column).where(db.records.c.id == receipt["review_id"]))
+        tampered = value if field is None else {**stored, field: value}
         conn.execute(
             update(db.records)
             .where(db.records.c.id == receipt["review_id"])
-            .values(result={**stored, tampered_field: tampered_value})
+            .values({column.name: tampered})
         )
     chain = api.get("reviews/verify-chain").json()
     assert chain["chain_valid"] is False
