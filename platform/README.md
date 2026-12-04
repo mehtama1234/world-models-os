@@ -54,6 +54,8 @@ Use **Evidence intake** (`/episodes`) to create a metadata-only episode manifest
 
 Before collecting partner outcomes, follow the [consented, representative physical-evidence protocol](../deploy/field-evidence/README.md). It requires partner-owned approvals, a frozen sampling frame and analysis plan, protected raw evidence, and independent source-byte verification; the protocol does not establish that any field trial has occurred.
 
+For operational economics, follow the [measured cost per certified decision procedure](../deploy/economics/README.md). It counts unique issued passport artifacts, includes the costs of failed/held work in the numerator, and keeps the metric `UNKNOWN` without actual reconciled billing inputs.
+
 ## State and deployment
 
 Before any production or physical-site rollout, use the [release, incident, and rollback procedure](../deploy/releases/README.md). It requires deployment-owned owners, SLOs, identity, observability, safety authority, and evidence references; the procedure itself is not deployment validation.
