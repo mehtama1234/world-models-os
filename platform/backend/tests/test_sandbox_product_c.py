@@ -77,6 +77,38 @@ def test_invariant_code_and_deadline(api):
         )
 
 
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_sandbox_execution_fails_closed_without_production_isolation(
+    api, monkeypatch, environment
+):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", environment)
+    headers = {}
+    if environment == "production":
+        token = "test-api-token-that-is-long-enough-000000"
+        monkeypatch.setenv("WORLDOS_API_TOKEN", token)
+        headers["Authorization"] = f"Bearer {token}"
+
+    model = api.post(
+        "sandbox/compile",
+        headers=headers,
+        json={
+            "name": "production-isolation-check",
+            "code": "def step(state, action):\n    return state",
+            "initial_state": {},
+            "invariants": ["True"],
+        },
+    )
+    assert model.status_code == 200, model.text
+
+    response = api.post(
+        "sandbox/dry-run",
+        headers=headers,
+        json={"model_id": model.json()["model_id"], "plan": [{}]},
+    )
+    assert response.status_code == 503
+    assert "isolated runner" in response.json()["detail"]
+
+
 def test_counterexample_and_repair_replay(api):
     base = {
         "name": "counter",

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from .. import db
 from ..config import FIXTURES
 from ..schemas import Model, Plan, Observation
-from ..engines.code_sandbox import parse, execute, diff, Invalid
+from ..engines.code_sandbox import IsolationUnavailable, parse, execute, diff, Invalid
 
 router = APIRouter(prefix="/sandbox")
 TEMPLATES = FIXTURES["product_c_executable_sandbox"]["starter_templates"]
@@ -37,6 +37,8 @@ def dry_run(conn, req):
     initial = model["initial_state"] if req.initial_state is None else req.initial_state
     try:
         result = execute(model, req.plan, initial)
+    except IsolationUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
     except (Invalid, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     return db.save(

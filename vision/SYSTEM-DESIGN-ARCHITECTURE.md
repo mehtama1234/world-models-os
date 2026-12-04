@@ -79,7 +79,7 @@ To allow **Codex** to ship a working vertical slice fast while scaling cleanly t
    - **Slow Path (Asynchronous, `2–5 Hz`):** Publishes sampled keyframes to `BUS` → runs lightweight conservation/permanence & exact-likelihood OOD verifier (`NFWM` / ensemble spread) → if violation detected, sets atomic `fallback_mode = SAFE_STOP | CONSERVATIVE_MPC` before the fast loop leaves the invariant buffer.
 4. **`executable_sandbox` (Product C — Layer 1 + 4):**
    - Compiles natural-language environment assumptions or API specs into an isolated **Python State-Machine World Model** (`step(state, action) -> (next_state, reward, done, invariants)`).
-   - Runs candidate multi-step agent plans inside a deterministic restricted sandbox (`resource` limits, zero network, strict AST allowlist / container isolation).
+   - Runs candidate multi-step agent plans in a deterministic restricted development/test subprocess with resource limits and a strict AST allowlist. That subprocess does not establish OS-level filesystem or network isolation; staging/production execution stays disabled until an isolated runner enforces no-network, filesystem, and resource boundaries.
    - Whenever real execution disagrees with predicted state, captures a structured `CounterexampleDiff` and triggers automated rule-repair synthesis (`WorldCoder` loop) with regression test suites.
 5. **`truthbench_eval` (Product D — Layer 4):**
    - Implements the **WorldMark Per-Model Adapter Pattern**: translates a unified `CanonicalAction` vocabulary (`MOVE_FWD`, `TURN_YAW`, `PUSH_3D`, `API_CALL`) into any model's native control interface.
@@ -140,7 +140,7 @@ To allow **Codex** to ship a working vertical slice fast while scaling cleanly t
 |---|---|
 | **Real-Time Control SLA (Product B)** | Fast-path p99 `< 190 ms` (never blocks on video diffusion); hard AA203 control-invariant fallback triggers automatically if heartbeat > `250 ms` or async verifier flags OOD > threshold. |
 | **GPU Memory & KV-Cache Wall (`CS336`)** | Disaggregated inference pools (fast direct-action policy on edge/small GPU; slow Self-Forcing++ / Cosmos rendering on batch GPU workers with bounded rolling KV windows). |
-| **Sandbox Security (Product C)** | Untrusted synthesized Python world models execute with AST allowlisting, zero filesystem/network access, strict CPU/memory timeouts (`<= 500 ms` per step), and container/MicroVM isolation in production. |
+| **Sandbox Security (Product C)** | Development/test execution uses a strict AST allowlist, a short-lived subprocess, and time/memory budgets. These controls do not establish OS-level filesystem/network isolation. Staging/production model execution must remain disabled until a container/MicroVM runner enforces no-network, filesystem, and resource limits. |
 | **Zero-GPU Local Dev & CI Parity** | Every product ships with a deterministic pure-Python simulation backend adapter (reusing our verified `labs/lab01`..`lab08` physics/dynamics kernels) so the entire full-stack platform runs, demos, and passes E2E tests on any laptop or CI runner with **$0 GPU cost**. |
 | **Provenance & Auditability** | Every `WorldStateSnapshot`, `TruthBenchRun`, and `SandboxModel` records SHA-256 content hashes and explicit `review_status` so no unverified benchmark claim enters production reports. |
 

@@ -78,6 +78,10 @@ class Invalid(ValueError):
     pass
 
 
+class IsolationUnavailable(RuntimeError):
+    pass
+
+
 class Allowlist(ast.NodeVisitor):
     def generic_visit(self, node):
         if type(node) not in ALLOWED:
@@ -294,6 +298,11 @@ def diff(expected, observed, path=""):
 
 
 def execute(model, plan, initial):
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test"}:
+        raise IsolationUnavailable(
+            "Sandbox execution is disabled outside development/test until an isolated runner is configured."
+        )
     data = json.dumps(
         {"model": model, "plan": plan, "initial_state": initial}, allow_nan=False
     )
