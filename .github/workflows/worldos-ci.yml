@@ -71,6 +71,45 @@ jobs:
           WORLDOS_API_TOKEN: worldos-ci-only-placeholder-token-0000000000000000
         run: bash platform/backend/scripts/verify_production_image.sh
 
+      - name: Install pinned Syft scanner
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          syft-version: v1.57.2
+
+      - name: Generate production API image SBOM
+        env:
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+        run: |
+          "$SYFT_CMD" worldos-api:acceptance \
+            -o "cyclonedx-json=$RUNNER_TEMP/worldos-api-image-sbom.cdx.json"
+          python3 deploy/releases/bind_image_sbom.py create \
+            --image worldos-api:acceptance \
+            --sbom "$RUNNER_TEMP/worldos-api-image-sbom.cdx.json" \
+            --source-commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" \
+            --syft-version v1.57.2 \
+            --out "$RUNNER_TEMP/worldos-api-image-sbom-binding.json"
+          python3 deploy/releases/bind_image_sbom.py verify \
+            --image worldos-api:acceptance \
+            --sbom "$RUNNER_TEMP/worldos-api-image-sbom.cdx.json" \
+            --source-commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" \
+            --syft-version v1.57.2 \
+            --binding "$RUNNER_TEMP/worldos-api-image-sbom-binding.json"
+
+      - name: Preserve production API image SBOM and binding
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldos-api-image-sbom-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/worldos-api-image-sbom.cdx.json
+            ${{ runner.temp }}/worldos-api-image-sbom-binding.json
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Exercise custom dump, archive verification, and transactional restore
         working-directory: platform/backend
         run: bash scripts/verify_postgres_backup.sh
