@@ -35,6 +35,19 @@ def test_findings_ledger_with_draft_only_metadata_passes(tmp_path):
     assert GATE.findings_ledger_violations(ledger) == []
 
 
+def test_findings_ledger_gate_rejects_duplicate_review_fields(tmp_path):
+    ledger = tmp_path / "findings-ledger.json"
+    ledger.write_text(
+        '{"review_status":"draft_awaiting_meaning_review",'
+        '"claims_allowed":true,"claims_allowed":false,"papers":[{}]}',
+        encoding="utf-8",
+    )
+
+    assert "duplicate JSON object key 'claims_allowed'" in "; ".join(
+        GATE.findings_ledger_violations(ledger)
+    )
+
+
 @pytest.mark.parametrize(
     ("data", "expected_error"),
     [

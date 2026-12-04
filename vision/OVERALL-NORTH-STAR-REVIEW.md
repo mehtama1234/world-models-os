@@ -91,7 +91,7 @@ Record the declared estimate for each route attempt and sum the attempted worker
 
 Store append-only receipts with target type and content hash, reviewer identity, `Accept` / `Revise` / `Reject`, rationale, time, and previous receipt hash. The receipt must bind the exact text seen by the reviewer. A changed document requires a new hash and a new decision. Research ledger status and passport technical status remain separate fields.
 
-`papers/findings-ledger.json` is the canonical governed source for research claim status in this repository; the catalog points to it, and CI now checks its status together with every vision document. Keep each at `draft_awaiting_meaning_review` and `claims_allowed: false` until a qualified human records Meaning Review in the governed source. An API decision receipt must not silently edit the ledger, change a release gate, or turn an unrepresentative archive into a population claim.
+`papers/findings-ledger.json` is the canonical governed source for research claim status in this repository; the catalog points to it, and CI now checks its status together with every vision document while rejecting duplicate JSON keys. Keep each at `draft_awaiting_meaning_review` and `claims_allowed: false` until a qualified human records Meaning Review in the governed source. An API decision receipt must not silently edit the ledger, change a release gate, or turn an unrepresentative archive into a population claim.
 
 ### 6.4 Add an optional, honest GPU bridge
 

@@ -11,6 +11,15 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 FINDINGS_LEDGER = REPOSITORY_ROOT / "papers" / "findings-ledger.json"
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key {key!r}")
+        result[key] = value
+    return result
+
+
 def violations(document: Path) -> list[str]:
     header = "\n".join(document.read_text(encoding="utf-8").splitlines()[:12])
     review_statuses = re.findall(r"(?m)^review_status:\s*(.*?)\s*$", header)
@@ -31,9 +40,11 @@ def violations(document: Path) -> list[str]:
 
 def findings_ledger_violations(ledger: Path) -> list[str]:
     try:
-        data = json.loads(ledger.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        return [f"cannot read valid JSON: {exc}"]
+        data = json.loads(
+            ledger.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object
+        )
+    except (OSError, ValueError) as exc:
+        return [f"cannot read valid unambiguous JSON: {exc}"]
     if not isinstance(data, dict):
         return ["expected a JSON object"]
 
