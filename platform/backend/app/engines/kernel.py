@@ -73,6 +73,7 @@ def run_kernel_cycle(conn, reg: dict[str, Any], req_dict: dict[str, Any]) -> dic
     """Execute all 5 World Kernel stages, persist every artifact, and link their SHA-256 chain."""
     scenario = str(req_dict.get("scenario") or "cosmo_default_audit")
     adapter = str(req_dict.get("adapter") or "Cosmo_Small_WAM")
+    setup_ref = req_dict.get("setup_ref")
     horizon_steps = int(req_dict.get("horizon_steps", 50))
     use_dino = bool(req_dict.get("use_dino", True))
     setup_shift = float(req_dict.get("setup_shift", 0.0))
@@ -219,6 +220,19 @@ def run_kernel_cycle(conn, reg: dict[str, Any], req_dict: dict[str, Any]) -> dic
     passport_inputs = {
         "policy_revision": f"{adapter_revision}@{scenario}",
         "adapter": adapter,
+        "evaluation_scope": {
+            "scenario": scenario,
+            "adapter_revision": adapter_revision,
+            "setup_ref": setup_ref,
+            "setup_parameters": {
+                "setup_shift": setup_shift,
+                "dynamics_shift": dynamics_shift,
+            },
+            "site_task_strata": [
+                {key: stratum[key] for key in ("site", "task_family")}
+                for stratum in strata
+            ],
+        },
         "lineage_passed": bool(lineage_artifact["passed"]),
         "truthbench_certified": truthbench_certified,
         "proxy_inversion_detected": proxy_inversion_detected,
@@ -278,6 +292,7 @@ def run_kernel_cycle(conn, reg: dict[str, Any], req_dict: dict[str, Any]) -> dic
     cycle_inputs = {
         "scenario": scenario,
         "adapter": adapter,
+        "setup_ref": setup_ref,
         "horizon_steps": horizon_steps,
         "use_dino": use_dino,
         "setup_shift": setup_shift,

@@ -26,9 +26,26 @@ def evaluate_passport(
     shield_safe_stop_verified: bool,
     physical_certificate_state: str,
     field_frame_registered: bool,
+    evaluation_scope: dict[str, Any],
 ) -> dict[str, Any]:
-    """Deterministically evaluate all 4 release gates and emit a signed summary."""
+    """Evaluate release gates and bind the result to its declared evaluation scope."""
     cert_state = physical_certificate_state.strip().upper()
+    strata = evaluation_scope.get("site_task_strata") if isinstance(evaluation_scope, dict) else None
+    if not isinstance(strata, list) or not strata or any(
+        not isinstance(item, dict)
+        or not isinstance(item.get("site"), str) or not item["site"].strip()
+        or not isinstance(item.get("task_family"), str) or not item["task_family"].strip()
+        for item in strata
+    ):
+        raise ValueError("evaluation_scope must include non-empty site/task strata")
+    normalized_strata = sorted(
+        ({**item, "site": item["site"].strip(), "task_family": item["task_family"].strip()}
+         for item in strata),
+        key=lambda item: (item["site"], item["task_family"]),
+    )
+    if len({(item["site"], item["task_family"]) for item in normalized_strata}) != len(normalized_strata):
+        raise ValueError("evaluation_scope site/task strata must be distinct")
+    evaluation_scope = {**evaluation_scope, "site_task_strata": normalized_strata}
 
     blocking_reasons: list[str] = []
     if not lineage_passed:
@@ -118,6 +135,8 @@ def evaluate_passport(
     canonical_summary = {
         "policy_revision": policy_revision,
         "adapter": adapter,
+        "evaluation_scope": evaluation_scope,
+        "scope_binding_status": "DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED",
         "status": status,
         "deployment_generalization": deployment_generalization,
         "gates": gates,

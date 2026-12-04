@@ -1428,6 +1428,21 @@ export interface components {
             /** Retention Policy Ref */
             retention_policy_ref: string;
         };
+        /** EvaluationScope */
+        EvaluationScope: {
+            /** Scenario */
+            scenario: string;
+            /** Adapter Revision */
+            adapter_revision: string;
+            /** Setup Ref */
+            setup_ref?: string | null;
+            /** Setup Parameters */
+            setup_parameters?: {
+                [key: string]: unknown;
+            };
+            /** Site Task Strata */
+            site_task_strata: components["schemas"]["SiteTaskScope"][];
+        };
         /** Frame */
         Frame: {
             /** Frame Idx */
@@ -1494,6 +1509,8 @@ export interface components {
              * @default Cosmo_Small_WAM
              */
             adapter: string;
+            /** Setup Ref */
+            setup_ref?: string | null;
             /**
              * Horizon Steps
              * @default 50
@@ -1648,6 +1665,7 @@ export interface components {
              * @default Cosmo_Small_WAM
              */
             adapter: string;
+            evaluation_scope: components["schemas"]["EvaluationScope"];
             /**
              * Lineage Passed
              * @default true
@@ -2109,6 +2127,13 @@ export interface components {
             job_id: string;
             /** Adapter Revision */
             adapter_revision: string;
+        };
+        /** SiteTaskScope */
+        SiteTaskScope: {
+            /** Site */
+            site: string;
+            /** Task Family */
+            task_family: string;
         };
         /** SiteTelemetryRequest */
         SiteTelemetryRequest: {

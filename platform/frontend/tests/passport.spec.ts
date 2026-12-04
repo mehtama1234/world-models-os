@@ -44,6 +44,8 @@ test("issue release passport preserving UNKNOWN without field frame and ISSUED w
     "UNKNOWN",
   );
   await expect(page.getByTestId("passport-sha256")).toHaveText(/^[a-f0-9]{64}$/);
+  await expect(page.getByText("DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED")).toBeVisible();
+  await expect(page.getByText("local-demo-site / pick-and-place")).toBeVisible();
   await fits();
 
   // Check registered field frame -> must emit ISSUED & BOUNDED_TO_REGISTERED_FRAME

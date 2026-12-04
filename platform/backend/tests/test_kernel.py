@@ -185,6 +185,7 @@ def test_scenario_3_hybrid_3d_wam_issued_and_verified(kernel_api):
         json={
             "scenario": "hybrid_certified_release",
             "adapter": "Hybrid_3D_WAM",
+            "setup_ref": "fixture-setup-001",
             "horizon_steps": 20,
             "use_dino": True,
             "setup_shift": 0.0,
@@ -205,6 +206,12 @@ def test_scenario_3_hybrid_3d_wam_issued_and_verified(kernel_api):
     assert body["passport"]["status"] == "ISSUED"
     assert body["passport"]["deployment_generalization"] == "BOUNDED_TO_REGISTERED_FRAME"
     assert body["passport"]["blocking_reasons"] == []
+    assert body["passport"]["evaluation_scope"]["setup_ref"] == "fixture-setup-001"
+    assert body["passport"]["evaluation_scope"]["site_task_strata"] == sorted(
+        [{"site": item["site"], "task_family": item["task_family"]} for item in STRATA],
+        key=lambda item: (item["site"], item["task_family"]),
+    )
+    assert body["passport"]["scope_binding_status"] == "DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED"
     assert all(g["passed"] for g in body["passport"]["gates"].values())
 
     # List & get endpoints

@@ -23,6 +23,7 @@ router = APIRouter(prefix="/kernel", tags=["kernel"])
 class KernelCycleRequest(BaseModel):
     scenario: str = Field(default="cosmo_default_audit", min_length=1, max_length=120)
     adapter: str = Field(default="Cosmo_Small_WAM", min_length=1, max_length=120)
+    setup_ref: str | None = Field(default=None, min_length=1, max_length=300)
     horizon_steps: int = Field(default=50, ge=1, le=200)
     use_dino: bool = True
     setup_shift: float = Field(default=0.0, ge=0.0, le=1.0)

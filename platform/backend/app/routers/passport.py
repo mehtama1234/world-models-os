@@ -11,9 +11,23 @@ from ..engines.passport import evaluate_passport
 router = APIRouter(prefix="/passport", tags=["passport"])
 
 
+class SiteTaskScope(BaseModel):
+    site: str = Field(min_length=1, max_length=120)
+    task_family: str = Field(min_length=1, max_length=120)
+
+
+class EvaluationScope(BaseModel):
+    scenario: str = Field(min_length=1, max_length=120)
+    adapter_revision: str = Field(min_length=1, max_length=180)
+    setup_ref: str | None = Field(default=None, min_length=1, max_length=300)
+    setup_parameters: dict = Field(default_factory=dict)
+    site_task_strata: list[SiteTaskScope] = Field(min_length=1, max_length=100)
+
+
 class PassportIssueRequest(BaseModel):
     policy_revision: str = Field(min_length=1, max_length=160)
     adapter: str = Field(default="Cosmo_Small_WAM", min_length=1, max_length=120)
+    evaluation_scope: EvaluationScope
     lineage_passed: bool = True
     truthbench_certified: bool = True
     proxy_inversion_detected: bool = False

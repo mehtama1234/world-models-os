@@ -30,6 +30,14 @@ type PassportReceipt = {
   blocking_reasons: string[];
   review_status: string;
   claims_allowed: boolean;
+  evaluation_scope: {
+    scenario: string;
+    adapter_revision: string;
+    setup_ref: string | null;
+    setup_parameters: Record<string, unknown>;
+    site_task_strata: Array<{ site: string; task_family: string }>;
+  };
+  scope_binding_status: "DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED";
 };
 
 const ADAPTERS = [
@@ -76,6 +84,9 @@ export default function PassportPage() {
     "RELEASE" | "UNRESOLVED" | "HOLD"
   >("RELEASE");
   const [fieldFrameRegistered, setFieldFrameRegistered] = useState(false);
+  const [site, setSite] = useState("local-demo-site");
+  const [taskFamily, setTaskFamily] = useState("pick-and-place");
+  const [setupRef, setSetupRef] = useState("local-demo-setup");
   const [receipt, setReceipt] = useState<PassportReceipt | null>(null);
   const action = useAction();
 
@@ -91,6 +102,13 @@ export default function PassportPage() {
         shield_safe_stop_verified: shieldSafeStopVerified,
         physical_certificate_state: physicalCertState,
         field_frame_registered: fieldFrameRegistered,
+        evaluation_scope: {
+          scenario: "passport_cockpit",
+          adapter_revision: adapter,
+          setup_ref: setupRef.trim() || null,
+          setup_parameters: { source: "passport_cockpit" },
+          site_task_strata: [{ site: site.trim(), task_family: taskFamily.trim() }],
+        },
       });
       setReceipt(result);
     });
@@ -163,6 +181,23 @@ export default function PassportPage() {
       <div className="controls">
         <section className="panel" aria-label="Gate configuration">
           <h2>Release gates</h2>
+
+          <fieldset style={{ margin: "0 0 16px", padding: "12px" }}>
+            <legend>Declared evaluation scope</legend>
+            <p className="muted">These caller-provided identifiers are hash-bound declarations. They do not verify a physical site, task, or setup.</p>
+            <label>
+              Site identifier
+              <input required value={site} onChange={(e) => setSite(e.target.value)} />
+            </label>
+            <label style={{ marginTop: "12px" }}>
+              Task family
+              <input required value={taskFamily} onChange={(e) => setTaskFamily(e.target.value)} />
+            </label>
+            <label style={{ marginTop: "12px" }}>
+              Setup reference (declared)
+              <input value={setupRef} onChange={(e) => setSetupRef(e.target.value)} />
+            </label>
+          </fieldset>
 
           <label>
             Policy revision
@@ -317,6 +352,18 @@ export default function PassportPage() {
               </div>
 
               <div className="readout">
+                <small style={{ color: "#ed936c", display: "block" }}>
+                  Scope binding
+                </small>
+                <p className="hash" style={{ margin: "4px 0 12px", fontSize: "14px" }}>
+                  <code>{receipt.scope_binding_status}</code>
+                </p>
+                <small style={{ color: "#ed936c", display: "block" }}>
+                  Declared site / task
+                </small>
+                <p className="hash" style={{ margin: "4px 0 12px", fontSize: "14px" }}>
+                  <code>{receipt.evaluation_scope.site_task_strata.map((stratum) => `${stratum.site} / ${stratum.task_family}`).join(", ")}</code>
+                </p>
                 <small style={{ color: "#ed936c", display: "block" }}>
                   Deployment generalization
                 </small>

@@ -34,6 +34,15 @@ def _base_payload(**overrides):
         "shield_safe_stop_verified": True,
         "physical_certificate_state": "RELEASE",
         "field_frame_registered": True,
+        "evaluation_scope": {
+            "scenario": "passport_test",
+            "adapter_revision": "test-revision",
+            "setup_ref": "setup-ref-001",
+            "setup_parameters": {"fixture": "deterministic"},
+            "site_task_strata": [
+                {"site": "site-a", "task_family": "pick-and-place"},
+            ],
+        },
     }
     payload.update(overrides)
     return payload
@@ -48,7 +57,22 @@ def test_evaluate_passport_issued_deterministic():
     assert first["blocking_reasons"] == []
     assert len(first["passport_sha256"]) == 64
     assert first["passport_sha256"] == second["passport_sha256"]
+    assert first["scope_binding_status"] == "DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED"
+    assert first["evaluation_scope"] == _base_payload()["evaluation_scope"]
     assert all(gate["passed"] for gate in first["gates"].values())
+
+
+def test_passport_hash_binds_site_task_and_setup_scope():
+    first = evaluate_passport(**_base_payload())
+    changed_scope = _base_payload(evaluation_scope={
+        **_base_payload()["evaluation_scope"],
+        "setup_ref": "different-setup",
+    })
+    changed = evaluate_passport(**changed_scope)
+
+    assert changed["evaluation_scope"]["setup_ref"] == "different-setup"
+    assert changed["passport_sha256"] != first["passport_sha256"]
+    assert changed["scope_binding_status"] == "DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED"
 
 
 def test_evaluate_passport_blocked_on_lineage_leak():
@@ -101,6 +125,11 @@ def test_evaluate_passport_insufficient_field_support_preserves_unknown():
 
 
 def test_passport_router_issue_get_and_list(passport_api):
+    invalid_scope = passport_api.post("passport/issue", json=_base_payload(
+        evaluation_scope={"scenario": "missing_site_task_scope"},
+    ))
+    assert invalid_scope.status_code == 422
+
     # 1. Insufficient field support
     res_insufficient = passport_api.post(
         "passport/issue", json=_base_payload(field_frame_registered=False)
@@ -118,6 +147,8 @@ def test_passport_router_issue_get_and_list(passport_api):
     assert res_issued.status_code == 200
     body_issued = res_issued.json()
     assert body_issued["status"] == "ISSUED"
+    assert body_issued["evaluation_scope"] == _base_payload()["evaluation_scope"]
+    assert body_issued["scope_binding_status"] == "DECLARED_ONLY_NOT_PHYSICALLY_VERIFIED"
     assert body_issued["deployment_generalization"] == "BOUNDED_TO_REGISTERED_FRAME"
 
     res_repeat = passport_api.post("passport/issue", json=_base_payload())
