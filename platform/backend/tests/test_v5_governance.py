@@ -356,6 +356,51 @@ def test_optional_pytorch_body_limit_counts_chunked_request_bytes():
     assert sent[0]["status"] == 413
 
 
+def test_worker_route_rejects_oversized_request_bodies(api):
+    from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
+
+    response = api.post(
+        "workers/route",
+        content=b" " * (MODEL_INFERENCE_BODY_LIMIT_BYTES + 1),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert "16 MiB" in response.json()["detail"]
+
+
+def test_worker_route_body_limit_counts_chunked_request_bytes():
+    import asyncio
+    from app.request_limits import RequestBodyLimitMiddleware
+
+    class ReadBodyApp:
+        async def __call__(self, scope, receive, send):
+            while (await receive()).get("more_body"):
+                pass
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    middleware = RequestBodyLimitMiddleware(
+        ReadBodyApp(), limits={"POST /api/v1/workers/route": 3}
+    )
+    messages = iter((
+        {"type": "http.request", "body": b"12", "more_body": True},
+        {"type": "http.request", "body": b"34", "more_body": False},
+    ))
+    sent = []
+
+    async def receive():
+        return next(messages)
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(middleware({
+        "type": "http", "method": "POST", "path": "/api/v1/workers/route", "headers": [],
+    }, receive, send))
+
+    assert sent[0]["status"] == 413
+
+
 def test_optional_pytorch_response_cannot_be_treated_as_physically_safe(api, monkeypatch):
     from app.routers import torch_bridge
 

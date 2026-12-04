@@ -83,6 +83,8 @@ The platform already documents operator-managed HTTP workers in `platform/README
 
 Keep hard real-time action selection local to the site and fail closed if its safety path is unavailable. Route noncritical rollout, probe, or audit tasks by compatible hardware, worker-reported latency filters, and declared cost. Treat those reported values as candidate-selection hints, not measured service-level guarantees; preserve gateway-observed durations separately in route receipts. Exclude candidates with unknown latency when an explicit latency filter is requested. Any fallback must preserve the request's revision, operation, hardware, latency, and cost constraints; when none qualifies, persist the failure receipt and fail closed. Make the selected worker and every fallback visible in the receipt. A deterministic local adapter must always exercise the same routing contract in CI.
 
+Bound worker-gateway ingress and egress before parsing: reject oversized streamed client requests and remote worker responses, while keeping the configured limits explicit and covered by route tests.
+
 Define the reported cost metric carefully: state whether one “decision” means one candidate/site decision or one completed certified study, count only issued receipts in the denominator, and identify the billing inputs. Return `UNKNOWN` when cost or denominator is unavailable. Do not imply an estimated edge cost is an observed saving.
 
 ### 6.3 Add a human Meaning Review ledger

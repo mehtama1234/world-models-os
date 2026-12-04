@@ -49,6 +49,7 @@ async def lifespan(app):
 app = FastAPI(title="WorldOS", version="5.0", lifespan=lifespan)
 app.add_middleware(RequestBodyLimitMiddleware, limits={
     "POST /api/v1/torch/action": MODEL_INFERENCE_BODY_LIMIT_BYTES,
+    "POST /api/v1/workers/route": MODEL_INFERENCE_BODY_LIMIT_BYTES,
 })
 app.add_middleware(
     CORSMiddleware,
