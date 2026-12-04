@@ -27,6 +27,7 @@ RUN --mount=type=secret,id=pip_ca,required=false \
     else \
       python -m pip install --no-cache-dir --require-hashes -r /opt/worldos/platform/backend/requirements-prod.lock; \
     fi \
+    && python -m pip uninstall --yes pip \
     && useradd --system --uid 10001 --create-home worldos
 
 USER 10001:10001

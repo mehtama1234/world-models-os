@@ -83,6 +83,14 @@ jobs:
         run: |
           "$SYFT_CMD" worldos-api:acceptance \
             -o "cyclonedx-json=$RUNNER_TEMP/worldos-api-image-sbom.cdx.json"
+          python3 deploy/releases/reconcile_image_dependencies.py \
+            --create "$RUNNER_TEMP/worldos-api-image-dependencies.json" \
+            --lock platform/backend/requirements-prod.lock \
+            --sbom "$RUNNER_TEMP/worldos-api-image-sbom.cdx.json"
+          python3 deploy/releases/reconcile_image_dependencies.py \
+            --verify "$RUNNER_TEMP/worldos-api-image-dependencies.json" \
+            --lock platform/backend/requirements-prod.lock \
+            --sbom "$RUNNER_TEMP/worldos-api-image-sbom.cdx.json"
           python3 deploy/releases/bind_image_sbom.py create \
             --image worldos-api:acceptance \
             --sbom "$RUNNER_TEMP/worldos-api-image-sbom.cdx.json" \
@@ -107,6 +115,7 @@ jobs:
           path: |
             ${{ runner.temp }}/worldos-api-image-sbom.cdx.json
             ${{ runner.temp }}/worldos-api-image-sbom-binding.json
+            ${{ runner.temp }}/worldos-api-image-dependencies.json
           if-no-files-found: error
           retention-days: 90
 
