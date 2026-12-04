@@ -263,6 +263,8 @@ def test_http_adapter_stops_slow_drip_worker_response_at_total_deadline(monkeypa
 
 @pytest.mark.parametrize("body", [
     b'{"revision":"r1","result":NaN}',
+    b'{"revision":"r1","revision":"r1","result":{}}',
+    b'{"revision":"r1","result":{"key":1,"key":2}}',
     b'{"revision":"r1","result":{"nested":' + b"[" * 100 + b"0" + b"]" * 100 + b"}}",
     b'{"revision":"r1","result":"\xff"}',
 ])
@@ -287,7 +289,7 @@ def test_http_adapter_rejects_invalid_or_excessively_nested_worker_json(monkeypa
         url="http://127.0.0.1:8010/invoke",
     )
 
-    with pytest.raises(ValueError, match="invalid JSON|nested too deeply"):
+    with pytest.raises(ValueError, match="invalid JSON|nested too deeply|duplicate JSON key"):
         worker.invoke("rollout", {})
 
 

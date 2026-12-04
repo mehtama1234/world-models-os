@@ -19,6 +19,15 @@ MAX_WORKER_RESPONSE_JSON_DEPTH = 64
 MAX_WORKER_RESPONSE_JSON_NODES = 100_000
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Worker response contains duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 class BaseWorldModelAdapter(Protocol):
     name: str
     revision: str
@@ -118,7 +127,11 @@ class HTTPAdapter:
             raise ValueError(f"Worker response contains invalid JSON constant: {value}")
 
         try:
-            envelope = json.loads(body, parse_constant=reject_non_finite_json_constant)
+            envelope = json.loads(
+                body,
+                object_pairs_hook=_unique_json_object,
+                parse_constant=reject_non_finite_json_constant,
+            )
         except (RecursionError, UnicodeDecodeError) as exc:
             raise ValueError("Worker response contains invalid JSON") from exc
         enforce_deadline()
