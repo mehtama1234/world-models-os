@@ -133,7 +133,7 @@ def _sha256(path: str | Path) -> str:
 def _validate_archive(path: Path) -> None:
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError("PostgreSQL backup is missing or empty.")
-    _run_pg_tool(["pg_restore", "--list", str(path)], {})
+    _run_pg_tool(["pg_restore", "--list", "--", str(path)], {})
 
 
 def inspect_backup(path: str | Path) -> dict:
@@ -222,6 +222,7 @@ def restore_backup(backup: str | Path, target_database_url_env: str) -> dict:
             "--no-owner",
             "--no-acl",
             f"--dbname={database}",
+            "--",
             str(Path(backup)),
         ],
         connection_env,

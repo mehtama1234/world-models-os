@@ -1,3 +1,4 @@
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -123,6 +124,21 @@ def test_restore_uses_one_transaction_and_never_drops_existing_objects(tmp_path,
     assert restore_environment["PGPASSWORD"] == "target secret"
     assert result["restored_to_database"] == "worldos_restore"
     assert result["sha256"] == inspect_backup(backup)["sha256"]
+
+
+def test_backup_paths_are_separated_from_pg_restore_options(tmp_path, monkeypatch):
+    calls = install_fake_pg_tools(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WORLDOS_RESTORE_URL", TARGET_URL)
+    backup = Path("--clean")
+    backup.write_bytes(b"custom-format-worldos-backup")
+    Path(f"{backup}.sha256").write_text(hashlib.sha256(backup.read_bytes()).hexdigest(), encoding="ascii")
+
+    inspect_backup(backup)
+    restore_backup(backup, "WORLDOS_RESTORE_URL")
+
+    assert calls[0][0] == ["pg_restore", "--list", "--", "--clean"]
+    assert calls[-1][0][-2:] == ["--", "--clean"]
 
 
 def test_pg_restore_failure_does_not_return_a_success_report(tmp_path, monkeypatch):
