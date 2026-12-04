@@ -191,6 +191,59 @@ def test_http_adapter_stops_reading_oversized_worker_response(monkeypatch):
         worker.invoke("action", {})
 
 
+def test_http_adapter_rejects_oversized_declared_response_before_reading(monkeypatch):
+    class DeclaredOversizedResponse:
+        status_code = 200
+        headers = {
+            "content-length": str(MODEL_INFERENCE_BODY_LIMIT_BYTES + 1),
+        }
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            raise AssertionError("an oversized declared response must not be read")
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield DeclaredOversizedResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    worker = HTTPAdapter(
+        name="declared-oversized-worker-response", revision="r1", operations=("action",),
+        url="http://127.0.0.1:8010/invoke",
+    )
+
+    with pytest.raises(ValueError, match="Worker response exceeds the 16 MiB body limit"):
+        worker.invoke("action", {})
+
+
+@pytest.mark.parametrize("content_length", ["-1", "+10", "1.5"])
+def test_http_adapter_rejects_invalid_declared_response_length(monkeypatch, content_length):
+    class InvalidLengthResponse:
+        status_code = 200
+        headers = {"content-length": content_length}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            raise AssertionError("an invalid declared length must not be read")
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield InvalidLengthResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    worker = HTTPAdapter(
+        name="invalid-length-worker-response", revision="r1", operations=("action",),
+        url="http://127.0.0.1:8010/invoke",
+    )
+
+    with pytest.raises(ValueError, match="invalid Content-Length"):
+        worker.invoke("action", {})
+
+
 def test_http_adapter_rejects_compressed_worker_responses(monkeypatch):
     class EncodedResponse:
         status_code = 200

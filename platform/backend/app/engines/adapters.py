@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field, FiniteFloat
 from .cosmo_wam_adapter import CosmoSmallWAMAdapter
 from .counterfactual_3d import rollout
 from .truthbench_runner import PROFILES, probe
-from .worker_url_policy import normalize_worker_endpoint
 from ..request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
+from .worker_url_policy import normalize_worker_endpoint
 
 Operation = Literal["rollout", "action", "probe"]
 
@@ -86,8 +86,16 @@ class HTTPAdapter:
             timeout=0.18 if operation == "action" else 10,
         ) as response:
             response.raise_for_status()
-            if response.headers.get("content-encoding", "identity").lower() not in {"", "identity"}:
+            content_encoding = response.headers.get("content-encoding", "identity").lower()
+            if content_encoding not in {"", "identity"}:
                 raise ValueError("Worker responses must not use content encoding")
+            content_length = response.headers.get("content-length")
+            if content_length is not None:
+                if not content_length.isascii() or not content_length.isdecimal():
+                    raise ValueError("Worker response has an invalid Content-Length")
+                declared_length = int(content_length)
+                if declared_length > MODEL_INFERENCE_BODY_LIMIT_BYTES:
+                    raise ValueError("Worker response exceeds the 16 MiB body limit")
             body = bytearray()
             for chunk in response.iter_bytes():
                 if len(body) + len(chunk) > MODEL_INFERENCE_BODY_LIMIT_BYTES:
