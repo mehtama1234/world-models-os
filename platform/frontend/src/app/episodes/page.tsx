@@ -7,7 +7,13 @@ import { ErrorText, Heading } from "@/components/Shell";
 type ManifestReceipt = {
   episode_manifest_id: string;
   manifest_sha256: string;
+  source_episode_sha256: string;
   source_hash_status: string;
+  source_verification_receipt_ref: string | null;
+  source_verification_receipt_sha256: string | null;
+  source_verification_claimed_source_sha256: string | null;
+  source_verification_receipt_link_status: string;
+  source_verification_receipt_content_status: string;
   consent_status: string;
   privacy_review_status: string;
   retention_status: string;
@@ -26,16 +32,33 @@ function localDateTime() {
 export default function EpisodesPage() {
   const action = useAction();
   const [receipt, setReceipt] = useState<ManifestReceipt>();
+  const [receiptLinkError, setReceiptLinkError] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const recordedAt = new Date(String(form.get("recorded_at"))).toISOString();
+    const receiptFields = {
+      source_verification_receipt_ref: String(form.get("source_verification_receipt_ref") || "").trim(),
+      source_verification_receipt_sha256: String(form.get("source_verification_receipt_sha256") || "").trim(),
+      source_verification_claimed_source_sha256: String(form.get("source_verification_claimed_source_sha256") || "").trim(),
+    };
+    const filledReceiptFields = Object.values(receiptFields).filter(Boolean).length;
+    if (filledReceiptFields !== 0 && filledReceiptFields !== 3) {
+      setReceiptLinkError("Fill in the receipt reference and both hashes together, or leave all three blank.");
+      return;
+    }
+    const sourceEpisodeSha256 = String(form.get("source_episode_sha256"));
+    if (filledReceiptFields === 3 && receiptFields.source_verification_claimed_source_sha256 !== sourceEpisodeSha256) {
+      setReceiptLinkError("The source hash recorded in the receipt must match the source episode SHA-256.");
+      return;
+    }
+    setReceiptLinkError("");
     const manifest: S["EpisodeManifest"] = {
       site: String(form.get("site")),
       task_family: String(form.get("task_family")),
       episode_id: String(form.get("episode_id")),
-      source_episode_sha256: String(form.get("source_episode_sha256")),
+      source_episode_sha256: sourceEpisodeSha256,
       physical_run_ref: String(form.get("physical_run_ref")),
       policy_revision: String(form.get("policy_revision")),
       setup_id: String(form.get("setup_id")),
@@ -44,6 +67,7 @@ export default function EpisodesPage() {
       consent_record_ref: String(form.get("consent_record_ref")),
       privacy_review_ref: String(form.get("privacy_review_ref")),
       retention_policy_ref: String(form.get("retention_policy_ref")),
+      ...(filledReceiptFields === 3 ? receiptFields : {}),
     };
     void action.run(async () => {
       setReceipt(await api<ManifestReceipt>("/episodes", manifest));
@@ -52,9 +76,9 @@ export default function EpisodesPage() {
 
   return <>
     <Heading section="Physical evidence · Metadata only" title="Register an episode manifest">
-      Record lineage and governance references for a physical run. WorldOS stores metadata only; it does not accept media or verify operator-supplied hashes and consent.
+      Record lineage and governance references for a physical run. WorldOS stores metadata only; it does not accept media or verify operator-supplied hashes, receipt contents, or consent.
     </Heading>
-    <ErrorText value={action.error} />
+    <ErrorText value={receiptLinkError || action.error} />
     <form className="panel" onSubmit={submit}>
       <h2>Source and experiment identity</h2>
       <div className="grid2">
@@ -67,6 +91,13 @@ export default function EpisodesPage() {
         <label>Setup ID<input required name="setup_id" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
         <label>Sampling frame reference<input required name="sampling_frame_ref" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
         <label>Recorded at<input required name="recorded_at" type="datetime-local" defaultValue={localDateTime()} /></label>
+      </div>
+      <h2>Partner source-verification receipt (optional)</h2>
+      <p>Use the receipt's opaque reference, the receipt file's SHA-256, and the source SHA-256 it reports. Enter all three together. WorldOS records the link but does not fetch or verify the receipt, and it keeps the source hash unverified.</p>
+      <div className="grid2">
+        <label>Receipt reference<input name="source_verification_receipt_ref" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
+        <label>Receipt SHA-256<input name="source_verification_receipt_sha256" minLength={64} maxLength={64} pattern="[0-9a-f]{64}" /></label>
+        <label>Source SHA-256 recorded in receipt<input name="source_verification_claimed_source_sha256" minLength={64} maxLength={64} pattern="[0-9a-f]{64}" /></label>
       </div>
       <h2>Governance references</h2>
       <p>Use opaque reference IDs. These references document operator reports; they are not approvals verified by WorldOS.</p>
@@ -84,12 +115,14 @@ export default function EpisodesPage() {
       <p>Manifest SHA-256: <code>{receipt.manifest_sha256}</code></p>
       <ul>
         <li>Source hash: {receipt.source_hash_status}</li>
+        <li>Source-verification receipt: {receipt.source_verification_receipt_link_status}; content: {receipt.source_verification_receipt_content_status}</li>
+        {receipt.source_verification_receipt_ref && <li>Receipt reference: <code>{receipt.source_verification_receipt_ref}</code>; receipt SHA-256: <code>{receipt.source_verification_receipt_sha256}</code>; claimed source SHA-256: <code>{receipt.source_verification_claimed_source_sha256}</code></li>}
         <li>Consent: {receipt.consent_status}</li>
         <li>Privacy review: {receipt.privacy_review_status}</li>
         <li>Retention: {receipt.retention_status}; enforced by WorldOS: {String(receipt.retention_enforced_by_worldos)}</li>
         <li>Field validation: {receipt.field_validation_status}</li>
       </ul>
-      <p>Raw media accepted: {String(receipt.raw_media_accepted)}. Copy the manifest ID into the paired-trial or pilot field-outcome form for the matching physical run.</p>
+      <p>Raw media accepted: {String(receipt.raw_media_accepted)}. Copy the manifest ID into the paired-trial or pilot field-outcome form for the matching physical run. The receipt reference and digest are claims supplied by the operator; WorldOS did not fetch the receipt.</p>
     </section>}
   </>;
 }

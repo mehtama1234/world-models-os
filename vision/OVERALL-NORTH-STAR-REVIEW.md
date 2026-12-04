@@ -117,6 +117,10 @@ The companion [`pin_evidence.py`](../deploy/releases/pin_evidence.py) helper com
 
 The [field-evidence protocol](../deploy/field-evidence/README.md) includes `verify_source_files.py`, a local read-only helper that compares each file beneath a selected root with a metadata-only manifest. It rejects duplicate or ambiguous JSON, path traversal, and symlinks; the deterministic receipt records opaque references, byte counts, and SHA-256 values without paths or contents. CI exercises only synthetic regression fixtures and does not access partner evidence. The WorldOS API continues to label an operator-supplied hash `OPERATOR_SUPPLIED_UNVERIFIED`; this receipt does not authenticate the source, immutable object version, consent, privacy, retention, site, or sampling frame. A partner still must keep the receipt, object version, verifier identity, and verification time in its governed system. No physical field evidence is established by the tool or its tests.
 
+### 6.7 Bind external byte-verification receipts to episodes without upgrading trust
+
+The episode intake form accepts a partner-governed receipt reference, the receipt file's SHA-256, and the source SHA-256 claimed by that receipt. The API requires the three fields together and checks that the claimed source digest matches the episode's operator-supplied digest. It records the link as `REFERENCE_RECORDED_UNVERIFIED`, reports receipt contents as `NOT_FETCHED`, and propagates the same metadata to a matched picking or pilot observation. The saved manifest integrity digest covers both the receipt link and these statuses. This is an audit pointer, not verification: the API does not retrieve or authenticate receipt bytes, and `source_hash_status` remains `OPERATOR_SUPPLIED_UNVERIFIED`. No field validation, consent, privacy, retention, or representativeness claim follows from the link.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -182,7 +186,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-04, the six stale local-source digests were revalidated against complete reads of their current contents; all other listed digests remain unchanged. `complete_source_read` applies to the listed files; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-04, six stale local-source digests were revalidated, and source pins were added for the partner-byte verifier and episode-receipt link. `complete_source_read` applies to each listed local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -204,6 +208,12 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `d6d723af8f7597b30c54fe46d35860e4321d4572c63a58b50e8bb4986c4889a0` | `complete_source_read` |
+| `platform/backend/app/routers/episodes.py` | `07491a3a9de030e8c8147ee2fa8d6e7ea0c01070653b235c1844b281598e8c6b` | `complete_source_read` |
+| `platform/backend/tests/test_episode_manifests.py` | `5182abdeb054c51a4111bc9cc243ccbfbdd352a1ab15323e59a2ad373ac21382` | `complete_source_read` |
+| `platform/frontend/src/app/episodes/page.tsx` | `68a68fe7f0bb873190c40651ca16cce6ee2129a4e7cb0090bd21eac49c224d05` | `complete_source_read` |
+| `platform/frontend/src/lib/schema.ts` | `9ddbe8a79c558341179200c54cf79b3484ae0fbf5d7eb3fe8510f8461b0c9820` | `complete_source_read` |
+| `platform/frontend/tests/episodes.spec.ts` | `6da38dd22e27fae4a75da9007399887e246f6fd584231a3c54983493489f8877` | `complete_source_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `6f577468184301ac6e40be72e7977daeb60f99c7fa033aa9fd4c391816a5d9ba` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `79b2197edecc5f393a5f6349369d35a84a59b5cbe8acfea9d4be3cf4ddcae5b0` | `complete_source_read` |

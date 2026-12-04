@@ -37,6 +37,8 @@ def test_episode_manifest_is_metadata_only_and_idempotent(api):
     assert receipt["raw_media_accepted"] is False
     assert receipt["retention_enforced_by_worldos"] is False
     assert receipt["field_validation_status"] == "NOT_ESTABLISHED_BY_MANIFEST"
+    assert receipt["source_verification_receipt_link_status"] == "NOT_PROVIDED"
+    assert receipt["source_verification_receipt_content_status"] == "NOT_FETCHED"
     assert len(receipt["manifest_sha256"]) == 64
     assert api.post("episodes", json=payload).json() == receipt
     assert api.get("episodes").status_code == 405
@@ -52,6 +54,8 @@ def test_episode_manifest_is_metadata_only_and_idempotent(api):
         ("field_validation_status", "ESTABLISHED"),
         ("raw_media_accepted", True),
         ("retention_enforced_by_worldos", True),
+        ("source_verification_receipt_link_status", "VERIFIED"),
+        ("source_verification_receipt_content_status", "FETCHED_AND_VERIFIED"),
     ],
 )
 def test_episode_manifest_rejects_caller_supplied_evidence_statuses(api, field, value):
@@ -81,7 +85,62 @@ def test_episode_manifest_rejects_raw_media_and_source_hash_rebinding(api):
     assert episode_rebound.status_code == 409
 
 
-@pytest.mark.parametrize("record_part", ["inputs", "result"])
+def test_episode_manifest_records_external_receipt_link_without_verifying_it(api):
+    source_hash = "a" * 64
+    payload = manifest(
+        source_episode_sha256=source_hash,
+        source_verification_receipt_ref="governed-receipt-001",
+        source_verification_receipt_sha256="b" * 64,
+        source_verification_claimed_source_sha256=source_hash,
+    )
+    response = api.post("episodes", json=payload)
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt["source_episode_sha256"] == source_hash
+    assert receipt["source_hash_status"] == "OPERATOR_SUPPLIED_UNVERIFIED"
+    assert receipt["source_verification_receipt_ref"] == "governed-receipt-001"
+    assert receipt["source_verification_receipt_sha256"] == "b" * 64
+    assert receipt["source_verification_claimed_source_sha256"] == source_hash
+    assert receipt["source_verification_receipt_link_status"] == "REFERENCE_RECORDED_UNVERIFIED"
+    assert receipt["source_verification_receipt_content_status"] == "NOT_FETCHED"
+
+
+@pytest.mark.parametrize(
+    "partial_link",
+    [
+        {"source_verification_receipt_ref": "receipt-1"},
+        {"source_verification_receipt_sha256": "b" * 64},
+        {"source_verification_claimed_source_sha256": "a" * 64},
+        {
+            "source_verification_receipt_ref": "receipt-1",
+            "source_verification_receipt_sha256": "b" * 64,
+        },
+    ],
+)
+def test_episode_manifest_rejects_incomplete_receipt_links(api, partial_link):
+    response = api.post("episodes", json=manifest(**partial_link))
+    assert response.status_code == 422
+
+
+def test_episode_manifest_rejects_receipt_claim_for_different_source_hash(api):
+    response = api.post("episodes", json=manifest(
+        source_verification_receipt_ref="receipt-1",
+        source_verification_receipt_sha256="b" * 64,
+        source_verification_claimed_source_sha256="c" * 64,
+    ))
+    assert response.status_code == 422
+
+
+def test_episode_manifest_rejects_malformed_receipt_digest(api):
+    response = api.post("episodes", json=manifest(
+        source_verification_receipt_ref="receipt-1",
+        source_verification_receipt_sha256="not-a-sha256",
+        source_verification_claimed_source_sha256="a" * 64,
+    ))
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("record_part", ["inputs", "result", "receipt_result"])
 def test_manifest_binding_rejects_persisted_artifact_tampering(api, record_part):
     created = api.post("episodes", json=manifest())
     assert created.status_code == 200, created.text
@@ -91,11 +150,12 @@ def test_manifest_binding_rejects_persisted_artifact_tampering(api, record_part)
         stored = conn.scalar(
             db.select(column).where(db.records.c.id == receipt["episode_manifest_id"])
         )
-        tampered = (
-            {**stored, "policy_revision": "tampered-revision"}
-            if record_part == "inputs"
-            else {**stored, "consent_status": "ACCEPTED"}
-        )
+        if record_part == "inputs":
+            tampered = {**stored, "policy_revision": "tampered-revision"}
+        elif record_part == "receipt_result":
+            tampered = {**stored, "source_verification_receipt_link_status": "VERIFIED"}
+        else:
+            tampered = {**stored, "consent_status": "ACCEPTED"}
         conn.execute(
             update(db.records)
             .where(db.records.c.id == receipt["episode_manifest_id"])
@@ -142,6 +202,9 @@ def test_production_physical_observation_requires_matching_episode_manifest(api,
         physical_run_ref=run_ref,
         policy_revision=trial["revision"],
         setup_id=trial["setup"],
+        source_verification_receipt_ref="governed-receipt-episode-1",
+        source_verification_receipt_sha256="c" * 64,
+        source_verification_claimed_source_sha256="a" * 64,
     ), headers=headers)
     assert evidence.status_code == 200, evidence.text
     manifest_id = evidence.json()["episode_manifest_id"]
@@ -164,6 +227,10 @@ def test_production_physical_observation_requires_matching_episode_manifest(api,
     assert observation["episode_manifest_id"] == manifest_id
     assert observation["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
     assert observation["source_hash_status"] == "OPERATOR_SUPPLIED_UNVERIFIED"
+    assert observation["source_verification_receipt_ref"] == "governed-receipt-episode-1"
+    assert observation["source_verification_receipt_sha256"] == "c" * 64
+    assert observation["source_verification_receipt_link_status"] == "REFERENCE_RECORDED_UNVERIFIED"
+    assert observation["source_verification_receipt_content_status"] == "NOT_FETCHED"
     assert observation["consent_status"] == "OPERATOR_REPORTED_UNVERIFIED"
 
 
@@ -242,6 +309,9 @@ def test_production_pilot_arm_and_field_outcomes_keep_manifest_links(api, monkey
     field_manifest = api.post("episodes", json=manifest(
         episode_id="field-episode-1", physical_run_ref="field-run-1",
         policy_revision="rev-b", setup_id="field-setup",
+        source_verification_receipt_ref="governed-pilot-receipt-1",
+        source_verification_receipt_sha256="d" * 64,
+        source_verification_claimed_source_sha256="a" * 64,
     ), headers=headers)
     assert field_manifest.status_code == 200, field_manifest.text
     field_observation = api.post(f"picking/pilots/{pilot['pilot_id']}/field", json={
@@ -257,3 +327,6 @@ def test_production_pilot_arm_and_field_outcomes_keep_manifest_links(api, monkey
     audit_reading = field_observation.json()["jobs"][0]["audit"]["observations"]["field-run-1"]
     assert audit_reading["episode_manifest_id"] == field_manifest.json()["episode_manifest_id"]
     assert audit_reading["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
+    assert audit_reading["source_verification_receipt_ref"] == "governed-pilot-receipt-1"
+    assert audit_reading["source_verification_receipt_link_status"] == "REFERENCE_RECORDED_UNVERIFIED"
+    assert audit_reading["source_verification_receipt_content_status"] == "NOT_FETCHED"

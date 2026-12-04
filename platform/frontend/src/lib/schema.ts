@@ -1427,6 +1427,12 @@ export interface components {
             privacy_review_ref: string;
             /** Retention Policy Ref */
             retention_policy_ref: string;
+            /** Source Verification Receipt Ref */
+            source_verification_receipt_ref?: string | null;
+            /** Source Verification Receipt Sha256 */
+            source_verification_receipt_sha256?: string | null;
+            /** Source Verification Claimed Source Sha256 */
+            source_verification_claimed_source_sha256?: string | null;
         };
         /** EvaluationScope */
         EvaluationScope: {

@@ -6,7 +6,7 @@ import os
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
-from pydantic import AwareDatetime, Field, StringConstraints
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 from sqlalchemy import Column, String, Table, UniqueConstraint, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
@@ -52,6 +52,27 @@ class EpisodeManifest(Contract):
     consent_record_ref: MetadataRef
     privacy_review_ref: MetadataRef
     retention_policy_ref: MetadataRef
+    source_verification_receipt_ref: MetadataRef | None = None
+    source_verification_receipt_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    source_verification_claimed_source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def receipt_link_is_complete_and_matches_source(self):
+        receipt_values = (
+            self.source_verification_receipt_ref,
+            self.source_verification_receipt_sha256,
+            self.source_verification_claimed_source_sha256,
+        )
+        if any(value is not None for value in receipt_values) and not all(
+            value is not None for value in receipt_values
+        ):
+            raise ValueError("Source verification receipt reference and both hashes must be supplied together")
+        if (
+            self.source_verification_claimed_source_sha256 is not None
+            and self.source_verification_claimed_source_sha256 != self.source_episode_sha256
+        ):
+            raise ValueError("Receipt's claimed source hash must match source_episode_sha256")
+        return self
 
 
 def manifest_binding(
@@ -83,9 +104,14 @@ def manifest_binding(
             db.records.c.kind == "episode_manifest",
         )
     ) or {}
-    output_fields = {"manifest_sha256", "source_hash_status", "consent_status", "privacy_review_status",
-                     "retention_status", "stored_scope", "raw_media_accepted",
-                     "retention_enforced_by_worldos", "field_validation_status"}
+    output_fields = {
+        "manifest_sha256", "source_hash_status", "consent_status", "privacy_review_status",
+        "retention_status", "stored_scope", "raw_media_accepted",
+        "retention_enforced_by_worldos", "field_validation_status",
+        "source_episode_sha256", "source_verification_receipt_ref",
+        "source_verification_receipt_sha256", "source_verification_claimed_source_sha256",
+        "source_verification_receipt_link_status", "source_verification_receipt_content_status",
+    }
     outputs = {key: manifest[key] for key in output_fields if key in manifest}
     artifact_sha = db.digest({"kind": "episode_manifest", "inputs": inputs, "outputs": outputs})
     if (
@@ -110,6 +136,11 @@ def manifest_binding(
         "episode_manifest_sha256": manifest.get("manifest_sha256"),
         "source_episode_sha256": inputs.get("source_episode_sha256"),
         "source_hash_status": manifest.get("source_hash_status"),
+        "source_verification_receipt_ref": inputs.get("source_verification_receipt_ref"),
+        "source_verification_receipt_sha256": inputs.get("source_verification_receipt_sha256"),
+        "source_verification_claimed_source_sha256": inputs.get("source_verification_claimed_source_sha256"),
+        "source_verification_receipt_link_status": manifest.get("source_verification_receipt_link_status"),
+        "source_verification_receipt_content_status": manifest.get("source_verification_receipt_content_status"),
         "consent_status": manifest.get("consent_status"),
         "privacy_review_status": manifest.get("privacy_review_status"),
         "retention_status": manifest.get("retention_status"),
@@ -138,7 +169,17 @@ def register_episode(req: EpisodeManifest) -> dict:
 
             receipt = db.save(conn, "episode_manifest", "episode_manifest_id", inputs, {
                 "manifest_sha256": manifest_sha,
+                "source_episode_sha256": req.source_episode_sha256,
                 "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+                "source_verification_receipt_ref": req.source_verification_receipt_ref,
+                "source_verification_receipt_sha256": req.source_verification_receipt_sha256,
+                "source_verification_claimed_source_sha256": req.source_verification_claimed_source_sha256,
+                "source_verification_receipt_link_status": (
+                    "REFERENCE_RECORDED_UNVERIFIED"
+                    if req.source_verification_receipt_ref is not None
+                    else "NOT_PROVIDED"
+                ),
+                "source_verification_receipt_content_status": "NOT_FETCHED",
                 "consent_status": "OPERATOR_REPORTED_UNVERIFIED",
                 "privacy_review_status": "OPERATOR_REPORTED_UNVERIFIED",
                 "retention_status": "OPERATOR_REPORTED_UNVERIFIED",

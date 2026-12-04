@@ -33,6 +33,7 @@ test("register metadata-only episode and surface its unverified evidence status"
   const receipt = await response.json();
   await expect(page.getByTestId("episode-manifest-id")).toHaveText(receipt.episode_manifest_id);
   await expect(page.getByText("OPERATOR_SUPPLIED_UNVERIFIED")).toBeVisible();
+  await expect(page.getByText("Source-verification receipt: NOT_PROVIDED; content: NOT_FETCHED")).toBeVisible();
   await expect(page.getByText("NOT_ESTABLISHED_BY_MANIFEST")).toBeVisible();
   await expect(page.getByText("Raw media accepted: false.")).toBeVisible();
 });
@@ -64,6 +65,9 @@ test("carry the manifest ID into a matching picking observation", async ({ page,
     "Task family": "bin-picking",
     "Episode ID": `linked-episode-${unique}`,
     "Source episode SHA-256": sourceHash,
+    "Receipt reference": `partner-receipt-${unique}`,
+    "Receipt SHA-256": "c".repeat(64),
+    "Source SHA-256 recorded in receipt": sourceHash,
     "Physical run reference": runRef,
     "Policy revision": trial.revision,
     "Setup ID": trial.setup,
@@ -82,6 +86,10 @@ test("carry the manifest ID into a matching picking observation", async ({ page,
   await page.getByRole("button", {name: "Register metadata manifest"}).click();
   const manifestResult = await (await manifestResponse).json();
   const manifestId = manifestResult.episode_manifest_id as string;
+  expect(manifestResult.source_hash_status).toBe("OPERATOR_SUPPLIED_UNVERIFIED");
+  expect(manifestResult.source_verification_receipt_ref).toBe(`partner-receipt-${unique}`);
+  expect(manifestResult.source_verification_receipt_link_status).toBe("REFERENCE_RECORDED_UNVERIFIED");
+  expect(manifestResult.source_verification_receipt_content_status).toBe("NOT_FETCHED");
 
   await page.goto(`/picking?study=${encodeURIComponent(study.study.study_id)}`);
   await page.getByLabel("Physical run log or evidence reference", {exact: true}).fill(runRef);
@@ -103,5 +111,10 @@ test("carry the manifest ID into a matching picking observation", async ({ page,
   const observation = outcome.trials.find((row: {trial_id: string}) => row.trial_id === trial.trial_id).observation;
   expect(observation.episode_manifest_id).toBe(manifestId);
   expect(observation.episode_manifest_binding_status).toBe("REFERENCE_MATCHED_SOURCE_UNVERIFIED");
+  expect(observation.source_verification_receipt_ref).toBe(`partner-receipt-${unique}`);
+  expect(observation.source_verification_receipt_sha256).toBe("c".repeat(64));
+  expect(observation.source_verification_claimed_source_sha256).toBe(sourceHash);
+  expect(observation.source_verification_receipt_link_status).toBe("REFERENCE_RECORDED_UNVERIFIED");
+  expect(observation.source_verification_receipt_content_status).toBe("NOT_FETCHED");
   expect(observation.field_validation_status).toBe("NOT_ESTABLISHED_BY_MANIFEST");
 });
