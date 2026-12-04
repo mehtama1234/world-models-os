@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# This script targets only the disposable PostgreSQL service configured by CI.
+export PGHOST="${PGHOST:-127.0.0.1}"
+export PGPORT="${PGPORT:-5432}"
+export PGUSER="${PGUSER:-worldos}"
+export PGPASSWORD="${PGPASSWORD:-worldos-ci-only-password}"
+export PGSSLMODE="${PGSSLMODE:-disable}"
+export PGDATABASE="worldos_source"
+export WORLDOS_SOURCE_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source?sslmode=disable"
+export WORLDOS_TARGET_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_restore?sslmode=disable"
+
+psql --no-psqlrc --set ON_ERROR_STOP=1 \
+  --command 'CREATE TABLE evidence (id text PRIMARY KEY, payload text NOT NULL)' \
+  --command "INSERT INTO evidence VALUES ('e1', 'validated')"
+PGDATABASE=postgres psql --no-psqlrc --set ON_ERROR_STOP=1 \
+  --command 'CREATE DATABASE worldos_restore'
+
+backup_directory="$(mktemp -d)"
+trap 'rm -rf "$backup_directory"' EXIT
+
+python -m app.postgres_backup backup \
+  --database-url-env WORLDOS_SOURCE_URL \
+  --destination "$backup_directory/worldos.dump"
+python -m app.postgres_backup inspect --backup "$backup_directory/worldos.dump"
+python -m app.postgres_backup restore \
+  --backup "$backup_directory/worldos.dump" \
+  --target-url-env WORLDOS_TARGET_URL
+
+restored_row="$(PGDATABASE=worldos_restore psql --no-psqlrc --tuples-only --no-align \
+  --set ON_ERROR_STOP=1 --command "SELECT id || ':' || payload FROM evidence")"
+test "$restored_row" = "e1:validated"
+printf 'PostgreSQL backup/restore integration passed: %s\n' "$restored_row"

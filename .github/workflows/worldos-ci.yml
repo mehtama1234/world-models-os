@@ -19,6 +19,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  postgres-backup-integration:
+    name: PostgreSQL Backup/Restore Integration Gate
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: worldos_source
+          POSTGRES_USER: worldos
+          POSTGRES_PASSWORD: worldos-ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U worldos -d worldos_source"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Exercise custom dump, archive verification, and transactional restore
+        working-directory: platform/backend
+        run: bash scripts/verify_postgres_backup.sh
+
   zero-gpu-labs:
     name: Zero-GPU Labs & Findings Ledger Gate
     runs-on: ubuntu-latest
