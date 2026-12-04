@@ -2294,6 +2294,21 @@ export interface components {
             checkpoint_backed: boolean;
             /** Device */
             device: string;
+            /**
+             * Physical Actuation Allowed
+             * @constant
+             */
+            physical_actuation_allowed: false;
+            /**
+             * Safety Gate Status
+             * @constant
+             */
+            safety_gate_status: "NOT_APPLIED";
+            /**
+             * Field Validation Status
+             * @constant
+             */
+            field_validation_status: "NOT_ESTABLISHED";
         };
         /** Trace */
         Trace: {

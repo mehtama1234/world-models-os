@@ -1,7 +1,7 @@
 """Explicit endpoint for the optional, checkpoint-backed PyTorch inference path."""
 
 import os
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -35,6 +35,9 @@ class TorchActionResponse(BaseModel):
     checkpoint_sha256: str
     checkpoint_backed: bool
     device: str
+    physical_actuation_allowed: Literal[False]
+    safety_gate_status: Literal["NOT_APPLIED"]
+    field_validation_status: Literal["NOT_ESTABLISHED"]
 
 
 @router.post("/action", response_model=TorchActionResponse)
@@ -45,7 +48,12 @@ def torch_action(req: TorchActionRequest):
             "Optional PyTorch inference is disabled. Set COSMO_CHECKPOINT_DIR to an exported checkpoint directory.",
         )
     try:
-        return _bridge.invoke("action", req.model_dump())
+        return {
+            **_bridge.invoke("action", req.model_dump()),
+            "physical_actuation_allowed": False,
+            "safety_gate_status": "NOT_APPLIED",
+            "field_validation_status": "NOT_ESTABLISHED",
+        }
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except RuntimeError as exc:

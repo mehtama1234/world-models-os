@@ -257,6 +257,33 @@ def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api
     assert "COSMO_CHECKPOINT_DIR" in response.json()["detail"]
 
 
+def test_optional_pytorch_response_cannot_be_treated_as_physically_safe(api, monkeypatch):
+    from app.routers import torch_bridge
+
+    class FakeBridge:
+        def invoke(self, operation, payload):
+            assert operation == "action"
+            return {
+                "actions": [[0.25]],
+                "latency_ms": 2.5,
+                "revision": "checkpoint-revision",
+                "checkpoint_sha256": "a" * 64,
+                "checkpoint_backed": True,
+                "device": "cpu",
+            }
+
+    monkeypatch.setattr(torch_bridge, "_bridge", FakeBridge())
+    response = api.post("torch/action", json={
+        "instruction": "pick up the cube",
+        "frames": [], "past_actions": [], "state": [],
+    })
+
+    assert response.status_code == 200, response.text
+    assert response.json()["physical_actuation_allowed"] is False
+    assert response.json()["safety_gate_status"] == "NOT_APPLIED"
+    assert response.json()["field_validation_status"] == "NOT_ESTABLISHED"
+
+
 def test_worker_registry_rejects_remote_targets_without_an_operator_allowlist(api, monkeypatch):
     monkeypatch.delenv("WORLDOS_WORKER_ALLOWED_HOSTS", raising=False)
     response = api.post("workers/register", json={
