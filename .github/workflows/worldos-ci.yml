@@ -128,11 +128,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e '.[gpu-dino,test]'
 
-      - name: Download and verify pinned public checkpoints
+      - name: Download and verify pinned public model sources
         env:
           CHECKPOINT_DIR: ${{ runner.temp }}/worldos-pinned-checkpoint
         run: |
           mkdir -p "$CHECKPOINT_DIR"
+          curl --fail --location --retry 3 \
+            'https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md' \
+            --output "$CHECKPOINT_DIR/README.md"
           curl --fail --location --retry 3 \
             'https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt' \
             --output "$CHECKPOINT_DIR/wam.pt"
@@ -140,6 +143,7 @@ jobs:
             'https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt' \
             --output "$CHECKPOINT_DIR/vae.pt"
           printf '%s  %s\n' \
+            '40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d' "$CHECKPOINT_DIR/README.md" \
             '2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355' "$CHECKPOINT_DIR/wam.pt" \
             '99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f' "$CHECKPOINT_DIR/vae.pt" \
             | sha256sum --check --strict
