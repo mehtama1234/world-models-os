@@ -1,3 +1,4 @@
+import tomllib
 import sys
 from pathlib import Path
 
@@ -13,6 +14,13 @@ def test_production_lock_covers_pyproject_dependencies():
         root / "platform/backend/pyproject.toml",
         root / "platform/backend/requirements-prod.lock",
     ) == []
+
+
+def test_fastapi_native_telemetry_stays_on_supported_opentelemetry_api():
+    root = Path(__file__).resolve().parents[3]
+    project = tomllib.loads((root / "platform/backend/pyproject.toml").read_text(encoding="utf-8"))
+    requirements = project["project"]["dependencies"]
+    assert "opentelemetry-api>=1.44,<1.46" in requirements
 
 
 def test_lock_rejects_stale_direct_dependency_version(tmp_path):

@@ -11,7 +11,7 @@ cp deploy/releases/record.template.json /tmp/worldos-release-record.json
 python3 deploy/releases/validate_record.py /tmp/worldos-release-record.json
 ```
 
-The template intentionally validates as `NOT_RUN`. A `PASS` decision requires the full source commit, immutable image digest, ordered UTC window, declared sites/task strata/hardware and candidate/incumbent revisions, all three required hosted CI jobs green for the same commit, every release check set to `PASS`, and at least one governed evidence reference with a 64-character lowercase SHA-256 digest for each check. Unknown or missing checks, duplicate JSON keys, and malformed or incomplete fields fail validation. These digests are supplied by the operator; the validator does not fetch evidence or recalculate hashes. Use references into the governed evidence system; never include credentials or raw customer data in this file. Keep `HOLD` or `NOT_RUN` when a criterion is unresolved.
+The template intentionally validates as `NOT_RUN`. A `PASS` decision requires the full source commit, immutable image digest, ordered UTC window, declared sites/task strata/hardware and candidate/incumbent revisions, all three required hosted CI jobs green for the same commit, every release check set to `PASS`, and at least one governed evidence reference with a 64-character lowercase SHA-256 digest for each check. It also requires a signed build-provenance record and SBOM digest whose source commit, repository, and image subject match the release record. Unknown or missing checks, duplicate JSON keys, and malformed or incomplete fields fail validation. These digests are supplied by the operator; the validator does not fetch evidence or recalculate hashes. Use references into the governed evidence system; never include credentials or raw customer data in this file. Keep `HOLD` or `NOT_RUN` when a criterion is unresolved.
 
 To prepare `checks.exact_commit_ci` evidence, generate the verifier report and pin its exact bytes:
 
@@ -33,6 +33,8 @@ python deploy/releases/validate_record.py /path/to/release-record.json \
 ```
 
 `--ci-report-out` is mandatory for a `PASS`; a structural-only pass is not possible through the CLI. A public repository can be queried without credentials; set `GITHUB_TOKEN` when authenticated API access is needed. API failures, rate limits, missing jobs, mismatches, or report-digest differences fail closed. This verifies GitHub's reported workflow metadata only; it does not verify the image, physical evidence, or other release checks. The Python `validate_record` function remains available for offline structural checks of `NOT_RUN` templates and tests.
+
+For `build_provenance`, record the source repository, the trusted build workflow identity and run ID, the exact source commit, the immutable image digest, the SBOM digest, and a governed reference plus SHA-256 for the signed attestation. Before marking `checks.signed_build_provenance` as `PASS`, an independent reviewer must verify the attestation signature and issuer under the deployment's trusted policy, confirm its subject is the exact image digest, confirm the source repository/commit and workflow identity, and verify the SBOM is bound to that image. Also confirm the running deployment reports the same image digest. The release-record validator checks that the recorded values agree with one another; it does not verify a signature, fetch an SBOM, inspect a registry, or authenticate the deployed bytes. Without the trusted attestation verifier and deployment digest evidence, leave this check `NOT_RUN`.
 
 Generate each evidence pin from a local file using the helper below. It reads the file in bounded chunks and prints only the governed reference and digest; it does not copy or upload the file:
 
@@ -105,6 +107,7 @@ Store the completed JSON record in the deployment's governed evidence system and
 | Scope: sites, task strata, hardware, candidate and incumbent revisions | `NOT_RUN` |
 | CI run and required job conclusions for the exact commit | `NOT_RUN` |
 | Passport, evidence-chain verification, and governed claim review references | `NOT_RUN` |
+| Signed build provenance, source/workflow binding, SBOM digest, and deployed image digest match | `NOT_RUN` |
 | Named release, site, incident, rollback, and review owners | `NOT_RUN` |
 | Frozen SLOs, safety limits, stage windows, and decision thresholds | `NOT_RUN` |
 | Production identity, worker security, private telemetry, and alert evidence | `NOT_RUN` |
@@ -114,6 +117,6 @@ Store the completed JSON record in the deployment's governed evidence system and
 | Recovery decision and any new post-rollback evidence references | `NOT_RUN` |
 | Independent reviewer, decision, and review timestamp | `NOT_RUN` |
 
-The template's required CI job IDs are `platform-acceptance`, `postgres-backup-integration`, and `zero-gpu-labs`. Its required check IDs are `exact_commit_ci`, `passport_and_evidence_chain`, `named_owners_and_authority`, `frozen_slos_and_safety_limits`, `production_identity_and_worker_security`, `private_telemetry_and_alerting`, `database_recovery`, `baseline_and_stage_measurements`, `rollback_and_event_chain`, `recovery_decision`, and `independent_review`.
+The template's required CI job IDs are `platform-acceptance`, `postgres-backup-integration`, and `zero-gpu-labs`. Its required check IDs are `exact_commit_ci`, `signed_build_provenance`, `passport_and_evidence_chain`, `named_owners_and_authority`, `frozen_slos_and_safety_limits`, `production_identity_and_worker_security`, `private_telemetry_and_alerting`, `database_recovery`, `baseline_and_stage_measurements`, `rollback_and_event_chain`, `recovery_decision`, and `independent_review`.
 
 This record does not itself configure identity, monitoring, alerting, backups, safety interlocks, or physical release. Keep research and vision claims at `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human records Meaning Review in the governed source. Never describe a runbook, simulation, public replay, or single-host CI test as representative field validation.

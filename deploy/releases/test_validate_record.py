@@ -21,7 +21,7 @@ class ReleaseRecordTests(unittest.TestCase):
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
-        self.assertEqual(self.record["schema_version"], 3)
+        self.assertEqual(self.record["schema_version"], 4)
         self.assertEqual(self.record["decision"], "NOT_RUN")
 
     def test_pass_requires_all_checks_and_evidence(self):
@@ -38,10 +38,39 @@ class ReleaseRecordTests(unittest.TestCase):
                    "run_id": 123, "source_commit": "a" * 40,
                    "jobs": {name: "success" for name in
                             ("platform-acceptance", "postgres-backup-integration", "zero-gpu-labs")}},
+            "build_provenance": {
+                "repository": "mehtama1234/world-models-os",
+                "workflow": ".github/workflows/worldos-ci.yml",
+                "run_id": 124,
+                "source_commit": "a" * 40,
+                "image_digest": "sha256:" + "b" * 64,
+                "sbom_digest": "sha256:" + "d" * 64,
+                "attestation_ref": "evidence://release/provenance",
+                "attestation_sha256": "e" * 64,
+            },
         })
         for check in self.record["checks"].values():
             check.update(status="PASS", evidence=[{"ref": "evidence://release/item", "sha256": "c" * 64}])
+        self.record["checks"]["signed_build_provenance"]["evidence"] = [
+            {"ref": "evidence://release/provenance", "sha256": "e" * 64}
+        ]
         self.assertEqual(validate_record(self.record), [])
+
+    def test_pass_rejects_provenance_for_another_source_or_image(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        self.record["build_provenance"]["source_commit"] = "f" * 40
+        self.record["build_provenance"]["image_digest"] = "sha256:" + "f" * 64
+        errors = validate_record(self.record)
+        self.assertTrue(any("build_provenance.source_commit must match" in error for error in errors))
+        self.assertTrue(any("build_provenance.image_digest must match" in error for error in errors))
+
+    def test_pass_requires_pinned_attestation_matching_provenance(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        self.record["checks"]["signed_build_provenance"]["evidence"] = [
+            {"ref": "evidence://release/other", "sha256": "c" * 64}
+        ]
+        errors = validate_record(self.record)
+        self.assertTrue(any("must pin the recorded attestation" in error for error in errors))
 
     def test_pass_with_unresolved_check_is_rejected(self):
         self.record["decision"] = "PASS"
