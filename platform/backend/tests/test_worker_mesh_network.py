@@ -13,10 +13,11 @@ from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
 from app.workers.cosmo_http_worker import create_worker_app
 
 
-def _start_worker(adapter, token):
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
+def _start_worker(adapter, token, port=None):
+    if port is None:
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
     server = uvicorn.Server(uvicorn.Config(
         create_worker_app(adapter, bearer_token=token),
         host="127.0.0.1", port=port, log_level="critical", lifespan="off",
@@ -140,6 +141,26 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
         assert failover.json()["hardware"] == "edge_cpu"
         assert failover.json()["attempted_worker"] == "loopback-edge-b"
         assert failover.json()["fallback_reason"] is None
+
+        restarted = _start_worker(
+            primary_adapter, "token-loopback-edge-a", port=workers["loopback-edge-a"]["port"]
+        )
+        workers["loopback-edge-a"].update({"server": restarted[1], "thread": restarted[2]})
+        with worker_router.db.engine.begin() as conn:
+            primary_state = worker_router._read(conn, "loopback-edge-a")
+            primary_state["breaker_opened_at"] = (
+                datetime.now(timezone.utc) - timedelta(seconds=31)
+            ).isoformat()
+            worker_router._put(conn, "loopback-edge-a", primary_state)
+        recovered = api.post("workers/route", json=request)
+        assert recovered.status_code == 200, recovered.text
+        assert recovered.json()["attempted_worker"] == "loopback-edge-a"
+        assert recovered.json()["selected_worker"] == "loopback-edge-a"
+        assert recovered.json()["fallback_reason"] is None
+        primary_state = next(w for w in api.get("workers").json()["registered"]
+                             if w["worker_id"] == "loopback-edge-a")
+        assert primary_state["failures"] == 0
+        assert primary_state["breaker"] == "CLOSED"
     finally:
         for worker in workers.values():
             if worker["thread"].is_alive():
