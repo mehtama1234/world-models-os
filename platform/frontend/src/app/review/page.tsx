@@ -26,13 +26,21 @@ export default function ReviewPage() {
   const [error,setError]=useState(""); const action=useAction();
   const finding=papers.find(p=>p.paper_id===selected);
   async function refresh(){
-    const [ledger,history]=await Promise.all([api<Ledger>("/papers"),api<Receipt[]>("/reviews")]);
+    setChainStatus("checking");
+    let ledger: Ledger;
+    let history: Receipt[];
+    try {
+      [ledger,history]=await Promise.all([api<Ledger>("/papers"),api<Receipt[]>("/reviews")]);
+    } catch (refreshError) {
+      setChainStatus("unavailable");
+      throw refreshError;
+    }
     setPapers(ledger.papers); setReceipts(history);
+    if(!selected&&ledger.papers[0])setSelected(ledger.papers[0].paper_id);
     try {
       const verification=await api<{chain_valid:boolean}>("/reviews/verify-chain");
       setChainStatus(verification.chain_valid ? "verified" : "failed");
     } catch { setChainStatus("unavailable"); }
-    if(!selected&&ledger.papers[0])setSelected(ledger.papers[0].paper_id);
   }
   useEffect(()=>{void refresh().catch(e=>setError(String(e)));},[]);
   return <>
