@@ -22,6 +22,7 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     receipt = response.json()
     assert receipt["selected_worker"] == "World_On_Rails_Sim"
     assert receipt["estimated_cost_usd"] == 0.0
+    assert receipt["estimated_route_cost_usd"] == 0.0
     assert receipt["cost_per_1000_certified_decisions"] == "UNKNOWN"
     recent = api.get("workers/routes")
     assert recent.status_code == 200
@@ -298,6 +299,7 @@ def test_worker_route_bounds_same_request_remote_attempts(api, monkeypatch):
     assert [item["error_type"] for item in receipt["worker_attempts"]] == [
         "ConnectError", "ConnectError",
     ]
+    assert receipt["estimated_route_cost_usd"] == 0.02
     assert receipt["fallback_reason"] == "all_attempted_workers_failed"
     assert "All attempted workers failed" in failed.json()["detail"]["message"]
     workers = {item["worker_id"]: item for item in api.get("workers").json()["registered"]}
@@ -386,6 +388,7 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     assert record["result"]["selected_worker"] is None
     assert record["result"]["fallback_reason"] == "all_attempted_workers_failed"
     assert record["result"]["worker_error_type"] == "ConnectError"
+    assert record["result"]["estimated_route_cost_usd"] == "UNKNOWN"
     recent = api.get("workers/routes")
     failed_summary = next(item for item in recent.json() if item["route_id"] == route_id)
     assert failed_summary["operation"] == "probe"

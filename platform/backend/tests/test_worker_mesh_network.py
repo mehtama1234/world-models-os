@@ -44,10 +44,10 @@ def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, mo
     secondary = _start_worker(secondary_adapter, "token-loopback-edge-b")
     workers = {
         "loopback-edge-a": {
-            "port": primary[0], "server": primary[1], "thread": primary[2], "cost": 0.0,
+            "port": primary[0], "server": primary[1], "thread": primary[2], "cost": 0.01,
         },
         "loopback-edge-b": {
-            "port": secondary[0], "server": secondary[1], "thread": secondary[2], "cost": 0.01,
+            "port": secondary[0], "server": secondary[1], "thread": secondary[2], "cost": 0.02,
         },
     }
     try:
@@ -111,6 +111,10 @@ def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, mo
             assert recovered.json()["selected_worker"] == "loopback-edge-b"
             assert recovered.json()["hardware"] == "edge_cpu"
             assert recovered.json()["fallback_reason"] == "remote_worker_failover"
+            assert recovered.json()["estimated_cost_usd"] == 0.02
+            assert recovered.json()["estimated_route_cost_usd"] == 0.03
+            assert recovered.json()["worker_attempts"][0]["estimated_cost_usd"] == 0.01
+            assert recovered.json()["worker_attempts"][1]["estimated_cost_usd"] == 0.02
             assert recovered.json()["worker_attempts"][0]["error_type"] == "ConnectError"
             assert recovered.json()["worker_attempts"][1]["error_type"] is None
         primary_state = next(w for w in api.get("workers").json()["registered"]

@@ -299,6 +299,16 @@ def _record_worker_success(worker_id: str):
         _put(conn, worker_id, remote)
 
 
+def _estimated_route_cost(worker_attempts: list[dict]) -> float | str:
+    costs = [attempt.get("estimated_cost_usd") for attempt in worker_attempts]
+    if not costs or any(
+        not isinstance(cost, (int, float)) or not math.isfinite(cost) or cost < 0
+        for cost in costs
+    ):
+        return "UNKNOWN"
+    return round(sum(costs), 8)
+
+
 @router.get("")
 def list_workers():
     with db.engine.connect() as conn:
@@ -468,6 +478,7 @@ def _route_request(req: RouteRequest):
             worker_attempts.append({
                 "worker_id": candidate["worker_id"],
                 "observed_latency_ms": attempt_latency_ms,
+                "estimated_cost_usd": candidate.get("cost_usd_per_call"),
                 "error_type": type(exc).__name__,
             })
             worker_error_type = type(exc).__name__
@@ -483,6 +494,7 @@ def _route_request(req: RouteRequest):
         worker_attempts.append({
             "worker_id": candidate["worker_id"],
             "observed_latency_ms": attempt_latency_ms,
+            "estimated_cost_usd": candidate.get("cost_usd_per_call"),
             "error_type": None,
         })
         selected = candidate
@@ -532,6 +544,8 @@ def _route_request(req: RouteRequest):
                 "observed_route_latency_ms": observed_route_latency_ms,
                 "estimated_cost_usd": cost,
                 "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
+                "estimated_route_cost_usd": _estimated_route_cost(worker_attempts),
+                "estimated_route_cost_basis": "Sum of declared per-call estimates for attempted workers; not billed-cost accounting.",
                 "cost_per_1000_certified_decisions": "UNKNOWN",
                 "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
                 "fallback_reason": "all_attempted_workers_failed",
@@ -562,6 +576,8 @@ def _route_request(req: RouteRequest):
             "observed_route_latency_ms": observed_route_latency_ms,
             "estimated_cost_usd": cost,
             "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
+            "estimated_route_cost_usd": _estimated_route_cost(worker_attempts),
+            "estimated_route_cost_basis": "Sum of declared per-call estimates for attempted workers; not billed-cost accounting.",
             "cost_per_1000_certified_decisions": "UNKNOWN",
             "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
             "fallback_reason": fallback_reason,
