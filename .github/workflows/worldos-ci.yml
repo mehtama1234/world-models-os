@@ -8,6 +8,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      run_pinned_checkpoint_parity:
+        description: "Download and verify the pinned public WAM/VAE checkpoints, then run CPU reference parity"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -119,6 +125,50 @@ jobs:
             --entrypoint /bin/promtool \
             prom/prometheus:v3.5.0 \
             check config /etc/prometheus/prometheus.yml.example
+
+  pinned-checkpoint-parity:
+    name: Optional Pinned PyTorch Checkpoint Parity
+    if: github.event_name == 'workflow_dispatch' && inputs.run_pinned_checkpoint_parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install optional CPU checkpoint dependencies
+        working-directory: platform/backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[gpu-dino,test]'
+
+      - name: Download and verify pinned public checkpoints
+        env:
+          CHECKPOINT_DIR: ${{ runner.temp }}/worldos-pinned-checkpoint
+        run: |
+          mkdir -p "$CHECKPOINT_DIR"
+          curl --fail --location --retry 3 \
+            'https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt' \
+            --output "$CHECKPOINT_DIR/wam.pt"
+          curl --fail --location --retry 3 \
+            'https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt' \
+            --output "$CHECKPOINT_DIR/vae.pt"
+          printf '%s  %s\n' \
+            '2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355' "$CHECKPOINT_DIR/wam.pt" \
+            '99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f' "$CHECKPOINT_DIR/vae.pt" \
+            | sha256sum --check --strict
+
+      - name: Run actual-checkpoint CPU reference parity
+        working-directory: platform/backend
+        env:
+          COSMO_CHECKPOINT_DIR: ${{ runner.temp }}/worldos-pinned-checkpoint
+          COSMO_DEVICE: cpu
+          HF_HOME: ${{ runner.temp }}/worldos-hf-cache
+        run: python -m pytest -q tests/test_torch_bridge_checkpoint.py
 
   platform-acceptance:
     name: Platform Acceptance (Pytest, Live FastAPI, Next.js Build, Playwright E2E)
