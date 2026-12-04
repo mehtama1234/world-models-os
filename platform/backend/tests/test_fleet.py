@@ -273,7 +273,7 @@ def test_staging_physical_assertions_cannot_start_active_fleet(fleet_api, monkey
 
 
 def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api, monkeypatch):
-    client, _ = fleet_api
+    client, engine = fleet_api
     cycle = _run_cycle(client, scenario="recovery_seed")
     created = client.post("fleet/deployments", json={
         "cycle_id": cycle["cycle_id"], "candidate_revision": "candidate-v5",
@@ -309,6 +309,37 @@ def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api
     certificate_id, fresh_manifests = _create_recovery_certificate(
         client, "fresh-recovery-certificate", physical_refs
     )
+
+    # A previously valid certificate must stop being usable if its persisted
+    # payload changes after sealing. Recovery must fail closed and preserve the
+    # halted deployment state.
+    tampered_refs = [f"tampered-recovery-run-{i}" for i in range(6)]
+    tampered_certificate_id, tampered_manifests = _create_recovery_certificate(
+        client, "tampered-recovery-certificate", tampered_refs
+    )
+    with engine.begin() as conn:
+        certificate = conn.execute(
+            select(db.records.c.result).where(db.records.c.id == tampered_certificate_id)
+        ).scalar_one()
+        conn.execute(
+            update(db.records)
+            .where(db.records.c.id == tampered_certificate_id)
+            .values(result={**certificate, "review_note": "modified after sealing"})
+        )
+    tampered_recovery = client.post(f"fleet/deployments/{deployment_id}/resume", json={
+        "site": "hq_cell_a", "task_family": "bin_picking",
+        "train_episodes": [
+            _recovery_episode(tampered_manifests[tampered_refs[1]]),
+            _recovery_episode(tampered_manifests[tampered_refs[3]]),
+        ],
+        "val_episodes": [_recovery_episode(tampered_manifests[tampered_refs[5]])],
+        "planned_steps": 4800, "physical_certificate_id": tampered_certificate_id,
+    })
+    assert tampered_recovery.status_code == 409
+    assert "certificate integrity verification failed" in tampered_recovery.json()["detail"]
+    still_halted = client.get(f"fleet/deployments/{deployment_id}").json()
+    assert still_halted["fleet_status"] == "HALTED_ROLLBACK"
+    assert still_halted["sites"]["hq_cell_a"]["status"] == "ROLLED_BACK"
 
     leaked = client.post(f"fleet/deployments/{deployment_id}/resume", json={
         "site": "hq_cell_a", "task_family": "bin_picking",
