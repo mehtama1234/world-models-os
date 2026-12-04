@@ -6,10 +6,8 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-import pytest
 import uvicorn
 
-from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
 from app.workers.cosmo_http_worker import create_worker_app
 
 
@@ -31,6 +29,23 @@ def _start_worker(adapter, token, port=None):
     return port, server, thread
 
 
+class ProbeWorkerAdapter:
+    """Small non-actuating adapter for cross-process transport acceptance."""
+
+    name = "World_On_Rails_Sim"
+    revision = "probe-r1"
+    operations = frozenset({"probe"})
+    checkpoint_loaded = False
+
+    def has_local_checkpoint(self):
+        return False
+
+    def invoke(self, operation, payload):
+        assert operation == "probe"
+        assert payload == {"axis": "control_purity", "command": "MOVE_FWD"}
+        return {"visual_proxy": 12.0, "observations": [12.0]}
+
+
 def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, monkeypatch):
     worker_ids = ("loopback-edge-a", "loopback-edge-b")
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({
@@ -38,8 +53,8 @@ def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, mo
     }))
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "true")
     monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-secret")
-    primary_adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
-    secondary_adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    primary_adapter = ProbeWorkerAdapter()
+    secondary_adapter = ProbeWorkerAdapter()
     primary = _start_worker(primary_adapter, "token-loopback-edge-a")
     secondary = _start_worker(secondary_adapter, "token-loopback-edge-b")
     workers = {
@@ -60,7 +75,7 @@ def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, mo
                     "revision": primary_adapter.revision,
                     "endpoint": f"http://127.0.0.1:{worker['port']}",
                     "hardware": "edge_cpu",
-                    "operations": ["action"],
+                    "operations": ["probe"],
                     "cost_usd_per_call": worker["cost"],
                 },
                 headers={"Authorization": "Bearer operator-secret"},
@@ -74,19 +89,16 @@ def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, mo
             assert heartbeat.status_code == 200, heartbeat.text
 
         request = {
-            "operation": "action", "adapter": primary_adapter.name,
+            "operation": "probe", "adapter": primary_adapter.name,
             "revision": primary_adapter.revision, "hardware": "edge_cpu",
-            "payload": {
-                "observed_position": 0.25, "target_position": 1.0,
-                "estimated_gain": 1.0, "mode": "fast_direct_wam",
-            },
+            "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
         }
         routed = api.post("workers/route", json=request)
         assert routed.status_code == 200, routed.text
         assert routed.json()["selected_worker"] == "loopback-edge-a"
         assert routed.json()["hardware"] == "edge_cpu"
-        assert routed.json()["result"]["action"] > 0
-        assert routed.json()["reported_latency_ms"] == routed.json()["result"]["latency_ms"]
+        assert routed.json()["result"]["visual_proxy"] == 12.0
+        assert routed.json()["reported_latency_ms"] is None
         assert routed.json()["observed_worker_latency_ms"] >= 0
         assert routed.json()["observed_route_latency_ms"] >= routed.json()["observed_worker_latency_ms"]
 
@@ -192,7 +204,7 @@ def test_production_gateway_separates_api_admin_and_worker_credentials(api, monk
     monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", admin_token)
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps({worker_id: worker_token}))
 
-    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    adapter = ProbeWorkerAdapter()
     port, server, thread = _start_worker(adapter, worker_token)
     api_headers = {"Authorization": f"Bearer {api_token}"}
     try:
@@ -204,7 +216,7 @@ def test_production_gateway_separates_api_admin_and_worker_credentials(api, monk
                 "revision": adapter.revision,
                 "endpoint": f"http://127.0.0.1:{port}",
                 "hardware": "edge_cpu",
-                "operations": ["action"],
+                "operations": ["probe"],
             },
             headers={
                 **api_headers,
@@ -224,22 +236,17 @@ def test_production_gateway_separates_api_admin_and_worker_credentials(api, monk
         routed = api.post(
             "workers/route",
             json={
-                "operation": "action",
+                "operation": "probe",
                 "adapter": adapter.name,
                 "revision": adapter.revision,
                 "hardware": "edge_cpu",
-                "payload": {
-                    "observed_position": 0.25,
-                    "target_position": 1.0,
-                    "estimated_gain": 1.0,
-                    "mode": "fast_direct_wam",
-                },
+                "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
             },
             headers=api_headers,
         )
         assert routed.status_code == 200, routed.text
         assert routed.json()["selected_worker"] == worker_id
-        assert routed.json()["result"]["action"] == pytest.approx(0.8)
+        assert routed.json()["result"]["visual_proxy"] == 12.0
         assert api.get("workers").json()["registered"][0]["auth_configured"] is True
     finally:
         server.should_exit = True

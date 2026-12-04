@@ -137,6 +137,57 @@ def test_worker_heartbeat_freshness_and_revision_pinning(api):
     assert mismatch.status_code == 503
 
 
+def test_action_routes_stay_local_even_when_remote_worker_advertises_action(api, monkeypatch):
+    from app.routers import workers as worker_router
+
+    class LocalActionAdapter:
+        revision = "local-r1"
+        operations = frozenset({"action"})
+
+        def invoke(self, operation, payload):
+            assert operation == "action"
+            assert payload == {"state": [0.0]}
+            return {"action": 0.25, "latency_ms": 1.0}
+
+    monkeypatch.setattr(
+        worker_router, "local_registry", lambda: {"Cosmo_Small_WAM": LocalActionAdapter()}
+    )
+    registered = api.post("workers/register", json={
+        "worker_id": "remote-action", "adapter": "Cosmo_Small_WAM",
+        "revision": "remote-r2", "endpoint": "http://127.0.0.1:1",
+        "hardware": "edge_gpu", "operations": ["action"],
+    })
+    assert registered.status_code == 200
+    heartbeat = api.post("workers/remote-action/heartbeat", json={"ready": True})
+    assert heartbeat.status_code == 200
+
+    local = api.post("workers/route", json={
+        "operation": "action", "adapter": "Cosmo_Small_WAM",
+        "payload": {"state": [0.0]},
+    })
+    assert local.status_code == 200, local.text
+    assert local.json()["selected_worker"] == "Cosmo_Small_WAM"
+
+    remote_only = api.post("workers/route", json={
+        "operation": "action", "adapter": "Cosmo_Small_WAM",
+        "hardware": "edge_gpu", "payload": {"state": [0.0]},
+    })
+    assert remote_only.status_code == 503
+
+    from app.engines.adapters import HTTPAdapter
+    configured_remote = HTTPAdapter(
+        "Cosmo_Small_WAM", "configured-r1", ["action"], "http://127.0.0.1:1"
+    )
+    monkeypatch.setattr(
+        worker_router, "local_registry", lambda: {"Cosmo_Small_WAM": configured_remote}
+    )
+    configured_remote_only = api.post("workers/route", json={
+        "operation": "action", "adapter": "Cosmo_Small_WAM",
+        "payload": {"state": [0.0]},
+    })
+    assert configured_remote_only.status_code == 503
+
+
 def test_remote_worker_circuit_opens_and_uses_compatible_local_fallback(api, monkeypatch):
     from app.routers import workers as worker_router
 

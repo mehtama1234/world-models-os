@@ -419,7 +419,11 @@ def route_request(req: RouteRequest):
 
 def _route_request(req: RouteRequest):
     with db.engine.begin() as conn:
+        # Action selection is a local control-path responsibility. Remote workers
+        # may process noncritical probe/rollout work, but must never enter an
+        # action route even when an operator registered that capability.
         candidates = [w for w in _all(conn) if w["healthy"]
+                     and req.operation != "action"
                      and req.operation in w["operations"]
                      and (not req.adapter or w["adapter"] == req.adapter)
                      and (not req.revision or w["revision"] == req.revision)
@@ -437,7 +441,8 @@ def _route_request(req: RouteRequest):
                                "healthy": True, "cost_usd_per_call": 0.0, "queue_depth": 0,
                                "latency_ms": None, "source": "local_kernel"}
                               for name, adapter in local.items()
-                              if req.operation in adapter.operations
+                              if not isinstance(adapter, HTTPAdapter)
+                              and req.operation in adapter.operations
                               and (not req.adapter or name == req.adapter)
                               and (not req.revision or adapter.revision == req.revision)
                               and req.max_latency_ms is None)
