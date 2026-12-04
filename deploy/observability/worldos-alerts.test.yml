@@ -1,0 +1,63 @@
+rule_files:
+  - worldos-alerts.yml
+
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'worldos_worker_routes_total{job="worldos-api",outcome="failed"}'
+        values: '0 1 1 1 1 1'
+      - series: 'worldos_worker_routes_total{job="worldos-api",outcome="fallback"}'
+        values: '0 1 1 1 1 1'
+      - series: 'worldos_worker_routes_total{job="worldos-api",outcome="overloaded"}'
+        values: '0 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteFailure
+        exp_alerts:
+          - exp_labels:
+              job: worldos-api
+              outcome: failed
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS could not complete a worker route
+              description: At least one worker route failed without selecting a result in the last five minutes.
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteFallback
+        exp_alerts:
+          - exp_labels:
+              job: worldos-api
+              outcome: fallback
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS worker routing used a fallback
+              description: At least one route used a fallback worker in the last five minutes; inspect worker receipts.
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteOverloaded
+        exp_alerts:
+          - exp_labels:
+              job: worldos-api
+              outcome: overloaded
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS worker route capacity was exhausted
+              description: At least one route was rejected by the in-process concurrency limit in the last five minutes.
+
+  - interval: 1m
+    input_series:
+      - series: 'worldos_worker_routes_total{job="worldos-api",outcome="failed"}'
+        values: '0 0 0 0 0 0'
+      - series: 'worldos_worker_routes_total{job="worldos-api",outcome="fallback"}'
+        values: '0 0 0 0 0 0'
+      - series: 'worldos_worker_routes_total{job="worldos-api",outcome="overloaded"}'
+        values: '0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteFailure
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteFallback
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteOverloaded
+        exp_alerts: []

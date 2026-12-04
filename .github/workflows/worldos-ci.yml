@@ -107,6 +107,12 @@ jobs:
             --entrypoint /bin/promtool \
             prom/prometheus:v3.5.0 \
             check config /etc/prometheus/prometheus.yml.example
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE/deploy/observability:/etc/prometheus:ro" \
+            --entrypoint /bin/promtool \
+            prom/prometheus:v3.5.0 \
+            test rules /etc/prometheus/worldos-alerts.test.yml
 
   pinned-checkpoint-parity:
     name: Optional Pinned PyTorch Checkpoint Parity
