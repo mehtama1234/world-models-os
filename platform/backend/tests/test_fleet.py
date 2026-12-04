@@ -165,6 +165,37 @@ def test_1_zero_trust_rejects_blocked_and_insufficient_field_support(fleet_api):
     assert "chain invalid" in resp_tampered.json()["detail"].lower()
 
 
+def test_staging_physical_assertions_cannot_start_active_fleet(fleet_api, monkeypatch):
+    client, _ = fleet_api
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "staging")
+    cycle = _run_cycle(
+        client,
+        scenario="staging_unverified_physical_evidence",
+        physical_certificate_state="RELEASE",
+        field_frame_registered=True,
+    )
+    assert cycle["passport"]["status"] == "INSUFFICIENT_FIELD_SUPPORT"
+    assert cycle["passport"]["deployment_generalization"] == "UNKNOWN"
+
+    payload = {
+        "cycle_id": cycle["cycle_id"],
+        "candidate_revision": "candidate-unverified-physical",
+        "incumbent_revision": "incumbent-stable",
+        "sites": SITES,
+    }
+    rejected = client.post("fleet/deployments", json=payload)
+    assert rejected.status_code == 409
+    assert "INSUFFICIENT_FIELD_SUPPORT" in rejected.json()["detail"]
+
+    shadow = client.post(
+        "fleet/deployments",
+        json={**payload, "allow_shadow_if_unissued": True},
+    )
+    assert shadow.status_code == 200
+    assert shadow.json()["fleet_status"] == "SHADOW_LOCKED"
+    assert shadow.json()["actuators_locked"] is True
+
+
 def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api):
     client, _ = fleet_api
     cycle = _run_cycle(client, scenario="recovery_seed")
