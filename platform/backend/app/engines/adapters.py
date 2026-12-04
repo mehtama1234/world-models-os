@@ -11,6 +11,7 @@ from .cosmo_wam_adapter import CosmoSmallWAMAdapter
 from .counterfactual_3d import rollout
 from .truthbench_runner import PROFILES, probe
 from .worker_url_policy import normalize_worker_endpoint
+from ..request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
 
 Operation = Literal["rollout", "action", "probe"]
 
@@ -71,7 +72,9 @@ class HTTPAdapter:
             if self.bearer_token
             else None
         )
-        response = httpx.post(
+        headers = {**(headers or {}), "Accept-Encoding": "identity"}
+        with httpx.stream(
+            "POST",
             self.url,
             json={
                 "version": 1,
@@ -81,9 +84,16 @@ class HTTPAdapter:
             },
             headers=headers,
             timeout=0.18 if operation == "action" else 10,
-        )
-        response.raise_for_status()
-        envelope = response.json()
+        ) as response:
+            response.raise_for_status()
+            if response.headers.get("content-encoding", "identity").lower() not in {"", "identity"}:
+                raise ValueError("Worker responses must not use content encoding")
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                if len(body) + len(chunk) > MODEL_INFERENCE_BODY_LIMIT_BYTES:
+                    raise ValueError("Worker response exceeds the 16 MiB body limit")
+                body.extend(chunk)
+        envelope = json.loads(body)
         if envelope["revision"] != self.revision:
             raise ValueError("Worker revision mismatch")
         return envelope["result"]

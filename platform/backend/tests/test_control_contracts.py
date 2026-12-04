@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import httpx
 import pytest
 from app import db
@@ -14,10 +15,12 @@ def test_control_adapter_timeout_stops_and_records_revision(api, monkeypatch):
     )
     monkeypatch.setitem(sim.workers, worker.name, worker)
 
-    def timeout(*args, **kwargs):
+    @contextmanager
+    def stream_timeout(*args, **kwargs):
         raise httpx.ReadTimeout("worker unavailable")
+        yield
 
-    monkeypatch.setattr(httpx, "post", timeout)
+    monkeypatch.setattr(httpx, "stream", stream_timeout)
     tick = (
         api.post("wam/step", json={"session_id": "remote-cell", "adapter": worker.name})
         .raise_for_status()
@@ -49,14 +52,15 @@ def test_worker_rejects_invalid_revision_and_incomplete_frames(api, monkeypatch)
     monkeypatch.setitem(sim.workers, worker.name, worker)
     for revision, payload in [("rev1", {}), ("rev2", {"frames": [], "metrics": {}})]:
 
-        def response(url, **kwargs):
-            return httpx.Response(
+        @contextmanager
+        def response(method, url, **kwargs):
+            yield httpx.Response(
                 200,
-                request=httpx.Request("POST", url),
+                request=httpx.Request(method, url),
                 json={"revision": revision, "result": payload},
             )
 
-        monkeypatch.setattr(httpx, "post", response)
+        monkeypatch.setattr(httpx, "stream", response)
         assert (
             api.post("sim/counterfactuals", json={"adapter": worker.name}).status_code
             == 502

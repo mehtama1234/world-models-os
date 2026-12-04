@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from app.engines.adapters import HTTPAdapter
 from app.routers.sim import workers
 import httpx
@@ -22,25 +23,27 @@ def test_external_worker(api, monkeypatch):
     worker = HTTPAdapter("custom", "rev1", ["probe"], "https://worker.invalid")
     monkeypatch.setitem(workers, worker.name, worker)
 
-    def respond(url, json, timeout, headers=None):
+    @contextmanager
+    def respond(method, url, json, timeout, headers=None):
         assert json["revision"] == "rev1" and json["payload"]["command"]
-        return httpx.Response(
+        yield httpx.Response(
             200,
-            request=httpx.Request("POST", url),
+            request=httpx.Request(method, url),
             json={
                 "revision": "rev1",
                 "result": {"visual_proxy": 40, "observations": [1, 1, 1]},
             },
         )
 
-    monkeypatch.setattr(httpx, "post", respond)
+    monkeypatch.setattr(httpx, "stream", respond)
     r = api.post("truthbench/runs", json={"adapters": ["custom"]}).json()
     assert r["results"][0]["certified"]
-    monkeypatch.setattr(
-        httpx,
-        "post",
-        lambda *a, **k: (_ for _ in ()).throw(httpx.ReadTimeout("deadline")),
-    )
+    @contextmanager
+    def timeout(*args, **kwargs):
+        raise httpx.ReadTimeout("deadline")
+        yield
+
+    monkeypatch.setattr(httpx, "stream", timeout)
     assert api.post("truthbench/runs", json={"adapters": ["custom"]}).status_code == 502
 
 

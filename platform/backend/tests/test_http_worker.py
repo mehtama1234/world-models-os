@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -24,21 +25,23 @@ from app.workers.cosmo_http_worker import create_worker_app
 
 
 def _wire_httpx_to_worker(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
-    """Route httpx.post straight into TestClient(worker_app) with real HTTP serialization."""
+    """Route streaming HTTPAdapter requests through TestClient with real serialization."""
 
-    def _fake_post(url: str, *, json: dict | None = None, timeout: float | None = None, **kwargs):
+    @contextmanager
+    def _fake_stream(method: str, url: str, *, json: dict | None = None,
+                     timeout: float | None = None, **kwargs):
         path = httpx.URL(url).path
         response = client.post(path, json=json, headers=kwargs.get("headers"))
         # Starlette can use a different HTTPX implementation than the worker
         # adapter. Re-wrap the in-memory response with the adapter's HTTPX type.
-        return httpx.Response(
+        yield httpx.Response(
             response.status_code,
             headers=response.headers,
             content=response.content,
-            request=httpx.Request("POST", url),
+            request=httpx.Request(method, url),
         )
 
-    monkeypatch.setattr(adapters.httpx, "post", _fake_post)
+    monkeypatch.setattr(adapters.httpx, "stream", _fake_stream)
 
 
 def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
@@ -160,6 +163,58 @@ def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
         assert parsed_probe.visual_proxy == 76.0
         assert len(parsed_probe.observations) == 100
         assert sum(1 for x in parsed_probe.observations if x == 1) == 81
+
+
+def test_http_adapter_stops_reading_oversized_worker_response(monkeypatch):
+    class OversizedResponse:
+        status_code = 200
+        headers = {}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            for _ in range(MODEL_INFERENCE_BODY_LIMIT_BYTES // (1024 * 1024) + 1):
+                yield b"x" * (1024 * 1024)
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield OversizedResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    worker = HTTPAdapter(
+        name="bounded-worker-response", revision="r1", operations=("action",),
+        url="http://127.0.0.1:8010/invoke",
+    )
+
+    with pytest.raises(ValueError, match="Worker response exceeds the 16 MiB body limit"):
+        worker.invoke("action", {})
+
+
+def test_http_adapter_rejects_compressed_worker_responses(monkeypatch):
+    class EncodedResponse:
+        status_code = 200
+        headers = {"content-encoding": "gzip"}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            raise AssertionError("encoded responses must be rejected before decompression")
+            yield b""
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield EncodedResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    worker = HTTPAdapter(
+        name="encoded-worker-response", revision="r1", operations=("action",),
+        url="http://127.0.0.1:8010/invoke",
+    )
+
+    with pytest.raises(ValueError, match="must not use content encoding"):
+        worker.invoke("action", {})
 
 
 def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
