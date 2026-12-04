@@ -8,7 +8,7 @@ from app.routers import sim, wam
 from app.schemas import Wam
 
 
-def test_control_adapter_timeout_stops_and_records_revision(api, monkeypatch):
+def test_wam_runtime_stops_without_network_action_selection(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.invalid")
     worker = HTTPAdapter(
         "lab-policy", "checkpoint-8", ["action"], "https://worker.invalid"
@@ -16,11 +16,11 @@ def test_control_adapter_timeout_stops_and_records_revision(api, monkeypatch):
     monkeypatch.setitem(sim.workers, worker.name, worker)
 
     @contextmanager
-    def stream_timeout(*args, **kwargs):
-        raise httpx.ReadTimeout("worker unavailable")
+    def forbidden_remote_action(*args, **kwargs):
+        raise AssertionError("the WAM action path must not contact a network adapter")
         yield
 
-    monkeypatch.setattr(httpx, "stream", stream_timeout)
+    monkeypatch.setattr(httpx, "stream", forbidden_remote_action)
     tick = (
         api.post("wam/step", json={"session_id": "remote-cell", "adapter": worker.name})
         .raise_for_status()

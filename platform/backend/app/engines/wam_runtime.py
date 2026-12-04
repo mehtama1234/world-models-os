@@ -41,7 +41,7 @@ def step(req, registry, previous=None, verifier=None):
             else action["latency_ms"]
         )
     except HTTPException as exc:
-        if exc.status_code != 502:
+        if exc.status_code not in {502, 503}:
             raise
         revision = registry[req.adapter].revision
         latency = (time.monotonic() - started) * 1000

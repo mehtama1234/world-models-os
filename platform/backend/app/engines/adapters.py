@@ -197,6 +197,11 @@ def dispatch(reg, name, operation, payload):
     worker = reg.get(name)
     if not worker or operation not in worker.operations:
         raise HTTPException(422, f"Adapter {name} does not provide {operation}")
+    if operation == "action" and isinstance(worker, HTTPAdapter):
+        raise HTTPException(
+            503,
+            "Network adapters cannot select actions; use an in-process adapter.",
+        )
     try:
         raw = worker.invoke(operation, payload)
         if operation == "rollout":

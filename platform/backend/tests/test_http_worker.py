@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 
 from app.engines import adapters
 from app.engines.adapters import (
-    ActionOutput,
     HTTPAdapter,
     ProbeOutput,
     RolloutOutput,
@@ -118,18 +117,17 @@ def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
         )
         reg = {http_adapter.name: http_adapter}
 
-        # 1. action
+        # Action selection must never invoke a network adapter. The shared
+        # dispatch path enforces this beyond the /workers/route gateway.
         action_payload = {
             "observed_position": 0.25,
             "target_position": 1.0,
             "estimated_gain": 1.0,
             "mode": "fast_direct_wam",
         }
-        action_res, action_rev = dispatch(reg, "Cosmo_Edge_HTTP", "action", action_payload)
-        parsed_action = ActionOutput.model_validate(action_res)
-        assert action_rev == adapter.revision
-        assert parsed_action.action == pytest.approx(0.8)
-        assert parsed_action.latency_ms == 100.0
+        with pytest.raises(HTTPException) as blocked_action:
+            dispatch(reg, "Cosmo_Edge_HTTP", "action", action_payload)
+        assert blocked_action.value.status_code == 503
 
         # 2. rollout
         rollout_payload = {
@@ -462,7 +460,7 @@ def test_worker_accepts_previous_token_only_until_explicit_expiry(monkeypatch):
         )
 
 
-def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monkeypatch):
+def test_http_worker_revision_mismatch_returns_409_and_dispatch_blocks_remote_action(monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
     adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
     worker_app = create_worker_app(adapter)
@@ -509,7 +507,7 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monke
         )
         assert invalid_ver_resp.status_code == 422
 
-        # End-to-end through HTTPAdapter + dispatch raises HTTP 502
+        # Shared dispatch blocks action selection before contacting the worker.
         _wire_httpx_to_worker(monkeypatch, client)
         stale_adapter = HTTPAdapter(
             name="Cosmo_Edge_Stale",
@@ -530,4 +528,5 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_raises_502(monke
                     "mode": "fast_direct_wam",
                 },
             )
-        assert exc_info.value.status_code == 502
+        assert exc_info.value.status_code == 503
+        assert "cannot select actions" in exc_info.value.detail
