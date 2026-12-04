@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Event
 
 import httpx
 import pytest
@@ -302,6 +304,53 @@ def test_worker_route_bounds_same_request_remote_attempts(api, monkeypatch):
     assert workers["route-a"]["failures"] == 1
     assert workers["route-b"]["failures"] == 1
     assert workers["route-c"]["failures"] == 0
+
+
+def test_worker_route_releases_database_transaction_during_remote_inference(api, monkeypatch):
+    from app.routers import workers as worker_router
+
+    invocation_started = Event()
+    release_invocation = Event()
+
+    def slow_remote(*_args, **_kwargs):
+        invocation_started.set()
+        assert release_invocation.wait(timeout=5)
+        return {"latency_ms": 1.0, "result": {"ok": True}}
+
+    monkeypatch.setattr(worker_router.HTTPAdapter, "invoke", slow_remote)
+    registered = api.post("workers/register", json={
+        "worker_id": "transaction-free-edge",
+        "adapter": "Uninstalled_Model",
+        "revision": "remote-r1",
+        "endpoint": "http://127.0.0.1:8014",
+        "hardware": "edge_gpu",
+        "operations": ["probe"],
+    })
+    assert registered.status_code == 200, registered.text
+    assert api.post(
+        "workers/transaction-free-edge/heartbeat", json={"ready": True}
+    ).status_code == 200
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        route = pool.submit(api.post, "workers/route", json={
+            "operation": "probe",
+            "adapter": "Uninstalled_Model",
+            "hardware": "edge_gpu",
+            "payload": {},
+        })
+        try:
+            assert invocation_started.wait(timeout=2), "remote route did not start"
+            heartbeat = pool.submit(
+                api.post,
+                "workers/transaction-free-edge/heartbeat",
+                json={"ready": True, "queue_depth": 1},
+            )
+            assert heartbeat.result(timeout=2).status_code == 200
+        finally:
+            release_invocation.set()
+        response = route.result(timeout=5)
+
+    assert response.status_code == 200, response.text
 
 
 def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatch):

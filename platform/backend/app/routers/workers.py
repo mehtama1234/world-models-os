@@ -264,21 +264,23 @@ def _invoke_remote_worker(req: RouteRequest, selected: dict):
     return adapter.invoke(req.operation, req.payload)
 
 
-def _record_worker_failure(conn, worker_id: str):
-    failed = _read(conn, worker_id)
-    failed["failures"] += 1
-    if failed["failures"] >= 3:
-        failed["breaker"] = "OPEN"
-        failed["breaker_opened_at"] = _now()
-    _put(conn, worker_id, failed)
+def _record_worker_failure(worker_id: str):
+    with db.engine.begin() as conn:
+        failed = _read(conn, worker_id)
+        failed["failures"] += 1
+        if failed["failures"] >= 3:
+            failed["breaker"] = "OPEN"
+            failed["breaker_opened_at"] = _now()
+        _put(conn, worker_id, failed)
 
 
-def _record_worker_success(conn, worker_id: str):
-    remote = _read(conn, worker_id)
-    remote["failures"] = 0
-    remote["breaker"] = "CLOSED"
-    remote["breaker_opened_at"] = None
-    _put(conn, worker_id, remote)
+def _record_worker_success(worker_id: str):
+    with db.engine.begin() as conn:
+        remote = _read(conn, worker_id)
+        remote["failures"] = 0
+        remote["breaker"] = "CLOSED"
+        remote["breaker_opened_at"] = None
+        _put(conn, worker_id, remote)
 
 
 @router.get("")
@@ -418,135 +420,135 @@ def _route_request(req: RouteRequest):
         candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,
                                       w.get("cost_usd_per_call") or 0,
                                       w.get("queue_depth", 0), w["worker_id"]))
-        selected = candidates[0]
-        attempted_worker = selected["worker_id"]
-        attempted_workers = []
-        worker_attempts = []
-        fallback_reason = None
-        worker_error_type = None
-        route_started = perf_counter()
-        result = None
-        observed_worker_latency_ms = 0.0
-        remote_attempt_count = 0
-        for candidate in candidates:
-            is_remote = candidate.get("source") != "local_kernel"
-            if is_remote and remote_attempt_count >= MAX_REMOTE_ROUTE_ATTEMPTS:
-                continue
-            attempted_workers.append(candidate["worker_id"])
-            attempt_started = perf_counter()
-            try:
-                if is_remote:
-                    remote_attempt_count += 1
-                    candidate_result = _invoke_remote_worker(req, candidate)
-                else:
-                    candidate_result = local[candidate["adapter"]].invoke(
-                        req.operation, req.payload
-                    )
-            except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-                attempt_latency_ms = round((perf_counter() - attempt_started) * 1000, 3)
-                worker_attempts.append({
-                    "worker_id": candidate["worker_id"],
-                    "observed_latency_ms": attempt_latency_ms,
-                    "error_type": type(exc).__name__,
-                })
-                worker_error_type = type(exc).__name__
-                fallback_reason = (
-                    "remote_worker_request_failed" if is_remote
-                    else "local_worker_request_failed"
-                )
-                if is_remote:
-                    _record_worker_failure(conn, candidate["worker_id"])
-                continue
 
+    # Candidate discovery ends its transaction before any local model or remote worker runs.
+    selected = candidates[0]
+    attempted_worker = selected["worker_id"]
+    attempted_workers = []
+    worker_attempts = []
+    fallback_reason = None
+    worker_error_type = None
+    route_started = perf_counter()
+    result = None
+    observed_worker_latency_ms = 0.0
+    remote_attempt_count = 0
+    local = local_registry()
+    for candidate in candidates:
+        is_remote = candidate.get("source") != "local_kernel"
+        if is_remote and remote_attempt_count >= MAX_REMOTE_ROUTE_ATTEMPTS:
+            continue
+        attempted_workers.append(candidate["worker_id"])
+        attempt_started = perf_counter()
+        try:
+            if is_remote:
+                remote_attempt_count += 1
+                candidate_result = _invoke_remote_worker(req, candidate)
+            else:
+                candidate_result = local[candidate["adapter"]].invoke(
+                    req.operation, req.payload
+                )
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             attempt_latency_ms = round((perf_counter() - attempt_started) * 1000, 3)
             worker_attempts.append({
                 "worker_id": candidate["worker_id"],
                 "observed_latency_ms": attempt_latency_ms,
-                "error_type": None,
+                "error_type": type(exc).__name__,
             })
-            selected = candidate
-            result = candidate_result
-            observed_worker_latency_ms = attempt_latency_ms
+            worker_error_type = type(exc).__name__
+            fallback_reason = (
+                "remote_worker_request_failed" if is_remote
+                else "local_worker_request_failed"
+            )
             if is_remote:
-                _record_worker_success(conn, candidate["worker_id"])
-            if len(worker_attempts) > 1:
-                fallback_reason = (
-                    "remote_worker_request_failed"
-                    if not is_remote and any(
-                        attempt["error_type"] is not None for attempt in worker_attempts[:-1]
-                    )
-                    else "remote_worker_failover"
-                )
-                worker_error_type = next(
-                    (attempt["error_type"] for attempt in worker_attempts
-                     if attempt["error_type"] is not None),
-                    None,
-                )
-            else:
-                fallback_reason = None
-                worker_error_type = None
-            break
+                _record_worker_failure(candidate["worker_id"])
+            continue
 
-        if result is None:
-            attempted = candidates[0]
-            failure_reason = "all_attempted_workers_failed"
-            cost = attempted.get("cost_usd_per_call")
-            observed_worker_latency_ms = round(
-                sum(attempt["observed_latency_ms"] for attempt in worker_attempts), 3
+        attempt_latency_ms = round((perf_counter() - attempt_started) * 1000, 3)
+        worker_attempts.append({
+            "worker_id": candidate["worker_id"],
+            "observed_latency_ms": attempt_latency_ms,
+            "error_type": None,
+        })
+        selected = candidate
+        result = candidate_result
+        observed_worker_latency_ms = attempt_latency_ms
+        if is_remote:
+            _record_worker_success(candidate["worker_id"])
+        if len(worker_attempts) > 1:
+            fallback_reason = (
+                "remote_worker_request_failed"
+                if not is_remote and any(
+                    attempt["error_type"] is not None for attempt in worker_attempts[:-1]
+                )
+                else "remote_worker_failover"
             )
-            observed_route_latency_ms = round((perf_counter() - route_started) * 1000, 3)
-            receipt = db.save(
-                conn,
-                "worker_route",
-                "route_id",
-                {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
-                {
-                    "operation": req.operation,
-                    "adapter": req.adapter or attempted["adapter"],
-                    "attempted_worker": attempted_worker,
-                    "attempted_workers": attempted_workers,
-                    "worker_attempts": worker_attempts,
-                    "selected_worker": None,
-                    "revision": attempted["revision"],
-                    "hardware": attempted["hardware"],
-                    "latency_ms": None,
-                    "reported_latency_ms": None,
-                    "observed_worker_latency_ms": observed_worker_latency_ms,
-                    "observed_route_latency_ms": observed_route_latency_ms,
-                    "estimated_cost_usd": cost,
-                    "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
-                    "cost_per_1000_certified_decisions": "UNKNOWN",
-                    "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
-                    "fallback_reason": failure_reason,
-                    "worker_error_type": worker_error_type,
-                },
+            worker_error_type = next(
+                (attempt["error_type"] for attempt in worker_attempts
+                 if attempt["error_type"] is not None),
+                None,
             )
-            return JSONResponse(
-                status_code=502,
-                content={"detail": {
-                    "message": "All attempted workers failed; no result was selected",
-                    "route_id": receipt["route_id"],
-                }},
-            )
-        latency = result.get("latency_ms")
+        else:
+            fallback_reason = None
+            worker_error_type = None
+        break
+
+    inputs = {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]}
+    if result is None:
+        attempted = candidates[0]
+        observed_worker_latency_ms = round(
+            sum(attempt["observed_latency_ms"] for attempt in worker_attempts), 3
+        )
         observed_route_latency_ms = round((perf_counter() - route_started) * 1000, 3)
-        cost = selected.get("cost_usd_per_call")
-        return db.save(conn, "worker_route", "route_id",
-                       {"request": req.model_dump(), "candidates": [w["worker_id"] for w in candidates]},
-                       {"attempted_worker": attempted_worker,
-                        "attempted_workers": attempted_workers,
-                        "worker_attempts": worker_attempts,
-                        "operation": req.operation,
-                        "adapter": req.adapter or selected["adapter"],
-                        "selected_worker": selected["worker_id"], "revision": selected["revision"],
-                        "hardware": selected["hardware"], "latency_ms": latency,
-                        "reported_latency_ms": latency,
-                        "observed_worker_latency_ms": observed_worker_latency_ms,
-                        "observed_route_latency_ms": observed_route_latency_ms,
-                        "estimated_cost_usd": cost,
-                        "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
-                        "cost_per_1000_certified_decisions": "UNKNOWN",
-                        "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
-                        "fallback_reason": fallback_reason,
-                        "worker_error_type": worker_error_type,
-                        "result": result})
+        cost = attempted.get("cost_usd_per_call")
+        with db.engine.begin() as conn:
+            receipt = db.save(conn, "worker_route", "route_id", inputs, {
+                "operation": req.operation,
+                "adapter": req.adapter or attempted["adapter"],
+                "attempted_worker": attempted_worker,
+                "attempted_workers": attempted_workers,
+                "worker_attempts": worker_attempts,
+                "selected_worker": None,
+                "revision": attempted["revision"],
+                "hardware": attempted["hardware"],
+                "latency_ms": None,
+                "reported_latency_ms": None,
+                "observed_worker_latency_ms": observed_worker_latency_ms,
+                "observed_route_latency_ms": observed_route_latency_ms,
+                "estimated_cost_usd": cost,
+                "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
+                "cost_per_1000_certified_decisions": "UNKNOWN",
+                "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
+                "fallback_reason": "all_attempted_workers_failed",
+                "worker_error_type": worker_error_type,
+            })
+        return JSONResponse(
+            status_code=502,
+            content={"detail": {
+                "message": "All attempted workers failed; no result was selected",
+                "route_id": receipt["route_id"],
+            }},
+        )
+
+    latency = result.get("latency_ms")
+    observed_route_latency_ms = round((perf_counter() - route_started) * 1000, 3)
+    cost = selected.get("cost_usd_per_call")
+    with db.engine.begin() as conn:
+        return db.save(conn, "worker_route", "route_id", inputs, {
+            "attempted_worker": attempted_worker,
+            "attempted_workers": attempted_workers,
+            "worker_attempts": worker_attempts,
+            "operation": req.operation,
+            "adapter": req.adapter or selected["adapter"],
+            "selected_worker": selected["worker_id"], "revision": selected["revision"],
+            "hardware": selected["hardware"], "latency_ms": latency,
+            "reported_latency_ms": latency,
+            "observed_worker_latency_ms": observed_worker_latency_ms,
+            "observed_route_latency_ms": observed_route_latency_ms,
+            "estimated_cost_usd": cost,
+            "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
+            "cost_per_1000_certified_decisions": "UNKNOWN",
+            "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
+            "fallback_reason": fallback_reason,
+            "worker_error_type": worker_error_type,
+            "result": result,
+        })
