@@ -451,6 +451,26 @@ def test_production_worker_registry_enforces_auth_and_fails_closed_on_old_entrie
     )
     assert heartbeat.status_code == 200
 
+    # Replacing the deployment-managed token revokes the old credential on the
+    # next request while preserving the registered worker identity.
+    rotated_worker_token = "d" * 32
+    monkeypatch.setenv(
+        "WORLDOS_WORKER_AUTH_TOKENS",
+        json.dumps({"prod-edge": rotated_worker_token}),
+    )
+    old_credential = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {worker_token}"},
+    )
+    assert old_credential.status_code == 401
+    rotated_credential = api.post(
+        "workers/prod-edge/heartbeat",
+        json={"ready": True, "latency_ms": 8},
+        headers={**api_headers, "X-WorldOS-Worker-Token": f"Bearer {rotated_worker_token}"},
+    )
+    assert rotated_credential.status_code == 200
+
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", "{}")
     route = api.post(
         "workers/route",
