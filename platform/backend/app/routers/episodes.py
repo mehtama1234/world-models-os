@@ -83,6 +83,17 @@ def manifest_binding(
             db.records.c.kind == "episode_manifest",
         )
     ) or {}
+    output_fields = {"manifest_sha256", "source_hash_status", "consent_status", "privacy_review_status",
+                     "retention_status", "stored_scope", "raw_media_accepted",
+                     "retention_enforced_by_worldos", "field_validation_status"}
+    outputs = {key: manifest[key] for key in output_fields if key in manifest}
+    artifact_sha = db.digest({"kind": "episode_manifest", "inputs": inputs, "outputs": outputs})
+    if (
+        db.digest(inputs) != manifest.get("manifest_sha256")
+        or artifact_sha != manifest.get("sha256")
+        or manifest_id != "episode_manifest_" + artifact_sha
+    ):
+        raise HTTPException(409, "Episode manifest integrity verification failed")
     expected = {
         "site": site,
         "task_family": task_family,

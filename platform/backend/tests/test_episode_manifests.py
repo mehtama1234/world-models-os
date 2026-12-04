@@ -1,5 +1,11 @@
 from datetime import UTC, datetime
 
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import update
+from app import db
+from app.routers.episodes import manifest_binding
+
 
 def manifest(**updates):
     values = {
@@ -55,6 +61,31 @@ def test_episode_manifest_rejects_raw_media_and_source_hash_rebinding(api):
     assert source_reused.status_code == 409
     episode_rebound = api.post("episodes", json={**payload, "source_episode_sha256": "b" * 64})
     assert episode_rebound.status_code == 409
+
+
+def test_manifest_binding_rejects_persisted_input_tampering(api):
+    created = api.post("episodes", json=manifest())
+    assert created.status_code == 200, created.text
+    receipt = created.json()
+    with db.engine.begin() as conn:
+        inputs = conn.scalar(
+            db.select(db.records.c.inputs).where(db.records.c.id == receipt["episode_manifest_id"])
+        )
+        conn.execute(
+            update(db.records)
+            .where(db.records.c.id == receipt["episode_manifest_id"])
+            .values(inputs={**inputs, "policy_revision": "tampered-revision"})
+        )
+        with pytest.raises(HTTPException, match="Episode manifest integrity verification failed") as error:
+            manifest_binding(
+                conn,
+                manifest_id=receipt["episode_manifest_id"],
+                physical_run_ref="run-001",
+                site="site-a",
+                task_family="bin-picking",
+                policy_revision="policy-r7",
+            )
+        assert error.value.status_code == 409
 
 
 def test_production_physical_observation_requires_matching_episode_manifest(api, monkeypatch):
