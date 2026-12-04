@@ -79,8 +79,9 @@ def test_route_fails_over_across_worker_processes(api):
     backend_root = Path(__file__).resolve().parents[1]
     primary_port = _free_port()
     backup_port = _free_port()
-    primary_process = _start_process_worker(primary_port, "fail", backend_root)
+    primary_process = _start_process_worker(primary_port, "succeed", backend_root)
     backup_process = _start_process_worker(backup_port, "succeed", backend_root)
+    restarted_primary = None
 
     try:
         for worker_id, port, cost in (
@@ -102,6 +103,9 @@ def test_route_fails_over_across_worker_processes(api):
             )
             assert heartbeat.status_code == 200, heartbeat.text
 
+        primary_process.terminate()
+        primary_process.wait(timeout=5)
+
         routed = api.post("workers/route", json={
             "operation": "probe",
             "adapter": "Process_Check",
@@ -120,7 +124,22 @@ def test_route_fails_over_across_worker_processes(api):
         }
         assert receipt["result"]["worker_pid"] != os.getpid()
         assert primary_process.pid != backup_process.pid
+
+        restarted_primary = _start_process_worker(primary_port, "succeed", backend_root)
+        recovered = api.post("workers/route", json={
+            "operation": "probe",
+            "adapter": "Process_Check",
+            "hardware": "process_cpu",
+            "payload": {},
+        })
+        assert recovered.status_code == 200, recovered.text
+        recovered_receipt = recovered.json()
+        assert recovered_receipt["attempted_workers"] == ["process-primary"]
+        assert recovered_receipt["selected_worker"] == "process-primary"
+        assert recovered_receipt["result"]["worker_pid"] == restarted_primary.pid
+        assert recovered_receipt["result"]["worker_pid"] != primary_process.pid
     finally:
-        for process in (primary_process, backup_process):
-            process.terminate()
-            process.wait(timeout=5)
+        for process in (primary_process, backup_process, restarted_primary):
+            if process is not None and process.poll() is None:
+                process.terminate()
+                process.wait(timeout=5)
