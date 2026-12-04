@@ -489,6 +489,7 @@ def _route_request(req: RouteRequest):
 
         if result is None:
             attempted = candidates[0]
+            failure_reason = "all_attempted_workers_failed"
             cost = attempted.get("cost_usd_per_call")
             observed_worker_latency_ms = round(
                 sum(attempt["observed_latency_ms"] for attempt in worker_attempts), 3
@@ -516,14 +517,14 @@ def _route_request(req: RouteRequest):
                     "estimated_cost_usd_per_1000_calls": round(cost * 1000, 8) if cost is not None else "UNKNOWN",
                     "cost_per_1000_certified_decisions": "UNKNOWN",
                     "decision_cost_note": "Call economics are not certified-decision economics; a certified-decision denominator and billing basis are required.",
-                    "fallback_reason": "no_compatible_local_fallback",
+                    "fallback_reason": failure_reason,
                     "worker_error_type": worker_error_type,
                 },
             )
             return JSONResponse(
                 status_code=502,
                 content={"detail": {
-                    "message": "Selected workers failed; no compatible fallback",
+                    "message": "All attempted workers failed; no result was selected",
                     "route_id": receipt["route_id"],
                 }},
             )

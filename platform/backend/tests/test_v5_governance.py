@@ -198,7 +198,7 @@ def test_remote_worker_failure_does_not_bypass_explicit_route_constraints(
     receipt = api.get(f"artifacts/{route_id}").json()["result"]
     assert receipt["attempted_worker"] == "bounded-fallback-edge"
     assert receipt["selected_worker"] is None
-    assert receipt["fallback_reason"] == "no_compatible_local_fallback"
+    assert receipt["fallback_reason"] == "all_attempted_workers_failed"
 
 
 def test_malformed_remote_response_is_persisted_as_worker_failure(api, monkeypatch):
@@ -296,6 +296,8 @@ def test_worker_route_bounds_same_request_remote_attempts(api, monkeypatch):
     assert [item["error_type"] for item in receipt["worker_attempts"]] == [
         "ConnectError", "ConnectError",
     ]
+    assert receipt["fallback_reason"] == "all_attempted_workers_failed"
+    assert "All attempted workers failed" in failed.json()["detail"]["message"]
     workers = {item["worker_id"]: item for item in api.get("workers").json()["registered"]}
     assert workers["route-a"]["failures"] == 1
     assert workers["route-b"]["failures"] == 1
@@ -324,7 +326,7 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     record = api.get(f"artifacts/{route_id}").json()
     assert record["result"]["attempted_worker"] == "remote-only"
     assert record["result"]["selected_worker"] is None
-    assert record["result"]["fallback_reason"] == "no_compatible_local_fallback"
+    assert record["result"]["fallback_reason"] == "all_attempted_workers_failed"
     assert record["result"]["worker_error_type"] == "ConnectError"
     recent = api.get("workers/routes")
     failed_summary = next(item for item in recent.json() if item["route_id"] == route_id)
