@@ -146,6 +146,7 @@ def _audit_trial_links(
         raise ValueError("episode audit index audits must be an array")
     required_trials = {trial for trial, status in observed.items() if status in {"COMPLETED", "FAILED"}}
     linked: dict[str, dict[str, str]] = {}
+    seen_episode_ids: set[str] = set()
     for position, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise ValueError(f"episode audit index audits[{position}] must be an object")
@@ -158,6 +159,8 @@ def _audit_trial_links(
         episode_id = _ref(entry["episode_manifest_id"], f"episode audit index audits[{position}].episode_manifest_id")
         if not episode_id.startswith("episode_manifest_"):
             raise ValueError(f"episode audit index audits[{position}].episode_manifest_id has an unexpected prefix")
+        if episode_id in seen_episode_ids:
+            raise ValueError(f"episode manifest is linked to more than one trial: {episode_id}")
         report_path = entry["audit_report_path"]
         report_sha256 = _digest(entry["audit_report_sha256"], f"episode audit index audits[{position}].audit_report_sha256")
         report_bytes = _read_beneath(audit_root, report_path, f"episode audit report for {trial}")
@@ -175,6 +178,7 @@ def _audit_trial_links(
         _digest(audit.get("episode_manifest_sha256"), f"episode audit report {trial}.episode_manifest_sha256")
         _digest(audit.get("receipt_sha256"), f"episode audit report {trial}.receipt_sha256")
         _digest(audit.get("source_sha256"), f"episode audit report {trial}.source_sha256")
+        seen_episode_ids.add(episode_id)
         linked[trial] = {"episode_manifest_id": episode_id, "audit_report_sha256": report_sha256}
     missing = sorted(required_trials - set(linked))
     if missing:

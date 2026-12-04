@@ -131,7 +131,7 @@ The local `reconcile_trial_frame.py` CLI checks a frozen stratum target file, th
 
 ### 6.10 Bind evaluable trials to their episode receipt audits
 
-The trial reconciler can take a partner-held episode-audit index and a local report root. It requires one audit binding per `COMPLETED` or `FAILED` trial, binds the index to exact status-ledger bytes and each audit report to its exact bytes, matches the episode manifest ID, and accepts only the explicit `OPERATOR_SUPPLIED_UNVERIFIED` and `LOCALLY_RECOMPUTED_UNSIGNED` audit statuses. It rejects missing, duplicate, unexpected, changed, malformed, traversing, or symlinked audit records. The combined report includes only opaque trial/episode references and digests, not local paths. These caller-supplied unsigned reports can be forged; the cross-link demonstrates consistency, not authorship, WorldOS response authenticity, source authenticity, or representative field evidence. Twelve focused linkage regressions cover the integrated create/verify CLI and failure cases; the 43-test field-evidence suite and hosted CI run `47446107530` passed all required jobs on `fa5713354f873c663852a51973dab8870158966f`. CI used synthetic data only.
+The trial reconciler can take a partner-held episode-audit index and a local report root. It requires one unique episode audit binding per `COMPLETED` or `FAILED` trial, rejects reuse of an episode ID, binds the index to exact status-ledger bytes and each audit report to its exact bytes, matches the episode manifest ID, and accepts only the explicit `OPERATOR_SUPPLIED_UNVERIFIED` and `LOCALLY_RECOMPUTED_UNSIGNED` audit statuses. It rejects missing, duplicate, unexpected, changed, malformed, traversing, or symlinked audit records. The combined report includes only opaque trial/episode references and digests, not local paths. These caller-supplied unsigned reports can be forged; the cross-link demonstrates consistency, not authorship, WorldOS response authenticity, source authenticity, or representative field evidence. The preceding linkage implementation and its 12 focused regressions passed hosted run `47446107530` on `fa5713354f873c663852a51973dab8870158966f`. A follow-up rejects reuse of episode IDs across trials; 13 focused linkage regressions and the 44-test field-evidence suite pass locally, with hosted validation pending. CI uses synthetic data only.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -218,13 +218,13 @@ These files were read directly from the repository. On 2026-12-04, six stale loc
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
-| `deploy/field-evidence/reconcile_trial_frame.py` | `f7a1bfb3af4ac44037717e9785960d2b3c5ff08db9541866e95dc21b1b0e6ae3` | `complete_source_read` |
-| `deploy/field-evidence/test_reconcile_trial_frame.py` | `77dca1033db2f4e0662a9483f94b4b1489471bf751135774272a6c78db818dcc` | `complete_source_read` |
+| `deploy/field-evidence/reconcile_trial_frame.py` | `ac539058aebecf4faf0db369ca475645cbd4816815f9203fd43e4a176f33d133` | `complete_source_read` |
+| `deploy/field-evidence/test_reconcile_trial_frame.py` | `935ae7e0af2a209f9f23fcd85167e46c7586c5f4a7d9ea3bb309d1547fc0ea00` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `ce1c815725282e6efad0a1799437083f96818da9ad98232720a29df97e437b52` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `e4b311231d3f9aa50b76cfc724c07a30ac0c769ec5a2c98e16605ea90cfe68f9` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `cd7dc6f8e58b523d30bdbc436c7c012cf387cf6b1b7fad31cbe74b1c8e47ba54` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `d8f5f11b8934942bcccb1d95cfa914f19e150733188777f9a00dc200ee84882c` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `07491a3a9de030e8c8147ee2fa8d6e7ea0c01070653b235c1844b281598e8c6b` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `5182abdeb054c51a4111bc9cc243ccbfbdd352a1ab15323e59a2ad373ac21382` | `complete_source_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `68a68fe7f0bb873190c40651ca16cce6ee2129a4e7cb0090bd21eac49c224d05` | `complete_source_read` |

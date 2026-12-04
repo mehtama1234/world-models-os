@@ -217,6 +217,14 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source trust status is unexpected"):
             reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
 
+    def test_one_episode_manifest_cannot_be_reused_for_multiple_trials(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][1]["episode_manifest_id"] = index["audits"][0]["episode_manifest_id"]
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "linked to more than one trial"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
     def test_episode_manifest_reference_must_have_api_prefix(self):
         self.prepare_episode_audit_links()
         index = json.loads(self.audit_index.read_text())

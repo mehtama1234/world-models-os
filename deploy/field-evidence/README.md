@@ -98,7 +98,7 @@ To bind every `COMPLETED` or `FAILED` trial to a local episode receipt audit, cr
 }
 ```
 
-Pass the index and a trusted local audit-report root to the reconciler. Its report fails if any evaluable trial lacks exactly one passing audit, if the audit digest or episode ID differs, or if an audit file path traverses or follows a symlink:
+Pass the index and a trusted local audit-report root to the reconciler. Its report fails if any evaluable trial lacks exactly one passing audit, if an episode manifest is reused across trials, if the audit digest or episode ID differs, or if an audit file path traverses or follows a symlink:
 
 ```bash
 python3 deploy/field-evidence/reconcile_trial_frame.py \
