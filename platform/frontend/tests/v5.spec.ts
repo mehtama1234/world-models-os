@@ -31,26 +31,31 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   expect(errors).toEqual([]);
 });
 
-test("failed worker route labels declared cost as the first attempted rate", async ({ page }) => {
-  const workerId = `ui-failed-cost-${crypto.randomUUID()}`;
+test("failed worker route shows summed attempt estimates and the first attempted rate", async ({ page }) => {
+  const suffix = crypto.randomUUID();
+  const workerId = `ui-failed-cost-${suffix}`;
+  const backupWorkerId = `ui-failed-cost-backup-${suffix}`;
+  const adapter = `ui-failed-cost-adapter-${suffix}`;
   const backend = "http://127.0.0.1:8099/api/v1";
-  const registered = await page.request.post(`${backend}/workers/register`, { data: {
-    worker_id: workerId,
-    adapter: workerId,
-    revision: "r1",
-    endpoint: "http://127.0.0.1:1",
-    hardware: "edge_gpu",
-    operations: ["probe"],
-    cost_usd_per_call: 0.015,
-  } });
-  expect(registered.status()).toBe(200);
-  const heartbeat = await page.request.post(`${backend}/workers/${workerId}/heartbeat`, {
-    data: { ready: true },
-  });
-  expect(heartbeat.status()).toBe(200);
+  for (const [id, port, cost] of [[workerId, 1, 0.015], [backupWorkerId, 2, 0.03]] as const) {
+    const registered = await page.request.post(`${backend}/workers/register`, { data: {
+      worker_id: id,
+      adapter,
+      revision: "r1",
+      endpoint: `http://127.0.0.1:${port}`,
+      hardware: "edge_gpu",
+      operations: ["probe"],
+      cost_usd_per_call: cost,
+    } });
+    expect(registered.status()).toBe(200);
+    const heartbeat = await page.request.post(`${backend}/workers/${id}/heartbeat`, {
+      data: { ready: true },
+    });
+    expect(heartbeat.status()).toBe(200);
+  }
   const failedRoute = await page.request.post(`${backend}/workers/route`, { data: {
     operation: "probe",
-    adapter: workerId,
+    adapter,
     hardware: "edge_gpu",
     payload: {},
   } });
@@ -59,8 +64,11 @@ test("failed worker route labels declared cost as the first attempted rate", asy
   await page.goto("/workers");
   const history = page.getByRole("heading", { name: "Recent route decisions" }).locator("xpath=..");
   const failedRow = history.getByRole("row").filter({ hasText: workerId });
+  await expect(failedRow).toContainText(backupWorkerId);
   await expect(failedRow).toContainText("declared estimate $0.015");
+  await expect(failedRow).toContainText("declared estimate $0.03");
   await expect(failedRow).toContainText("first attempted rate $0.015");
+  await expect(failedRow).toContainText("$0.045");
   await expect(failedRow).not.toContainText("selected worker rate");
 });
 
