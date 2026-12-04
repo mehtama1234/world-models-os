@@ -24,7 +24,8 @@ def install_fake_pg_tools(monkeypatch):
         if arguments[0] == "pg_dump":
             destination = next(arg.removeprefix("--file=") for arg in arguments if arg.startswith("--file="))
             Path(destination).write_bytes(b"custom-format-worldos-backup")
-        return subprocess.CompletedProcess(arguments, 0, "", "")
+        stdout = "0\n" if arguments[0] == "psql" else ""
+        return subprocess.CompletedProcess(arguments, 0, stdout, "")
 
     monkeypatch.setattr("app.postgres_backup.subprocess.run", fake_run)
     return calls
@@ -114,6 +115,11 @@ def test_restore_uses_one_transaction_and_never_drops_existing_objects(tmp_path,
     result = restore_backup(backup, "WORLDOS_RESTORE_URL")
 
     restore_arguments, restore_environment = calls[-1]
+    preflight_arguments, preflight_environment = calls[-2]
+    assert preflight_arguments[0] == "psql"
+    assert "--dbname=worldos_restore" in preflight_arguments
+    assert "target secret" not in preflight_arguments
+    assert preflight_environment["PGPASSWORD"] == "target secret"
     assert restore_arguments[0] == "pg_restore"
     assert "--single-transaction" in restore_arguments
     assert "--exit-on-error" in restore_arguments
@@ -124,6 +130,45 @@ def test_restore_uses_one_transaction_and_never_drops_existing_objects(tmp_path,
     assert restore_environment["PGPASSWORD"] == "target secret"
     assert result["restored_to_database"] == "worldos_restore"
     assert result["sha256"] == inspect_backup(backup)["sha256"]
+
+
+def test_restore_refuses_nonempty_target_before_running_pg_restore(tmp_path, monkeypatch):
+    calls = install_fake_pg_tools(monkeypatch)
+    monkeypatch.setenv("WORLDOS_DATABASE_URL", SOURCE_URL)
+    monkeypatch.setenv("WORLDOS_RESTORE_URL", TARGET_URL)
+    backup = tmp_path / "worldos.dump"
+    create_backup("WORLDOS_DATABASE_URL", backup)
+
+    def report_nonempty_target(arguments, **kwargs):
+        if arguments[0] == "psql":
+            return subprocess.CompletedProcess(arguments, 0, "1\n", "")
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr("app.postgres_backup.subprocess.run", report_nonempty_target)
+    with pytest.raises(ValueError, match="target is not empty"):
+        restore_backup(backup, "WORLDOS_RESTORE_URL")
+
+    assert not any(
+        arguments[0] == "pg_restore" and "--list" not in arguments
+        for arguments, _ in calls
+    )
+
+
+def test_restore_refuses_unverifiable_target_output(tmp_path, monkeypatch):
+    install_fake_pg_tools(monkeypatch)
+    monkeypatch.setenv("WORLDOS_DATABASE_URL", SOURCE_URL)
+    monkeypatch.setenv("WORLDOS_RESTORE_URL", TARGET_URL)
+    backup = tmp_path / "worldos.dump"
+    create_backup("WORLDOS_DATABASE_URL", backup)
+
+    def malformed_preflight(arguments, **kwargs):
+        if arguments[0] == "psql":
+            return subprocess.CompletedProcess(arguments, 0, "unexpected", "")
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr("app.postgres_backup.subprocess.run", malformed_preflight)
+    with pytest.raises(ValueError, match="could not be verified"):
+        restore_backup(backup, "WORLDOS_RESTORE_URL")
 
 
 def test_backup_paths_are_separated_from_pg_restore_options(tmp_path, monkeypatch):
@@ -151,6 +196,8 @@ def test_pg_restore_failure_does_not_return_a_success_report(tmp_path, monkeypat
     def fail_restore(arguments, **kwargs):
         if arguments[0] == "pg_restore" and "--list" not in arguments:
             return subprocess.CompletedProcess(arguments, 1, "", "password must not appear")
+        if arguments[0] == "psql":
+            return subprocess.CompletedProcess(arguments, 0, "0\n", "")
         return subprocess.CompletedProcess(arguments, 0, "", "")
 
     monkeypatch.setattr("app.postgres_backup.subprocess.run", fail_restore)

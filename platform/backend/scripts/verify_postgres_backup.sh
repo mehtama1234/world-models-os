@@ -34,6 +34,21 @@ trap 'rm -rf "$backup_directory"' EXIT
     --target-url-env WORLDOS_TARGET_URL
 )
 
+# A second restore must fail before pg_restore can modify this now-populated target.
+if (
+  cd "$backup_directory"
+  export PYTHONPATH="$backend_directory${PYTHONPATH:+:$PYTHONPATH}"
+  python -m app.postgres_backup restore \
+    --backup=--clean \
+    --target-url-env WORLDOS_TARGET_URL
+) >"$backup_directory/nonempty-restore.stdout" 2>"$backup_directory/nonempty-restore.stderr"; then
+  echo "PostgreSQL restore unexpectedly accepted a non-empty target." >&2
+  exit 1
+fi
+grep --fixed-strings --quiet \
+  "PostgreSQL restore target is not empty or could not be verified." \
+  "$backup_directory/nonempty-restore.stderr"
+
 restored_row="$(PGDATABASE=worldos_restore psql --no-psqlrc --tuples-only --no-align \
   --set ON_ERROR_STOP=1 --command "SELECT id || ':' || payload FROM evidence")"
 test "$restored_row" = "e1:validated"

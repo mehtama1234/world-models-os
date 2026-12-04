@@ -98,7 +98,7 @@ def _connection(database_url_env: str) -> tuple[str, dict[str, str]]:
     return _connection_environment(database_url)
 
 
-def _run_pg_tool(arguments: list[str], environment: dict[str, str]) -> None:
+def _run_pg_tool(arguments: list[str], environment: dict[str, str]) -> str:
     # Do not inherit application secrets such as DATABASE_URL into the client
     # process. Preserve only ordinary process settings and explicit libpq vars.
     child_environment = {
@@ -120,6 +120,7 @@ def _run_pg_tool(arguments: list[str], environment: dict[str, str]) -> None:
     if result.returncode:
         # Avoid echoing the command, URL, or libpq environment in diagnostics.
         raise RuntimeError(f"{arguments[0]} failed with exit code {result.returncode}.")
+    return result.stdout
 
 
 def _sha256(path: str | Path) -> str:
@@ -134,6 +135,53 @@ def _validate_archive(path: Path) -> None:
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError("PostgreSQL backup is missing or empty.")
     _run_pg_tool(["pg_restore", "--list", "--", str(path)], {})
+
+
+def _assert_target_database_empty(database: str, connection_environment: dict[str, str]) -> None:
+    """Refuse restore unless psql confirms the target has no user database objects."""
+    query = """
+    SELECT count(*) FROM (
+      SELECT c.oid
+      FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT LIKE 'pg_%'
+        AND n.nspname <> 'information_schema'
+        AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+      UNION ALL
+      SELECT p.oid
+      FROM pg_proc AS p
+      JOIN pg_namespace AS n ON n.oid = p.pronamespace
+      WHERE n.nspname NOT LIKE 'pg_%'
+        AND n.nspname <> 'information_schema'
+      UNION ALL
+      SELECT t.oid
+      FROM pg_type AS t
+      JOIN pg_namespace AS n ON n.oid = t.typnamespace
+      WHERE n.nspname NOT LIKE 'pg_%'
+        AND n.nspname <> 'information_schema'
+        AND t.typtype IN ('c', 'd', 'e', 'r', 'm')
+      UNION ALL
+      SELECT n.oid
+      FROM pg_namespace AS n
+      WHERE n.nspname NOT LIKE 'pg_%'
+        AND n.nspname NOT IN ('information_schema', 'public')
+    ) AS user_objects;
+    """
+    output = _run_pg_tool(
+        [
+            "psql",
+            "--no-psqlrc",
+            "--quiet",
+            "--tuples-only",
+            "--no-align",
+            "--set=ON_ERROR_STOP=1",
+            f"--dbname={database}",
+            f"--command={query}",
+        ],
+        connection_environment,
+    )
+    if output.strip() != "0":
+        raise ValueError("PostgreSQL restore target is not empty or could not be verified.")
 
 
 def inspect_backup(path: str | Path) -> dict:
@@ -211,9 +259,10 @@ def create_backup(database_url_env: str, destination: str | Path) -> dict:
 
 
 def restore_backup(backup: str | Path, target_database_url_env: str) -> dict:
-    """Restore atomically to an existing, empty database; never drop target objects."""
+    """Restore atomically to a verified empty database; never drop target objects."""
     report = inspect_backup(backup)
     database, connection_env = _connection(target_database_url_env)
+    _assert_target_database_empty(database, connection_env)
     _run_pg_tool(
         [
             "pg_restore",
