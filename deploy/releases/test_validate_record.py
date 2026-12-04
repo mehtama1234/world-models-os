@@ -31,7 +31,7 @@ class ReleaseRecordTests(unittest.TestCase):
                             ("platform-acceptance", "postgres-backup-integration", "zero-gpu-labs")}},
         })
         for check in self.record["checks"].values():
-            check.update(status="PASS", evidence=["evidence://release/item"])
+            check.update(status="PASS", evidence=[{"ref": "evidence://release/item", "sha256": "c" * 64}])
         self.assertEqual(validate_record(self.record), [])
 
     def test_pass_with_unresolved_check_is_rejected(self):
@@ -40,7 +40,13 @@ class ReleaseRecordTests(unittest.TestCase):
 
     def test_pass_without_evidence_is_rejected(self):
         self.record["checks"]["exact_commit_ci"] = {"status": "PASS", "evidence": []}
-        self.assertTrue(any("without an evidence reference" in error for error in validate_record(self.record)))
+        self.assertTrue(any("SHA-256-pinned evidence reference" in error for error in validate_record(self.record)))
+
+    def test_pass_with_unpinned_or_malformed_evidence_is_rejected(self):
+        self.record["checks"]["exact_commit_ci"] = {
+            "status": "PASS", "evidence": [{"ref": "evidence://ci/run", "sha256": "latest"}]
+        }
+        self.assertTrue(any("64-character lowercase SHA-256" in error for error in validate_record(self.record)))
 
     def test_unknown_and_missing_checks_are_not_silent(self):
         del self.record["checks"]["rollback_and_event_chain"]

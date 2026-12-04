@@ -32,6 +32,7 @@ REQUIRED_CHECKS = {
 STATUSES = {"PASS", "FAIL", "HOLD", "UNKNOWN", "NOT_RUN"}
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 IMAGE_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+EVIDENCE_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
 
 
@@ -62,8 +63,8 @@ def validate_record(record: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(record, dict):
         return ["record must be a JSON object"]
-    if record.get("schema_version") != 1:
-        errors.append("schema_version must equal 1")
+    if record.get("schema_version") != 2:
+        errors.append("schema_version must equal 2")
     decision = record.get("decision")
     if not isinstance(decision, str) or decision not in {"PASS", "HOLD", "NOT_RUN"}:
         errors.append("decision must be PASS, HOLD, or NOT_RUN")
@@ -91,12 +92,23 @@ def validate_record(record: Any) -> list[str]:
         if not isinstance(status, str) or status not in STATUSES:
             errors.append(f"checks.{name}.status must be one of {', '.join(sorted(STATUSES))}")
             all_pass = False
-        if not isinstance(evidence, list) or any(not isinstance(ref, str) or not ref.strip() for ref in evidence):
-            errors.append(f"checks.{name}.evidence must be an array of non-empty references")
+        if not isinstance(evidence, list):
+            errors.append(f"checks.{name}.evidence must be an array of objects with ref and sha256")
             all_pass = False
             evidence = []
+        for index, item in enumerate(evidence):
+            if not isinstance(item, dict):
+                errors.append(f"checks.{name}.evidence[{index}] must be an object")
+                all_pass = False
+                continue
+            if not isinstance(item.get("ref"), str) or not item["ref"].strip():
+                errors.append(f"checks.{name}.evidence[{index}].ref must be a non-empty governed reference")
+                all_pass = False
+            if not isinstance(item.get("sha256"), str) or not EVIDENCE_SHA_RE.fullmatch(item["sha256"]):
+                errors.append(f"checks.{name}.evidence[{index}].sha256 must be a 64-character lowercase SHA-256 digest")
+                all_pass = False
         if status == "PASS" and not evidence:
-            errors.append(f"checks.{name} cannot PASS without an evidence reference")
+            errors.append(f"checks.{name} cannot PASS without a SHA-256-pinned evidence reference")
             all_pass = False
         if status != "PASS":
             all_pass = False
