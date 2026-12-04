@@ -79,8 +79,8 @@ Closes the **`sample_support`** fundamental limit by wiring `field_support.py` d
 Unifies open-weight edge models and frontier cloud models behind `BaseWorldModelAdapter` + `HTTPAdapter`:
 - **Tier 0 (Zero-GPU CI / Laptop):** `LocalAdapter` + `CosmoSmallWAMAdapter` (Zero-GPU calibrated mode, `$0` GPU cost, `<5 ms` deterministic CI).
 - **Tier 1 (Edge Consumer GPU — 1× RTX 3090 / 4090 / Jetson Thor):** `CosmoSmallWAMAdapter` (PyTorch `52M` DiT + `41M` VAE + `facebook/dinov2-small`, `~100 ms` per 8-action chunk at 15 Hz, MIT license).
-- **Tier 2 (Cluster GPU Workers):** `HTTPAdapter` routing async `rollout` & `probe` calls to `Cosmos-Predict2.5`, `PointWorld`, `V-JEPA 2-AC`, or `Self-Forcing++` with strict revision pinning and `0.18s` action / `10s` rollout circuit breakers.
-- **Unit-Economics Router:** Exposes live **Cost per 1,000 Certified Decisions** comparing 50-step cloud diffusion vs. 10-step edge `CosmoSmallWAM` vs. 2-step Flow Map vs. Latent JEPA, so operators can quantify the exact dollar savings of edge WAM distillation.
+- **Tier 2 (Cluster GPU Workers):** The proposed `HTTPAdapter` design routes non-actuating `rollout` and `probe` calls to `Cosmos-Predict2.5`, `PointWorld`, `V-JEPA 2-AC`, or `Self-Forcing++` with strict revision pinning. The current gateway and standalone HTTP worker reject remote `action` requests; the legacy `0.18s` action timeout does not make remote action routing an enabled capability.
+- **Unit-Economics Router:** The proposed comparison covers 50-step cloud diffusion vs. 10-step edge `CosmoSmallWAM` vs. 2-step Flow Map vs. Latent JEPA. The implementation does not establish dollar savings: certified-decision cost remains `UNKNOWN` without deployment billing inputs and an agreed denominator. Do not present this proposal as measured economics.
 
 ### Pillar 4 · Zero-Trust Signed Physical Release Passport (`/api/v1/passport/issue`)
 Combines every verification gate across WorldOS into a single immutable, content-addressed JSON + UI artifact required before promoting any policy revision to a physical cell:

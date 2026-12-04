@@ -162,7 +162,7 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | `vision/NORTH-STAR-VISION.md` | `eb1cdb8d79b795e17e5516fbf56673fa777d750d356d531212397fd82194b195` | `complete_source_read` |
 | `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `2c3be4f38954aebfba61384afbd98f6547e166a973f8ffc8c21a0fcc2edf7c9c` | `complete_source_read` |
 | `vision/ADRS-AND-EXTENSION-CHARTER.md` | `aa53995f8c852a61987b5a8e555a9047c35c06026aadf153d84d6086068988d8` | `complete_source_read` |
-| `vision/NORTH-STAR-V2-WORLD-KERNEL.md` | `0ba8f1e9c47505d398b90aae6b8a3887210aba702072a351cffbf39ebddc79e1` | `complete_source_read` |
+| `vision/NORTH-STAR-V2-WORLD-KERNEL.md` | `f1edf40db2a4dcf78379dd2239a61046108170bdd29a47e6c3405e0ccd584ef7` | `complete_source_read` |
 | `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `60ea037062ad6b018cbe6a2d1d4789e48c1e790b4d682c93f7d3358d76ee29ad` | `complete_source_read` |
 | `vision/PAIRED-PROMOTION-PROTOCOL.md` | `6a7ce3731cff9c0b37f4cce2a537d319c4eac602c3c61ee34a64a42a4f5418ce` | `complete_source_read` |
 | `papers/CATALOG.md` | `d85226d69e6ba2b58e12e247b8d4441a3c781e2a4ad5cf6ecabfe12a70d894ea` | `complete_source_read` |
