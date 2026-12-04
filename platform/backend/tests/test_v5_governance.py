@@ -4,6 +4,7 @@ import hashlib
 import json
 
 import httpx
+import pytest
 from sqlalchemy import update
 
 from app import db
@@ -146,7 +147,14 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     assert failed_summary["selected_worker"] is None
 
 
-def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(api, monkeypatch):
+@pytest.mark.parametrize("tampered_field,tampered_value", [
+    ("decision", "Reject"),
+    ("review_id", None),
+    ("claims_allowed", True),
+])
+def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(
+    api, monkeypatch, tampered_field, tampered_value
+):
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
     monkeypatch.setenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false")
     ledger = api.get("papers").json()
@@ -170,7 +178,7 @@ def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(ap
         conn.execute(
             update(db.records)
             .where(db.records.c.id == receipt["review_id"])
-            .values(result={**stored, "decision": "Reject"})
+            .values(result={**stored, tampered_field: tampered_value})
         )
     chain = api.get("reviews/verify-chain").json()
     assert chain["chain_valid"] is False

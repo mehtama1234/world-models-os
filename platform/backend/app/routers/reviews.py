@@ -164,7 +164,7 @@ def verify_review_chain():
             and result.get("review_id") == "meaning_review_" + artifact_sha
             and inputs.get("previous_receipt_sha256") == previous
         )
-        checked.append({"review_id": result["review_id"], "valid": valid,
+        checked.append({"review_id": result.get("review_id"), "valid": valid,
                         "receipt_sha256": result.get("receipt_sha256")})
         if not valid:
             return {"chain_valid": False, "checked": checked}
