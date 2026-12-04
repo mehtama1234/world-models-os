@@ -308,6 +308,51 @@ def test_worker_route_bounds_same_request_remote_attempts(api, monkeypatch):
     assert workers["route-c"]["failures"] == 0
 
 
+def test_worker_route_cost_is_unknown_when_any_fallback_attempt_lacks_estimate(api, monkeypatch):
+    from app.routers import workers as worker_router
+
+    attempted = []
+
+    def fail_first_then_succeed(adapter, operation, payload):
+        attempted.append(adapter.url)
+        if len(attempted) == 1:
+            raise httpx.ConnectError("offline")
+        return {"latency_ms": 1.0, "result": {"ok": True}}
+
+    monkeypatch.setattr(worker_router.HTTPAdapter, "invoke", fail_first_then_succeed)
+    for worker_id, port, cost in (
+        ("known-cost-primary", 8031, 0.01),
+        ("unknown-cost-backup", 8032, None),
+    ):
+        registered = api.post("workers/register", json={
+            "worker_id": worker_id,
+            "adapter": "Uninstalled_Model",
+            "revision": "remote-r1",
+            "endpoint": f"http://127.0.0.1:{port}",
+            "hardware": "edge_gpu",
+            "operations": ["probe"],
+            "cost_usd_per_call": cost,
+        })
+        assert registered.status_code == 200, registered.text
+        assert api.post(f"workers/{worker_id}/heartbeat", json={"ready": True}).status_code == 200
+
+    routed = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "Uninstalled_Model",
+        "hardware": "edge_gpu",
+        "payload": {},
+    })
+
+    assert routed.status_code == 200, routed.text
+    route_id = routed.json()["route_id"]
+    receipt = api.get(f"artifacts/{route_id}").json()["result"]
+    assert receipt["attempted_workers"] == ["known-cost-primary", "unknown-cost-backup"]
+    assert [attempt["estimated_cost_usd"] for attempt in receipt["worker_attempts"]] == [
+        0.01, None,
+    ]
+    assert receipt["estimated_route_cost_usd"] == "UNKNOWN"
+
+
 def test_worker_route_releases_database_transaction_during_remote_inference(api, monkeypatch):
     from app.routers import workers as worker_router
 
