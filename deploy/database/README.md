@@ -1,0 +1,63 @@
+# Production database backup and restore acceptance
+
+This procedure is for a deployment owner to prove that the WorldOS PostgreSQL state can be recovered on the intended topology. It is an acceptance plan, not evidence that backups, encryption, retention, or a production restore are configured. The repository helper creates an unencrypted `pg_dump` custom archive and unsigned SHA-256 sidecar; it does not copy data off host or enforce retention.
+
+## Entry conditions
+
+Record these before the drill:
+
+- Named service owner, recovery operator, independent reviewer, and maintenance window.
+- The protected source instance and exact backup point, with UTC timestamps and source deployment/version identifiers.
+- The deployment-managed backup mechanism, encryption key reference, off-host location, access policy, retention period, and immutable/versioning policy. Do not include credentials, key material, customer data, or raw connection URLs in the evidence record.
+- Predeclared recovery point objective (RPO), recovery time objective (RTO), acceptable data-loss window, and the application-level checks that must pass before service returns.
+- A separate empty restore target on the intended recovery topology, with its own secret-managed connection string. Never point the restore command at production or at the source database.
+- An approved method to inspect row counts and run application smoke checks without exporting production rows to the drill record.
+
+If the owner, protected backup, key access, empty target, retention policy, or RPO/RTO is missing, mark the drill `NOT_RUN`; do not treat the CI PostgreSQL service or a local backup file as production recovery evidence.
+
+## Run the drill
+
+1. Capture the backup point and confirm its encryption, off-host copy, object version, retention lock, and access controls using the approved provider console or tooling. Store only opaque object/version references in the record.
+2. Retrieve a drill copy through the deployment's normal recovery path. Verify it remains protected in transit and at rest. If using the repository helper for a dump, use a fresh empty work directory and deployment secret variables:
+
+   ```bash
+   cd platform/backend
+   python -m app.postgres_backup backup \
+     --database-url-env WORLDOS_DATABASE_URL \
+     --destination /secure-drill-dir/worldos.dump
+   python -m app.postgres_backup inspect \
+     --backup /secure-drill-dir/worldos.dump
+   ```
+
+   This helper writes the dump and an unsigned `.sha256` sidecar without replacing existing files. The sidecar detects accidental byte changes only when kept with a trusted copy; it is not a signature, encryption, or proof of origin. Protect the dump with deployment-managed encryption and access controls before copying it off host.
+3. Provision a new empty database on the declared recovery topology. Set its URL through the secret manager as `WORLDOS_RESTORE_URL`; do not place the URL on the command line or in the record. Restore the drill copy:
+
+   ```bash
+   python -m app.postgres_backup restore \
+     --backup /secure-drill-dir/worldos.dump \
+     --target-url-env WORLDOS_RESTORE_URL
+   ```
+
+   The helper verifies the archive and checksum, refuses a target with user objects, and uses `pg_restore --single-transaction`. It does not create the database, remove objects, encrypt data, validate ownership policy, or prove the provider's off-host backup path.
+4. Run the predeclared database and application checks against the restored target. Compare expected schema and privacy-safe counts, exercise representative read/write paths, and verify that auth, review status, evidence chains, and required artifacts load. Do not make control-plane writes to production during this drill.
+5. Measure RPO from the newest accepted source commit/event present after restore and RTO from declared recovery start through passing application checks. Record missing data, manual steps, failed checks, alerts, and any rollback or cleanup. Keep the target isolated until the reviewer accepts the result; dispose of drill copies under the approved retention policy.
+
+## Acceptance record
+
+Store the completed record in the deployment's governed evidence system and link raw provider evidence there. `PASS` requires the predeclared criterion and its evidence. `NOT_RUN`, absent telemetry, or an inconclusive check does not pass.
+
+| Field | Initial state |
+| --- | --- |
+| Drill ID, UTC window, and maintenance approval | `NOT_RUN` |
+| Source deployment/version and backup point reference | `NOT_RUN` |
+| Backup mechanism, encryption key reference, object version, and retention proof | `NOT_RUN` |
+| Off-host access policy and recovery path reference | `NOT_RUN` |
+| Restore target deployment, region/topology, and empty-target proof | `NOT_RUN` |
+| Predeclared RPO, RTO, and accepted data-loss window | `NOT_RUN` |
+| Archive verification and trusted checksum/signature evidence | `NOT_RUN` |
+| Schema, privacy-safe counts, application smoke, auth, and chain checks | `NOT_RUN` |
+| Measured RPO/RTO and deviations | `NOT_RUN` |
+| Operator, independent reviewer, decision, and follow-up owner | `NOT_RUN` |
+| Drill-copy cleanup and retention evidence | `NOT_RUN` |
+
+A successful drill covers only the recorded backup point, topology, checks, and time window. It does not prove multi-site physical recovery, field safety, representative outcomes, or claim approval. Vision and research claims must remain `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human completes Meaning Review in the governed source.
