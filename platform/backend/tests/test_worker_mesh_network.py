@@ -4,6 +4,7 @@ import json
 import socket
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
 import uvicorn
@@ -111,6 +112,27 @@ def test_authenticated_loopback_mesh_routes_and_fails_over_after_worker_outage(a
                              if w["worker_id"] == "loopback-edge-a")
         assert primary_state["failures"] == 3
         assert primary_state["breaker"] == "OPEN"
+
+        # Advance the persisted breaker timestamp without sleeping. A failed probe
+        # after the cooldown must reopen the breaker and keep routing safe.
+        from app.routers import workers as worker_router
+        with worker_router.db.engine.begin() as conn:
+            primary_state = worker_router._read(conn, "loopback-edge-a")
+            primary_state["breaker_opened_at"] = (
+                datetime.now(timezone.utc) - timedelta(seconds=31)
+            ).isoformat()
+            worker_router._put(conn, "loopback-edge-a", primary_state)
+        half_open = next(w for w in api.get("workers").json()["registered"]
+                         if w["worker_id"] == "loopback-edge-a")
+        assert half_open["breaker"] == "HALF_OPEN"
+        probe = api.post("workers/route", json=request)
+        assert probe.status_code == 200, probe.text
+        assert probe.json()["attempted_worker"] == "loopback-edge-a"
+        assert probe.json()["fallback_reason"] == "remote_worker_request_failed"
+        reopened = next(w for w in api.get("workers").json()["registered"]
+                        if w["worker_id"] == "loopback-edge-a")
+        assert reopened["failures"] == 4
+        assert reopened["breaker"] == "OPEN"
 
         failover = api.post("workers/route", json=request)
         assert failover.status_code == 200, failover.text
