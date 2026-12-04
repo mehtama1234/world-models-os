@@ -2,6 +2,7 @@
 
 import json
 import os
+from time import monotonic
 from typing import Literal, Protocol
 import httpx
 from fastapi import HTTPException
@@ -67,6 +68,13 @@ class HTTPAdapter:
         self.bearer_token = bearer_token
 
     def invoke(self, operation, payload):
+        timeout_seconds = 0.18 if operation == "action" else 10
+        deadline = monotonic() + timeout_seconds
+
+        def enforce_deadline():
+            if monotonic() >= deadline:
+                raise httpx.ReadTimeout("Worker response exceeded its total time budget")
+
         headers = (
             {"Authorization": f"Bearer {self.bearer_token}"}
             if self.bearer_token
@@ -83,8 +91,9 @@ class HTTPAdapter:
                 "payload": payload,
             },
             headers=headers,
-            timeout=0.18 if operation == "action" else 10,
+            timeout=timeout_seconds,
         ) as response:
+            enforce_deadline()
             response.raise_for_status()
             content_encoding = response.headers.get("content-encoding", "identity").lower()
             if content_encoding not in {"", "identity"}:
@@ -98,10 +107,13 @@ class HTTPAdapter:
                     raise ValueError("Worker response exceeds the 16 MiB body limit")
             body = bytearray()
             for chunk in response.iter_bytes():
+                enforce_deadline()
                 if len(body) + len(chunk) > MODEL_INFERENCE_BODY_LIMIT_BYTES:
                     raise ValueError("Worker response exceeds the 16 MiB body limit")
                 body.extend(chunk)
+            enforce_deadline()
         envelope = json.loads(body)
+        enforce_deadline()
         if envelope["revision"] != self.revision:
             raise ValueError("Worker revision mismatch")
         return envelope["result"]

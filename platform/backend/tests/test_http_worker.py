@@ -218,6 +218,40 @@ def test_http_adapter_rejects_oversized_declared_response_before_reading(monkeyp
         worker.invoke("action", {})
 
 
+def test_http_adapter_stops_slow_drip_worker_response_at_total_deadline(monkeypatch):
+    class SlowDripResponse:
+        status_code = 200
+        headers = {}
+        chunks_read = 0
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            self.chunks_read += 1
+            yield b'{"revision":"r1","result":{}}'
+            self.chunks_read += 1
+            yield b" "
+
+    response = SlowDripResponse()
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield response
+
+    times = iter((0.0, 1.0, 10.1))
+    monkeypatch.setattr(adapters, "monotonic", lambda: next(times))
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    worker = HTTPAdapter(
+        name="slow-drip-worker", revision="r1", operations=("rollout",),
+        url="http://127.0.0.1:8010/invoke",
+    )
+
+    with pytest.raises(httpx.ReadTimeout, match="total time budget"):
+        worker.invoke("rollout", {})
+    assert response.chunks_read == 1
+
+
 @pytest.mark.parametrize("content_length", ["-1", "+10", "1.5"])
 def test_http_adapter_rejects_invalid_declared_response_length(monkeypatch, content_length):
     class InvalidLengthResponse:
