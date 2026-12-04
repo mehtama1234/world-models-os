@@ -87,6 +87,8 @@ Bound worker-gateway ingress and egress before parsing: reject oversized streame
 
 Apply a default 16 MiB streaming cap to API mutation request bodies before parsing, with a stricter 1 MiB cap for standalone passport issuance because caller-provided setup parameters enter the canonical artifact. Read routes are not subject to the mutation cap. These limits protect the application parser and hashing path, not upstream proxies or deployment infrastructure.
 
+Keep liveness and readiness distinct. `GET /api/v1/health` checks service/database reachability; `GET /api/v1/ready` should fail closed when the application database or production write-auth configuration is unavailable, while declaring that it does not check workers, devices, partner evidence, billing, or physical safety. Deployment monitoring must still verify those external components through their own governed probes.
+
 Record the declared estimate for each route attempt and sum the attempted worker estimates for a route; return `UNKNOWN` if any attempt lacks a cost estimate. This is not billed-cost accounting. Define the certified-decision cost metric carefully: state whether one “decision” means one candidate/site decision or one completed certified study, count only issued receipts in the denominator, and identify the billing inputs. Return `UNKNOWN` when cost or denominator is unavailable. Do not imply an estimated edge cost is an observed saving.
 
 ### 6.3 Add a human Meaning Review ledger
@@ -179,7 +181,7 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | [Pinned public Cosmo model card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | `complete_source_read` |
 | [Pinned public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
 | [Pinned public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
-| `platform/backend/app/main.py` | `149ea21e9f91f5731264f2f9d5ef6c7aac21ce383a5afbd3fd2d15c3daf82b22` | `complete_source_read` |
+| `platform/backend/app/main.py` | `bfd986907a4b28fbce6420187e7c6dca7a5c82e0c075c58698358ca32c49eef0` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

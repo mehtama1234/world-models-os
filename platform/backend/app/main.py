@@ -160,6 +160,35 @@ def prometheus_metrics(request: Request):
     )
 
 
+@app.get("/api/v1/ready", include_in_schema=False)
+def readiness():
+    """Report only application DB and write-auth readiness, never physical readiness."""
+    _, _, auth_invalid = _api_auth_configuration()
+    auth_state = "misconfigured" if auth_invalid else (
+        "configured" if os.getenv("WORLDOS_API_TOKEN") else "not_required"
+    )
+    database_state = "ready"
+    try:
+        with db.engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+    except Exception:
+        database_state = "unavailable"
+
+    checks = {
+        "database": database_state,
+        "api_write_authorization": auth_state,
+    }
+    ready = database_state == "ready" and not auth_invalid
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={
+            "status": "ready" if ready else "not_ready",
+            "checks": checks,
+            "scope": "application database and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
+        },
+    )
+
+
 for module in (
     papers,
     sim,
