@@ -52,6 +52,8 @@ Open `http://localhost:3000` for the cockpit or `http://localhost:8099/docs` for
 
 Use **Evidence intake** (`/episodes`) to create a metadata-only episode manifest. Copy its ID into the picking paired-trial or pilot audit form. The screen shows the same unverified source-hash, consent, privacy, and retention statuses returned by the API; it is not a consent approval or field-evidence certification UI.
 
+Before collecting partner outcomes, follow the [consented, representative physical-evidence protocol](../deploy/field-evidence/README.md). It requires partner-owned approvals, a frozen sampling frame and analysis plan, protected raw evidence, and independent source-byte verification; the protocol does not establish that any field trial has occurred.
+
 ## State and deployment
 
 Before any production or physical-site rollout, use the [release, incident, and rollback procedure](../deploy/releases/README.md). It requires deployment-owned owners, SLOs, identity, observability, safety authority, and evidence references; the procedure itself is not deployment validation.
