@@ -29,7 +29,7 @@ This is an engineering status ledger for the North Star in [the overall review](
 
 **HTTP request metrics — scrape endpoint implemented; durable collection remains external.** `GET /api/v1/metrics` reports process-local request counts and latency histograms with method, status, and route-template labels. Route labels do not contain concrete run or pilot IDs. The data resets on restart; a private scrape network and external collector are still required for retention, dashboards, and alerts.
 
-**Prometheus scrape example — deployment wiring documented.** `deploy/observability/prometheus.yml.example` configures HTTPS scraping of `/api/v1/metrics` and loads the API bearer credential from a mounted secret file. Its private target must be replaced for each deployment. It does not provide a running collector, retained storage, alerts, or observed production telemetry.
+**Prometheus scrape and alert examples — deployment wiring documented.** `deploy/observability/prometheus.yml.example` configures HTTPS scraping of `/api/v1/metrics`, loads the API bearer credential from a mounted secret file, and loads starter alerts for availability, server-error bursts, and p95 latency. Its private target and alert thresholds need deployment review. It does not provide a running collector, retained storage, or observed production telemetry.
 
 **Metrics scrape access — production token gate added.** The scrape endpoint now shares the API bearer-token configuration: production fails closed if the token is absent or invalid, and configured deployments require bearer authentication. Unauthenticated development remains convenient for local scraping. The shared token does not replace a production identity gateway.
 

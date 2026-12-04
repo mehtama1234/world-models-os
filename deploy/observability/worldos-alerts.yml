@@ -1,0 +1,29 @@
+groups:
+  - name: worldos-api
+    rules:
+      - alert: WorldOSAPITargetDown
+        expr: up{job="worldos-api"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: WorldOS API metrics target is unavailable
+          description: Prometheus has failed to scrape the WorldOS API for two minutes.
+
+      - alert: WorldOSAPIServerErrorBurst
+        expr: sum(increase(worldos_http_requests_total{job="worldos-api",status=~"5.."}[5m])) >= 5
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS API returned at least five server errors
+          description: At least five HTTP 5xx responses were observed in the last five minutes.
+
+      - alert: WorldOSAPIHighRequestLatency
+        expr: histogram_quantile(0.95, sum by (le, job) (rate(worldos_http_request_duration_seconds_bucket{job="worldos-api"}[5m]))) > 2
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS API p95 request latency is above two seconds
+          description: The observed five-minute p95 exceeds two seconds.
