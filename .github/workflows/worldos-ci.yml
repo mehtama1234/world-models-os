@@ -101,6 +101,19 @@ jobs:
           python3 -m unittest discover -s deploy/releases -p 'test_*.py'
           python3 deploy/releases/validate_record.py deploy/releases/record.template.json
 
+      - name: Generate and verify production Python dependency inventory
+        run: |
+          python3 deploy/releases/python_lock_sbom.py --write "$RUNNER_TEMP/worldos-python-lock-sbom.json"
+          python3 deploy/releases/python_lock_sbom.py --verify "$RUNNER_TEMP/worldos-python-lock-sbom.json"
+
+      - name: Preserve production Python dependency inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldos-python-lock-sbom-${{ github.sha }}
+          path: ${{ runner.temp }}/worldos-python-lock-sbom.json
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Validate Prometheus configuration and alert rules
         run: |
           token_file="$(mktemp)"
