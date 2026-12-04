@@ -113,7 +113,7 @@ Keep the deterministic adapter as the default. The optional `gpu` and `gpu-dino`
 
 - Run all eight deterministic labs.
 - Run the existing backend, live API, Next.js build, and desktop/mobile browser gate.
-- Record versions and any environment difference from Python 3.12 / Node 22 / Chromium.
+- `vision/verify_platform.sh` prints Python, Node, npm, Playwright, and the selected Chromium binary/version with each acceptance run so local and hosted environment differences remain visible.
 
 ### Stage 1 — v5 contracts and persisted engines
 

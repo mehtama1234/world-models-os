@@ -3,6 +3,10 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR/platform/backend"
+echo "=== Acceptance environment versions ==="
+python --version
+node --version
+npm --version
 echo "=== 1. Backend pytest ==="
 python -m pytest -q
 
@@ -44,6 +48,14 @@ echo "=== 3. Production build ==="
 cd "$ROOT_DIR/platform/frontend"
 export NEXT_TELEMETRY_DISABLED=1
 export WORLDOS_BACKEND_URL=http://127.0.0.1:8099
+echo "=== Browser acceptance environment ==="
+npx --no-install playwright --version
+browser_path="${PLAYWRIGHT_CHROMIUM_EXECUTABLE:-}"
+if [[ -z "$browser_path" ]]; then
+  browser_path="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
+fi
+echo "Chromium executable: $browser_path"
+"$browser_path" --version
 npm run build
 echo "=== 4. Playwright desktop and mobile ==="
 npx --no-install playwright test
