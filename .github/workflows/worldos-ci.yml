@@ -57,6 +57,19 @@ jobs:
           )
           PY
 
+      - name: Validate Prometheus configuration and alert rules
+        run: |
+          token_file="$(mktemp)"
+          trap 'rm -f "$token_file"' EXIT
+          printf '%s' 'worldos-ci-placeholder-token-0000000000000000' > "$token_file"
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE/deploy/observability:/etc/prometheus:ro" \
+            --volume "$token_file:/run/secrets/worldos-api-token:ro" \
+            --entrypoint /bin/promtool \
+            prom/prometheus:v3.5.0 \
+            check config /etc/prometheus/prometheus.yml.example
+
   platform-acceptance:
     name: Platform Acceptance (Pytest, Live FastAPI, Next.js Build, Playwright E2E)
     runs-on: ubuntu-latest

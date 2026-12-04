@@ -7,7 +7,7 @@ This is an engineering status ledger for the North Star in [the overall review](
 
 ## Current milestone
 
-**Operational observability wiring — repository examples are ready for deployment review.** Prometheus can scrape the authenticated `/api/v1/metrics` endpoint over HTTPS using a mounted secret file and load starter availability, 5xx-burst, and latency rules. A `promtool` validation passed with a temporary placeholder credential. The target, alert thresholds, private network, retained storage, and actual production telemetry still require deployment-owner configuration; this is not operational field evidence.
+**Operational observability wiring — repository examples and CI validation are ready for deployment review.** Prometheus can scrape the authenticated `/api/v1/metrics` endpoint over HTTPS using a mounted secret file and load starter availability, 5xx-burst, and latency rules. A `promtool` validation passed with a temporary placeholder credential, and the CI findings job now runs that config and rule check. Hosted validation for the new workflow step is pending. The target, alert thresholds, private network, retained storage, and actual production telemetry still require deployment-owner configuration; this is not operational field evidence.
 
 **Evidence intake cockpit — validated.** The `/episodes` screen lets operators create a metadata-only manifest and carry its ID into paired-trial or pilot outcome forms. It displays that the manifest does not verify source bytes, consent, privacy review, or retention. CI run 50 passed both platform acceptance and findings-ledger jobs.
 
