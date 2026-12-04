@@ -14,6 +14,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+python3 platform/backend/scripts/verify_prod_lock.py
+
 build_options=(
   --file platform/backend/Dockerfile
   --build-arg "SOURCE_COMMIT=$source_commit"

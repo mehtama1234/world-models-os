@@ -14,7 +14,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /opt/worldos
 
-COPY platform/backend/pyproject.toml /opt/worldos/platform/backend/pyproject.toml
+COPY platform/backend/requirements-prod.lock /opt/worldos/platform/backend/requirements-prod.lock
 COPY platform/backend/app /opt/worldos/platform/backend/app
 COPY vision /opt/worldos/vision
 COPY papers /opt/worldos/papers
@@ -23,9 +23,9 @@ RUN chmod -R a+rX /opt/worldos/platform/backend/app /opt/worldos/vision /opt/wor
 
 RUN --mount=type=secret,id=pip_ca,required=false \
     if [ -f /run/secrets/pip_ca ]; then \
-      PIP_CERT=/run/secrets/pip_ca python -m pip install --no-cache-dir '/opt/worldos/platform/backend[services]'; \
+      PIP_CERT=/run/secrets/pip_ca python -m pip install --no-cache-dir --require-hashes -r /opt/worldos/platform/backend/requirements-prod.lock; \
     else \
-      python -m pip install --no-cache-dir '/opt/worldos/platform/backend[services]'; \
+      python -m pip install --no-cache-dir --require-hashes -r /opt/worldos/platform/backend/requirements-prod.lock; \
     fi \
     && useradd --system --uid 10001 --create-home worldos
 
