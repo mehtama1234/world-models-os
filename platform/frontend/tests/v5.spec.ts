@@ -136,6 +136,68 @@ test("successful failover shows the selected rate and total attempted estimate",
   }
 });
 
+test("successful fallback keeps route and selected cost UNKNOWN when backup has no estimate", async ({ page }) => {
+  const suffix = crypto.randomUUID();
+  const primaryWorkerId = `ui-known-cost-primary-${suffix}`;
+  const backupWorkerId = `ui-unknown-cost-backup-${suffix}`;
+  const adapter = `ui-unknown-cost-adapter-${suffix}`;
+  const backend = "http://127.0.0.1:8099/api/v1";
+  const worker = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ revision: "r1", result: { accepted: true } }));
+  });
+  await new Promise<void>(resolve => worker.listen(0, "127.0.0.1", resolve));
+  const address = worker.address();
+  if (!address || typeof address === "string") throw new Error("Loopback worker did not bind a TCP port");
+
+  try {
+    for (const registration of [
+      { id: primaryWorkerId, endpoint: "http://127.0.0.1:1", cost: 0.015 },
+      { id: backupWorkerId, endpoint: `http://127.0.0.1:${address.port}`, cost: undefined },
+    ]) {
+      const registered = await page.request.post(`${backend}/workers/register`, { data: {
+        worker_id: registration.id,
+        adapter,
+        revision: "r1",
+        endpoint: registration.endpoint,
+        hardware: "edge_gpu",
+        operations: ["probe"],
+        ...(registration.cost === undefined ? {} : { cost_usd_per_call: registration.cost }),
+      } });
+      expect(registered.status()).toBe(200);
+      const heartbeat = await page.request.post(`${backend}/workers/${registration.id}/heartbeat`, {
+        data: { ready: true },
+      });
+      expect(heartbeat.status()).toBe(200);
+    }
+
+    const routed = await page.request.post(`${backend}/workers/route`, { data: {
+      operation: "probe",
+      adapter,
+      hardware: "edge_gpu",
+      payload: {},
+    } });
+    expect(routed.status()).toBe(200);
+    expect(await routed.json()).toMatchObject({
+      attempted_workers: [primaryWorkerId, backupWorkerId],
+      selected_worker: backupWorkerId,
+      estimated_cost_usd: null,
+      estimated_route_cost_usd: "UNKNOWN",
+      fallback_reason: "remote_worker_failover",
+    });
+
+    await page.goto("/workers");
+    const history = page.getByRole("heading", { name: "Recent route decisions" }).locator("xpath=..");
+    const recoveredRow = history.getByRole("row").filter({ hasText: primaryWorkerId });
+    await expect(recoveredRow).toContainText(backupWorkerId);
+    await expect(recoveredRow).toContainText("declared estimate $0.015");
+    await expect(recoveredRow).toContainText("selected worker rate UNKNOWN");
+    await expect(recoveredRow).toContainText("UNKNOWN", { timeout: 5000 });
+  } finally {
+    await new Promise<void>((resolve, reject) => worker.close(error => error ? reject(error) : resolve()));
+  }
+});
+
 test("Meaning Review warns when receipt chain verification fails", async ({ page }) => {
   await page.route("**/api/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
