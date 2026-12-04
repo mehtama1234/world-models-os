@@ -641,6 +641,18 @@ def test_production_meaning_review_fails_closed_without_valid_reviewer_registry(
     assert response.status_code == 503
 
 
+def test_reviewer_auth_registry_rejects_duplicate_identity_keys(monkeypatch):
+    from app.routers.reviews import _reviewer_auth_tokens
+
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv(
+        "WORLDOS_REVIEWER_AUTH_TOKENS",
+        '{"reviewer@example.org":"' + ("a" * 40) + '","reviewer@example.org":"' + ("b" * 40) + '"}',
+    )
+    with pytest.raises(RuntimeError, match="without duplicate keys"):
+        _reviewer_auth_tokens()
+
+
 def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api, monkeypatch):
     from app.routers import torch_bridge
 

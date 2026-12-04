@@ -19,6 +19,15 @@ from ..config import ROOT
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key {key!r}")
+        result[key] = value
+    return result
+
+
 class ReviewInput(BaseModel):
     target_type: Literal["finding", "vision", "passport"]
     target_id: str = Field(min_length=1, max_length=300)
@@ -47,9 +56,11 @@ def _reviewer_auth_tokens() -> dict[str, str]:
     production = _review_environment() == "production"
     raw = os.getenv("WORLDOS_REVIEWER_AUTH_TOKENS", "{}")
     try:
-        tokens = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("WORLDOS_REVIEWER_AUTH_TOKENS must be a JSON object") from exc
+        tokens = json.loads(raw, object_pairs_hook=_unique_json_object)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise RuntimeError(
+            "WORLDOS_REVIEWER_AUTH_TOKENS must be a JSON object without duplicate keys"
+        ) from exc
     if not isinstance(tokens, dict) or any(
         not isinstance(identity, str) or not identity
         or not isinstance(token, str) or not token or not token.isascii()
