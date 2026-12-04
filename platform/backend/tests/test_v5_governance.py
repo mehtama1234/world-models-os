@@ -329,6 +329,27 @@ def test_optional_pytorch_response_cannot_be_treated_as_physically_safe(api, mon
     assert response.json()["field_validation_status"] == "NOT_ESTABLISHED"
 
 
+def test_optional_pytorch_rejects_concurrent_inference_when_slot_is_busy(api, monkeypatch):
+    from app.routers import torch_bridge
+
+    class MustNotRunBridge:
+        def invoke(self, operation, payload):
+            raise AssertionError("a saturated inference slot must reject before model invocation")
+
+    monkeypatch.setattr(torch_bridge, "_bridge", MustNotRunBridge())
+    assert torch_bridge._inference_slots.acquire(blocking=False)
+    try:
+        response = api.post("torch/action", json={
+            "instruction": "pick up the cube",
+            "frames": [], "past_actions": [], "state": [],
+        })
+    finally:
+        torch_bridge._inference_slots.release()
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "1"
+
+
 @pytest.mark.parametrize("field,value", [("state", [float("nan")]),
                                            ("past_actions", [[float("inf")]])])
 def test_optional_pytorch_request_rejects_non_finite_observation_values(field, value):

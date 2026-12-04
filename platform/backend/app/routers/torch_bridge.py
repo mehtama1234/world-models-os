@@ -1,6 +1,7 @@
 """Explicit endpoint for the optional, checkpoint-backed PyTorch inference path."""
 
 import os
+from threading import BoundedSemaphore
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -19,6 +20,7 @@ _bridge = (
     if os.getenv("COSMO_CHECKPOINT_DIR")
     else None
 )
+_inference_slots = BoundedSemaphore(value=1)
 
 
 class TorchActionRequest(BaseModel):
@@ -48,6 +50,12 @@ def torch_action(req: TorchActionRequest):
             503,
             "Optional PyTorch inference is disabled. Set COSMO_CHECKPOINT_DIR to an exported checkpoint directory.",
         )
+    if not _inference_slots.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            "Optional PyTorch inference is busy; retry after the active action completes.",
+            headers={"Retry-After": "1"},
+        )
     try:
         return {
             **_bridge.invoke("action", req.model_dump()),
@@ -59,3 +67,5 @@ def torch_action(req: TorchActionRequest):
         raise HTTPException(422, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
+    finally:
+        _inference_slots.release()
