@@ -1,6 +1,8 @@
 """Zero-Trust Physical Release Passport API router."""
 
-from fastapi import APIRouter
+import os
+
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import db
@@ -23,6 +25,12 @@ class PassportIssueRequest(BaseModel):
 
 @router.post("/issue")
 def issue_passport(req: PassportIssueRequest):
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test"}:
+        raise HTTPException(
+            409,
+            "Standalone passport issuance is disabled outside development/test; caller assertions are not physical evidence.",
+        )
     inputs = req.model_dump()
     result = evaluate_passport(**inputs)
     with db.engine.begin() as conn:

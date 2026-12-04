@@ -3,7 +3,7 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, select
 
 from app import db
 from app.engines.kernel import compute_chain_sha256
@@ -128,6 +128,54 @@ def test_scenario_2_hybrid_3d_wam_insufficient_field_support(kernel_api):
     verify = client.post(f"kernel/verify-chain/{body['cycle_id']}")
     assert verify.status_code == 200
     assert verify.json()["chain_valid"] is True
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_deployment_kernel_ignores_caller_asserted_physical_release(
+    kernel_api, monkeypatch, environment
+):
+    client, engine = kernel_api
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", environment)
+    response = client.post(
+        "kernel/cycle",
+        json={
+            "scenario": "production_unverified_physical_evidence",
+            "adapter": "Hybrid_3D_WAM",
+            "train_episodes": CLEAN_TRAIN,
+            "val_episodes": CLEAN_VAL,
+            "planned_steps": 4800,
+            "strata": STRATA,
+            "budget_pairs": 12,
+            "physical_certificate_state": "RELEASE",
+            "field_frame_registered": True,
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["passport"]["status"] == "INSUFFICIENT_FIELD_SUPPORT"
+    assert body["passport"]["deployment_generalization"] == "UNKNOWN"
+    assert body["passport"]["gates"]["physical_certificate"]["state"] == "UNVERIFIED"
+    assert body["passport"]["gates"]["physical_certificate"]["field_frame_registered"] is False
+    assert body["physical_evidence_gate"] == {
+        "authority": "CALLER_ASSERTION_IGNORED",
+        "requested_certificate_state": "RELEASE",
+        "requested_field_frame_registered": True,
+        "applied_certificate_state": "UNVERIFIED",
+        "applied_field_frame_registered": False,
+    }
+
+    with engine.connect() as conn:
+        cycle_inputs = conn.execute(
+            select(db.records.c.inputs).where(db.records.c.id == body["cycle_id"])
+        ).scalar_one()
+    assert cycle_inputs["physical_certificate_state"] == "UNVERIFIED"
+    assert cycle_inputs["field_frame_registered"] is False
+    assert cycle_inputs["requested_physical_certificate_state"] == "RELEASE"
+    assert cycle_inputs["requested_field_frame_registered"] is True
+
+    chain = client.post(f"kernel/verify-chain/{body['cycle_id']}")
+    assert chain.status_code == 200
+    assert chain.json()["chain_valid"] is True
 
 
 def test_scenario_3_hybrid_3d_wam_issued_and_verified(kernel_api):

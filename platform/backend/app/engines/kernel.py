@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from typing import Any
 
 from sqlalchemy import select
@@ -82,8 +83,21 @@ def run_kernel_cycle(conn, reg: dict[str, Any], req_dict: dict[str, Any]) -> dic
     planned_steps = req_dict.get("planned_steps", 4800)
     strata = list(req_dict.get("strata") or DEFAULT_STRATA)
     budget_pairs = int(req_dict.get("budget_pairs", 24))
-    physical_certificate_state = str(req_dict.get("physical_certificate_state") or "RELEASE")
-    field_frame_registered = bool(req_dict.get("field_frame_registered", False))
+    requested_physical_certificate_state = str(
+        req_dict.get("physical_certificate_state") or "RELEASE"
+    )
+    requested_field_frame_registered = bool(req_dict.get("field_frame_registered", False))
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test"}:
+        # Request fields are operator assertions, not evidence. No production
+        # artifact-backed physical certificate/field-frame verifier exists yet.
+        physical_certificate_state = "UNVERIFIED"
+        field_frame_registered = False
+        physical_evidence_authority = "CALLER_ASSERTION_IGNORED"
+    else:
+        physical_certificate_state = requested_physical_certificate_state
+        field_frame_registered = requested_field_frame_registered
+        physical_evidence_authority = "DETERMINISTIC_LOCAL_INPUT"
 
     # Stage 1: Dream-vs-Real Residual Audit
     residual_inputs = {
@@ -276,6 +290,9 @@ def run_kernel_cycle(conn, reg: dict[str, Any], req_dict: dict[str, Any]) -> dic
         "budget_pairs": budget_pairs,
         "physical_certificate_state": physical_certificate_state,
         "field_frame_registered": field_frame_registered,
+        "requested_physical_certificate_state": requested_physical_certificate_state,
+        "requested_field_frame_registered": requested_field_frame_registered,
+        "physical_evidence_authority": physical_evidence_authority,
     }
     cycle_outputs = {
         "scenario": scenario,
@@ -301,6 +318,13 @@ def run_kernel_cycle(conn, reg: dict[str, Any], req_dict: dict[str, Any]) -> dic
             "shield_intervened": shield_intervened,
             "total_allocated_pairs": acquisition_artifact["total_allocated_pairs"],
             "chain_sha256": chain_sha256,
+        },
+        "physical_evidence_gate": {
+            "authority": physical_evidence_authority,
+            "requested_certificate_state": requested_physical_certificate_state,
+            "requested_field_frame_registered": requested_field_frame_registered,
+            "applied_certificate_state": physical_certificate_state,
+            "applied_field_frame_registered": field_frame_registered,
         },
     }
     return db.save(conn, "kernel_cycle", "cycle_id", cycle_inputs, cycle_outputs)

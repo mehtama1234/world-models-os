@@ -140,3 +140,13 @@ def test_passport_router_issue_get_and_list(passport_api):
     # 5. Unknown ID returns 404
     missing = passport_api.get("passport/passport_does_not_exist")
     assert missing.status_code == 404
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_deployment_standalone_passport_refuses_caller_assertions(
+    passport_api, monkeypatch, environment
+):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", environment)
+    response = passport_api.post("passport/issue", json=_base_payload())
+    assert response.status_code == 409
+    assert "caller assertions are not physical evidence" in response.json()["detail"]
