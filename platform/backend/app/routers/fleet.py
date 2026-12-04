@@ -292,6 +292,8 @@ def resume_deployment(deployment_id: str, req: RecoveryRequest) -> dict:
                 site=req.site,
                 task_family=req.task_family,
                 policy_revision=state["candidate_revision"],
+                study_ref=observation.get("study_id"),
+                trial_ref=observation.get("trial_id"),
             )
             manifest_row = conn.execute(
                 db.records.select().where(

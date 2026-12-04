@@ -130,6 +130,7 @@ def _parse_object(raw: bytes, label: str) -> dict[str, Any]:
 
 
 def _audit_trial_links(
+    study_ref: str,
     ledger_bytes: bytes,
     observed: dict[str, str],
     index_path: Path,
@@ -171,6 +172,10 @@ def _audit_trial_links(
             raise ValueError(f"episode audit report for {trial} is not a passing local source-receipt audit")
         if audit.get("episode_manifest_id") != episode_id:
             raise ValueError(f"episode audit report manifest ID does not match the index for {trial}")
+        if audit.get("study_ref") != study_ref:
+            raise ValueError(f"episode audit report study reference does not match the frozen frame for {trial}")
+        if audit.get("trial_ref") != trial:
+            raise ValueError(f"episode audit report trial reference does not match the frozen assignment for {trial}")
         if audit.get("source_hash_status") != "OPERATOR_SUPPLIED_UNVERIFIED":
             raise ValueError(f"episode audit report source trust status is unexpected for {trial}")
         if audit.get("receipt_content_status") != "LOCALLY_RECOMPUTED_UNSIGNED":
@@ -189,6 +194,7 @@ def _audit_trial_links(
     ]
     return {
         "schema": EPISODE_AUDIT_INDEX_SCHEMA,
+        "study_ref": study_ref,
         "index_sha256": hashlib.sha256(index_bytes).hexdigest(),
         "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(),
         "evaluable_trial_count": len(required_trials),
@@ -324,7 +330,7 @@ def reconcile(
     if (episode_audit_index_path is None) != (audit_root is None):
         raise ValueError("episode audit index and audit root must be supplied together")
     if episode_audit_index_path is not None and audit_root is not None:
-        report["episode_audit_links"] = _audit_trial_links(ledger_bytes, observed, episode_audit_index_path, audit_root)
+        report["episode_audit_links"] = _audit_trial_links(study_ref, ledger_bytes, observed, episode_audit_index_path, audit_root)
     return report
 
 

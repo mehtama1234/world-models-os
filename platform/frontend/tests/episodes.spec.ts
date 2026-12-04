@@ -23,6 +23,10 @@ test("register metadata-only episode and surface its unverified evidence status"
   for (const [label, value] of Object.entries(values)) {
     await page.getByLabel(label, {exact: true}).fill(value);
   }
+  await page.getByLabel("Study reference (required for linked observations)", {exact: true}).fill("study-half-link");
+  await page.getByRole("button", {name: "Register metadata manifest"}).click();
+  await expect(page.getByText("Enter the study and trial references together, or leave both blank.")).toBeVisible();
+  await page.getByLabel("Study reference (required for linked observations)", {exact: true}).fill("");
   await page.getByLabel("Recorded at", {exact: true}).fill("2026-12-04T09:30");
   const responseWait = page.waitForResponse(response =>
     response.request().method() === "POST" && response.url().endsWith("/episodes"),
@@ -72,6 +76,8 @@ test("carry the manifest ID into a matching picking observation", async ({ page,
     "Policy revision": trial.revision,
     "Setup ID": trial.setup,
     "Sampling frame reference": `linked-frame-${unique}`,
+    "Study reference (required for linked observations)": study.study.study_id,
+    "Trial reference (required for linked observations)": trial.trial_id,
     "Consent record reference": "linked-consent-1",
     "Privacy review reference": "linked-privacy-1",
     "Retention policy reference": "linked-retention-1",
@@ -86,6 +92,8 @@ test("carry the manifest ID into a matching picking observation", async ({ page,
   await page.getByRole("button", {name: "Register metadata manifest"}).click();
   const manifestResult = await (await manifestResponse).json();
   const manifestId = manifestResult.episode_manifest_id as string;
+  expect(manifestResult.study_ref).toBe(study.study.study_id);
+  expect(manifestResult.trial_ref).toBe(trial.trial_id);
   expect(manifestResult.source_hash_status).toBe("OPERATOR_SUPPLIED_UNVERIFIED");
   expect(manifestResult.source_verification_receipt_ref).toBe(`partner-receipt-${unique}`);
   expect(manifestResult.source_verification_receipt_link_status).toBe("REFERENCE_RECORDED_UNVERIFIED");
@@ -110,6 +118,8 @@ test("carry the manifest ID into a matching picking observation", async ({ page,
   const outcome = await (await outcomeResponse).json();
   const observation = outcome.trials.find((row: {trial_id: string}) => row.trial_id === trial.trial_id).observation;
   expect(observation.episode_manifest_id).toBe(manifestId);
+  expect(observation.study_ref).toBe(study.study.study_id);
+  expect(observation.trial_ref).toBe(trial.trial_id);
   expect(observation.episode_manifest_binding_status).toBe("REFERENCE_MATCHED_SOURCE_UNVERIFIED");
   expect(observation.source_verification_receipt_ref).toBe(`partner-receipt-${unique}`);
   expect(observation.source_verification_receipt_sha256).toBe("c".repeat(64));

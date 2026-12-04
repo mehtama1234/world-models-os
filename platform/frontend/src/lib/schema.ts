@@ -1427,6 +1427,10 @@ export interface components {
             privacy_review_ref: string;
             /** Retention Policy Ref */
             retention_policy_ref: string;
+            /** Study Ref */
+            study_ref?: string | null;
+            /** Trial Ref */
+            trial_ref?: string | null;
             /** Source Verification Receipt Ref */
             source_verification_receipt_ref?: string | null;
             /** Source Verification Receipt Sha256 */

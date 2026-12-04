@@ -52,12 +52,16 @@ class EpisodeManifest(Contract):
     consent_record_ref: MetadataRef
     privacy_review_ref: MetadataRef
     retention_policy_ref: MetadataRef
+    study_ref: MetadataRef | None = None
+    trial_ref: MetadataRef | None = None
     source_verification_receipt_ref: MetadataRef | None = None
     source_verification_receipt_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     source_verification_claimed_source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @model_validator(mode="after")
     def receipt_link_is_complete_and_matches_source(self):
+        if (self.study_ref is None) != (self.trial_ref is None):
+            raise ValueError("Study and trial references must be supplied together")
         receipt_values = (
             self.source_verification_receipt_ref,
             self.source_verification_receipt_sha256,
@@ -84,6 +88,8 @@ def manifest_binding(
     task_family: str | None,
     policy_revision: str | None,
     setup_id: str | None = None,
+    study_ref: str | None = None,
+    trial_ref: str | None = None,
 ) -> dict:
     """Match an observation to a registered manifest without upgrading its evidence status."""
     required = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower() == "production"
@@ -111,6 +117,7 @@ def manifest_binding(
         "source_episode_sha256", "source_verification_receipt_ref",
         "source_verification_receipt_sha256", "source_verification_claimed_source_sha256",
         "source_verification_receipt_link_status", "source_verification_receipt_content_status",
+        "study_ref", "trial_ref",
     }
     outputs = {key: manifest[key] for key in output_fields if key in manifest}
     artifact_sha = db.digest({"kind": "episode_manifest", "inputs": inputs, "outputs": outputs})
@@ -128,6 +135,10 @@ def manifest_binding(
     }
     if setup_id is not None:
         expected["setup_id"] = setup_id
+    if study_ref is not None:
+        expected["study_ref"] = study_ref
+    if trial_ref is not None:
+        expected["trial_ref"] = trial_ref
     mismatches = [key for key, value in expected.items() if inputs.get(key) != value]
     if mismatches:
         raise HTTPException(422, "Episode manifest does not match observation fields: " + ", ".join(mismatches))
@@ -135,6 +146,8 @@ def manifest_binding(
         "episode_manifest_id": manifest_id,
         "episode_manifest_sha256": manifest.get("manifest_sha256"),
         "source_episode_sha256": inputs.get("source_episode_sha256"),
+        "study_ref": inputs.get("study_ref"),
+        "trial_ref": inputs.get("trial_ref"),
         "source_hash_status": manifest.get("source_hash_status"),
         "source_verification_receipt_ref": inputs.get("source_verification_receipt_ref"),
         "source_verification_receipt_sha256": inputs.get("source_verification_receipt_sha256"),
@@ -171,6 +184,8 @@ def register_episode(req: EpisodeManifest) -> dict:
                 "manifest_sha256": manifest_sha,
                 "source_episode_sha256": req.source_episode_sha256,
                 "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+                "study_ref": req.study_ref,
+                "trial_ref": req.trial_ref,
                 "source_verification_receipt_ref": req.source_verification_receipt_ref,
                 "source_verification_receipt_sha256": req.source_verification_receipt_sha256,
                 "source_verification_claimed_source_sha256": req.source_verification_claimed_source_sha256,

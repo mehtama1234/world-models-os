@@ -243,6 +243,8 @@ def field(pilot_id: str, req: Measurement):
             site=pilot["protocol"].get("site"),
             task_family=pilot["protocol"].get("task_family"),
             policy_revision=pilot["candidate"],
+            study_ref=pilot_id,
+            trial_ref=ref,
         )
         obs = db.save(conn, "field_obs", "observation_id", {"pilot_id": pilot_id, **payload},
                       {**payload, "pilot_id": pilot_id, "candidate": pilot["candidate"],

@@ -107,6 +107,7 @@ def _create_recovery_study(client, study_key, physical_refs):
             "site": "hq_cell_a", "task_family": "bin_picking",
             "episode_id": episode_id, "source_episode_sha256": source_sha,
             "physical_run_ref": run_ref, "policy_revision": trial["revision"],
+            "study_ref": study.json()["study"]["study_id"], "trial_ref": trial["trial_id"],
             "setup_id": trial["setup"], "sampling_frame_ref": "fixture-frame-hq",
             "recorded_at": datetime.now(timezone.utc).isoformat(),
             "consent_record_ref": "fixture-consent-record",

@@ -113,6 +113,8 @@ def audit_link(
         "decision": "PASS",
         "episode_manifest_id": episode_id,
         "episode_manifest_sha256": episode_manifest_sha256,
+        "study_ref": episode.get("study_ref"),
+        "trial_ref": episode.get("trial_ref"),
         "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
         "receipt_reference": receipt_reference,
         "receipt_sha256": actual_receipt_sha256,

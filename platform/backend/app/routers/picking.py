@@ -326,6 +326,8 @@ def record(study_id: str, trial_id: str, req: Measurement):
             task_family=board["study"].get("task_family"),
             policy_revision=trial["revision"],
             setup_id=trial["setup"],
+            study_ref=study_id,
+            trial_ref=trial_id,
         )
         obs = db.save(
             conn,

@@ -8,6 +8,8 @@ type ManifestReceipt = {
   episode_manifest_id: string;
   manifest_sha256: string;
   source_episode_sha256: string;
+  study_ref: string | null;
+  trial_ref: string | null;
   source_hash_status: string;
   source_verification_receipt_ref: string | null;
   source_verification_receipt_sha256: string | null;
@@ -33,11 +35,22 @@ export default function EpisodesPage() {
   const action = useAction();
   const [receipt, setReceipt] = useState<ManifestReceipt>();
   const [receiptLinkError, setReceiptLinkError] = useState("");
+  const [trialLinkError, setTrialLinkError] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const recordedAt = new Date(String(form.get("recorded_at"))).toISOString();
+    const trialFields = {
+      study_ref: String(form.get("study_ref") || "").trim(),
+      trial_ref: String(form.get("trial_ref") || "").trim(),
+    };
+    const filledTrialFields = Object.values(trialFields).filter(Boolean).length;
+    if (filledTrialFields !== 0 && filledTrialFields !== 2) {
+      setTrialLinkError("Enter the study and trial references together, or leave both blank.");
+      return;
+    }
+    setTrialLinkError("");
     const receiptFields = {
       source_verification_receipt_ref: String(form.get("source_verification_receipt_ref") || "").trim(),
       source_verification_receipt_sha256: String(form.get("source_verification_receipt_sha256") || "").trim(),
@@ -67,6 +80,7 @@ export default function EpisodesPage() {
       consent_record_ref: String(form.get("consent_record_ref")),
       privacy_review_ref: String(form.get("privacy_review_ref")),
       retention_policy_ref: String(form.get("retention_policy_ref")),
+      ...(filledTrialFields === 2 ? trialFields : {}),
       ...(filledReceiptFields === 3 ? receiptFields : {}),
     };
     void action.run(async () => {
@@ -78,7 +92,7 @@ export default function EpisodesPage() {
     <Heading section="Physical evidence · Metadata only" title="Register an episode manifest">
       Record lineage and governance references for a physical run. WorldOS stores metadata only; it does not accept media or verify operator-supplied hashes, receipt contents, or consent.
     </Heading>
-    <ErrorText value={receiptLinkError || action.error} />
+    <ErrorText value={trialLinkError || receiptLinkError || action.error} />
     <form className="panel" onSubmit={submit}>
       <h2>Source and experiment identity</h2>
       <div className="grid2">
@@ -90,10 +104,12 @@ export default function EpisodesPage() {
         <label>Policy revision<input required name="policy_revision" maxLength={180} /></label>
         <label>Setup ID<input required name="setup_id" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
         <label>Sampling frame reference<input required name="sampling_frame_ref" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
+        <label>Study reference (required for linked observations)<input name="study_ref" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
+        <label>Trial reference (required for linked observations)<input name="trial_ref" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
         <label>Recorded at<input required name="recorded_at" type="datetime-local" defaultValue={localDateTime()} /></label>
       </div>
       <h2>Partner source-verification receipt (optional)</h2>
-      <p>Use the receipt's opaque reference, the receipt file's SHA-256, and the source SHA-256 it reports. Enter all three together. WorldOS records the link but does not fetch or verify the receipt, and it keeps the source hash unverified.</p>
+      <p>Use the receipt's opaque reference, the receipt file's SHA-256, and the source SHA-256 it reports. Enter all three together. WorldOS records the link but does not fetch or verify the receipt, and it keeps the source hash unverified. For a physical observation, also enter the exact study and trial references together; the linked observation must use those same values.</p>
       <div className="grid2">
         <label>Receipt reference<input name="source_verification_receipt_ref" maxLength={300} pattern="[A-Za-z0-9][A-Za-z0-9_.@-]*" /></label>
         <label>Receipt SHA-256<input name="source_verification_receipt_sha256" minLength={64} maxLength={64} pattern="[0-9a-f]{64}" /></label>
@@ -114,6 +130,7 @@ export default function EpisodesPage() {
       <p><code data-testid="episode-manifest-id">{receipt.episode_manifest_id}</code></p>
       <p>Manifest SHA-256: <code>{receipt.manifest_sha256}</code></p>
       <ul>
+        {receipt.study_ref && receipt.trial_ref && <li>Frozen trial link: study <code>{receipt.study_ref}</code>; trial <code>{receipt.trial_ref}</code></li>}
         <li>Source hash: {receipt.source_hash_status}</li>
         <li>Source-verification receipt: {receipt.source_verification_receipt_link_status}; content: {receipt.source_verification_receipt_content_status}</li>
         {receipt.source_verification_receipt_ref && <li>Receipt reference: <code>{receipt.source_verification_receipt_ref}</code>; receipt SHA-256: <code>{receipt.source_verification_receipt_sha256}</code>; claimed source SHA-256: <code>{receipt.source_verification_claimed_source_sha256}</code></li>}

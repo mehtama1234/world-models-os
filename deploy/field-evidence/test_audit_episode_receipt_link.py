@@ -36,6 +36,8 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         value = {
             "episode_manifest_id": "episode_manifest_0123456789abcdef",
             "manifest_sha256": "a" * 64,
+            "study_ref": "opaque-study-001",
+            "trial_ref": "opaque-trial-001",
             "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
             "source_episode_sha256": self.source_hash,
             "source_verification_receipt_ref": "partner-receipt-001",
@@ -53,6 +55,8 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
     def test_valid_inputs_produce_bounded_path_free_report(self):
         report = self.audit()
         self.assertEqual(report["decision"], "PASS")
+        self.assertEqual(report["study_ref"], "opaque-study-001")
+        self.assertEqual(report["trial_ref"], "opaque-trial-001")
         self.assertEqual(report["receipt_content_status"], "LOCALLY_RECOMPUTED_UNSIGNED")
         self.assertEqual(report["source_reference_in_receipt"], "opaque-run-001")
         self.assertNotIn(str(self.root), json.dumps(report))

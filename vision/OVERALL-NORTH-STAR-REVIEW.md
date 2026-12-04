@@ -133,6 +133,10 @@ The local `reconcile_trial_frame.py` CLI checks a frozen stratum target file, th
 
 The trial reconciler can take a partner-held episode-audit index and a local report root. It requires one unique episode audit binding per `COMPLETED` or `FAILED` trial, rejects reuse of an episode ID, binds the index to exact status-ledger bytes and each audit report to its exact bytes, matches the episode manifest ID, and accepts only the explicit `OPERATOR_SUPPLIED_UNVERIFIED` and `LOCALLY_RECOMPUTED_UNSIGNED` audit statuses. It rejects missing, duplicate, unexpected, changed, malformed, traversing, or symlinked audit records. The combined report includes only opaque trial/episode references and digests, not local paths. These caller-supplied unsigned reports can be forged; the cross-link demonstrates consistency, not authorship, WorldOS response authenticity, source authenticity, or representative field evidence. Thirteen focused linkage regressions and the 44-test field-evidence suite pass; hosted run `47447226958` passed all required jobs on `2d6736ac4c10988259e764dc4e38e32b4a6f386f`. CI uses synthetic data only.
 
+### 6.11 Bind episode manifests to frozen study and trial identities
+
+Episode manifests optionally store study_ref and trial_ref as a complete pair. When a manifest is linked to a picking or pilot outcome, the observation endpoint compares both with the actual study and assigned trial/run context; mismatches fail closed. The manifest receipt and local source-byte audit carry the references forward. The trial reconciler then requires the audit report's study reference to match the frozen frame and its trial reference to match the assigned row. This closes a weak link where a local index alone could pair an unrelated, otherwise valid receipt audit to a trial. The references remain operator supplied: they do not authenticate protocol ownership, a WorldOS response, receipt authorship, source origin, consent/privacy/safety approvals, or representativeness. Focused backend, frontend, and field-evidence coverage is in place. Full local acceptance passed (255 backend tests, 6 skipped; production build; 36 desktop/mobile checks), along with all 45 field-evidence tests. Hosted validation is pending.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -198,7 +202,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-04, six stale local-source digests were revalidated, and source pins were added for the partner-byte verifier, episode-receipt link, local receipt-link audit, and frozen trial-frame reconciliation. `complete_source_read` applies to each listed local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-04, six stale local-source digests were revalidated, and source pins were added for the partner-byte verifier, episode-receipt link, local receipt-link audit, frozen trial-frame reconciliation, and episode-to-trial binding. `complete_source_read` applies to each listed local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -218,18 +222,22 @@ These files were read directly from the repository. On 2026-12-04, six stale loc
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
-| `deploy/field-evidence/reconcile_trial_frame.py` | `ac539058aebecf4faf0db369ca475645cbd4816815f9203fd43e4a176f33d133` | `complete_source_read` |
-| `deploy/field-evidence/test_reconcile_trial_frame.py` | `935ae7e0af2a209f9f23fcd85167e46c7586c5f4a7d9ea3bb309d1547fc0ea00` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `ce1c815725282e6efad0a1799437083f96818da9ad98232720a29df97e437b52` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `e4b311231d3f9aa50b76cfc724c07a30ac0c769ec5a2c98e16605ea90cfe68f9` | `complete_source_read` |
+| `deploy/field-evidence/reconcile_trial_frame.py` | `1a510f58bf5accd851c30d4316eca7234340d3a8c64e8fbfb7f79080d00753b6` | `complete_source_read` |
+| `deploy/field-evidence/test_reconcile_trial_frame.py` | `1b034b0c8ce1691838b133a7530f4e597b3cbd671ec7a3f1e5921ea5367b8d9b` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `bae55339b4f4302844bed2ec51f0c09a17d4e882fda3b8d787b32ffb2cfad17c` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `8c522c122ee2458a5a9dae16211e54e6655287cb24e2f5ba9ccc87964ed17644` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `d8f5f11b8934942bcccb1d95cfa914f19e150733188777f9a00dc200ee84882c` | `complete_source_read` |
-| `platform/backend/app/routers/episodes.py` | `07491a3a9de030e8c8147ee2fa8d6e7ea0c01070653b235c1844b281598e8c6b` | `complete_source_read` |
-| `platform/backend/tests/test_episode_manifests.py` | `5182abdeb054c51a4111bc9cc243ccbfbdd352a1ab15323e59a2ad373ac21382` | `complete_source_read` |
-| `platform/frontend/src/app/episodes/page.tsx` | `68a68fe7f0bb873190c40651ca16cce6ee2129a4e7cb0090bd21eac49c224d05` | `complete_source_read` |
-| `platform/frontend/src/lib/schema.ts` | `9ddbe8a79c558341179200c54cf79b3484ae0fbf5d7eb3fe8510f8461b0c9820` | `complete_source_read` |
-| `platform/frontend/tests/episodes.spec.ts` | `6da38dd22e27fae4a75da9007399887e246f6fd584231a3c54983493489f8877` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `baaeee1fafa35aa9b8b656a110f4b0c4bce45f420f2d510b7d7da7d2e8694234` | `complete_source_read` |
+| `platform/backend/app/routers/picking.py` | `ced98c6b81be2ebb1853f574e590ba04a1ba0cc69e8aa9d17b9049630bbddbcf` | `complete_source_read` |
+| `platform/backend/app/routers/pilots.py` | `14743111b36ba651158d4484db7084077271bc47efc40ccb1d1eaae7458056ec` | `complete_source_read` |
+| `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
+| `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
+| `platform/backend/app/routers/episodes.py` | `cf2e95c915e8730e9119eef5106f49bd22872b8418e93553edf45a70b6626e12` | `complete_source_read` |
+| `platform/backend/tests/test_episode_manifests.py` | `95170f8f67e4d547d592ead978ce555ce381f8f2b2f0d5938a8c19f61c94ba06` | `complete_source_read` |
+| `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
+| `platform/frontend/src/lib/schema.ts` | `22d79d127e77fcb33d248175e81e99bc11a0a1c237014aa992407cb48a3d8f80` | `complete_source_read` |
+| `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `6f577468184301ac6e40be72e7977daeb60f99c7fa033aa9fd4c391816a5d9ba` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `79b2197edecc5f393a5f6349369d35a84a59b5cbe8acfea9d4be3cf4ddcae5b0` | `complete_source_read` |

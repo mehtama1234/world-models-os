@@ -143,6 +143,8 @@ class ReconcileTrialFrameTests(unittest.TestCase):
                 "decision": "PASS",
                 "episode_manifest_id": episode_id,
                 "episode_manifest_sha256": "a" * 64,
+                "study_ref": "opaque-study-001",
+                "trial_ref": trial,
                 "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
                 "receipt_sha256": "b" * 64,
                 "receipt_content_status": "LOCALLY_RECOMPUTED_UNSIGNED",
@@ -171,6 +173,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         links = report["episode_audit_links"]
         self.assertEqual(links["status"], "ALL_EVALUABLE_TRIALS_LINKED_TO_UNSIGNED_LOCAL_AUDITS")
         self.assertEqual(links["evaluable_trial_count"], 3)
+        self.assertEqual(links["study_ref"], "opaque-study-001")
         self.assertEqual([item["trial_ref"] for item in links["bindings"]], ["trial-001", "trial-002", "trial-004"])
         self.assertNotIn(str(self.audit_root), json.dumps(report))
 
@@ -202,6 +205,28 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["episode_manifest_id"] = "episode_manifest_wrong"
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "manifest ID does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_audit_report_must_match_trial_and_study_references(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        path = self.audit_root / "trial-001.json"
+        report = json.loads(path.read_text())
+        report["trial_ref"] = "trial-other"
+        raw = _serialize(report)
+        path.write_bytes(raw)
+        index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "trial reference does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+        report["trial_ref"] = "trial-001"
+        report["study_ref"] = "study-other"
+        raw = _serialize(report)
+        path.write_bytes(raw)
+        index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "study reference does not match"):
             reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
 
     def test_keeps_source_verification_status_unverified(self):

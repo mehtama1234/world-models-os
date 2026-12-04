@@ -105,6 +105,11 @@ def test_episode_manifest_records_external_receipt_link_without_verifying_it(api
     assert receipt["source_verification_receipt_content_status"] == "NOT_FETCHED"
 
 
+def test_episode_manifest_requires_study_and_trial_refs_together(api):
+    assert api.post("episodes", json=manifest(study_ref="study-1")).status_code == 422
+    assert api.post("episodes", json=manifest(trial_ref="trial-1")).status_code == 422
+
+
 @pytest.mark.parametrize(
     "partial_link",
     [
@@ -205,6 +210,8 @@ def test_production_physical_observation_requires_matching_episode_manifest(api,
         source_verification_receipt_ref="governed-receipt-episode-1",
         source_verification_receipt_sha256="c" * 64,
         source_verification_claimed_source_sha256="a" * 64,
+        study_ref=board.json()["study"]["study_id"],
+        trial_ref=trial["trial_id"],
     ), headers=headers)
     assert evidence.status_code == 200, evidence.text
     manifest_id = evidence.json()["episode_manifest_id"]
@@ -221,10 +228,30 @@ def test_production_physical_observation_requires_matching_episode_manifest(api,
     mismatch = api.post(path, json={**measurement, "episode_manifest_id": manifest_id,
         "physical_run_ref": "another-run"}, headers=headers)
     assert mismatch.status_code == 422
+    wrong_binding = api.post("episodes", json=manifest(
+        episode_id="wrong-trial-manifest", source_episode_sha256="b" * 64,
+        physical_run_ref=run_ref, policy_revision=trial["revision"], setup_id=trial["setup"],
+        study_ref=board.json()["study"]["study_id"], trial_ref="another-trial",
+    ), headers=headers)
+    assert wrong_binding.status_code == 200, wrong_binding.text
+    mismatch_trial = api.post(path, json={**measurement,
+        "episode_manifest_id": wrong_binding.json()["episode_manifest_id"]}, headers=headers)
+    assert mismatch_trial.status_code == 422
+    wrong_study = api.post("episodes", json=manifest(
+        episode_id="wrong-study-manifest", source_episode_sha256="d" * 64,
+        physical_run_ref=run_ref, policy_revision=trial["revision"], setup_id=trial["setup"],
+        study_ref="another-study", trial_ref=trial["trial_id"],
+    ), headers=headers)
+    assert wrong_study.status_code == 200, wrong_study.text
+    mismatch_study = api.post(path, json={**measurement,
+        "episode_manifest_id": wrong_study.json()["episode_manifest_id"]}, headers=headers)
+    assert mismatch_study.status_code == 422
     recorded = api.post(path, json={**measurement, "episode_manifest_id": manifest_id}, headers=headers)
     assert recorded.status_code == 200, recorded.text
     observation = recorded.json()["trials"][0]["observation"]
     assert observation["episode_manifest_id"] == manifest_id
+    assert observation["study_ref"] == board.json()["study"]["study_id"]
+    assert observation["trial_ref"] == trial["trial_id"]
     assert observation["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
     assert observation["source_hash_status"] == "OPERATOR_SUPPLIED_UNVERIFIED"
     assert observation["source_verification_receipt_ref"] == "governed-receipt-episode-1"
@@ -286,6 +313,7 @@ def test_production_pilot_arm_and_field_outcomes_keep_manifest_links(api, monkey
                 site="site-a", task_family="bin-picking", episode_id=f"arm-episode-{manifest_index}",
                 source_episode_sha256=source_hash, physical_run_ref=run_ref,
                 policy_revision=trial["revision"], setup_id=trial["setup"],
+                study_ref=study_id, trial_ref=trial["trial_id"],
             ), headers=headers)
             assert manifest_response.status_code == 200, manifest_response.text
             observation = api.post(
@@ -312,6 +340,7 @@ def test_production_pilot_arm_and_field_outcomes_keep_manifest_links(api, monkey
         source_verification_receipt_ref="governed-pilot-receipt-1",
         source_verification_receipt_sha256="d" * 64,
         source_verification_claimed_source_sha256="a" * 64,
+        study_ref=pilot["pilot_id"], trial_ref="field-run-1",
     ), headers=headers)
     assert field_manifest.status_code == 200, field_manifest.text
     field_observation = api.post(f"picking/pilots/{pilot['pilot_id']}/field", json={
@@ -326,6 +355,8 @@ def test_production_pilot_arm_and_field_outcomes_keep_manifest_links(api, monkey
     assert field_observation.status_code == 200, field_observation.text
     audit_reading = field_observation.json()["jobs"][0]["audit"]["observations"]["field-run-1"]
     assert audit_reading["episode_manifest_id"] == field_manifest.json()["episode_manifest_id"]
+    assert audit_reading["study_ref"] == pilot["pilot_id"]
+    assert audit_reading["trial_ref"] == "field-run-1"
     assert audit_reading["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
     assert audit_reading["source_verification_receipt_ref"] == "governed-pilot-receipt-1"
     assert audit_reading["source_verification_receipt_link_status"] == "REFERENCE_RECORDED_UNVERIFIED"
