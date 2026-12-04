@@ -252,6 +252,36 @@ def test_http_adapter_stops_slow_drip_worker_response_at_total_deadline(monkeypa
     assert response.chunks_read == 1
 
 
+@pytest.mark.parametrize("body", [
+    b'{"revision":"r1","result":NaN}',
+    b'{"revision":"r1","result":{"nested":' + b"[" * 100 + b"0" + b"]" * 100 + b"}}",
+    b'{"revision":"r1","result":"\xff"}',
+])
+def test_http_adapter_rejects_invalid_or_excessively_nested_worker_json(monkeypatch, body):
+    class InvalidJsonResponse:
+        status_code = 200
+        headers = {}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self):
+            yield body
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield InvalidJsonResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    worker = HTTPAdapter(
+        name="invalid-json-worker", revision="r1", operations=("rollout",),
+        url="http://127.0.0.1:8010/invoke",
+    )
+
+    with pytest.raises(ValueError, match="invalid JSON|nested too deeply"):
+        worker.invoke("rollout", {})
+
+
 @pytest.mark.parametrize("content_length", ["-1", "+10", "1.5"])
 def test_http_adapter_rejects_invalid_declared_response_length(monkeypatch, content_length):
     class InvalidLengthResponse:

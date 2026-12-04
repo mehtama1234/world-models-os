@@ -15,6 +15,8 @@ from ..request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
 from .worker_url_policy import normalize_worker_endpoint
 
 Operation = Literal["rollout", "action", "probe"]
+MAX_WORKER_RESPONSE_JSON_DEPTH = 64
+MAX_WORKER_RESPONSE_JSON_NODES = 100_000
 
 
 class BaseWorldModelAdapter(Protocol):
@@ -112,9 +114,34 @@ class HTTPAdapter:
                     raise ValueError("Worker response exceeds the 16 MiB body limit")
                 body.extend(chunk)
             enforce_deadline()
-        envelope = json.loads(body)
+        def reject_non_finite_json_constant(value):
+            raise ValueError(f"Worker response contains invalid JSON constant: {value}")
+
+        try:
+            envelope = json.loads(body, parse_constant=reject_non_finite_json_constant)
+        except (RecursionError, UnicodeDecodeError) as exc:
+            raise ValueError("Worker response contains invalid JSON") from exc
         enforce_deadline()
-        if envelope["revision"] != self.revision:
+        if not isinstance(envelope, dict) or not isinstance(envelope.get("result"), dict):
+            raise ValueError("Worker response envelope is invalid")
+        stack = [(iter((envelope,)), 0)]
+        visited_nodes = 0
+        while stack:
+            values, depth = stack[-1]
+            try:
+                value = next(values)
+            except StopIteration:
+                stack.pop()
+                continue
+            visited_nodes += 1
+            if visited_nodes > MAX_WORKER_RESPONSE_JSON_NODES:
+                raise ValueError("Worker response JSON contains too many values")
+            if isinstance(value, (dict, list)):
+                if depth >= MAX_WORKER_RESPONSE_JSON_DEPTH:
+                    raise ValueError("Worker response JSON is nested too deeply")
+                children = value.values() if isinstance(value, dict) else value
+                stack.append((iter(children), depth + 1))
+        if envelope.get("revision") != self.revision:
             raise ValueError("Worker revision mismatch")
         return envelope["result"]
 
