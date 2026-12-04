@@ -1,5 +1,8 @@
 """End-to-end tests for Multi-Site Progressive Fleet Rollout & Auto-Rollback Control Plane."""
 
+import hashlib
+from datetime import datetime, timezone
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -8,6 +11,7 @@ from sqlalchemy import create_engine, delete, select, update
 from app import db
 from app.engines.fleet import fleet_event_index, fleet_states
 from app.routers import fleet as fleet_router
+from app.routers import episodes as episodes_router
 from app.routers import kernel as kernel_router
 from app.routers import picking as picking_router
 
@@ -20,6 +24,7 @@ def fleet_api(tmp_path, monkeypatch):
 
     test_app = FastAPI()
     test_app.include_router(kernel_router.router, prefix="/api/v1")
+    test_app.include_router(episodes_router.router, prefix="/api/v1")
     test_app.include_router(picking_router.router, prefix="/api/v1")
     test_app.include_router(fleet_router.router, prefix="/api/v1")
     with TestClient(test_app, base_url="http://testserver/api/v1/") as client:
@@ -75,6 +80,77 @@ def _run_cycle(client, **overrides):
     resp = client.post("kernel/cycle", json=payload)
     assert resp.status_code == 200
     return resp.json()
+
+
+def _create_recovery_study(client, study_key, physical_refs):
+    study = client.post("picking/studies", json={
+        "study_key": study_key, "cell": "hq_cell_a", "site": "hq_cell_a",
+        "task_family": "bin_picking", "gripper": "g1",
+        "incumbent": "incumbent-v4", "candidate": "candidate-v5",
+        "forecast_source": "recovery-test", "metric": "pick_success",
+        "release_rule": {"allowed_failed_pairs": 0},
+        "conditions": [
+            {"setup": "bin_picking_pair_1", "incumbent_probability": 0.7,
+             "candidate_probability": 0.7, "minutes_per_trial": 1},
+            {"setup": "bin_picking_pair_2", "incumbent_probability": 0.7,
+             "candidate_probability": 0.7, "minutes_per_trial": 1},
+            {"setup": "bin_picking_pair_3", "incumbent_probability": 0.7,
+             "candidate_probability": 0.7, "minutes_per_trial": 1},
+        ],
+    })
+    assert study.status_code == 200, study.text
+    manifests = {}
+    for trial, run_ref in zip(study.json()["trials"], physical_refs):
+        episode_id = f"{study_key}-{trial['trial_id'][:10]}"
+        source_sha = hashlib.sha256(f"{study_key}:{run_ref}".encode()).hexdigest()
+        manifest = client.post("episodes", json={
+            "site": "hq_cell_a", "task_family": "bin_picking",
+            "episode_id": episode_id, "source_episode_sha256": source_sha,
+            "physical_run_ref": run_ref, "policy_revision": trial["revision"],
+            "setup_id": trial["setup"], "sampling_frame_ref": "fixture-frame-hq",
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "consent_record_ref": "fixture-consent-record",
+            "privacy_review_ref": "fixture-privacy-review",
+            "retention_policy_ref": "fixture-retention-policy",
+        })
+        assert manifest.status_code == 200, manifest.text
+        manifests[run_ref] = {
+            "episode_id": episode_id,
+            "source_episode_sha256": source_sha,
+            "physical_run_ref": run_ref,
+            "episode_manifest_id": manifest.json()["episode_manifest_id"],
+        }
+        measured = client.post(
+            f"picking/studies/{study.json()['study']['study_id']}/trials/{trial['trial_id']}/observation",
+            json={"physical_run_ref": run_ref, "operator": "test-operator",
+                  "measured_at": datetime.now(timezone.utc).isoformat(),
+                  "items_lifted": 1, "pick_succeeded": True,
+                  "cycle_seconds": 1, "intervened": False,
+                  "episode_manifest_id": manifests[run_ref]["episode_manifest_id"]},
+        )
+        assert measured.status_code == 200, measured.text
+    return study.json()["study"]["study_id"], manifests
+
+
+def _seal_recovery_certificate(client, study_id):
+    certificate = client.post(f"picking/studies/{study_id}/decision")
+    assert certificate.status_code == 200, certificate.text
+    assert certificate.json()["decision"]["state"] == "RELEASE"
+    return certificate.json()["decision_id"]
+
+
+def _create_recovery_certificate(client, study_key, physical_refs):
+    study_id, manifests = _create_recovery_study(client, study_key, physical_refs)
+    return _seal_recovery_certificate(client, study_id), manifests
+
+
+def _recovery_episode(manifest):
+    return {
+        "episode_id": manifest["episode_id"],
+        "source_episode_hash": manifest["source_episode_sha256"],
+        "physical_run_ref": manifest["physical_run_ref"],
+        "episode_manifest_id": manifest["episode_manifest_id"],
+    }
 
 
 def test_1_zero_trust_rejects_blocked_and_insufficient_field_support(fleet_api):
@@ -196,7 +272,7 @@ def test_staging_physical_assertions_cannot_start_active_fleet(fleet_api, monkey
     assert shadow.json()["actuators_locked"] is True
 
 
-def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api):
+def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api, monkeypatch):
     client, _ = fleet_api
     cycle = _run_cycle(client, scenario="recovery_seed")
     created = client.post("fleet/deployments", json={
@@ -205,6 +281,10 @@ def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api
     })
     assert created.status_code == 200, created.text
     deployment_id = created.json()["deployment_id"]
+    stale_refs = [f"stale-recovery-run-{i}" for i in range(6)]
+    stale_study_id, stale_manifests = _create_recovery_study(
+        client, "stale-recovery-certificate", stale_refs
+    )
     rolled_back = client.post(f"fleet/deployments/{deployment_id}/telemetry", json={
         "site": "hq_cell_a", "latency_ms": 300, "observed_pairs": 2,
         "failures": 0, "task_family": "bin_picking",
@@ -212,34 +292,23 @@ def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api
     assert rolled_back.status_code == 200
     assert rolled_back.json()["fleet_status"] == "HALTED_ROLLBACK"
 
-    study = client.post("picking/studies", json={
-        "study_key": "recovery-physical-cert", "cell": "hq_cell_a", "gripper": "g1",
-        "incumbent": "incumbent-v4", "candidate": "candidate-v5",
-        "forecast_source": "recovery-test", "metric": "pick_success",
-        "release_rule": {"allowed_failed_pairs": 0},
-        "conditions": [
-            {"setup": "bin_picking_pair_1", "incumbent_probability": 0.7,
-             "candidate_probability": 0.7, "minutes_per_trial": 1},
-            {"setup": "bin_picking_pair_2", "incumbent_probability": 0.7,
-             "candidate_probability": 0.7, "minutes_per_trial": 1},
+    stale_certificate_id = _seal_recovery_certificate(client, stale_study_id)
+    stale_recovery = client.post(f"fleet/deployments/{deployment_id}/resume", json={
+        "site": "hq_cell_a", "task_family": "bin_picking",
+        "train_episodes": [
+            _recovery_episode(stale_manifests[stale_refs[1]]),
+            _recovery_episode(stale_manifests[stale_refs[3]]),
         ],
+        "val_episodes": [_recovery_episode(stale_manifests[stale_refs[5]])],
+        "planned_steps": 4800, "physical_certificate_id": stale_certificate_id,
     })
-    assert study.status_code == 200, study.text
-    physical_refs = [f"recovery-run-{i}" for i in range(4)]
-    from datetime import datetime, timezone
-    for trial, run_ref in zip(study.json()["trials"], physical_refs):
-        measured = client.post(
-            f"picking/studies/{study.json()['study']['study_id']}/trials/{trial['trial_id']}/observation",
-            json={"physical_run_ref": run_ref, "operator": "test-operator",
-                  "measured_at": datetime.now(timezone.utc).isoformat(),
-                  "items_lifted": 1, "pick_succeeded": True,
-                  "cycle_seconds": 1, "intervened": False},
-        )
-        assert measured.status_code == 200, measured.text
-    certificate = client.post(f"picking/studies/{study.json()['study']['study_id']}/decision")
-    assert certificate.status_code == 200, certificate.text
-    assert certificate.json()["decision"]["state"] == "RELEASE"
-    certificate_id = certificate.json()["decision_id"]
+    assert stale_recovery.status_code == 409
+    assert "observation must be recorded after the rollback" in stale_recovery.json()["detail"]
+
+    physical_refs = [f"recovery-run-{i}" for i in range(6)]
+    certificate_id, fresh_manifests = _create_recovery_certificate(
+        client, "fresh-recovery-certificate", physical_refs
+    )
 
     leaked = client.post(f"fleet/deployments/{deployment_id}/resume", json={
         "site": "hq_cell_a", "task_family": "bin_picking",
@@ -252,13 +321,64 @@ def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api
     })
     assert leaked.status_code == 409
 
-    resumed = client.post(f"fleet/deployments/{deployment_id}/resume", json={
-        "site": "hq_cell_a", "task_family": "bin_picking",
+    fresh_episodes = {
         "train_episodes": [
-            {"episode_id": "fresh-tr-1", "source_episode_hash": "fresh-source-1", "physical_run_ref": physical_refs[0]},
-            {"episode_id": "fresh-tr-2", "source_episode_hash": "fresh-source-2", "physical_run_ref": physical_refs[1]},
+            _recovery_episode(fresh_manifests[physical_refs[1]]),
+            _recovery_episode(fresh_manifests[physical_refs[3]]),
         ],
-        "val_episodes": [{"episode_id": "fresh-va-1", "source_episode_hash": "fresh-source-3", "physical_run_ref": physical_refs[2]}],
+        "val_episodes": [_recovery_episode(fresh_manifests[physical_refs[5]])],
+    }
+    incumbent_episodes = {
+        "train_episodes": [
+            _recovery_episode(fresh_manifests[physical_refs[0]]),
+            _recovery_episode(fresh_manifests[physical_refs[2]]),
+        ],
+        "val_episodes": [_recovery_episode(fresh_manifests[physical_refs[4]])],
+        "site": "hq_cell_a", "task_family": "bin_picking", "planned_steps": 4800,
+        "physical_certificate_id": certificate_id,
+    }
+    incumbent_recovery = client.post(
+        f"fleet/deployments/{deployment_id}/resume", json=incumbent_episodes
+    )
+    assert incumbent_recovery.status_code == 409
+    assert "candidate revision" in incumbent_recovery.json()["detail"]
+
+    production_without_manifest = {
+        **fresh_episodes,
+        "train_episodes": [
+            {key: value for key, value in fresh_episodes["train_episodes"][0].items()
+             if key != "episode_manifest_id"},
+            fresh_episodes["train_episodes"][1],
+        ],
+        "site": "hq_cell_a", "task_family": "bin_picking", "planned_steps": 4800,
+        "physical_certificate_id": certificate_id,
+    }
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    missing_manifest = client.post(
+        f"fleet/deployments/{deployment_id}/resume", json=production_without_manifest
+    )
+    assert missing_manifest.status_code == 422
+    assert "require a linked episode manifest" in missing_manifest.json()["detail"]
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+
+    relabeled_episodes = {
+        **fresh_episodes,
+        "train_episodes": [
+            {**fresh_episodes["train_episodes"][0], "source_episode_hash": "caller-invented-hash"},
+            fresh_episodes["train_episodes"][1],
+        ],
+        "site": "hq_cell_a", "task_family": "bin_picking", "planned_steps": 4800,
+        "physical_certificate_id": certificate_id,
+    }
+    relabeled = client.post(
+        f"fleet/deployments/{deployment_id}/resume", json=relabeled_episodes
+    )
+    assert relabeled.status_code == 409
+    assert "lineage does not match" in relabeled.json()["detail"]
+
+    resumed = client.post(f"fleet/deployments/{deployment_id}/resume", json={
+        **fresh_episodes,
+        "site": "hq_cell_a", "task_family": "bin_picking",
         "planned_steps": 4800, "physical_certificate_id": certificate_id,
     })
     assert resumed.status_code == 200, resumed.text

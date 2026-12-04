@@ -73,7 +73,7 @@ The loop must remain useful when GPU models, partner data, or site sampling fram
 
 ### 6.1 Complete recovery after rollback
 
-Treat `HALTED_ROLLBACK` as a durable state with a specific failing site/task stratum. Accept new episodes only with stable source identifiers and hashes, verify disjoint train/validation lineage, enforce a proportional step budget, run a fresh kernel cycle, and verify every linked artifact. Resume only against the exact failed site after a valid chain and an `ISSUED` passport clear the required gates. Keep the incumbent active until this transition completes.
+Treat `HALTED_ROLLBACK` as a durable state with a specific failing site/task stratum. Accept only fresh, persisted observations and manifests recorded after the verified rollback, bind source hashes to those manifest artifacts, require candidate-revision evidence, verify disjoint train/validation lineage, enforce a proportional step budget, run a fresh kernel cycle, and verify every linked artifact. Resume only against the exact failed site after a valid chain and an `ISSUED` passport clear the required gates. Keep the incumbent active until this transition completes. A metadata manifest still does not verify source bytes, consent, privacy, retention, or population representativeness.
 
 Do not let a caller pass booleans such as `lineage_passed`, `chain_valid`, or `passport_issued` as proof. Recompute those values from persisted artifacts at resume time. Preserve all earlier rollback events and link the recovery cycle and new receipt into the event history.
 

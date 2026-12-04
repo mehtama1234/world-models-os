@@ -500,6 +500,7 @@ def ingest_site_telemetry(
         "ROLLBACK" if triggers else "TELEMETRY",
         {
             "site": site,
+            "task_family": str(task_family),
             "stage": site_state["stage"],
             "active_revision": site_state["active_revision"],
             "latency_ms": round(float(latency_ms), 4),
