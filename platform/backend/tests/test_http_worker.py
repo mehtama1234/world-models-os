@@ -163,6 +163,17 @@ def test_http_worker_end_to_end_dispatch_all_operations(monkeypatch):
         assert sum(1 for x in parsed_probe.observations if x == 1) == 81
 
 
+def test_http_adapter_registry_rejects_remote_action_capability(monkeypatch):
+    monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
+    monkeypatch.setenv("WORLDOS_ADAPTERS", (
+        '[{"name":"remote-action","revision":"r1","operations":["action"],'
+        '"url":"https://cosmo-edge.local/invoke"}]'
+    ))
+
+    with pytest.raises(ValueError, match="only probe and rollout"):
+        adapters.registry()
+
+
 def test_http_adapter_stops_reading_oversized_worker_response(monkeypatch):
     class OversizedResponse:
         status_code = 200

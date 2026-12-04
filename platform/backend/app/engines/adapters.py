@@ -159,9 +159,8 @@ def registry():
         if worker.name in result or not worker.operations <= {
             "rollout",
             "probe",
-            "action",
         }:
-            raise ValueError("Invalid adapter registration")
+            raise ValueError("Remote HTTP adapters support only probe and rollout operations")
         result[worker.name] = worker
     return result
 
