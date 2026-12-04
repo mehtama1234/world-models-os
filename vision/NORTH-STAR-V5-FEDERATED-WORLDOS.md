@@ -5,7 +5,7 @@ claims_allowed: false
 
 ## North Star extension
 
-WorldOS v4 can stop a rollout when a site fails, preserve the reason, and plan what to collect next. WorldOS v5 makes that stop recoverable: new physical pairs are ingested with their lineage, a fresh kernel cycle is run, and the site resumes only when the new evidence chain passes. A worker mesh routes simulation and action requests to available compute while recording the revision, worker-reported latency separately from gateway-observed duration, and estimated cost. A human meaning review records editorial decisions without changing technical certification.
+WorldOS v4 can stop a rollout when a site fails, preserve the reason, and plan what to collect next. WorldOS v5 makes that stop recoverable: new physical pairs are ingested with their lineage, a fresh kernel cycle is run, and the site resumes only when the new evidence chain passes. The current worker mesh routes non-actuating probe and rollout requests while recording the revision, worker-reported latency separately from gateway-observed duration, and estimated cost. Action selection remains local: the gateway and standalone HTTP worker reject remote action requests. Any future remote action capability needs a separate safety design and target-deployment evidence. A human meaning review records editorial decisions without changing technical certification.
 
 This is an architecture proposal. Numbers inherited from existing pinned evidence remain scoped to those sources; router costs are estimates unless measured billing data is supplied. Missing deployment sampling frames remain `UNKNOWN`.
 
