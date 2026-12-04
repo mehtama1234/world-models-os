@@ -71,6 +71,13 @@ def _reviewer_auth_tokens() -> dict[str, str]:
             "WORLDOS_REVIEWER_AUTH_TOKENS must map reviewer identities to non-empty ASCII tokens"
             " of at least 32 characters in production"
         )
+    # A credential must identify exactly one reviewer. Reusing the API token
+    # would also let the general service credential attest a human review.
+    if len(set(tokens.values())) != len(tokens):
+        raise RuntimeError("WORLDOS_REVIEWER_AUTH_TOKENS must use a unique token per reviewer")
+    api_token = os.getenv("WORLDOS_API_TOKEN", "")
+    if api_token and any(hmac.compare_digest(token, api_token) for token in tokens.values()):
+        raise RuntimeError("Reviewer tokens must not reuse WORLDOS_API_TOKEN")
     return tokens
 
 

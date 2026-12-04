@@ -734,6 +734,33 @@ def test_reviewer_auth_registry_rejects_duplicate_identity_keys(monkeypatch):
         _reviewer_auth_tokens()
 
 
+def test_reviewer_auth_registry_rejects_shared_token_across_identities(monkeypatch):
+    from app.routers.reviews import _reviewer_auth_tokens
+
+    token = "r" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.delenv("WORLDOS_API_TOKEN", raising=False)
+    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", json.dumps({
+        "reviewer-one@example.org": token,
+        "reviewer-two@example.org": token,
+    }))
+    with pytest.raises(RuntimeError, match="unique token per reviewer"):
+        _reviewer_auth_tokens()
+
+
+def test_reviewer_auth_registry_rejects_api_token_reuse(monkeypatch):
+    from app.routers.reviews import _reviewer_auth_tokens
+
+    shared_token = "s" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", shared_token)
+    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", json.dumps({
+        "reviewer@example.org": shared_token,
+    }))
+    with pytest.raises(RuntimeError, match="must not reuse WORLDOS_API_TOKEN"):
+        _reviewer_auth_tokens()
+
+
 def test_optional_pytorch_route_is_disabled_without_checkpoint_configuration(api, monkeypatch):
     from app.routers import torch_bridge
 
