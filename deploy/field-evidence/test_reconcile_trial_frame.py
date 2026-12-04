@@ -6,7 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import unittest
 
-from reconcile_trial_frame import main, reconcile
+from reconcile_trial_frame import _serialize, main, reconcile
 
 
 class ReconcileTrialFrameTests(unittest.TestCase):
@@ -129,6 +129,147 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         self.write_inputs(trials=[{"trial_ref": "trial-001", "status": []}])
         with self.assertRaisesRegex(ValueError, "status must be one of"):
             reconcile(self.frame, self.assignments, self.ledger)
+
+    def prepare_episode_audit_links(self, *, include_second=True):
+        self.audit_root = self.base / "episode-audits"
+        self.audit_root.mkdir(exist_ok=True)
+        entries = []
+        audits = [("trial-001", "episode_manifest_0001"), ("trial-002", "episode_manifest_0002"), ("trial-004", "episode_manifest_0004")]
+        if not include_second:
+            audits = audits[:1]
+        for trial, episode_id in audits:
+            value = {
+                "schema": "worldos-episode-source-receipt-audit/v1",
+                "decision": "PASS",
+                "episode_manifest_id": episode_id,
+                "episode_manifest_sha256": "a" * 64,
+                "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+                "receipt_sha256": "b" * 64,
+                "receipt_content_status": "LOCALLY_RECOMPUTED_UNSIGNED",
+                "source_sha256": "c" * 64,
+            }
+            raw = _serialize(value)
+            report_path = f"{trial}.json"
+            (self.audit_root / report_path).write_bytes(raw)
+            entries.append({
+                "trial_ref": trial,
+                "episode_manifest_id": episode_id,
+                "audit_report_path": report_path,
+                "audit_report_sha256": hashlib.sha256(raw).hexdigest(),
+            })
+        index = {
+            "schema": "worldos-field-evidence-trial-episode-audit-index/v1",
+            "ledger_sha256": hashlib.sha256(self.ledger.read_bytes()).hexdigest(),
+            "audits": entries,
+        }
+        self.audit_index = self.base / "episode-audit-index.json"
+        self.audit_index.write_text(json.dumps(index), encoding="utf-8")
+
+    def test_links_every_evaluable_trial_to_an_unsigned_episode_audit(self):
+        self.prepare_episode_audit_links()
+        report = reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+        links = report["episode_audit_links"]
+        self.assertEqual(links["status"], "ALL_EVALUABLE_TRIALS_LINKED_TO_UNSIGNED_LOCAL_AUDITS")
+        self.assertEqual(links["evaluable_trial_count"], 3)
+        self.assertEqual([item["trial_ref"] for item in links["bindings"]], ["trial-001", "trial-002", "trial-004"])
+        self.assertNotIn(str(self.audit_root), json.dumps(report))
+
+    def test_requires_audit_binding_for_every_evaluable_trial(self):
+        self.prepare_episode_audit_links(include_second=False)
+        with self.assertRaisesRegex(ValueError, "missing episode audit bindings"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_rejects_index_entry_for_non_evaluable_trial(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        index["audits"].append({
+            "trial_ref": "trial-003", "episode_manifest_id": "episode_manifest_0003",
+            "audit_report_path": "trial-001.json", "audit_report_sha256": hashlib.sha256((self.audit_root / "trial-001.json").read_bytes()).hexdigest(),
+        })
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "non-evaluable or unknown"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_exact_audit_report_digest_is_required(self):
+        self.prepare_episode_audit_links()
+        (self.audit_root / "trial-001.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "bytes do not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_episode_manifest_id_must_match_local_audit(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["episode_manifest_id"] = "episode_manifest_wrong"
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "manifest ID does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_keeps_source_verification_status_unverified(self):
+        self.prepare_episode_audit_links()
+        path = self.audit_root / "trial-001.json"
+        audit = json.loads(path.read_text())
+        audit["source_hash_status"] = "VERIFIED"
+        raw = _serialize(audit)
+        path.write_bytes(raw)
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "source trust status is unexpected"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_episode_manifest_reference_must_have_api_prefix(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["episode_manifest_id"] = "wrong-prefix"
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "unexpected prefix"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_refuses_symlink_audit_report(self):
+        self.prepare_episode_audit_links()
+        target = self.base / "outside-audit.json"
+        target.write_bytes((self.audit_root / "trial-001.json").read_bytes())
+        (self.audit_root / "link.json").symlink_to(target)
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["audit_report_path"] = "link.json"
+        index["audits"][0]["audit_report_sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "cannot safely open"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_rejects_traversal_in_audit_report_path(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["audit_report_path"] = "../trial-001.json"
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "relative POSIX path"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_requires_index_and_root_as_a_pair(self):
+        self.prepare_episode_audit_links()
+        with self.assertRaisesRegex(ValueError, "must be supplied together"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, None)
+
+    def test_duplicate_episode_audit_binding_is_rejected(self):
+        self.prepare_episode_audit_links()
+        index = json.loads(self.audit_index.read_text())
+        index["audits"].append(dict(index["audits"][0]))
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "duplicate episode audit binding"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_cli_roundtrips_report_with_episode_audits_and_rechecks_sources(self):
+        self.prepare_episode_audit_links()
+        output = self.base / "integrated-report.json"
+        common = [
+            "--frame", str(self.frame), "--assignments", str(self.assignments), "--ledger", str(self.ledger),
+            "--episode-audit-index", str(self.audit_index), "--audit-root", str(self.audit_root),
+        ]
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--create", str(output), *common]), 0)
+            self.assertEqual(main(["--verify", str(output), *common]), 0)
+            (self.audit_root / "trial-001.json").write_text("{}")
+            self.assertEqual(main(["--verify", str(output), *common]), 1)
 
     def test_cli_create_verify_and_refuse_overwrite(self):
         report = self.base / "report.json"

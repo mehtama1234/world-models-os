@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,8 @@ OPAQUE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,299}$")
 STATUSES = {"COMPLETED", "FAILED", "ABORTED", "MISSING", "EXCLUDED"}
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 MAX_REPORT_BYTES = 4 * 1024 * 1024
+EPISODE_AUDIT_INDEX_SCHEMA = "worldos-field-evidence-trial-episode-audit-index/v1"
+EPISODE_AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v1"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -67,7 +71,136 @@ def _serialize(value: dict[str, Any]) -> bytes:
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
-def reconcile(frame_path: Path, assignments_path: Path, ledger_path: Path) -> dict[str, Any]:
+def _read_beneath(root: Path, relative: str, label: str) -> bytes:
+    if (
+        not isinstance(relative, str)
+        or not relative
+        or "\\" in relative
+        or relative.startswith("/")
+        or any(part in {"", ".", ".."} for part in relative.split("/"))
+    ):
+        raise ValueError(f"{label} path must be a relative POSIX path below the audit root")
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise ValueError("platform must support no-follow audit file access")
+    try:
+        root_info = root.lstat()
+        if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
+            raise ValueError("episode audit root must be a real directory, not a symlink")
+        directory_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise ValueError(f"cannot safely open episode audit root: {exc}") from exc
+    try:
+        parts = relative.split("/")
+        for part in parts[:-1]:
+            next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=directory_fd)
+    except OSError as exc:
+        raise ValueError(f"cannot safely open {label}") from exc
+    finally:
+        os.close(directory_fd)
+    try:
+        before = os.fstat(file_fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError(f"{label} must be a regular file")
+        raw = bytearray()
+        while chunk := os.read(file_fd, min(1024 * 1024, MAX_REPORT_BYTES + 1 - len(raw))):
+            raw.extend(chunk)
+            if len(raw) > MAX_REPORT_BYTES:
+                raise ValueError(f"{label} exceeds {MAX_REPORT_BYTES} bytes")
+        after = os.fstat(file_fd)
+        identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        if identity_before != identity_after or len(raw) != before.st_size:
+            raise ValueError(f"{label} changed while being read")
+        return bytes(raw)
+    finally:
+        os.close(file_fd)
+
+
+def _parse_object(raw: bytes, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(raw, object_pairs_hook=_unique_object)
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"{label} is not valid unambiguous JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return value
+
+
+def _audit_trial_links(
+    ledger_bytes: bytes,
+    observed: dict[str, str],
+    index_path: Path,
+    audit_root: Path,
+) -> dict[str, Any]:
+    index_bytes, index = _load(index_path, "episode audit index")
+    _exact_keys(index, {"schema", "ledger_sha256", "audits"}, "episode audit index")
+    if index["schema"] != EPISODE_AUDIT_INDEX_SCHEMA:
+        raise ValueError(f"episode audit index schema must be {EPISODE_AUDIT_INDEX_SCHEMA}")
+    if _digest(index["ledger_sha256"], "episode audit index.ledger_sha256") != hashlib.sha256(ledger_bytes).hexdigest():
+        raise ValueError("episode audit index does not bind to the exact trial ledger bytes")
+    entries = index["audits"]
+    if not isinstance(entries, list):
+        raise ValueError("episode audit index audits must be an array")
+    required_trials = {trial for trial, status in observed.items() if status in {"COMPLETED", "FAILED"}}
+    linked: dict[str, dict[str, str]] = {}
+    for position, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ValueError(f"episode audit index audits[{position}] must be an object")
+        _exact_keys(entry, {"trial_ref", "episode_manifest_id", "audit_report_path", "audit_report_sha256"}, f"episode audit index audits[{position}]")
+        trial = _ref(entry["trial_ref"], f"episode audit index audits[{position}].trial_ref")
+        if trial not in required_trials:
+            raise ValueError(f"episode audit index includes a non-evaluable or unknown trial: {trial}")
+        if trial in linked:
+            raise ValueError(f"duplicate episode audit binding for trial: {trial}")
+        episode_id = _ref(entry["episode_manifest_id"], f"episode audit index audits[{position}].episode_manifest_id")
+        if not episode_id.startswith("episode_manifest_"):
+            raise ValueError(f"episode audit index audits[{position}].episode_manifest_id has an unexpected prefix")
+        report_path = entry["audit_report_path"]
+        report_sha256 = _digest(entry["audit_report_sha256"], f"episode audit index audits[{position}].audit_report_sha256")
+        report_bytes = _read_beneath(audit_root, report_path, f"episode audit report for {trial}")
+        if hashlib.sha256(report_bytes).hexdigest() != report_sha256:
+            raise ValueError(f"episode audit report bytes do not match the indexed digest for {trial}")
+        audit = _parse_object(report_bytes, f"episode audit report for {trial}")
+        if audit.get("schema") != EPISODE_AUDIT_SCHEMA or audit.get("decision") != "PASS":
+            raise ValueError(f"episode audit report for {trial} is not a passing local source-receipt audit")
+        if audit.get("episode_manifest_id") != episode_id:
+            raise ValueError(f"episode audit report manifest ID does not match the index for {trial}")
+        if audit.get("source_hash_status") != "OPERATOR_SUPPLIED_UNVERIFIED":
+            raise ValueError(f"episode audit report source trust status is unexpected for {trial}")
+        if audit.get("receipt_content_status") != "LOCALLY_RECOMPUTED_UNSIGNED":
+            raise ValueError(f"episode audit report must remain explicitly unsigned for {trial}")
+        _digest(audit.get("episode_manifest_sha256"), f"episode audit report {trial}.episode_manifest_sha256")
+        _digest(audit.get("receipt_sha256"), f"episode audit report {trial}.receipt_sha256")
+        _digest(audit.get("source_sha256"), f"episode audit report {trial}.source_sha256")
+        linked[trial] = {"episode_manifest_id": episode_id, "audit_report_sha256": report_sha256}
+    missing = sorted(required_trials - set(linked))
+    if missing:
+        raise ValueError(f"evaluable trials are missing episode audit bindings: {', '.join(missing)}")
+    bindings = [
+        {"trial_ref": trial, **linked[trial]}
+        for trial in sorted(linked)
+    ]
+    return {
+        "schema": EPISODE_AUDIT_INDEX_SCHEMA,
+        "index_sha256": hashlib.sha256(index_bytes).hexdigest(),
+        "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(),
+        "evaluable_trial_count": len(required_trials),
+        "linked_evaluable_trial_count": len(linked),
+        "status": "ALL_EVALUABLE_TRIALS_LINKED_TO_UNSIGNED_LOCAL_AUDITS",
+        "bindings": bindings,
+    }
+
+
+def reconcile(
+    frame_path: Path,
+    assignments_path: Path,
+    ledger_path: Path,
+    episode_audit_index_path: Path | None = None,
+    audit_root: Path | None = None,
+) -> dict[str, Any]:
     frame_bytes, frame = _load(frame_path, "trial frame")
     assignments_bytes, assignments = _load(assignments_path, "trial assignments")
     ledger_bytes, ledger = _load(ledger_path, "trial ledger")
@@ -168,7 +301,7 @@ def reconcile(frame_path: Path, assignments_path: Path, ledger_path: Path) -> di
             "evaluable_trials": evaluable,
             "target_status": "TARGET_MET" if target_met else "TARGET_GAP",
         })
-    return {
+    report = {
         "schema": REPORT_SCHEMA,
         "decision": ("INCOMPLETE_LEDGER" if unaccounted else "TARGET_COUNT_MET" if all_targets_met else "TARGET_COUNT_GAP"),
         "study_ref": study_ref,
@@ -182,8 +315,13 @@ def reconcile(frame_path: Path, assignments_path: Path, ledger_path: Path) -> di
         "unaccounted_trial_refs": sorted(unaccounted),
         "strata": summaries,
         "all_stratum_targets_met": all_targets_met,
-        "scope": "This reconciles supplied frozen frame, assignments, and status ledger only. COMPLETED and FAILED count as evaluable; ABORTED, MISSING, EXCLUDED, and unaccounted assignments remain visible. It does not establish sampling representativeness, consent, privacy, safety approval, outcome validity, or physical evidence authenticity.",
+        "scope": "This reconciles supplied frozen frame, assignments, and status ledger only. COMPLETED and FAILED count as evaluable; ABORTED, MISSING, EXCLUDED, and unaccounted assignments remain visible. Optional episode-audit indexes and reports are caller-supplied and unsigned; matching digests do not establish authorship or API-response authenticity. No result establishes sampling representativeness, consent, privacy, safety approval, outcome validity, or physical evidence authenticity.",
     }
+    if (episode_audit_index_path is None) != (audit_root is None):
+        raise ValueError("episode audit index and audit root must be supplied together")
+    if episode_audit_index_path is not None and audit_root is not None:
+        report["episode_audit_links"] = _audit_trial_links(ledger_bytes, observed, episode_audit_index_path, audit_root)
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -194,9 +332,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frame", type=Path, required=True, help="frozen metadata-only stratum frame")
     parser.add_argument("--assignments", type=Path, required=True, help="frozen trial-to-stratum assignments")
     parser.add_argument("--ledger", type=Path, required=True, help="status ledger with one row per accounted trial")
+    parser.add_argument("--episode-audit-index", type=Path, help="optional index binding every evaluable trial to a saved episode audit report")
+    parser.add_argument("--audit-root", type=Path, help="trusted local directory containing the indexed episode audit reports")
     args = parser.parse_args(argv)
     try:
-        expected = _serialize(reconcile(args.frame, args.assignments, args.ledger))
+        expected = _serialize(reconcile(args.frame, args.assignments, args.ledger, args.episode_audit_index, args.audit_root))
         if args.create:
             if args.create.exists():
                 raise ValueError("refusing to overwrite an existing reconciliation report")
@@ -205,8 +345,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             report_bytes, report = _load(args.verify, "saved reconciliation report")
             if len(report_bytes) > MAX_REPORT_BYTES or _serialize(report) != expected:
-                raise ValueError("saved report does not match the current frame, assignments, and trial ledger")
-            print("OK: frozen frame and trial ledger reconcile with saved report")
+                raise ValueError("saved report does not match the current frame, assignments, trial ledger, or configured episode-audit reports")
+            print("OK: frozen frame, trial ledger, and configured episode-audit links match the saved report")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: trial-frame reconciliation failed: {exc}", file=sys.stderr)
         return 1

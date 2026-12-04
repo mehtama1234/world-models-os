@@ -81,6 +81,37 @@ python3 deploy/field-evidence/reconcile_trial_frame.py \
   --ledger /secure/governed/study/trial-status-ledger.json
 ```
 
+To bind every `COMPLETED` or `FAILED` trial to a local episode receipt audit, create an index containing the exact trial-ledger digest, episode manifest ID returned in the saved response, relative audit-report path, and audit-report byte digest:
+
+```json
+{
+  "schema": "worldos-field-evidence-trial-episode-audit-index/v1",
+  "ledger_sha256": "<sha256 of the exact trial-status-ledger.json bytes>",
+  "audits": [
+    {
+      "trial_ref": "opaque-trial-001",
+      "episode_manifest_id": "episode_manifest_<returned-id>",
+      "audit_report_path": "episode-audits/trial-001.json",
+      "audit_report_sha256": "<sha256 of the exact local audit report bytes>"
+    }
+  ]
+}
+```
+
+Pass the index and a trusted local audit-report root to the reconciler. Its report fails if any evaluable trial lacks exactly one passing audit, if the audit digest or episode ID differs, or if an audit file path traverses or follows a symlink:
+
+```bash
+python3 deploy/field-evidence/reconcile_trial_frame.py \
+  --create /secure/governed/reports/trial-reconciliation-with-episodes.json \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-status-ledger.json \
+  --episode-audit-index /secure/governed/study/episode-audit-index.json \
+  --audit-root /secure/governed/reports
+```
+
+The linked audit must retain `OPERATOR_SUPPLIED_UNVERIFIED` and `LOCALLY_RECOMPUTED_UNSIGNED`. The added cross-link is still caller-supplied metadata: a matching index/report digest does not authenticate the WorldOS response, the unsigned audit author, or the physical source. Store the complete bundle in the partner's governed system; CI uses synthetic fixtures only.
+
 The report distinguishes `TARGET_COUNT_MET`, `TARGET_COUNT_GAP`, and `INCOMPLETE_LEDGER`, includes per-stratum counts for every status, and refuses to overwrite an existing report. A failed trial counts as an evaluable outcome; an abort, missing record, exclusion, or unaccounted assignment remains visible and does not count toward the target. A count target is not a representative sample: this tool cannot judge the sampling frame, selection bias, consent, privacy, safety approval, outcome validity, or physical evidence authenticity. Keep inputs and reports in the partner's governed system. CI uses synthetic fixtures only.
 
 ## Entry conditions
