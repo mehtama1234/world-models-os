@@ -45,7 +45,7 @@ The worker cockpit also retains the previously validated observability milestone
 | `84df9b0` — verify SQLite snapshot checksums | Adds an unsigned SHA-256 sidecar checked during inspect and restore; tests reject missing/mismatched metadata and changed database bytes; CI run 39 passed both jobs |
 | `3649e55` — require authenticated production workers | Production requires per-worker/admin tokens and HTTPS for remote endpoints; separates API and worker credential headers; missing credentials fail closed; local acceptance passed; CI run 42 passed both jobs |
 | `b4fbac4` — bind production Meaning Review to reviewer credentials | Production review POSTs require a deployment-managed token mapped to `reviewer_identity`, separate from the platform API token; missing, invalid, or unlisted credentials fail closed; 128 backend tests, live API, frontend build, 20 desktop/mobile browser tests, eight zero-GPU labs, and dependency audit passed locally; CI run 44 passed both platform acceptance and findings-ledger jobs |
-| Pending local validation — add metadata-only physical episode manifests | Adds canonical manifest persistence, site-scoped episode/source-hash uniqueness, URI/path rejection, explicit unverified consent/hash/retention status, and refreshed generated OpenAPI TypeScript bindings; local full acceptance passed, CI pending |
+| `086c5d4` — add metadata-only physical episode manifests | Adds canonical manifest persistence, site-scoped episode/source-hash uniqueness, URI/path rejection, explicit unverified consent/hash/retention status, and refreshed generated OpenAPI TypeScript bindings; local full acceptance passed; CI run 46 passed both platform acceptance and findings-ledger jobs |
 
 ## North Star milestone ledger
 
