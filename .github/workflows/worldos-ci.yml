@@ -111,6 +111,7 @@ jobs:
   platform-acceptance:
     name: Platform Acceptance (Pytest, Live FastAPI, Next.js Build, Playwright E2E)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -134,12 +135,17 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e './platform/backend[test]'
 
-      - name: Install frontend dependencies and Playwright Chromium
+      - name: Install frontend dependencies
         working-directory: platform/frontend
-        run: |
-          npm ci
-          npm audit --audit-level=moderate
-          npx playwright install --with-deps chromium
+        run: npm ci
+
+      - name: Audit frontend dependencies
+        working-directory: platform/frontend
+        run: npm audit --audit-level=moderate
+
+      - name: Install Playwright Chromium
+        working-directory: platform/frontend
+        run: npx playwright install --with-deps chromium
 
       - name: Run full WorldOS platform acceptance suite
         run: bash vision/verify_platform.sh
