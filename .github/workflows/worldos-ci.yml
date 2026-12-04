@@ -50,6 +50,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
+      - name: Install backend PostgreSQL integration dependencies
+        run: python -m pip install -e './platform/backend[services,test]'
+
+      - name: Exercise concurrent worker breaker updates on PostgreSQL
+        working-directory: platform/backend
+        env:
+          WORLDOS_POSTGRES_TEST_URL: postgresql+psycopg://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source
+        run: python -m pytest -q tests/test_worker_breaker_postgres.py
+
       - name: Exercise custom dump, archive verification, and transactional restore
         working-directory: platform/backend
         run: bash scripts/verify_postgres_backup.sh
