@@ -34,6 +34,7 @@ workers = Table(
 )
 
 Operation = Literal["action", "rollout", "probe"]
+RemoteOperation = Literal["rollout", "probe"]
 
 
 class RegisterWorker(BaseModel):
@@ -42,7 +43,7 @@ class RegisterWorker(BaseModel):
     revision: str = Field(min_length=1, max_length=160)
     endpoint: str = Field(min_length=1, max_length=500)
     hardware: str = Field(default="edge", min_length=1, max_length=80)
-    operations: list[Operation] = Field(min_length=1)
+    operations: list[RemoteOperation] = Field(min_length=1)
     cost_usd_per_call: float | None = Field(default=None, ge=0)
 
     @field_validator("endpoint")

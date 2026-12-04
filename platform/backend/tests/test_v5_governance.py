@@ -125,19 +125,19 @@ def test_worker_heartbeat_freshness_and_revision_pinning(api):
     registered = api.post("workers/register", json={
         "worker_id": "edge-a", "adapter": "Cosmo_Small_WAM",
         "revision": "r42", "endpoint": "http://127.0.0.1:1",
-        "hardware": "edge_gpu", "operations": ["action"],
+        "hardware": "edge_gpu", "operations": ["probe"],
     })
     assert registered.status_code == 200
     response = api.post("workers/edge-a/heartbeat", json={"ready": True, "latency_ms": 120})
     assert response.status_code == 200
     workers = api.get("workers").json()["registered"]
     assert workers[0]["healthy"] is True
-    mismatch = api.post("workers/route", json={"operation": "action", "adapter": "Cosmo_Small_WAM",
+    mismatch = api.post("workers/route", json={"operation": "probe", "adapter": "Cosmo_Small_WAM",
         "revision": "wrong-revision", "hardware": "edge_gpu", "payload": {}})
     assert mismatch.status_code == 503
 
 
-def test_action_routes_stay_local_even_when_remote_worker_advertises_action(api, monkeypatch):
+def test_worker_registration_rejects_remote_action_and_action_routes_stay_local(api, monkeypatch):
     from app.routers import workers as worker_router
 
     class LocalActionAdapter:
@@ -157,9 +157,12 @@ def test_action_routes_stay_local_even_when_remote_worker_advertises_action(api,
         "revision": "remote-r2", "endpoint": "http://127.0.0.1:1",
         "hardware": "edge_gpu", "operations": ["action"],
     })
-    assert registered.status_code == 200
-    heartbeat = api.post("workers/remote-action/heartbeat", json={"ready": True})
-    assert heartbeat.status_code == 200
+    assert registered.status_code == 422
+    assert "action" in registered.text
+    assert all(
+        worker["worker_id"] != "remote-action"
+        for worker in api.get("workers").json()["registered"]
+    )
 
     local = api.post("workers/route", json={
         "operation": "action", "adapter": "Cosmo_Small_WAM",
