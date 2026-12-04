@@ -1,0 +1,16 @@
+# Example scrape job for the WorldOS HTTP metrics endpoint.
+# Replace the target with the API's private DNS name and port. Keep the
+# Prometheus server and API on a private network; do not publish this endpoint.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: worldos-api
+    metrics_path: /api/v1/metrics
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/worldos-api-token
+    static_configs:
+      - targets:
+          - worldos-api.internal:8099
