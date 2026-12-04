@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Check completeness and internal consistency of an operator release record.
+"""Check an operator release record and verify hosted CI for a PASS record.
 
-This verifies supplied metadata and references only. It cannot authenticate
-evidence, establish deployment readiness, or replace a qualified review.
+The record checks supplied evidence references; the CLI also queries GitHub for
+the exact WorldOS CI run and requires its report digest in exact_commit_ci.
+Neither step establishes deployment readiness or replaces a qualified review.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
+
+from verify_ci import serialize_report, verify_run
 
 
 REQUIRED_CHECKS = {
@@ -63,8 +70,8 @@ def validate_record(record: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(record, dict):
         return ["record must be a JSON object"]
-    if record.get("schema_version") != 2:
-        errors.append("schema_version must equal 2")
+    if record.get("schema_version") != 3:
+        errors.append("schema_version must equal 3")
     decision = record.get("decision")
     if not isinstance(decision, str) or decision not in {"PASS", "HOLD", "NOT_RUN"}:
         errors.append("decision must be PASS, HOLD, or NOT_RUN")
@@ -141,6 +148,8 @@ def validate_record(record: Any) -> list[str]:
         if not isinstance(ci, dict):
             errors.append("ci must be an object for a PASS decision")
         else:
+            if not isinstance(ci.get("repository"), str) or not ci["repository"].strip():
+                errors.append("ci.repository is required for a PASS decision")
             if not isinstance(ci.get("run_id"), (str, int)) or not str(ci["run_id"]).strip():
                 errors.append("ci.run_id is required for a PASS decision")
             if ci.get("source_commit") != record.get("source_commit"):
@@ -161,9 +170,40 @@ def validate_record(record: Any) -> list[str]:
     return errors
 
 
+def verify_pass_ci(
+    record: dict[str, Any],
+    report_path: Path,
+    *,
+    opener=urlopen,
+    token: str | None = None,
+) -> str:
+    """Recheck GitHub metadata and require its stable report digest in the record."""
+    ci = record["ci"]
+    report = verify_run(
+        ci["repository"], str(ci["run_id"]), record["source_commit"],
+        opener=opener, token=token,
+    )
+    if ci["jobs"] != report["jobs"]:
+        raise ValueError("ci.jobs do not match GitHub's required job conclusions")
+    report_bytes = serialize_report(report)
+    report_path.write_bytes(report_bytes)
+    digest = hashlib.sha256(report_bytes).hexdigest()
+    evidence = record["checks"]["exact_commit_ci"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError(
+            "exact_commit_ci evidence must include the SHA-256 of the live verification report "
+            f"({digest})"
+        )
+    return digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
+    parser.add_argument(
+        "--ci-report-out", type=Path,
+        help="write the deterministic live GitHub verification report for a PASS record",
+    )
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -175,9 +215,18 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
+    if record["decision"] == "PASS":
+        if args.ci_report_out is None:
+            print("ERROR: --ci-report-out is required for a PASS decision", file=sys.stderr)
+            return 1
+        try:
+            verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"ERROR: hosted CI verification failed: {exc}", file=sys.stderr)
+            return 1
     print(f"OK: release record is internally consistent; decision={record['decision']}")
     if record["decision"] == "PASS":
-        print("NOTE: this checks supplied references and consistency, not evidence authenticity or deployment readiness")
+        print("NOTE: hosted CI metadata is verified; other evidence and deployment readiness still require review")
     return 0
 
 

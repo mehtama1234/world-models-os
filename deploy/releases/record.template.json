@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "release_id": null,
   "source_commit": null,
   "image_digest": null,
@@ -13,6 +13,7 @@
     "incumbent_revision": null
   },
   "ci": {
+    "repository": null,
     "run_id": null,
     "source_commit": null,
     "jobs": {

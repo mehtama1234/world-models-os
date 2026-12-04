@@ -1,12 +1,15 @@
 import json
 import hashlib
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 from pin_evidence import pin_file
 from verify_evidence import verify_pin
-from validate_record import _unique_object, validate_record
+from validate_record import _unique_object, main as validate_record_main, validate_record, verify_pass_ci
+from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
 TEMPLATE = Path(__file__).with_name("record.template.json")
@@ -18,6 +21,7 @@ class ReleaseRecordTests(unittest.TestCase):
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
+        self.assertEqual(self.record["schema_version"], 3)
         self.assertEqual(self.record["decision"], "NOT_RUN")
 
     def test_pass_requires_all_checks_and_evidence(self):
@@ -30,7 +34,8 @@ class ReleaseRecordTests(unittest.TestCase):
             "window_end_utc": "2026-12-04T11:00:00+00:00",
             "scope": {"sites": ["site-a"], "task_strata": ["pick"], "hardware": ["robot-a"],
                       "candidate_revision": "candidate-1", "incumbent_revision": "incumbent-1"},
-            "ci": {"run_id": 123, "source_commit": "a" * 40,
+            "ci": {"repository": "mehtama1234/world-models-os",
+                   "run_id": 123, "source_commit": "a" * 40,
                    "jobs": {name: "success" for name in
                             ("platform-acceptance", "postgres-backup-integration", "zero-gpu-labs")}},
         })
@@ -109,6 +114,70 @@ class ReleaseRecordTests(unittest.TestCase):
         errors = validate_record(self.record)
         self.assertTrue(any("must match source_commit" in error for error in errors))
         self.assertTrue(any("must conclude success" in error for error in errors))
+
+    def test_pass_ci_rechecks_github_and_pins_stable_report_bytes(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        self.record["ci"]["run_id"] = "123456"
+        run = {"name": WORKFLOW_NAME, "path": WORKFLOW_PATH, "head_sha": "a" * 40,
+               "status": "completed", "conclusion": "success"}
+        jobs = {"jobs": [
+            {"name": name, "status": "completed", "conclusion": "success"}
+            for name in REQUIRED_JOBS.values()
+        ]}
+
+        def make_opener():
+            payloads = [run, jobs]
+
+            def opener(request, timeout):
+                return io.BytesIO(json.dumps(payloads.pop(0)).encode())
+            return opener
+
+        report = verify_run(
+            "mehtama1234/world-models-os", "123456", "a" * 40,
+            opener=make_opener(),
+        )
+        report_bytes = serialize_report(report)
+        digest = hashlib.sha256(report_bytes).hexdigest()
+        self.record["checks"]["exact_commit_ci"]["evidence"] = [
+            {"ref": "evidence://release/ci-report", "sha256": digest}
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "ci-verification.json"
+            self.assertEqual(
+                verify_pass_ci(self.record, report_path, opener=make_opener()), digest
+            )
+            self.assertEqual(report_path.read_bytes(), report_bytes)
+
+    def test_pass_ci_rejects_unpinned_live_report(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        self.record["ci"]["run_id"] = "123456"
+        run = {"name": WORKFLOW_NAME, "path": WORKFLOW_PATH, "head_sha": "a" * 40,
+               "status": "completed", "conclusion": "success"}
+        jobs = {"jobs": [
+            {"name": name, "status": "completed", "conclusion": "success"}
+            for name in REQUIRED_JOBS.values()
+        ]}
+        payloads = [run, jobs]
+
+        def opener(request, timeout):
+            return io.BytesIO(json.dumps(payloads.pop(0)).encode())
+
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "ci-verification.json"
+            with self.assertRaisesRegex(ValueError, "SHA-256 of the live verification report"):
+                verify_pass_ci(self.record, report_path, opener=opener)
+            self.assertTrue(report_path.is_file())
+
+    def test_pass_cli_requires_live_ci_report_output(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            record_path = Path(directory) / "record.json"
+            record_path.write_text(json.dumps(self.record), encoding="utf-8")
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main([str(record_path)])
+        self.assertEqual(result, 1)
+        self.assertIn("--ci-report-out is required", error.getvalue())
 
 
 if __name__ == "__main__":

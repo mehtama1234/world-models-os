@@ -13,7 +13,7 @@ python3 deploy/releases/validate_record.py /tmp/worldos-release-record.json
 
 The template intentionally validates as `NOT_RUN`. A `PASS` decision requires the full source commit, immutable image digest, ordered UTC window, declared sites/task strata/hardware and candidate/incumbent revisions, all three required hosted CI jobs green for the same commit, every release check set to `PASS`, and at least one governed evidence reference with a 64-character lowercase SHA-256 digest for each check. Unknown or missing checks, duplicate JSON keys, and malformed or incomplete fields fail validation. These digests are supplied by the operator; the validator does not fetch evidence or recalculate hashes. Use references into the governed evidence system; never include credentials or raw customer data in this file. Keep `HOLD` or `NOT_RUN` when a criterion is unresolved.
 
-Before setting `checks.exact_commit_ci` to `PASS`, verify the hosted run directly against GitHub for the record's exact `ci.run_id` and `source_commit`:
+To prepare `checks.exact_commit_ci` evidence, generate the verifier report and pin its exact bytes:
 
 ```sh
 python deploy/releases/verify_ci.py \
@@ -23,7 +23,16 @@ python deploy/releases/verify_ci.py \
   > /tmp/worldos-ci-verification.json
 ```
 
-The verifier accepts only the `WorldOS CI Gate` workflow from `.github/workflows/worldos-ci.yml`, requires a completed successful run on the exact commit, and checks the platform acceptance, PostgreSQL backup/restore, and zero-GPU labs/governance/source-pin jobs individually. A public repository can be checked without credentials; set `GITHUB_TOKEN` when authenticated API access is needed. API failures, rate limits, missing jobs, and mismatches fail closed. Store and SHA-256-pin the JSON verification output as the `exact_commit_ci` evidence, and ensure the run ID and source commit match the release record. This verifies GitHub's reported workflow metadata only; it does not verify the image, physical evidence, or other release checks. The structural record validator remains offline and does not authenticate supplied evidence.
+The verifier accepts only the `WorldOS CI Gate` workflow from `.github/workflows/worldos-ci.yml`, requires a completed successful run on the exact commit, and checks the platform acceptance, PostgreSQL backup/restore, and zero-GPU labs/governance/source-pin jobs individually. A public repository can be checked without credentials; set `GITHUB_TOKEN` when authenticated API access is needed. API failures, rate limits, missing jobs, and mismatches fail closed. Store the JSON output in the governed evidence system and set `ci.repository`, `ci.run_id`, `ci.source_commit`, and all three `ci.jobs` values from the verified report. Add its governed reference and SHA-256 to `checks.exact_commit_ci.evidence`.
+
+The release-record CLI then repeats the live GitHub check for every `PASS` record, writes a fresh deterministic report, and requires that report's SHA-256 to match the recorded evidence pin:
+
+```sh
+python deploy/releases/validate_record.py /path/to/release-record.json \
+  --ci-report-out /tmp/worldos-ci-verification.json
+```
+
+`--ci-report-out` is mandatory for a `PASS`; a structural-only pass is not possible through the CLI. A public repository can be queried without credentials; set `GITHUB_TOKEN` when authenticated API access is needed. API failures, rate limits, missing jobs, mismatches, or report-digest differences fail closed. This verifies GitHub's reported workflow metadata only; it does not verify the image, physical evidence, or other release checks. The Python `validate_record` function remains available for offline structural checks of `NOT_RUN` templates and tests.
 
 Generate each evidence pin from a local file using the helper below. It reads the file in bounded chunks and prints only the governed reference and digest; it does not copy or upload the file:
 

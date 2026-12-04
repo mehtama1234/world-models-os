@@ -12,7 +12,6 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -94,8 +93,12 @@ def verify_run(
         "source_commit": source_commit,
         "run_conclusion": run["conclusion"],
         "jobs": conclusions,
-        "verified_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
+
+
+def serialize_report(report: dict[str, Any]) -> bytes:
+    """Serialize stable report bytes so a release record can pin them."""
+    return (json.dumps(report, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -114,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"ERROR: hosted CI verification failed: {exc}", file=sys.stderr)
         return 1
-    print(json.dumps(report, sort_keys=True, indent=2))
+    sys.stdout.buffer.write(serialize_report(report))
     print("OK: required WorldOS hosted CI jobs passed for the exact source commit", file=sys.stderr)
     return 0
 
