@@ -1,5 +1,8 @@
 # WorldOS v2 — North-Star Vision: The Autonomous Sim-to-Real Verification & Self-Healing Fleet Loop ("The World Kernel")
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 > **Status:** Visionary Architecture & Codex Milestone 4–6 Handoff Spec
 > **Builds Directly On:** WorldOS v1 (`platform/` Products A–D + Closed-Loop Flywheel + RoboArena Physical Release Evidence `/picking`, `/pilot`, `/promotion`) and `Mandred009/Cosmo_Small_WAM` (`exp001`–`exp043`).
 > **Core Thesis:** WorldOS v1 proved that *world models must be verified against physics, control latency, and finite physical release certificates rather than aesthetic proxies*. **WorldOS v2 closes the last mile** — turning passive offline evaluation into a **continuous, self-healing, zero-trust hardware-and-software loop** that detects reality-to-dream residuals live, prescribes the exact next physical demonstrations to collect, routes compute across edge and cloud world models, and issues cryptographically signed **Physical Release Passports**.

@@ -1,5 +1,8 @@
 # Architecture Decision Records (ADRs) & Codex Vision-Extension Charter
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 ---
 
 ## Part 1 · Non-Negotiable Architecture Decision Records (ADRs)

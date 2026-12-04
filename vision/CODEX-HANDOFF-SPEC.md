@@ -1,5 +1,8 @@
 # WorldOS — Engineering Handoff Specification for Codex
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 > **Goal for Codex:** Build a complete, runnable, end-to-end **WorldOS Full-Stack MVP** implementing all **4 North-Star Products (A, B, C, D)** plus the **Papers & Findings Explorer**, backed by deterministic Zero-GPU Python simulation kernels so the entire stack runs, demos, and passes automated tests with **$0 GPU cost** — while keeping clean adapter interfaces ready for real GPU models (Cosmos, PointWorld, Fast-WAM, V-JEPA 2).
 
 ---

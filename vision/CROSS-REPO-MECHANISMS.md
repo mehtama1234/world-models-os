@@ -1,5 +1,8 @@
 # Cross-Repo First-Principles Mechanisms (Self-Contained Reference for Codex)
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 > **Purpose:** This file makes `upenn-cis6280-world-models-concepts-research` **100% self-contained** when Codex runs without sibling repositories mounted. Every mechanism and number below comes from verified Zero-GPU labs across our sibling course repos.
 
 ---

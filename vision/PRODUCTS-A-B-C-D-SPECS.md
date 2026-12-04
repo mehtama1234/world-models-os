@@ -1,5 +1,8 @@
 # WorldOS — Product Requirements & First-Principles Specs (Products A, B, C, D)
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 Every product below rides the **single shared WorldOS kernel** ([SYSTEM-DESIGN-ARCHITECTURE.md](SYSTEM-DESIGN-ARCHITECTURE.md)) and is designed around a specific colliding pair of the **6 fundamental limits**, with explicit **2-week falsifiable MVPs** and **kill criteria**.
 
 ---

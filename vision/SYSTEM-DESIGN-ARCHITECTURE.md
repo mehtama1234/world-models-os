@@ -1,5 +1,8 @@
 # WorldOS — Full-Stack System Design & Architecture (Backend · Runtime · Frontend)
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 > **Audience:** Principal Engineers, ML Systems Architects, and Codex implementation agents.
 > **Design Philosophy:** Clean separation between a **low-latency Real-Time Control/Runtime Plane**, an **asynchronous GPU Simulation & Verification Plane**, a **deterministic Provenance Control Plane**, and a **unified Interactive Cockpit Frontend**.
 

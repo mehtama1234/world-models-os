@@ -1,5 +1,8 @@
 # WorldOS v4 — Multi-Site Fleet Rollout, Live Canary Shadowing & Continuous Drift Rollback
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 > **Status:** Architecture & Governance Specification (WorldOS v4 + v5 Horizon)
 > **Builds Directly On:** WorldOS v1 (`platform/` Products A–D + `/picking`, `/pilot`, `/promotion`), WorldOS v2 (`vision/NORTH-STAR-V2-WORLD-KERNEL.md` — Residuals, Active Acquisition, Signed Passports), and WorldOS v3 (`kernel.py` — 5-Stage Autonomous World Kernel & Cryptographic Chain Verification).
 > **Core Thesis:** Passing offline TruthBench and issuing a single Physical Release Passport proves a candidate policy is *eligible to enter a site*—it does not prove that lighting, gripper wear, friction, or task mix across a multi-site physical fleet will stay stationary tomorrow. **WorldOS v4 governs physical deployment as a progressive, zero-trust state machine** that locks uncertified policies in shadow mode, monitors live physics and AA203 shield telemetry at every canary step, rolls back deterministically on drift, and feeds every rollback directly back into `plan_acquisition`.

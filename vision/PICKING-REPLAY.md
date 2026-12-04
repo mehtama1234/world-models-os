@@ -1,5 +1,8 @@
 # Would WorldOS choose the right picking trial?
 
+review_status: "draft_awaiting_meaning_review"
+claims_allowed: false
+
 WorldOS chose a bowl placement. The largest difference between the two policies in later runs was on plates. The first bowl instruction after the cutoff was “place spoon into the bowl”. Both policies failed it. [Original hardware session](https://huggingface.co/datasets/RoboArena/DataDump_08-05-2025/blob/012901aa47d29f34ccfa8c9472587a97e52a3d62/evaluation_sessions/d8e99781-e40e-44f8-a31e-fcbed325baf0/metadata.yaml)
 
 | Destination | Earlier matched pairs | Frozen success, π0 / π0-FAST | Later π0 successes | Later π0-FAST successes | Observed gap, FAST minus π0 |
@@ -36,7 +39,7 @@ git diff --exit-code -- platform/backend/app/data/roboarena_berkeley.json
 
 Forecast SHA-256 is `bbdb11f262a7eb11c10d2d06c84b6cc16461987822df0c846ccf66b228d20eb0`. Held-out evidence SHA-256 is `298ed2dbd5f0a731f1fa66beac6fd04390979991ebc54b48d569d28409753dc1`. Both use compact, key-sorted JSON. Each run checks the stored forecast against earlier evidence. The regression tests check the held-out evidence digest independently.
 
-Evidence scope is `selected_sections_read` (original session metadata and labels). Review status is `draft_awaiting_meaning_review`; `claims_allowed: false`.
+Evidence scope is `selected_sections_read` (original session metadata and labels).
 
 
 ## Can the trial order settle a release decision sooner?

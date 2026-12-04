@@ -92,6 +92,9 @@ jobs:
           )
           PY
 
+      - name: Verify all vision documents remain draft-only
+        run: python3 vision/verify_claims_gate.py
+
       - name: Validate Prometheus configuration and alert rules
         run: |
           token_file="$(mktemp)"
