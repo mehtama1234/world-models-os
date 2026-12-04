@@ -63,18 +63,25 @@ def test_episode_manifest_rejects_raw_media_and_source_hash_rebinding(api):
     assert episode_rebound.status_code == 409
 
 
-def test_manifest_binding_rejects_persisted_input_tampering(api):
+@pytest.mark.parametrize("record_part", ["inputs", "result"])
+def test_manifest_binding_rejects_persisted_artifact_tampering(api, record_part):
     created = api.post("episodes", json=manifest())
     assert created.status_code == 200, created.text
     receipt = created.json()
     with db.engine.begin() as conn:
-        inputs = conn.scalar(
-            db.select(db.records.c.inputs).where(db.records.c.id == receipt["episode_manifest_id"])
+        column = db.records.c.inputs if record_part == "inputs" else db.records.c.result
+        stored = conn.scalar(
+            db.select(column).where(db.records.c.id == receipt["episode_manifest_id"])
+        )
+        tampered = (
+            {**stored, "policy_revision": "tampered-revision"}
+            if record_part == "inputs"
+            else {**stored, "consent_status": "ACCEPTED"}
         )
         conn.execute(
             update(db.records)
             .where(db.records.c.id == receipt["episode_manifest_id"])
-            .values(inputs={**inputs, "policy_revision": "tampered-revision"})
+            .values({column.name: tampered})
         )
         with pytest.raises(HTTPException, match="Episode manifest integrity verification failed") as error:
             manifest_binding(
