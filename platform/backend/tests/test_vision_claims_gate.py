@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,49 @@ def test_vision_document_with_draft_only_metadata_passes(tmp_path):
     )
 
     assert GATE.violations(document) == []
+
+
+def test_findings_ledger_with_draft_only_metadata_passes(tmp_path):
+    ledger = tmp_path / "findings-ledger.json"
+    ledger.write_text(
+        '{"review_status":"draft_awaiting_meaning_review",'
+        '"claims_allowed":false,"papers":[{}]}',
+        encoding="utf-8",
+    )
+
+    assert GATE.findings_ledger_violations(ledger) == []
+
+
+@pytest.mark.parametrize(
+    ("data", "expected_error"),
+    [
+        (
+            {"review_status": "accepted", "claims_allowed": False, "papers": [{}]},
+            "expected review_status",
+        ),
+        (
+            {
+                "review_status": "draft_awaiting_meaning_review",
+                "claims_allowed": True,
+                "papers": [{}],
+            },
+            "claims_allowed=false",
+        ),
+        (
+            {
+                "review_status": "draft_awaiting_meaning_review",
+                "claims_allowed": False,
+                "papers": [],
+            },
+            "non-empty papers list",
+        ),
+    ],
+)
+def test_findings_ledger_gate_rejects_invalid_claim_state(tmp_path, data, expected_error):
+    ledger = tmp_path / "findings-ledger.json"
+    ledger.write_text(json.dumps(data), encoding="utf-8")
+
+    assert expected_error in "; ".join(GATE.findings_ledger_violations(ledger))
 
 
 @pytest.mark.parametrize(

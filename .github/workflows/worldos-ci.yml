@@ -84,30 +84,7 @@ jobs:
       - name: Run all Zero-GPU verification labs
         run: python3 labs/run_all_labs.py
 
-      - name: Verify findings-ledger.json schema and claims_allowed gate
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          ledger_path = Path("papers/findings-ledger.json")
-          data = json.loads(ledger_path.read_text(encoding="utf-8"))
-          assert isinstance(data, dict), "findings-ledger.json must be a JSON object"
-          assert data.get("claims_allowed") is False, (
-              f"Expected claims_allowed=false, got {data.get('claims_allowed')!r}"
-          )
-          papers = data.get("papers")
-          assert isinstance(papers, list) and len(papers) > 0, (
-              "findings-ledger.json must contain a non-empty 'papers' list"
-          )
-          print(
-              f"OK: {ledger_path} parsed cleanly "
-              f"(papers={len(papers)}, review_status={data.get('review_status')!r}, "
-              f"claims_allowed={data.get('claims_allowed')})"
-          )
-          PY
-
-      - name: Verify all vision documents remain draft-only
+      - name: Verify findings ledger and vision documents remain draft-only
         run: python3 vision/verify_claims_gate.py
 
       - name: Verify local North Star source pins
