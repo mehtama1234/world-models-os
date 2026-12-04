@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from pin_evidence import pin_file
+from verify_evidence import verify_pin
 from validate_record import _unique_object, validate_record
 
 
@@ -90,6 +91,16 @@ class ReleaseRecordTests(unittest.TestCase):
             path.write_bytes(b"evidence")
             with self.assertRaisesRegex(ValueError, "must not be empty"):
                 pin_file(path, " ")
+
+    def test_evidence_verification_accepts_matching_bytes_and_rejects_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "evidence.bin"
+            path.write_bytes(b"frozen receipt")
+            pin = pin_file(path, "evidence://release/receipt")
+            self.assertEqual(verify_pin(path, pin), pin["ref"])
+            path.write_bytes(b"changed receipt")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                verify_pin(path, pin)
 
     def test_pass_requires_successful_ci_for_same_commit(self):
         self.test_pass_requires_all_checks_and_evidence()

@@ -10,14 +10,18 @@ import sys
 from pathlib import Path
 
 
-def pin_file(path: Path, ref: str) -> dict[str, str]:
-    if not ref.strip():
-        raise ValueError("evidence reference must not be empty")
+def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
-    return {"ref": ref, "sha256": digest.hexdigest()}
+    return digest.hexdigest()
+
+
+def pin_file(path: Path, ref: str) -> dict[str, str]:
+    if not ref.strip():
+        raise ValueError("evidence reference must not be empty")
+    return {"ref": ref, "sha256": sha256_file(path)}
 
 
 def main(argv: list[str] | None = None) -> int:

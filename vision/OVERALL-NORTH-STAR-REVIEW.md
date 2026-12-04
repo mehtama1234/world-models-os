@@ -107,7 +107,7 @@ Keep the deterministic adapter as the default. The optional `gpu` and `gpu-dino`
 
 The [production release procedure](../deploy/releases/README.md) has a versioned JSON record template and a standard-library validator. The validator rejects a `PASS` decision unless all required checks pass with governed references and SHA-256 digests; site, task, hardware, and revision scope is declared; the source commit, immutable image digest, and UTC window are well-formed; and required hosted CI jobs passed on the same commit. It also rejects unknown/missing check IDs and duplicate JSON keys. The digests are operator-supplied and are not independently recalculated. This prevents incomplete records from being presented as structurally complete; it cannot authenticate referenced evidence or establish deployment readiness. The template remains `NOT_RUN` until an operator records governed evidence and an independent reviewer decides the release.
 
-The companion [`pin_evidence.py`](../deploy/releases/pin_evidence.py) helper computes a file digest in bounded chunks and emits only a governed reference and SHA-256 value. It does not upload or copy source evidence and cannot validate the evidence's source, consent, or representativeness.
+The companion [`pin_evidence.py`](../deploy/releases/pin_evidence.py) helper computes a file digest in bounded chunks and emits only a governed reference and SHA-256 value. [`verify_evidence.py`](../deploy/releases/verify_evidence.py) recomputes that digest against a preserved local file and rejects changed bytes. These tools do not upload or copy source evidence and cannot validate its source, consent, or representativeness.
 
 ## 7. Decisions and tensions to resolve in the architecture
 

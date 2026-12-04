@@ -21,6 +21,15 @@ python3 deploy/releases/pin_evidence.py /secure/export.json --ref evidence://rel
 
 Copy the JSON object into the relevant check's `evidence` array. Re-run the command against the same governed artifact before submission if the file changes. The helper does not determine whether the file is a trustworthy or representative source.
 
+Keep the generated pin as a small JSON file and verify it against the preserved evidence bytes before finalizing the release record:
+
+```bash
+python3 deploy/releases/pin_evidence.py /secure/export.json --ref evidence://release/record-id > /tmp/evidence-pin.json
+python3 deploy/releases/verify_evidence.py /secure/export.json /tmp/evidence-pin.json
+```
+
+Verification detects a mismatch between the local file and saved digest. It still does not authenticate the reference, consent, sampling frame, or evidence source.
+
 The validator checks structure and internal consistency only. It does not open or authenticate referenced evidence, confirm that an external CI run belongs to the stated commit, assess reviewer qualifications, or prove production readiness. The evidence owner and independent reviewer remain responsible for those checks.
 
 ## Entry conditions
