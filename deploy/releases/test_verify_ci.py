@@ -17,6 +17,9 @@ def run_payload(**updates):
     return {
         "name": WORKFLOW_NAME,
         "path": WORKFLOW_PATH,
+        "event": "push",
+        "head_branch": "main",
+        "head_repository": {"full_name": REPOSITORY},
         "head_sha": COMMIT,
         "status": "completed",
         "conclusion": "success",
@@ -64,6 +67,20 @@ class HostedCIVerificationTests(unittest.TestCase):
     def test_rejects_different_workflow(self):
         opener, _ = self.make_opener(run=run_payload(path=".github/workflows/other.yml"))
         with self.assertRaisesRegex(ValueError, "pinned WorldOS CI workflow"):
+            verify_run(REPOSITORY, RUN_ID, COMMIT, opener=opener)
+
+    def test_rejects_non_main_branch_or_pull_request_event(self):
+        for updates in ({"head_branch": "feature/release"}, {"event": "pull_request"}):
+            with self.subTest(updates=updates):
+                opener, _ = self.make_opener(run=run_payload(**updates))
+                with self.assertRaises(ValueError):
+                    verify_run(REPOSITORY, RUN_ID, COMMIT, opener=opener)
+
+    def test_rejects_fork_origin(self):
+        opener, _ = self.make_opener(
+            run=run_payload(head_repository={"full_name": "contributor/world-models-os"})
+        )
+        with self.assertRaisesRegex(ValueError, "not a fork"):
             verify_run(REPOSITORY, RUN_ID, COMMIT, opener=opener)
 
     def test_rejects_incomplete_or_failed_workflow(self):

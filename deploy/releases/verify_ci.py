@@ -66,6 +66,13 @@ def verify_run(
     run = _get_json(base, opener, token)
     if run.get("name") != WORKFLOW_NAME or run.get("path") != WORKFLOW_PATH:
         raise ValueError("run is not the pinned WorldOS CI workflow")
+    if run.get("head_branch") != "main":
+        raise ValueError("hosted CI run must target main")
+    if run.get("event") not in {"push", "workflow_dispatch"}:
+        raise ValueError("hosted CI run must come from a main push or workflow_dispatch")
+    head_repository = run.get("head_repository")
+    if not isinstance(head_repository, dict) or head_repository.get("full_name") != repository:
+        raise ValueError("hosted CI run must originate from the requested repository, not a fork")
     if run.get("head_sha") != source_commit:
         raise ValueError("hosted CI run source commit does not match the requested commit")
     if run.get("status") != "completed" or run.get("conclusion") != "success":
@@ -90,6 +97,8 @@ def verify_run(
         "run_id": int(run_id),
         "workflow_name": WORKFLOW_NAME,
         "workflow_path": WORKFLOW_PATH,
+        "event": run["event"],
+        "head_branch": run["head_branch"],
         "source_commit": source_commit,
         "run_conclusion": run["conclusion"],
         "jobs": conclusions,

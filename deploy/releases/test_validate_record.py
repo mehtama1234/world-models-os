@@ -118,7 +118,10 @@ class ReleaseRecordTests(unittest.TestCase):
     def test_pass_ci_rechecks_github_and_pins_stable_report_bytes(self):
         self.test_pass_requires_all_checks_and_evidence()
         self.record["ci"]["run_id"] = "123456"
-        run = {"name": WORKFLOW_NAME, "path": WORKFLOW_PATH, "head_sha": "a" * 40,
+        run = {"name": WORKFLOW_NAME, "path": WORKFLOW_PATH,
+               "event": "push", "head_branch": "main",
+               "head_repository": {"full_name": "mehtama1234/world-models-os"},
+               "head_sha": "a" * 40,
                "status": "completed", "conclusion": "success"}
         jobs = {"jobs": [
             {"name": name, "status": "completed", "conclusion": "success"}
@@ -151,7 +154,10 @@ class ReleaseRecordTests(unittest.TestCase):
     def test_pass_ci_rejects_unpinned_live_report(self):
         self.test_pass_requires_all_checks_and_evidence()
         self.record["ci"]["run_id"] = "123456"
-        run = {"name": WORKFLOW_NAME, "path": WORKFLOW_PATH, "head_sha": "a" * 40,
+        run = {"name": WORKFLOW_NAME, "path": WORKFLOW_PATH,
+               "event": "push", "head_branch": "main",
+               "head_repository": {"full_name": "mehtama1234/world-models-os"},
+               "head_sha": "a" * 40,
                "status": "completed", "conclusion": "success"}
         jobs = {"jobs": [
             {"name": name, "status": "completed", "conclusion": "success"}
