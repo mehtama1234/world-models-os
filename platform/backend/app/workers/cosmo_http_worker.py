@@ -18,7 +18,8 @@ from pydantic import BaseModel, Field
 from app.engines.cosmo_wam_adapter import CosmoSmallWAMAdapter
 from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES, RequestBodyLimitMiddleware
 
-WorkerOperation = Literal["action", "rollout", "probe"]
+WorkerOperation = Literal["rollout", "probe"]
+EXPORTED_WORKER_OPERATIONS = frozenset({"rollout", "probe"})
 
 
 class InvokeEnvelope(BaseModel):
@@ -114,7 +115,7 @@ def create_worker_app(
             "status": "ok",
             "name": resolved.name,
             "revision": resolved.revision,
-            "operations": sorted(resolved.operations),
+            "operations": sorted(resolved.operations & EXPORTED_WORKER_OPERATIONS),
             "checkpoint_present": resolved.has_local_checkpoint(),
             "checkpoint_loaded": resolved.checkpoint_loaded,
         }

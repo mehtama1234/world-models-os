@@ -23,6 +23,23 @@ from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
 from app.workers.cosmo_http_worker import create_worker_app
 
 
+class EchoProbeAdapter:
+    name = "EchoProbe"
+    revision = "echo-r1"
+    operations = frozenset({"action", "probe", "rollout"})
+    checkpoint_loaded = False
+
+    def __init__(self):
+        self.calls = []
+
+    def has_local_checkpoint(self):
+        return False
+
+    def invoke(self, operation, payload):
+        self.calls.append((operation, payload))
+        return {"operation": operation, "payload": payload}
+
+
 def _wire_httpx_to_worker(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
     """Route streaming HTTPAdapter requests through TestClient with real serialization."""
 
@@ -53,7 +70,7 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
             "status": "ok",
             "name": "Cosmo_Small_WAM",
             "revision": "cosmo-small-wam-52m-dino-ddim10",
-            "operations": ["action", "probe", "rollout"],
+            "operations": ["probe", "rollout"],
             "checkpoint_present": False,
             "checkpoint_loaded": False,
         }
@@ -71,7 +88,7 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
         assert body["status"] == "ok"
         assert body["name"] == "Cosmo_Small_WAM_NoDINO"
         assert body["revision"] == "cosmo-small-wam-52m-vae-ddim6"
-        assert body["operations"] == ["action", "probe", "rollout"]
+        assert body["operations"] == ["probe", "rollout"]
         assert body["checkpoint_present"] is True
         assert body["checkpoint_loaded"] is False
 
@@ -92,7 +109,7 @@ def test_worker_bounds_invoke_body_and_concurrency():
             busy = client.post("/invoke", json={
                 "version": 1,
                 "revision": adapter.revision,
-                "operation": "action",
+                "operation": "probe",
                 "payload": {},
             })
         finally:
@@ -347,13 +364,12 @@ def test_http_adapter_rejects_compressed_worker_responses(monkeypatch):
 
 def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "cosmo-edge.local")
-    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    adapter = EchoProbeAdapter()
     worker_app = create_worker_app(adapter, bearer_token="test-secret")
     with TestClient(worker_app) as client:
         body = {
-            "version": 1, "revision": adapter.revision, "operation": "action",
-            "payload": {"observed_position": 0.25, "target_position": 1.0,
-                        "estimated_gain": 1.0, "mode": "fast_direct_wam"},
+            "version": 1, "revision": adapter.revision, "operation": "probe",
+            "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
         }
         unauthenticated = client.post("/invoke", json=body)
         assert unauthenticated.status_code == 401
@@ -366,11 +382,25 @@ def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
         _wire_httpx_to_worker(monkeypatch, client)
         http_adapter = HTTPAdapter(
             name="Cosmo_Edge_HTTP", revision=adapter.revision,
-            operations=("action",), url="http://cosmo-edge.local/invoke",
+            operations=("probe",), url="http://cosmo-edge.local/invoke",
             bearer_token="test-secret",
         )
-        result = http_adapter.invoke("action", body["payload"])
-        assert result["action"] == pytest.approx(0.8)
+        result = http_adapter.invoke("probe", body["payload"])
+        assert result == {"operation": "probe", "payload": body["payload"]}
+
+
+def test_standalone_worker_rejects_remote_action_before_adapter_invocation():
+    adapter = EchoProbeAdapter()
+    worker_app = create_worker_app(adapter)
+    with TestClient(worker_app) as client:
+        response = client.post("/invoke", json={
+            "version": 1,
+            "revision": adapter.revision,
+            "operation": "action",
+            "payload": {"command": "MOVE_FWD"},
+        })
+    assert response.status_code == 422
+    assert adapter.calls == []
 
 
 def test_worker_app_fails_startup_when_auth_is_required_without_token(monkeypatch):
@@ -381,7 +411,7 @@ def test_worker_app_fails_startup_when_auth_is_required_without_token(monkeypatc
 
 
 def test_production_worker_requires_strong_token_and_authenticates_invocations(monkeypatch):
-    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    adapter = EchoProbeAdapter()
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
     monkeypatch.delenv("COSMO_WORKER_TOKEN", raising=False)
@@ -397,13 +427,8 @@ def test_production_worker_requires_strong_token_and_authenticates_invocations(m
     body = {
         "version": 1,
         "revision": adapter.revision,
-        "operation": "action",
-        "payload": {
-            "observed_position": 0.25,
-            "target_position": 1.0,
-            "estimated_gain": 1.0,
-            "mode": "fast_direct_wam",
-        },
+        "operation": "probe",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
     }
     with TestClient(worker_app) as client:
         assert client.post("/invoke", json=body).status_code == 401
@@ -415,17 +440,12 @@ def test_production_worker_requires_strong_token_and_authenticates_invocations(m
 
 def test_worker_accepts_previous_token_only_until_explicit_expiry(monkeypatch):
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
-    adapter = CosmoSmallWAMAdapter(use_dino=True, ddim_steps=10)
+    adapter = EchoProbeAdapter()
     body = {
         "version": 1,
         "revision": adapter.revision,
-        "operation": "action",
-        "payload": {
-            "observed_position": 0.25,
-            "target_position": 1.0,
-            "estimated_gain": 1.0,
-            "mode": "fast_direct_wam",
-        },
+        "operation": "probe",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
     }
     future_expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
     monkeypatch.setenv("COSMO_WORKER_TOKEN", "new-current-token")
@@ -485,7 +505,7 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_blocks_remote_ac
             json={
                 "version": 1,
                 "revision": "cosmo-small-wam-52m-vae-ddim3",
-                "operation": "action",
+                "operation": "rollout",
                 "payload": {
                     "observed_position": 0.0,
                     "target_position": 1.0,
@@ -514,7 +534,7 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_blocks_remote_ac
             json={
                 "version": 2,
                 "revision": adapter.revision,
-                "operation": "action",
+                "operation": "rollout",
                 "payload": {},
             },
         )
