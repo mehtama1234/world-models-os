@@ -143,9 +143,13 @@ jobs:
         working-directory: platform/frontend
         run: npm audit --audit-level=moderate
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright system dependencies
         working-directory: platform/frontend
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install-deps chromium
+
+      - name: Install Playwright Chromium browser
+        working-directory: platform/frontend
+        run: npx playwright install chromium
 
       - name: Run full WorldOS platform acceptance suite
         run: bash vision/verify_platform.sh
