@@ -1,6 +1,42 @@
 # Consented, representative physical evidence protocol
 
-This protocol prepares a partner team to collect physical task outcomes that can support a bounded WorldOS decision. It is not a study approval, consent instrument, storage service, data-verification implementation, or evidence that any field trial has run. Do not upload raw media or personal data to the WorldOS API: `/api/v1/episodes` accepts metadata and opaque references only.
+This protocol prepares a partner team to collect physical task outcomes that can support a bounded WorldOS decision. It is not a study approval, consent instrument, storage service, or evidence that any field trial has run. Do not upload raw media or personal data to the WorldOS API: `/api/v1/episodes` accepts metadata and opaque references only.
+
+## Verify source bytes in the partner's store
+
+`verify_source_files.py` reads source files without modifying them under an explicitly selected evidence root and compares their bytes with a metadata-only source manifest. It rejects duplicate JSON keys, unknown fields, duplicate paths/references, path traversal, symlinks, and manifests larger than 16 MiB. Its deterministic receipt contains only opaque references, SHA-256 digests, byte counts, and a scope statement; it does not include file paths or source contents. The receipt is unsigned. Keep it with verifier identity, verification time, immutable object version, and access/consent references in the partner's governed system.
+
+Create a manifest outside the WorldOS repository and outside any media upload path:
+
+```json
+{
+  "schema": "worldos-field-evidence-source-manifest/v1",
+  "files": [
+    {
+      "reference": "opaque-run-001",
+      "path": "runs/run-001/video.mp4",
+      "sha256": "<64 lowercase hex characters computed from the approved object>"
+    }
+  ]
+}
+```
+
+Run the verifier against a read-only local mount or approved local copy of the partner store:
+
+```bash
+python3 deploy/field-evidence/verify_source_files.py \
+  --create /secure/governed/receipts/source-verification.json \
+  --manifest /secure/governed/source-manifest.json \
+  --root /mnt/approved-evidence
+
+# Recheck later against the same manifest and source bytes.
+python3 deploy/field-evidence/verify_source_files.py \
+  --verify /secure/governed/receipts/source-verification.json \
+  --manifest /secure/governed/source-manifest.json \
+  --root /mnt/approved-evidence
+```
+
+Use each receipt's opaque `reference` to map it to the corresponding physical run in the partner's governed system, and compare its digest with the `source_episode_sha256` submitted in the metadata-only WorldOS episode manifest. Keep the receipt and that mapping in the partner system; do not send the local source manifest or file paths to the WorldOS API. The tool compares exact bytes beneath the selected root; it does not establish who created or selected the files, whether the object version is immutable, or whether collection was authorized. It cannot verify consent, privacy, retention, site identity, sampling-frame quality, or physical representativeness. The API continues to label an operator-entered source hash `OPERATOR_SUPPLIED_UNVERIFIED`; a local verification receipt does not change that status or establish a field claim.
 
 ## Entry conditions
 

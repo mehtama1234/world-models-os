@@ -149,6 +149,9 @@ jobs:
           python3 -m unittest discover -s deploy/releases -p 'test_*.py'
           python3 deploy/releases/validate_record.py deploy/releases/record.template.json
 
+      - name: Test partner-held source-byte verifier
+        run: python3 -m unittest discover -s deploy/field-evidence -p 'test_*.py'
+
       - name: Generate and verify production Python dependency inventory
         run: |
           python3 deploy/releases/python_lock_sbom.py --write "$RUNNER_TEMP/worldos-python-lock-sbom.json"

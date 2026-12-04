@@ -1,0 +1,143 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from verify_source_files import verify_sources
+
+
+SCHEMA = "worldos-field-evidence-source-manifest/v1"
+
+
+class VerifySourceFilesTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.root = self.base / "approved-store"
+        self.root.mkdir()
+        self.source = self.root / "runs" / "run-001.bin"
+        self.source.parent.mkdir()
+        self.source.write_bytes(b"opaque physical evidence fixture\x00\x01")
+        self.manifest = self.base / "source-manifest.json"
+        self.write_manifest()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_manifest(self, **updates):
+        value = {
+            "schema": SCHEMA,
+            "files": [{
+                "reference": "opaque-run-001",
+                "path": "runs/run-001.bin",
+                "sha256": hashlib.sha256(self.source.read_bytes()).hexdigest(),
+            }],
+        }
+        value.update(updates)
+        self.manifest.write_text(json.dumps(value), encoding="utf-8")
+        return value
+
+    def test_receipt_matches_exact_bytes_without_echoing_paths(self):
+        first = verify_sources(self.manifest, self.root)
+        second = verify_sources(self.manifest, self.root)
+        self.assertEqual(first, second)
+        self.assertEqual(first["decision"], "PASS")
+        self.assertEqual(first["verified_file_count"], 1)
+        self.assertEqual(first["files"][0]["status"], "BYTES_MATCHED")
+        self.assertEqual(first["files"][0]["sha256"], hashlib.sha256(self.source.read_bytes()).hexdigest())
+        self.assertNotIn("runs/run-001.bin", json.dumps(first))
+        self.assertNotIn(str(self.root), json.dumps(first))
+
+    def test_modified_source_fails_hash_check(self):
+        self.source.write_bytes(b"changed source")
+        with self.assertRaisesRegex(ValueError, "source hash mismatch"):
+            verify_sources(self.manifest, self.root)
+
+    def test_path_traversal_and_absolute_paths_are_rejected(self):
+        for unsafe in ("../secret", "/etc/passwd", "runs/../../secret", "runs\\secret"):
+            with self.subTest(path=unsafe):
+                self.write_manifest(files=[{
+                    "reference": "opaque-run-001", "path": unsafe, "sha256": "a" * 64,
+                }])
+                with self.assertRaisesRegex(ValueError, "stay below the evidence root|relative POSIX path"):
+                    verify_sources(self.manifest, self.root)
+
+    def test_symlink_file_is_rejected(self):
+        link = self.root / "runs" / "link.bin"
+        link.symlink_to(self.source)
+        self.write_manifest(files=[{
+            "reference": "opaque-run-001", "path": "runs/link.bin",
+            "sha256": hashlib.sha256(self.source.read_bytes()).hexdigest(),
+        }])
+        with self.assertRaisesRegex(ValueError, "safely open"):
+            verify_sources(self.manifest, self.root)
+
+    def test_symlink_directory_is_rejected(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "run.bin").write_bytes(self.source.read_bytes())
+        (self.root / "redirect").symlink_to(outside, target_is_directory=True)
+        self.write_manifest(files=[{
+            "reference": "opaque-run-001", "path": "redirect/run.bin",
+            "sha256": hashlib.sha256(self.source.read_bytes()).hexdigest(),
+        }])
+        with self.assertRaisesRegex(ValueError, "safely open"):
+            verify_sources(self.manifest, self.root)
+
+    def test_non_regular_fifo_is_rejected_without_waiting_for_a_writer(self):
+        fifo = self.root / "runs" / "stream.fifo"
+        os.mkfifo(fifo)
+        self.write_manifest(files=[{
+            "reference": "opaque-run-001", "path": "runs/stream.fifo", "sha256": "a" * 64,
+        }])
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            verify_sources(self.manifest, self.root)
+
+    def test_symlink_evidence_root_is_rejected(self):
+        alias = self.base / "root-alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "real directory"):
+            verify_sources(self.manifest, alias)
+
+    def test_duplicate_json_keys_fail_closed(self):
+        self.manifest.write_text(
+            '{"schema":"worldos-field-evidence-source-manifest/v1",'
+            '"files":[{"reference":"opaque-run-001","reference":"other",'
+            '"path":"runs/run-001.bin","sha256":"' + "a" * 64 + '"}]}',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            verify_sources(self.manifest, self.root)
+
+    def test_duplicate_reference_and_path_are_rejected(self):
+        expected = hashlib.sha256(self.source.read_bytes()).hexdigest()
+        item = {"reference": "opaque-run-001", "path": "runs/run-001.bin", "sha256": expected}
+        for files, error in (
+            ([item, {**item, "path": "runs/other.bin"}], "duplicate source reference"),
+            ([item, {**item, "reference": "opaque-run-002"}], "duplicate source path"),
+        ):
+            with self.subTest(error=error):
+                self.write_manifest(files=files)
+                with self.assertRaisesRegex(ValueError, error):
+                    verify_sources(self.manifest, self.root)
+
+    def test_unknown_manifest_fields_are_rejected(self):
+        self.write_manifest(consent_status="ACCEPTED")
+        with self.assertRaisesRegex(ValueError, "exactly schema and files"):
+            verify_sources(self.manifest, self.root)
+
+    def test_empty_manifest_is_rejected(self):
+        self.write_manifest(files=[])
+        with self.assertRaisesRegex(ValueError, "nonempty array"):
+            verify_sources(self.manifest, self.root)
+
+    def test_oversized_manifest_is_rejected(self):
+        self.manifest.write_bytes(b" " * (16 * 1024 * 1024 + 1))
+        with self.assertRaisesRegex(ValueError, "exceeds 16777216 bytes"):
+            verify_sources(self.manifest, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()

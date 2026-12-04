@@ -113,6 +113,10 @@ The [production release procedure](../deploy/releases/README.md) has a version 4
 
 The companion [`pin_evidence.py`](../deploy/releases/pin_evidence.py) helper computes a file digest in bounded chunks and emits only a governed reference and SHA-256 value. [`verify_evidence.py`](../deploy/releases/verify_evidence.py) recomputes that digest against a preserved local file and rejects changed bytes. [`python_lock_sbom.py`](../deploy/releases/python_lock_sbom.py) generates a deterministic inventory of the production Python lock. [`reconcile_image_dependencies.py`](../deploy/releases/reconcile_image_dependencies.py) compares all discovered Python distributions in the CI image SBOM with the applicable Linux CPython lock entries, and the workflow retains its report with the SBOM and binding. It covers Python distributions only. [`bind_image_sbom.py`](../deploy/releases/bind_image_sbom.py) binds a Syft inventory of the CI-built image to that image's local ID and source revision, and the workflow retains both as artifacts. These review aids do not sign or publish the image and do not prove deployed bytes; production release PASS still depends on a trusted signed attestation and separately verified deployed digest.
 
+### 6.6 Verify partner-held source bytes without uploading them
+
+The [field-evidence protocol](../deploy/field-evidence/README.md) includes `verify_source_files.py`, a local read-only helper that compares each file beneath a selected root with a metadata-only manifest. It rejects duplicate or ambiguous JSON, path traversal, and symlinks; the deterministic receipt records opaque references, byte counts, and SHA-256 values without paths or contents. CI exercises only synthetic regression fixtures and does not access partner evidence. The WorldOS API continues to label an operator-supplied hash `OPERATOR_SUPPLIED_UNVERIFIED`; this receipt does not authenticate the source, immutable object version, consent, privacy, retention, site, or sampling frame. A partner still must keep the receipt, object version, verifier identity, and verification time in its governed system. No physical field evidence is established by the tool or its tests.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -198,6 +202,8 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
+| `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `6f577468184301ac6e40be72e7977daeb60f99c7fa033aa9fd4c391816a5d9ba` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `79b2197edecc5f393a5f6349369d35a84a59b5cbe8acfea9d4be3cf4ddcae5b0` | `complete_source_read` |
