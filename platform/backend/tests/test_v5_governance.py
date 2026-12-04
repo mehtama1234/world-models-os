@@ -4,7 +4,8 @@ import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from threading import Event
+from threading import Barrier, Event, Lock
+from time import sleep
 
 import httpx
 import pytest
@@ -585,6 +586,56 @@ def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(
         "content_sha256": "0" * 64, "decision": "Accept", "reviewer_identity": "reviewer",
         "rationale": "Stale review."})
     assert changed.status_code == 409
+
+
+def test_concurrent_meaning_reviews_are_serialized_into_one_chain(api, monkeypatch):
+    from app.routers.reviews import ReviewInput, create_review, verify_review_chain
+
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+    monkeypatch.setenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false")
+    entry = api.get("papers").json()["papers"][0]
+    content_hash = hashlib.sha256(json.dumps(
+        entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode()).hexdigest()
+
+    start = Barrier(8)
+    stats_lock = Lock()
+    active = 0
+    max_active = 0
+    original_recent = db.recent
+
+    def tracked_recent(*args, **kwargs):
+        nonlocal active, max_active
+        with stats_lock:
+            active += 1
+            max_active = max(max_active, active)
+        sleep(0.02)
+        try:
+            return original_recent(*args, **kwargs)
+        finally:
+            with stats_lock:
+                active -= 1
+
+    monkeypatch.setattr(db, "recent", tracked_recent)
+
+    def submit(index):
+        start.wait()
+        return create_review(ReviewInput(
+            target_type="finding",
+            target_id=entry["paper_id"],
+            content_sha256=content_hash,
+            decision="Accept",
+            reviewer_identity=f"reviewer-{index}@example.org",
+            rationale=f"Concurrent review {index}.",
+        ))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        receipts = list(pool.map(submit, range(8)))
+
+    assert len({receipt["review_id"] for receipt in receipts}) == 8
+    assert max_active == 1
+    assert verify_review_chain()["chain_valid"] is True
+    assert len(verify_review_chain()["checked"]) == 8
 
 
 def test_production_meaning_review_requires_identity_bound_reviewer_token(api, monkeypatch):

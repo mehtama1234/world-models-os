@@ -127,6 +127,7 @@ def create_review(
     except RuntimeError as exc:
         raise HTTPException(503, "Reviewer authentication is not configured correctly") from exc
     with db.engine.begin() as conn:
+        db.lock_review_chain(conn)
         content = _target_content(req, conn)
         actual = _canonical_hash(content)
         # Passport receipts expose their digest as the canonical content identity.

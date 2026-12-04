@@ -1,15 +1,20 @@
 """PostgreSQL integration coverage for concurrent worker breaker updates."""
 
 import os
+import hashlib
+import json
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Lock
+from time import sleep
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, delete, select
 
 from app import db
+from app.config import ROOT
 from app.routers import workers as worker_router
+from app.routers import reviews as review_router
 
 
 @pytest.fixture
@@ -59,3 +64,62 @@ def test_concurrent_failures_are_not_lost(postgres_worker_engine):
                 delete(worker_router.workers)
                 .where(worker_router.workers.c.worker_id == worker_id)
             )
+
+
+def test_concurrent_meaning_reviews_append_one_verified_chain(postgres_worker_engine, monkeypatch):
+    db.meta.create_all(postgres_worker_engine)
+    with postgres_worker_engine.begin() as conn:
+        conn.execute(delete(db.records).where(db.records.c.kind == "meaning_review"))
+        conn.execute(delete(db.review_chain_lock))
+
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+    monkeypatch.setenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false")
+    finding = json.loads((ROOT / "papers/findings-ledger.json").read_text())["papers"][0]
+    content_hash = hashlib.sha256(json.dumps(
+        finding, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode()).hexdigest()
+    count = 8
+    barrier = Barrier(count)
+    stats_lock = Lock()
+    active = 0
+    max_active = 0
+    original_recent = db.recent
+
+    def tracked_recent(*args, **kwargs):
+        nonlocal active, max_active
+        with stats_lock:
+            active += 1
+            max_active = max(max_active, active)
+        sleep(0.02)
+        try:
+            return original_recent(*args, **kwargs)
+        finally:
+            with stats_lock:
+                active -= 1
+
+    monkeypatch.setattr(db, "recent", tracked_recent)
+
+    def submit(index):
+        barrier.wait(timeout=10)
+        return review_router.create_review(review_router.ReviewInput(
+            target_type="finding",
+            target_id=finding["paper_id"],
+            content_sha256=content_hash,
+            decision="Accept",
+            reviewer_identity=f"postgres-reviewer-{index}@example.org",
+            rationale=f"Concurrent PostgreSQL review {index}.",
+        ))
+
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        futures = [pool.submit(submit, index) for index in range(count)]
+        receipts = [future.result(timeout=20) for future in futures]
+
+    assert len({receipt["review_id"] for receipt in receipts}) == count
+    assert max_active == 1
+    result = review_router.verify_review_chain()
+    assert result["chain_valid"] is True
+    assert len(result["checked"]) == count
+
+    with postgres_worker_engine.begin() as conn:
+        conn.execute(delete(db.records).where(db.records.c.kind == "meaning_review"))
+        conn.execute(delete(db.review_chain_lock))

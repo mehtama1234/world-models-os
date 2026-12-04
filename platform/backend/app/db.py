@@ -9,6 +9,7 @@ from sqlalchemy import (
     JSON,
     Column,
     DateTime,
+    Integer,
     MetaData,
     String,
     Table,
@@ -29,6 +30,12 @@ records = Table(
     Column("inputs", JSON, nullable=False),
     Column("result", JSON, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+)
+review_chain_lock = Table(
+    "review_chain_lock",
+    meta,
+    Column("id", String(40), primary_key=True),
+    Column("revision", Integer, nullable=False),
 )
 
 
@@ -80,6 +87,23 @@ def recent(conn, kind, limit=50):
             .limit(limit)
         )
     )
+
+
+def lock_review_chain(conn):
+    """Serialize appends to the single global Meaning Review receipt chain."""
+    dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
+    conn.execute(
+        dialect.insert(review_chain_lock)
+        .values(id="meaning_review", revision=0)
+        .on_conflict_do_nothing(index_elements=["id"])
+    )
+    # On SQLite the insert acquires the database's write lock. On PostgreSQL
+    # this row lock serializes transactions that append to the same chain.
+    conn.execute(
+        select(review_chain_lock.c.id)
+        .where(review_chain_lock.c.id == "meaning_review")
+        .with_for_update()
+    ).scalar_one()
 
 
 def recent_with_timestamps(conn, kind, limit=50):
