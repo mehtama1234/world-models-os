@@ -285,6 +285,22 @@ def test_optional_pytorch_response_cannot_be_treated_as_physically_safe(api, mon
     assert response.json()["field_validation_status"] == "NOT_ESTABLISHED"
 
 
+@pytest.mark.parametrize("field,value", [("state", [float("nan")]),
+                                           ("past_actions", [[float("inf")]])])
+def test_optional_pytorch_request_rejects_non_finite_observation_values(field, value):
+    from pydantic import ValidationError
+    from app.routers.torch_bridge import TorchActionRequest
+
+    payload = {
+        "instruction": "pick up the cube",
+        "frames": [], "past_actions": [[0.0]], "state": [0.0],
+    }
+    payload[field] = value
+
+    with pytest.raises(ValidationError):
+        TorchActionRequest.model_validate(payload)
+
+
 def test_worker_registry_rejects_remote_targets_without_an_operator_allowlist(api, monkeypatch):
     monkeypatch.delenv("WORLDOS_WORKER_ALLOWED_HOSTS", raising=False)
     response = api.post("workers/register", json={

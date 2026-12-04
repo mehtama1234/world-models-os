@@ -1,6 +1,7 @@
 """Explicit endpoint for the optional, checkpoint-backed PyTorch inference path."""
 
 import os
+from typing import Annotated
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -23,8 +24,8 @@ _bridge = (
 class TorchActionRequest(BaseModel):
     instruction: str = Field(min_length=1, max_length=500)
     frames: list[Any]
-    past_actions: list[list[float]]
-    state: list[float]
+    past_actions: list[list[Annotated[float, Field(allow_inf_nan=False)]]]
+    state: list[Annotated[float, Field(allow_inf_nan=False)]]
     seed: int = Field(default=0, ge=0, le=2**32 - 1)
 
 

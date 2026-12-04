@@ -138,6 +138,10 @@ class TorchCosmoSmallWAMBridge:
         past = torch.as_tensor(past_values, dtype=torch.float32, device=device)
         if tuple(past.shape) != (history_len - 1, action_dim):
             raise ValueError("past_actions shape does not match the checkpoint.")
+        if not torch.isfinite(state).all():
+            raise ValueError("state must contain only finite values.")
+        if not torch.isfinite(past).all():
+            raise ValueError("past_actions must contain only finite values.")
 
         started = time.perf_counter()
         with torch.inference_mode():
