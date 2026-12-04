@@ -140,6 +140,14 @@ def test_worker_heartbeat_freshness_and_revision_pinning(api):
 def test_worker_registration_rejects_remote_action_and_action_routes_stay_local(api, monkeypatch):
     from app.routers import workers as worker_router
 
+    from app.main import app as worldos_app
+
+    registration_schema = worldos_app.openapi()["components"]["schemas"]["RegisterWorker"]
+    assert registration_schema["properties"]["operations"]["items"]["enum"] == [
+        "rollout",
+        "probe",
+    ]
+
     class LocalActionAdapter:
         revision = "local-r1"
         operations = frozenset({"action"})

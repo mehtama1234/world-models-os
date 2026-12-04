@@ -1475,7 +1475,10 @@ export interface components {
              * @default 0
              */
             queue_depth: number;
-            /** Latency Ms */
+            /**
+             * Latency Ms
+             * @description Worker-reported latency; gateway observations are recorded in route receipts.
+             */
             latency_ms?: number | null;
         };
         JsonValue: unknown;
@@ -1796,7 +1799,7 @@ export interface components {
              */
             hardware: string;
             /** Operations */
-            operations: ("action" | "rollout" | "probe")[];
+            operations: ("rollout" | "probe")[];
             /** Cost Usd Per Call */
             cost_usd_per_call?: number | null;
         };
@@ -1947,7 +1950,10 @@ export interface components {
             revision?: string | null;
             /** Hardware */
             hardware?: string | null;
-            /** Max Latency Ms */
+            /**
+             * Max Latency Ms
+             * @description Candidate filter on reported latency, not an end-to-end SLA guarantee. Candidates with unknown reported latency do not satisfy this bound.
+             */
             max_latency_ms?: number | null;
             /** Max Cost Usd */
             max_cost_usd?: number | null;
