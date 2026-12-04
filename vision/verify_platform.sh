@@ -48,6 +48,9 @@ echo "=== 3. Production build ==="
 cd "$ROOT_DIR/platform/frontend"
 export NEXT_TELEMETRY_DISABLED=1
 export WORLDOS_BACKEND_URL=http://127.0.0.1:8099
+echo "=== Verify generated OpenAPI types ==="
+npm run types
+git -C "$ROOT_DIR" diff --exit-code -- platform/frontend/src/lib/schema.ts
 echo "=== Browser acceptance environment ==="
 npx --no-install playwright --version
 browser_path="${PLAYWRIGHT_CHROMIUM_EXECUTABLE:-}"
