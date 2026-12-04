@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import JSON, Column, String, Table, select, update
+from sqlalchemy import JSON, Column, Integer, String, Table, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 
 from .. import db
@@ -39,6 +39,14 @@ fleet_states = Table(
     extend_existing=True,
 )
 
+fleet_event_index = Table(
+    "fleet_event_index",
+    db.meta,
+    Column("deployment_id", String(80), primary_key=True),
+    Column("sequence", Integer, primary_key=True),
+    Column("event_id", String(80), nullable=False, unique=True),
+)
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -46,6 +54,7 @@ def _now_iso() -> str:
 
 def _ensure_table(conn) -> None:
     fleet_states.create(bind=conn, checkfirst=True)
+    fleet_event_index.create(bind=conn, checkfirst=True)
 
 
 def _upsert_state(conn, deployment_id: str, state: dict[str, Any], insert_only: bool = False) -> dict[str, Any]:
@@ -80,15 +89,153 @@ def _upsert_state(conn, deployment_id: str, state: dict[str, Any], insert_only: 
     return state
 
 
-def _append_event(state: dict[str, Any], event_type: str, payload: dict[str, Any]) -> None:
-    event = {
-        "seq": len(state["events"]) + 1,
-        "timestamp": _now_iso(),
-        "type": event_type,
-        **payload,
+def _append_event(conn, state: dict[str, Any], event_type: str, payload: dict[str, Any]) -> None:
+    """Persist an immutable event artifact and link it into the deployment projection."""
+    if state.get("event_chain_version") != 1:
+        legacy_events = state.get("events", [])
+        state["legacy_events_unverified"] = legacy_events
+        state["events"] = []
+        state["event_chain_version"] = 1
+        state["latest_event_id"] = None
+
+    deployment_id = state["deployment_id"]
+    event_inputs = {
+        "deployment_id": deployment_id,
+        "sequence": len(state["events"]) + 1,
+        "previous_event_id": state.get("latest_event_id"),
     }
-    event["event_sha256"] = db.digest(event)
+    event_outputs = {"type": event_type, "timestamp": _now_iso(), **payload}
+    artifact = db.save(conn, "fleet_event", "event_id", event_inputs, event_outputs)
+    event = {
+        **event_inputs,
+        **event_outputs,
+        "event_id": artifact["event_id"],
+        "event_sha256": artifact["sha256"],
+    }
+    conn.execute(
+        fleet_event_index.insert().values(
+            deployment_id=deployment_id,
+            sequence=event_inputs["sequence"],
+            event_id=artifact["event_id"],
+        )
+    )
     state["events"].append(event)
+    state["latest_event_id"] = artifact["event_id"]
+
+
+def verify_fleet_event_chain(conn, deployment_id: str) -> dict[str, Any]:
+    """Verify immutable event artifacts, their sequence links, and the state projection."""
+    _ensure_table(conn)
+    state = get_deployment(conn, deployment_id)
+    if state.get("event_chain_version") != 1:
+        return {
+            "deployment_id": deployment_id,
+            "chain_valid": False,
+            "status": "LEGACY_UNVERIFIED",
+            "verified_events": 0,
+            "error": "Deployment predates immutable fleet event records.",
+        }
+
+    indexed = conn.execute(
+        select(fleet_event_index.c.sequence, fleet_event_index.c.event_id)
+        .where(fleet_event_index.c.deployment_id == deployment_id)
+        .order_by(fleet_event_index.c.sequence)
+    ).all()
+    projection = state.get("events", [])
+    if len(indexed) != len(projection):
+        return {
+            "deployment_id": deployment_id,
+            "chain_valid": False,
+            "status": "INVALID",
+            "verified_events": 0,
+            "error": "Event index and mutable state projection have different lengths.",
+        }
+
+    previous_event_id = None
+    for expected_sequence, (sequence, event_id) in enumerate(indexed, start=1):
+        event = projection[expected_sequence - 1]
+        artifact_row = conn.execute(
+            select(db.records.c.inputs, db.records.c.result).where(
+                db.records.c.id == event_id,
+                db.records.c.kind == "fleet_event",
+            )
+        ).mappings().one_or_none()
+        if artifact_row is None:
+            return {
+                "deployment_id": deployment_id,
+                "chain_valid": False,
+                "status": "INVALID",
+                "verified_events": expected_sequence - 1,
+                "error": "An indexed fleet event artifact is missing.",
+            }
+        inputs = artifact_row["inputs"]
+        result = artifact_row["result"]
+        if (
+            sequence != expected_sequence
+            or event_id != event.get("event_id")
+            or inputs.get("deployment_id") != deployment_id
+            or inputs.get("sequence") != expected_sequence
+            or inputs.get("previous_event_id") != previous_event_id
+            or event.get("previous_event_id") != previous_event_id
+        ):
+            return {
+                "deployment_id": deployment_id,
+                "chain_valid": False,
+                "status": "INVALID",
+                "verified_events": expected_sequence - 1,
+                "error": "Fleet event sequence or previous-event link is invalid.",
+            }
+
+        outputs = {
+            key: value
+            for key, value in event.items()
+            if key not in {
+                "deployment_id", "sequence", "previous_event_id",
+                "event_id", "event_sha256",
+            }
+        }
+        expected_sha = db.digest({"kind": "fleet_event", "inputs": inputs, "outputs": outputs})
+        expected_event = {
+            "deployment_id": deployment_id,
+            "sequence": expected_sequence,
+            "previous_event_id": previous_event_id,
+            **outputs,
+            "event_id": event_id,
+            "event_sha256": expected_sha,
+        }
+        expected_result = {**outputs, **db.REVIEW, "event_id": event_id, "sha256": expected_sha}
+        if (
+            event != expected_event
+            or result != expected_result
+            or event.get("event_sha256") != expected_sha
+        ):
+            return {
+                "deployment_id": deployment_id,
+                "chain_valid": False,
+                "status": "INVALID",
+                "verified_events": expected_sequence - 1,
+                "error": "Fleet event content does not match its immutable artifact.",
+            }
+        previous_event_id = event_id
+
+    if state.get("latest_event_id") != previous_event_id:
+        return {
+            "deployment_id": deployment_id,
+            "chain_valid": False,
+            "status": "INVALID",
+            "verified_events": len(indexed),
+            "error": "Latest event reference does not match the verified chain.",
+        }
+    legacy_event_count = len(state.get("legacy_events_unverified", []))
+    return {
+        "deployment_id": deployment_id,
+        "chain_valid": True,
+        "status": "VERIFIED_WITH_LEGACY_HISTORY" if legacy_event_count else "VERIFIED",
+        "verified_events": len(indexed),
+        "legacy_events_unverified": legacy_event_count,
+        "latest_event_id": previous_event_id,
+        "error": None,
+    }
 
 
 def create_deployment(
@@ -170,10 +317,20 @@ def create_deployment(
         "actuators_locked": actuators_locked,
         "sites": site_states,
         "events": [],
+        "event_chain_version": 1,
+        "latest_event_id": None,
         "auto_acquisition_plan": None,
     }
 
     saved = db.save(conn, "fleet_deployment", "deployment_id", inputs, initial_state)
+    _append_event(conn, saved, "CREATE", {
+        "cycle_id": cycle_id,
+        "candidate_revision": candidate_revision,
+        "incumbent_revision": incumbent_revision,
+        "sites": cleaned_sites,
+        "passport_status": passport_status,
+        "fleet_status": fleet_status,
+    })
     return _upsert_state(conn, saved["deployment_id"], saved, insert_only=True)
 
 
@@ -338,6 +495,7 @@ def ingest_site_telemetry(
         state["auto_acquisition_plan"] = acquisition_artifact
 
     _append_event(
+        conn,
         state,
         "ROLLBACK" if triggers else "TELEMETRY",
         {
@@ -396,6 +554,7 @@ def promote_deployment(conn, deployment_id: str) -> dict[str, Any]:
             site_state["stage"] = next_stage
 
     _append_event(
+        conn,
         state,
         "PROMOTE",
         {
@@ -442,7 +601,7 @@ def resume_after_recertification(conn, deployment_id: str, site: str,
     state["fleet_status"] = "ACTIVE"
     state["current_stage"] = "SHADOW"
     state["auto_acquisition_plan"] = None
-    _append_event(state, "RECOVERY_RESUME", {
+    _append_event(conn, state, "RECOVERY_RESUME", {
         "site": site, "task_family": task_family,
         "cycle_id": cycle["cycle_id"], "chain_sha256": cycle["chain_sha256"],
         "passport_id": cycle["passport"]["passport_id"],

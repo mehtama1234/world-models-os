@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, useAction } from "@/lib/api";
 import { ErrorText, Heading, Metric } from "@/components/Shell";
 
@@ -48,10 +48,21 @@ interface FleetDeployment {
   } | null;
   events: Array<{
     type: string;
-    detail: string;
-    stage?: string;
-    site?: string;
+    sequence: number;
+    event_id: string;
+    event_sha256: string;
   }>;
+  latest_event_id: string | null;
+}
+
+interface FleetEventVerification {
+  deployment_id: string;
+  chain_valid: boolean;
+  status: string;
+  verified_events: number;
+  legacy_events_unverified?: number;
+  latest_event_id?: string | null;
+  error?: string | null;
 }
 
 function badgeStyle(status: string): React.CSSProperties {
@@ -89,6 +100,7 @@ function shortHash(value: string, length = 12): string {
 
 export default function FleetRolloutPage() {
   const [deployment, setDeployment] = useState<FleetDeployment | null>(null);
+  const [eventVerification, setEventVerification] = useState<FleetEventVerification | null>(null);
   const [gateRejection, setGateRejection] = useState<string>("");
   const launchAction = useAction();
   const gateAction = useAction();
@@ -98,6 +110,37 @@ export default function FleetRolloutPage() {
   const [trainManifest, setTrainManifest] = useState("[]");
   const [validationManifest, setValidationManifest] = useState("[]");
   const [physicalCertificateId, setPhysicalCertificateId] = useState("");
+  const deploymentId = deployment?.deployment_id;
+  const latestEventId = deployment?.latest_event_id;
+
+  useEffect(() => {
+    if (!deploymentId) {
+      setEventVerification(null);
+      return;
+    }
+    let current = true;
+    setEventVerification({
+      deployment_id: deploymentId,
+      chain_valid: false,
+      status: "CHECKING",
+      verified_events: 0,
+    });
+    void api<FleetEventVerification>(
+      `/fleet/deployments/${encodeURIComponent(deploymentId)}/verify-events`,
+    ).then((result) => {
+      if (current) setEventVerification(result);
+    }).catch((error: unknown) => {
+      if (!current) return;
+      setEventVerification({
+        deployment_id: deploymentId,
+        chain_valid: false,
+        status: "UNAVAILABLE",
+        verified_events: 0,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+    return () => { current = false; };
+  }, [deploymentId, latestEventId]);
 
   function testBlockedGate() {
     setGateRejection("");
@@ -344,6 +387,22 @@ export default function FleetRolloutPage() {
               value={<code>{shortHash(deployment.chain_sha256, 12)}</code>}
             />
           </div>
+
+          <section
+            className="panel"
+            aria-label="Fleet event integrity"
+            data-testid="fleet-event-integrity"
+          >
+            <h2>Fleet event integrity</h2>
+            <p>
+              <strong>{eventVerification?.status ?? "CHECKING"}</strong>
+              {eventVerification?.chain_valid
+                ? ` · ${eventVerification.verified_events} immutable events verified${eventVerification.legacy_events_unverified ? `; ${eventVerification.legacy_events_unverified} earlier events remain unverified` : ""}`
+                : eventVerification?.error
+                  ? ` · ${eventVerification.error}`
+                  : " · Verifying persisted event artifacts and sequence links"}
+            </p>
+          </section>
 
           <section className="panel" aria-label="Multi-site cell status">
             <h2>Multi-site cell status</h2>

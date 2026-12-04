@@ -12,6 +12,7 @@ from ..engines.fleet import (
     ingest_site_telemetry,
     list_deployments,
     promote_deployment,
+    verify_fleet_event_chain,
 )
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
@@ -79,6 +80,12 @@ def list_fleet_deployments(limit: int = 20) -> list[dict]:
 def get_fleet_deployment(deployment_id: str) -> dict:
     with db.engine.connect() as conn:
         return get_deployment(conn, deployment_id)
+
+
+@router.get("/deployments/{deployment_id}/verify-events")
+def get_fleet_event_verification(deployment_id: str) -> dict:
+    with db.engine.connect() as conn:
+        return verify_fleet_event_chain(conn, deployment_id)
 
 
 @router.post("/deployments/{deployment_id}/telemetry")

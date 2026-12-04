@@ -35,6 +35,12 @@ test("multi-site fleet rollout enforces zero-trust passport gate, promotes canar
     timeout: 15000,
   });
   await expect(page.getByTestId("fleet-stage")).toHaveText("SHADOW");
+  await expect(page.getByTestId("fleet-event-integrity")).toContainText(
+    "VERIFIED",
+  );
+  await expect(page.getByTestId("fleet-event-integrity")).toContainText(
+    "1 immutable events verified",
+  );
   await fits();
 
   // 3. Promote SHADOW -> CANARY_10
@@ -52,6 +58,9 @@ test("multi-site fleet rollout enforces zero-trust passport gate, promotes canar
   await expect(page.getByTestId("fleet-auto-acquisition")).toBeVisible();
   await expect(page.getByTestId("fleet-auto-acquisition")).toContainText(
     "external_warehouse_b",
+  );
+  await expect(page.getByTestId("fleet-event-integrity")).toContainText(
+    "3 immutable events verified",
   );
   await expect(page.getByRole("heading", { name: "Re-certify and resume external_warehouse_b" })).toBeVisible();
   await expect(page.getByLabel("Sealed physical certificate ID")).toBeVisible();

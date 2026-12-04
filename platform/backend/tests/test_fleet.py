@@ -3,9 +3,10 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, update
 
 from app import db
+from app.engines.fleet import fleet_states
 from app.routers import fleet as fleet_router
 from app.routers import kernel as kernel_router
 from app.routers import picking as picking_router
@@ -258,7 +259,9 @@ def test_2_certified_issued_cycle_promotes_cleanly_through_all_stages(fleet_api)
     assert dep["fleet_status"] == "ACTIVE"
     assert dep["actuators_locked"] is False
     assert dep["auto_acquisition_plan"] is None
-    assert dep["events"] == []
+    assert dep["events"][0]["type"] == "CREATE"
+    assert dep["events"][0]["sequence"] == 1
+    assert dep["events"][0]["previous_event_id"] is None
     for site in SITES:
         assert dep["sites"][site]["stage"] == "SHADOW"
         assert dep["sites"][site]["active_revision"] == "hybrid_3d_wam_v4.2"
@@ -280,7 +283,11 @@ def test_2_certified_issued_cycle_promotes_cleanly_through_all_stages(fleet_api)
     done = done_resp.json()
     assert done["current_stage"] == "FLEET_100"
     assert done["fleet_status"] == "COMPLETED"
-    assert len(done["events"]) == 4
+    assert len(done["events"]) == 5
+    verification = client.get(f"fleet/deployments/{dep_id}/verify-events")
+    assert verification.status_code == 200
+    assert verification.json()["chain_valid"] is True
+    assert verification.json()["verified_events"] == 5
 
     # GET single and GET list reflect latest persisted state
     fetched = client.get(f"fleet/deployments/{dep_id}")
@@ -291,6 +298,35 @@ def test_2_certified_issued_cycle_promotes_cleanly_through_all_stages(fleet_api)
     listed = client.get("fleet/deployments")
     assert listed.status_code == 200
     assert any(item["deployment_id"] == dep_id for item in listed.json())
+
+
+def test_fleet_event_verification_detects_mutated_projection(fleet_api):
+    client, engine = fleet_api
+    issued = _run_cycle(client, scenario="fleet_event_tamper")
+    created = client.post("fleet/deployments", json={
+        "cycle_id": issued["cycle_id"],
+        "candidate_revision": "candidate-event-test",
+        "incumbent_revision": "incumbent-event-test",
+        "sites": SITES,
+    })
+    assert created.status_code == 200, created.text
+    deployment = created.json()
+    verification_path = f"fleet/deployments/{deployment['deployment_id']}/verify-events"
+    assert client.get(verification_path).json()["chain_valid"] is True
+
+    tampered = client.get(f"fleet/deployments/{deployment['deployment_id']}").json()
+    tampered["events"][0]["type"] = "PROMOTE"
+    with engine.begin() as conn:
+        conn.execute(
+            update(fleet_states)
+            .where(fleet_states.c.deployment_id == deployment["deployment_id"])
+            .values(state_json=tampered)
+        )
+
+    verification = client.get(verification_path)
+    assert verification.status_code == 200
+    assert verification.json()["chain_valid"] is False
+    assert verification.json()["status"] == "INVALID"
 
 
 def test_3_live_telemetry_breach_rolls_back_site_halts_fleet_and_plans_acquisition(fleet_api):
