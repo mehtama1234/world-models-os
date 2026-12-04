@@ -1,0 +1,54 @@
+# Remote worker deployment and acceptance runbook
+
+This runbook prepares an operator to deploy and evaluate remote workers. It is not evidence that a remote mesh has been deployed, independently operated, or validated. Loopback tests and this procedure do not establish field readiness. Do not send actuation requests during connectivity, failover, rotation, or load acceptance.
+
+## Entry conditions
+
+The deployment owner records these before starting:
+
+- Gateway and at least two workers on separately administered hosts and network paths. Record who controls each host and the relevant network boundary.
+- Supported hardware, worker adapter and immutable revision for every worker, plus the operation each worker will serve.
+- Private DNS, TLS termination and certificate ownership, ingress/egress restrictions, and a deployment identity gateway. The application checks HTTPS and bearer credentials; it does not provide mTLS, enterprise identity, or network egress enforcement.
+- Secret-manager references for the gateway API token, worker admin token, per-worker current tokens, and any bounded prior-token overlap. Never put token values in this record or source control.
+- An approved non-actuating probe request, a maintenance window, fault-injection owner, rollback owner, and alert contact.
+- A predeclared request rate, concurrency, duration, latency objective, queue limit, failure objective, and billing source with a cost denominator. If any item is unavailable, record it as unknown and do not claim the corresponding gate passed.
+
+## Configure and register
+
+1. Run the gateway in production mode with `WORLDOS_ENVIRONMENT=production`, a deployment-managed `WORLDOS_API_TOKEN`, `WORLDOS_WORKER_ADMIN_TOKEN`, and `WORLDOS_WORKER_AUTH_TOKENS` mapping each worker ID to its token configuration. Set `WORLDOS_WORKER_ALLOWED_HOSTS` to the exact remote hostnames or IP addresses. Use HTTPS endpoints. See [platform deployment details](../../platform/README.md#state-and-deployment).
+2. On each worker, configure its matching `COSMO_WORKER_TOKEN`. The standalone HTTP worker exposes `/health` and `/invoke`; make them reachable only through the intended private TLS path. Confirm health from the gateway network and confirm an untrusted host cannot reach the invoke endpoint.
+3. Register each worker with the exact worker ID, adapter, revision, endpoint, hardware, supported operations, and declared per-call estimate if one exists. A declared estimate is not billed cost. Set no estimate when the value is unknown.
+4. Confirm authenticated heartbeat and ready state. Route only a non-actuating `probe` with adapter, revision, and hardware pinned. Preserve route receipt IDs and the ordered attempt list. Treat gateway-observed duration as a route measurement; worker-reported latency and route estimates are not hardware SLO or billing evidence.
+
+## Exercise faults and recovery
+
+Perform each step with the approved probe only, recording UTC start/end times, injected fault, affected host/path, receipt IDs, alert behavior, and recovery time:
+
+1. Route through each worker while the other remains healthy. Check the selected worker and revision in the receipt.
+2. Isolate the preferred worker's network path. Confirm the request falls back only to a compatible registered worker and records ordered attempts. Restore the path and confirm heartbeat and routing recover.
+3. Restart a worker process and host in turn. Confirm the other worker remains available, then verify the restarted worker returns to service without manual registry repair. Record any dropped request or manual intervention.
+4. Partition the gateway from all workers. Confirm failure is bounded, receipts or external logs capture the failure, alerts fire, and recovery occurs after restoring connectivity. Do not interpret one successful retry as a service-level result.
+5. Exercise token rotation using the deployment secret manager: stage the new token on the worker, configure the same new current token plus a time-bounded previous token on the gateway, switch to the new current token, verify route and heartbeat behavior during overlap, then wait for expiry and confirm the old token is rejected before removing previous-token configuration. Use an overlap no longer than the application's 24-hour limit. Record secret version identifiers only, never values.
+6. Run the frozen load profile across the declared duration. Capture gateway-observed p50/p95/p99 latency, request and error counts, queue depth, capacity rejections, worker restarts, alert delivery, and host/network resource measurements. Capture provider invoices or metering exports for the same window and define the denominator (for example, successful probe calls). Keep missing telemetry and billing values unknown.
+
+The gateway currently accepts at most four in-flight routes per API process and tries at most one additional compatible remote candidate per request. This is not an aggregate cap across API processes. Reconcile replicas, database pool capacity, worker concurrency, and the frozen load profile before the run; stop if the declared safety limits are exceeded.
+
+## Evidence record
+
+Store the completed record with the deployment's governed evidence system. Preserve raw telemetry and receipts under the deployment's retention and access controls. A status of `PASS` requires the frozen criterion and its source evidence; `NOT_RUN`, missing evidence, and inconclusive results do not pass.
+
+| Field | Record |
+| --- | --- |
+| Acceptance ID and UTC window | `NOT_RUN` until assigned |
+| Gateway deployment, host owner, version and configuration digest | `NOT_RUN` |
+| Worker IDs, separate host owners, network paths, hardware, adapter revisions | `NOT_RUN` |
+| TLS, allowlist and identity-gateway evidence references | `NOT_RUN` |
+| Load profile and predeclared SLOs | `NOT_RUN` |
+| Fault, partition, restart and recovery steps with receipt/log references | `NOT_RUN` |
+| Rotation secret-version IDs, overlap, expiry and old-token rejection result | `NOT_RUN` |
+| Latency, queue, error, availability and alert results | `NOT_RUN` |
+| Billing source, window, amount and cost denominator | `NOT_RUN` |
+| Deviations, interventions, unresolved failures and rollback result | `NOT_RUN` |
+| Operator, independent reviewer and decision with evidence references | `NOT_RUN` |
+
+Even a completed run establishes only the recorded deployment, window, load, and probe operation. Physical task validation requires separate consented, representative, multi-site evidence and qualified review; this worker acceptance record cannot establish it. Research and vision claims remain `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human completes Meaning Review in the governed source.
