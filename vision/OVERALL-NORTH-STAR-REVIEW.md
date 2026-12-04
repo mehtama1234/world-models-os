@@ -159,6 +159,10 @@ Use the [consented, representative physical-evidence protocol](../deploy/field-e
 - Confirm source review flags remain draft-only.
 - Commit and push only after the local acceptance gate passes; then verify `WorldOS CI Gate` succeeds on the pushed commit.
 
+### Stage 5 — make production trust roots verifiable
+
+The next step is to carry the same evidence discipline across the production boundary. A release must bind the exact source commit to a signed image digest and software bill of materials, then bind that digest to the bytes the deployment actually runs. Meaning Review must bind a qualified, conflict-checked reviewer identity from the deployment identity provider to the exact governed-source hash and a decision receipt; a possession-only static token is not reviewer qualification. Site and role authorization, secret rotation, provenance verification, deployment-digest capture, and rollback drills need explicit acceptance records. Until deployment owners provide identity, registry, hosting, and observability systems and run the required drills, those checks remain `NOT_RUN`; repository CI and local container tests cannot stand in for production evidence. Claims remain draft-only until the qualified human updates the governed source.
+
 ## 9. Disproof tests for this North Star
 
 The strategic claim is that a unified evidence and decision loop is more useful than disconnected evaluation reports. The claim should be revised or narrowed if a prospective partner pilot finds any of these:
