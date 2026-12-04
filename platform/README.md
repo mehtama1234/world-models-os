@@ -54,6 +54,8 @@ Use **Evidence intake** (`/episodes`) to create a metadata-only episode manifest
 
 ## State and deployment
 
+Before any production or physical-site rollout, use the [release, incident, and rollback procedure](../deploy/releases/README.md). It requires deployment-owned owners, SLOs, identity, observability, safety authority, and evidence references; the procedure itself is not deployment validation.
+
 SQLite stores content-addressed inputs, results and review flags in `worldos.db`. A remediation writes the sim, tick, model, paired regressions and chain in one transaction. Download the immutable evidence by artifact ID. Session state stores gain estimates, the latest verified sample and the recovery latch. The WebSocket sends committed ticks and optionally filters by session ID.
 
 Install `platform/backend[services]` for optional services. Set `DATABASE_URL=postgresql+psycopg://…` to use PostgreSQL and `REDIS_URL=redis://…` to stream telemetry between workers. Each control tick schedules its verifier after the response. Local mode uses bounded subscriber queues.

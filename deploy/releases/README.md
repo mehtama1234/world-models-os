@@ -1,0 +1,64 @@
+# Production release, incident, and rollback procedure
+
+This is an operator acceptance procedure, not evidence that WorldOS is deployed or that a production rollback has been exercised. Deterministic fleet and recovery tests run in CI; they do not establish target-site safety, private observability, identity, on-call readiness, or rollback performance on a deployment topology.
+
+## Entry conditions
+
+Before scheduling a production or physical-site release, record:
+
+- A release ID, source commit, deployment image digest, API and frontend versions, candidate and incumbent policy revisions, and the exact sites and task strata in scope.
+- A named release owner, site operator, incident lead, rollback authority, and independent reviewer, with an approved maintenance and communication window.
+- The required hosted CI run for the exact source commit, all required job results, the technical passport and evidence-chain references, and any separate human Meaning Review decision needed for published vision or research claims.
+- The site safety plan, external emergency stop authority, deployment identity and worker credentials, private telemetry destination, alert contacts, and the approved production database recovery procedure.
+- Frozen service objectives and decision limits for the target hardware and workload: latency window and percentile, error and safety-intervention limits, worker heartbeat and queue limits, telemetry freshness, and required availability. Use deployment-approved values; the local fleet defaults are not target-site SLO evidence.
+- The rollout stages, observation windows, minimum evidence at each stage, and explicit go, hold, and rollback decisions. Preserve `UNKNOWN` for any unavailable measure.
+
+If any required owner, site authority, identity control, alert route, telemetry source, recoverable database state, or predeclared decision limit is missing, mark release readiness `NOT_RUN`. Do not enable physical actuation on the strength of synthetic or single-host acceptance.
+
+## Before rollout
+
+1. Confirm the source commit and image digest match the reviewed release record. Verify the hosted CI result against that exact commit; a green run on another revision does not qualify it.
+2. Verify the kernel evidence chain and passport for the candidate revision. A locked shadow deployment may be used to collect non-actuating telemetry when the passport is not issued; it must remain locked and cannot be promoted to actuation.
+3. Verify the current fleet event chain and confirm the incumbent revision is available at each site. Confirm the physical site's independent stop mechanism and rollback owner are reachable.
+4. Verify production API and worker authentication, TLS and network policy, metrics authorization, alert delivery, and backup/restore evidence. Record the underlying governed evidence references, not credentials or customer data.
+5. Capture the pre-release baseline and confirm that live measurements can be distinguished from worker-reported values, simulations, and replay artifacts.
+
+## Staged release and monitoring
+
+Use the deployment's approved rollout controller and the WorldOS fleet stages. Advance only after the frozen observation window and all stage-specific checks pass. Preserve the site's task stratum, candidate revision, event receipts, and raw telemetry reference at each decision.
+
+During every stage, monitor the frozen latency and queue objectives, worker availability and heartbeat freshness, route failures and fallbacks, safety interventions, task failures, evidence-chain integrity, and alert delivery. Missing or stale telemetry is not a passing observation. Record every hold or intervention and who made the decision.
+
+The current fleet engine automatically rolls a site back to the incumbent and halts fleet promotion when its implemented telemetry triggers fire. Those deterministic trigger thresholds do not replace the deployment's target-specific SLOs or a site's independent safety controls.
+
+## Incident and rollback
+
+Rollback immediately when a frozen safety limit or service objective is breached, an evidence chain is invalid, required telemetry or alerting is unavailable, the candidate identity differs from the release record, or the site operator calls for a stop. Use the site's independent safety mechanism if needed; do not rely on the WorldOS API as the sole emergency stop.
+
+1. Stop further promotion and prevent new candidate work from entering the affected site. The site operator contains physical risk using the approved site procedure.
+2. If the fleet controller has not already rolled the site back, follow the deployment's tested rollback mechanism to restore the named incumbent. Do not edit fleet state or fabricate telemetry to force a transition.
+3. Verify the site's active revision, fleet halt status, rollback trigger record, and immutable fleet event chain through the deployed control plane. Record verification output and timestamps in the governed incident record.
+4. Preserve the exact release artifacts, route and site telemetry receipts, alert evidence, relevant logs, operator actions, and database recovery point references under the deployment's access and retention controls. Do not delete or overwrite evidence while investigating.
+5. Notify the named incident lead and affected site owners through the approved channel. Record containment, customer or operator impact assessment, unresolved safety concerns, and the owner for each follow-up.
+6. Keep the candidate halted until the incident is reviewed. Recovery requires the existing site-scoped recovery flow: fresh persisted physical observations after rollback, a sealed certificate for the candidate revision, disjoint train/validation lineage, a new verified kernel chain, and an issued passport. Reuse of pre-rollback observations or a caller-supplied status flag cannot satisfy this gate.
+
+## Acceptance record
+
+Store this record in the deployment's governed evidence system and link provider evidence there. A `PASS` requires every criterion and its source evidence. `NOT_RUN`, missing evidence, and inconclusive results do not pass.
+
+| Field | Initial state |
+| --- | --- |
+| Release ID, source commit, image digest, and UTC window | `NOT_RUN` |
+| Scope: sites, task strata, hardware, candidate and incumbent revisions | `NOT_RUN` |
+| CI run and required job conclusions for the exact commit | `NOT_RUN` |
+| Passport, evidence-chain verification, and governed claim review references | `NOT_RUN` |
+| Named release, site, incident, rollback, and review owners | `NOT_RUN` |
+| Frozen SLOs, safety limits, stage windows, and decision thresholds | `NOT_RUN` |
+| Production identity, worker security, private telemetry, and alert evidence | `NOT_RUN` |
+| Baseline and per-stage measurements with evidence references | `NOT_RUN` |
+| Rollback trigger, incumbent restoration, event-chain verification, and measured time | `NOT_RUN` |
+| Incident impact, interventions, deviations, and follow-up owners | `NOT_RUN` |
+| Recovery decision and any new post-rollback evidence references | `NOT_RUN` |
+| Independent reviewer, decision, and review timestamp | `NOT_RUN` |
+
+This record does not itself configure identity, monitoring, alerting, backups, safety interlocks, or physical release. Keep research and vision claims at `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human records Meaning Review in the governed source. Never describe a runbook, simulation, public replay, or single-host CI test as representative field validation.
