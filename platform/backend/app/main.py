@@ -7,7 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from . import db
 from .config import REDIS_URL
-from .request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES, RequestBodyLimitMiddleware
+from .request_limits import (
+    MODEL_INFERENCE_BODY_LIMIT_BYTES,
+    PASSPORT_REQUEST_BODY_LIMIT_BYTES,
+    RequestBodyLimitMiddleware,
+)
 from .request_metrics import request_metrics
 from .routers import (
     sim,
@@ -50,6 +54,7 @@ app = FastAPI(title="WorldOS", version="5.0", lifespan=lifespan)
 app.add_middleware(RequestBodyLimitMiddleware, limits={
     "POST /api/v1/torch/action": MODEL_INFERENCE_BODY_LIMIT_BYTES,
     "POST /api/v1/workers/route": MODEL_INFERENCE_BODY_LIMIT_BYTES,
+    "POST /api/v1/passport/issue": PASSPORT_REQUEST_BODY_LIMIT_BYTES,
 })
 app.add_middleware(
     CORSMiddleware,

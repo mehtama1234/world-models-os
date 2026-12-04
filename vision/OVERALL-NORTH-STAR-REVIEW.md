@@ -85,6 +85,8 @@ Keep hard real-time action selection local to the site and fail closed if its sa
 
 Bound worker-gateway ingress and egress before parsing: reject oversized streamed client requests and remote worker responses, apply a per-operation transport timeout and monotonic total response deadline, validate worker JSON envelopes with bounded nesting, and cover each bound with route tests. Retry once on another compatible remote worker after a transport or response failure, recording each attempt. Snapshot route candidates in a short transaction, release database resources during inference, and use separate short transactions for breaker updates and receipt persistence. Serialize breaker read-modify-write operations with row locks so concurrent failures are not lost. Cap concurrent worker routes per process; report saturation as retryable overload and measure aggregate capacity on the deployed worker count.
 
+Keep metadata-only passport issuance request bodies bounded as well. The standalone issue route has a 1 MiB streaming cap because caller-provided setup parameters are included in the canonical artifact; this protects the application parser and hashing path, not upstream proxies or deployment infrastructure.
+
 Record the declared estimate for each route attempt and sum the attempted worker estimates for a route; return `UNKNOWN` if any attempt lacks a cost estimate. This is not billed-cost accounting. Define the certified-decision cost metric carefully: state whether one “decision” means one candidate/site decision or one completed certified study, count only issued receipts in the denominator, and identify the billing inputs. Return `UNKNOWN` when cost or denominator is unavailable. Do not imply an estimated edge cost is an observed saving.
 
 ### 6.3 Add a human Meaning Review ledger
@@ -177,7 +179,7 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | [Pinned public Cosmo model card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | `complete_source_read` |
 | [Pinned public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
 | [Pinned public VAE checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/vae.pt) | `99fd9702316e537a64394a38e16115bbc74adaa294d056870f5a9b5059d7852f` | complete checkpoint loaded for inference |
-| `platform/backend/app/main.py` | `49e9dd16b9d88001766cc3a4b77d12de25a30438cbec0489094f70201e9d9c54` | `complete_source_read` |
+| `platform/backend/app/main.py` | `149ea21e9f91f5731264f2f9d5ef6c7aac21ce383a5afbd3fd2d15c3daf82b22` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

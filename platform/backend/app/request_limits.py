@@ -3,6 +3,7 @@
 from starlette.responses import JSONResponse
 
 MODEL_INFERENCE_BODY_LIMIT_BYTES = 16 * 1024 * 1024
+PASSPORT_REQUEST_BODY_LIMIT_BYTES = 1 * 1024 * 1024
 
 
 class _RequestBodyTooLarge(Exception):
