@@ -151,5 +151,11 @@ jobs:
         working-directory: platform/frontend
         run: npx playwright install chromium
 
+      - name: Build the isolated sandbox runner image
+        working-directory: platform/backend
+        run: |
+          docker build -f app/engines/Dockerfile.sandbox -t worldos-sandbox:ci app/engines
+          echo "WORLDOS_SANDBOX_TEST_IMAGE=$(docker image inspect --format '{{.Id}}' worldos-sandbox:ci)" >> "$GITHUB_ENV"
+
       - name: Run full WorldOS platform acceptance suite
         run: bash vision/verify_platform.sh

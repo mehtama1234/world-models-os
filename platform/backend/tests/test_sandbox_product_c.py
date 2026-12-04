@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from app.engines.code_sandbox import Invalid
 
@@ -107,6 +109,28 @@ def test_sandbox_execution_fails_closed_without_production_isolation(
     )
     assert response.status_code == 503
     assert "isolated runner" in response.json()["detail"]
+
+
+@pytest.mark.skipif(
+    not os.getenv("WORLDOS_SANDBOX_TEST_IMAGE"),
+    reason="A built sandbox runner image is required for this integration test.",
+)
+def test_configured_docker_runner_executes_production_sandbox(monkeypatch):
+    from app.engines.code_sandbox import execute
+
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_SANDBOX_RUNNER", "docker")
+    monkeypatch.setenv("WORLDOS_SANDBOX_DOCKER_IMAGE", os.environ["WORLDOS_SANDBOX_TEST_IMAGE"])
+    result = execute(
+        {
+            "code": "def step(state, action):\n    return {'count': state['count'] + action['delta']}",
+            "invariants": ["state['count'] >= 0"],
+        },
+        [{"delta": 2}],
+        {"count": 3},
+    )
+    assert result["safe_to_execute"] is True
+    assert result["trace"][-1]["state"] == {"count": 5}
 
 
 def test_counterexample_and_repair_replay(api):

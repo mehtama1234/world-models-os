@@ -6,10 +6,13 @@ import json
 import math
 import operator
 import os
+import re
+import shutil
 import subprocess
 from threading import Timer
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 PURE = (
     "dict",
@@ -299,47 +302,155 @@ def diff(expected, observed, path=""):
 
 def execute(model, plan, initial):
     environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
-    if environment not in {"development", "test"}:
+    if environment not in {"development", "test", "staging", "production"}:
         raise IsolationUnavailable(
-            "Sandbox execution is disabled outside development/test until an isolated runner is configured."
+            "WORLDOS_ENVIRONMENT must be development, test, staging, or production."
         )
+    runner = os.getenv(
+        "WORLDOS_SANDBOX_RUNNER",
+        "process" if environment in {"development", "test"} else "",
+    ).strip().lower()
     data = json.dumps(
         {"model": model, "plan": plan, "initial_state": initial}, allow_nan=False
     )
     if len(data) > 100000:
         raise Invalid("Input exceeds sandbox budget")
-    command = [
-        getattr(sys, "_base_executable", sys.executable),
-        "-I",
-        "-S",
-        str(Path(__file__).resolve()),
-    ]
-    reply = invoke_worker(command, data)
+    if runner == "process":
+        if environment not in {"development", "test"}:
+            raise IsolationUnavailable(
+                "Sandbox execution requires the Docker runner outside development/test."
+            )
+        command = [
+            getattr(sys, "_base_executable", sys.executable),
+            "-B",
+            "-I",
+            "-S",
+            str(Path(__file__).resolve()),
+        ]
+        reply = invoke_worker(command, data)
+    elif runner == "docker":
+        image = os.getenv("WORLDOS_SANDBOX_DOCKER_IMAGE", "").strip()
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
+            raise IsolationUnavailable(
+                "WORLDOS_SANDBOX_DOCKER_IMAGE must be a preloaded image ID pinned by SHA-256."
+            )
+        docker = shutil.which("docker")
+        if not docker:
+            raise IsolationUnavailable("Docker is required for the configured sandbox runner.")
+        docker_env = {
+            key: value
+            for key, value in os.environ.items()
+            if key in {
+                "DOCKER_CONFIG",
+                "DOCKER_CONTEXT",
+                "DOCKER_HOST",
+                "DOCKER_TLS",
+                "DOCKER_TLS_VERIFY",
+                "DOCKER_CERT_PATH",
+                "HOME",
+                "PATH",
+                "SystemRoot",
+                "WINDIR",
+            }
+        }
+        with TemporaryDirectory(prefix="worldos-sandbox-") as temp_dir:
+            cid_file = Path(temp_dir) / "container-id"
+            command = [
+                docker,
+                "run",
+                "--rm",
+                "--pull=never",
+                "--interactive",
+                "--network=none",
+                "--read-only",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges:true",
+                "--pids-limit=16",
+                "--memory=128m",
+                "--memory-swap=128m",
+                "--cpus=0.5",
+                "--ulimit",
+                "nofile=64:64",
+                "--ulimit",
+                "fsize=1048576:1048576",
+                "--ulimit",
+                "core=0:0",
+                "--user=65534:65534",
+                "--tmpfs",
+                "/tmp:rw,noexec,nosuid,nodev,size=1m",
+                "--cidfile",
+                str(cid_file),
+                image,
+            ]
+            reply = invoke_worker(
+                command,
+                data,
+                docker_env=docker_env,
+                cid_file=cid_file,
+            )
+    else:
+        raise IsolationUnavailable(
+            "Sandbox execution requires a configured isolated runner."
+        )
     if "error" in reply:
         raise Invalid(reply["error"])
     return reply
 
 
-def invoke_worker(command, data):
+def invoke_worker(command, data, *, docker_env=None, cid_file=None):
     # No model input is available during interpreter startup. The hard execution
     # deadline begins before the parent sends the plan to the ready worker.
-    with subprocess.Popen(
-        command,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-        encoding="utf-8",
-        env={k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ},
-    ) as child:
-        startup = Timer(15, child.kill)
+    try:
+        child = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            env=docker_env
+            if docker_env is not None
+            else {k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ},
+        )
+    except OSError as exc:
+        if docker_env is not None:
+            raise IsolationUnavailable("Configured Docker sandbox runner could not start.") from exc
+        raise Invalid("Sandbox worker could not start.") from exc
+
+    def terminate():
+        if docker_env is not None and cid_file is not None:
+            try:
+                container_id = cid_file.read_text(encoding="ascii").strip()
+                if container_id:
+                    subprocess.run(
+                        [command[0], "kill", container_id],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        env=docker_env,
+                        timeout=2,
+                        check=False,
+                    )
+            except (OSError, subprocess.SubprocessError):
+                pass
+        if child.poll() is None:
+            child.kill()
+
+    with child:
+        startup = Timer(15, terminate)
         startup.start()
         try:
             if child.stdout.readline().strip() != "READY":
+                terminate()
+                if docker_env is not None:
+                    raise IsolationUnavailable(
+                        "Configured Docker sandbox runner failed to start."
+                    )
                 raise Invalid("Sandbox initialization failed")
         finally:
             startup.cancel()
-        deadline = Timer(0.5, child.kill)
+            startup.join(timeout=2)
+        deadline = Timer(0.5, terminate)
         deadline.start()
         try:
             child.stdin.write(data + "\n")
@@ -352,8 +463,9 @@ def invoke_worker(command, data):
             raise Invalid("Sandbox deadline or resource budget exceeded") from exc
         finally:
             deadline.cancel()
+            deadline.join(timeout=2)
             if child.poll() is None:
-                child.kill()
+                terminate()
 
 
 if __name__ == "__main__":

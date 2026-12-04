@@ -1,0 +1,6 @@
+FROM python:3.12-slim
+
+WORKDIR /opt/worldos
+COPY --chown=65534:65534 code_sandbox.py worker_limits.py ./
+USER 65534:65534
+ENTRYPOINT ["python3", "-B", "-I", "-S", "/opt/worldos/code_sandbox.py"]
