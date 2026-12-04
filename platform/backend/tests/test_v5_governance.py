@@ -38,6 +38,35 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert "not representative" in metrics["evidence_scope"]
 
 
+def test_worker_route_returns_retryable_overload_when_local_capacity_is_full(api):
+    from app.routers import workers as worker_router
+
+    acquired = []
+    try:
+        for _ in range(worker_router.WORKER_ROUTE_MAX_IN_FLIGHT):
+            assert worker_router._worker_route_slots.acquire(blocking=False)
+            acquired.append(True)
+
+        overloaded = api.post("workers/route", json={
+            "operation": "probe",
+            "adapter": "World_On_Rails_Sim",
+            "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+        })
+
+        assert overloaded.status_code == 429
+        assert overloaded.headers["retry-after"] == "1"
+    finally:
+        for _ in acquired:
+            worker_router._worker_route_slots.release()
+
+    recovered = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "World_On_Rails_Sim",
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+    })
+    assert recovered.status_code == 200, recovered.text
+
+
 def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
     cases = [
         ("latency-unknown", 0.01, None, {"max_latency_ms": 20}),

@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import math
+from threading import BoundedSemaphore
 from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from typing import Literal
@@ -22,6 +23,8 @@ from ..engines.adapters import HTTPAdapter, registry as local_registry
 from ..engines.worker_url_policy import normalize_worker_endpoint
 
 router = APIRouter(prefix="/workers", tags=["workers"])
+WORKER_ROUTE_MAX_IN_FLIGHT = 4
+_worker_route_slots = BoundedSemaphore(WORKER_ROUTE_MAX_IN_FLIGHT)
 workers = Table(
     "worker_registry", db.meta,
     Column("worker_id", String(120), primary_key=True),
@@ -341,6 +344,19 @@ def heartbeat(
 
 @router.post("/route")
 def route_request(req: RouteRequest):
+    if not _worker_route_slots.acquire(blocking=False):
+        raise HTTPException(
+            429,
+            "Worker route capacity is full; retry the request",
+            headers={"Retry-After": "1"},
+        )
+    try:
+        return _route_request(req)
+    finally:
+        _worker_route_slots.release()
+
+
+def _route_request(req: RouteRequest):
     with db.engine.begin() as conn:
         candidates = [w for w in _all(conn) if w["healthy"]
                      and req.operation in w["operations"]
