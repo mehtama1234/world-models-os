@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createServer } from "node:http";
 
 test("WorldOS v5 worker and Meaning Review views stay live and responsive", async ({ page }) => {
   const errors: string[] = [];
@@ -70,6 +71,69 @@ test("failed worker route shows summed attempt estimates and the first attempted
   await expect(failedRow).toContainText("first attempted rate $0.015");
   await expect(failedRow).toContainText("$0.045");
   await expect(failedRow).not.toContainText("selected worker rate");
+});
+
+test("successful failover shows the selected rate and total attempted estimate", async ({ page }) => {
+  const suffix = crypto.randomUUID();
+  const primaryWorkerId = `ui-failover-primary-${suffix}`;
+  const backupWorkerId = `ui-failover-backup-${suffix}`;
+  const adapter = `ui-failover-adapter-${suffix}`;
+  const backend = "http://127.0.0.1:8099/api/v1";
+  const worker = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ revision: "r1", result: { accepted: true } }));
+  });
+  await new Promise<void>(resolve => worker.listen(0, "127.0.0.1", resolve));
+  const address = worker.address();
+  if (!address || typeof address === "string") throw new Error("Loopback worker did not bind a TCP port");
+
+  try {
+    for (const [id, endpoint, cost] of [
+      [primaryWorkerId, "http://127.0.0.1:1", 0.015],
+      [backupWorkerId, `http://127.0.0.1:${address.port}`, 0.03],
+    ] as const) {
+      const registered = await page.request.post(`${backend}/workers/register`, { data: {
+        worker_id: id,
+        adapter,
+        revision: "r1",
+        endpoint,
+        hardware: "edge_gpu",
+        operations: ["probe"],
+        cost_usd_per_call: cost,
+      } });
+      expect(registered.status()).toBe(200);
+      const heartbeat = await page.request.post(`${backend}/workers/${id}/heartbeat`, {
+        data: { ready: true },
+      });
+      expect(heartbeat.status()).toBe(200);
+    }
+
+    const routed = await page.request.post(`${backend}/workers/route`, { data: {
+      operation: "probe",
+      adapter,
+      hardware: "edge_gpu",
+      payload: {},
+    } });
+    expect(routed.status()).toBe(200);
+    expect(await routed.json()).toMatchObject({
+      attempted_workers: [primaryWorkerId, backupWorkerId],
+      selected_worker: backupWorkerId,
+      estimated_cost_usd: 0.03,
+      estimated_route_cost_usd: 0.045,
+      fallback_reason: "remote_worker_failover",
+    });
+
+    await page.goto("/workers");
+    const history = page.getByRole("heading", { name: "Recent route decisions" }).locator("xpath=..");
+    const recoveredRow = history.getByRole("row").filter({ hasText: primaryWorkerId });
+    await expect(recoveredRow).toContainText(backupWorkerId);
+    await expect(recoveredRow).toContainText("declared estimate $0.015");
+    await expect(recoveredRow).toContainText("declared estimate $0.03");
+    await expect(recoveredRow).toContainText("selected worker rate $0.03");
+    await expect(recoveredRow).toContainText("$0.045");
+  } finally {
+    await new Promise<void>((resolve, reject) => worker.close(error => error ? reject(error) : resolve()));
+  }
 });
 
 test("Meaning Review warns when receipt chain verification fails", async ({ page }) => {
