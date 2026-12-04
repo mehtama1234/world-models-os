@@ -4,6 +4,9 @@ import hashlib
 import json
 
 import httpx
+from sqlalchemy import update
+
+from app import db
 
 
 def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
@@ -159,6 +162,19 @@ def test_meaning_review_binds_exact_finding_content_and_keeps_claims_disabled(ap
     assert receipt["decision"] == "Accept"
     assert receipt["claims_allowed"] is False
     assert len(receipt["receipt_sha256"]) == 64
+    assert api.get("reviews/verify-chain").json()["chain_valid"] is True
+    with db.engine.begin() as conn:
+        stored = conn.scalar(
+            db.select(db.records.c.result).where(db.records.c.id == receipt["review_id"])
+        )
+        conn.execute(
+            update(db.records)
+            .where(db.records.c.id == receipt["review_id"])
+            .values(result={**stored, "decision": "Reject"})
+        )
+    chain = api.get("reviews/verify-chain").json()
+    assert chain["chain_valid"] is False
+    assert chain["checked"][0]["valid"] is False
     changed = api.post("reviews", json={"target_type": "finding", "target_id": entry["paper_id"],
         "content_sha256": "0" * 64, "decision": "Accept", "reviewer_identity": "reviewer",
         "rationale": "Stale review."})

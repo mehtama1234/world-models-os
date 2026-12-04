@@ -152,8 +152,18 @@ def verify_review_chain():
     checked = []
     for inputs, result in rows:
         expected = db.digest({"kind": "meaning_review", "inputs": inputs})
-        valid = (result.get("receipt_sha256") == expected
-                 and inputs.get("previous_receipt_sha256") == previous)
+        output_fields = {
+            "target_type", "target_id", "decision", "reviewer_identity", "rationale",
+            "previous_receipt_sha256", "receipt_sha256", "claims_allowed", "effect",
+        }
+        outputs = {key: result[key] for key in output_fields if key in result}
+        artifact_sha = db.digest({"kind": "meaning_review", "inputs": inputs, "outputs": outputs})
+        valid = (
+            result.get("receipt_sha256") == expected
+            and result.get("sha256") == artifact_sha
+            and result.get("review_id") == "meaning_review_" + artifact_sha
+            and inputs.get("previous_receipt_sha256") == previous
+        )
         checked.append({"review_id": result["review_id"], "valid": valid,
                         "receipt_sha256": result.get("receipt_sha256")})
         if not valid:
