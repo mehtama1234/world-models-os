@@ -27,3 +27,30 @@ groups:
         annotations:
           summary: WorldOS API p95 request latency is above two seconds
           description: The observed five-minute p95 exceeds two seconds.
+
+      - alert: WorldOSWorkerRouteFailure
+        expr: increase(worldos_worker_routes_total{job="worldos-api",outcome="failed"}[5m]) >= 1
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS could not complete a worker route
+          description: At least one worker route failed without selecting a result in the last five minutes.
+
+      - alert: WorldOSWorkerRouteFallback
+        expr: increase(worldos_worker_routes_total{job="worldos-api",outcome="fallback"}[5m]) >= 1
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS worker routing used a fallback
+          description: At least one route used a fallback worker in the last five minutes; inspect worker receipts.
+
+      - alert: WorldOSWorkerRouteOverloaded
+        expr: increase(worldos_worker_routes_total{job="worldos-api",outcome="overloaded"}[5m]) >= 1
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS worker route capacity was exhausted
+          description: At least one route was rejected by the in-process concurrency limit in the last five minutes.

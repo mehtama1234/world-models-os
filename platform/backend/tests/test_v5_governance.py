@@ -45,6 +45,13 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
 def test_worker_route_returns_retryable_overload_when_local_capacity_is_full(api):
     from app.routers import workers as worker_router
 
+    metrics_before = api.get("metrics")
+    assert metrics_before.status_code == 200
+    overloaded_before = next(
+        int(line.rsplit(" ", 1)[1])
+        for line in metrics_before.text.splitlines()
+        if line.startswith('worldos_worker_routes_total{outcome="overloaded"} ')
+    )
     acquired = []
     try:
         for _ in range(worker_router.WORKER_ROUTE_MAX_IN_FLIGHT):
@@ -62,6 +69,14 @@ def test_worker_route_returns_retryable_overload_when_local_capacity_is_full(api
     finally:
         for _ in acquired:
             worker_router._worker_route_slots.release()
+
+    metrics_after = api.get("metrics")
+    overloaded_after = next(
+        int(line.rsplit(" ", 1)[1])
+        for line in metrics_after.text.splitlines()
+        if line.startswith('worldos_worker_routes_total{outcome="overloaded"} ')
+    )
+    assert overloaded_after == overloaded_before + 1
 
     recovered = api.post("workers/route", json={
         "operation": "probe",
@@ -100,6 +115,21 @@ def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
             **budget,
         })
         assert response.status_code == 503
+
+    no_candidate = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "missing-worker-adapter",
+        "hardware": "edge_gpu",
+        "payload": {},
+    })
+    assert no_candidate.status_code == 503
+    route_metrics = api.get("metrics")
+    no_candidate_count = next(
+        int(line.rsplit(" ", 1)[1])
+        for line in route_metrics.text.splitlines()
+        if line.startswith('worldos_worker_routes_total{outcome="no_candidate"} ')
+    )
+    assert no_candidate_count >= 1
 
     local = api.post("workers/route", json={
         "operation": "probe",

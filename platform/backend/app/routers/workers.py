@@ -21,6 +21,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from .. import db
 from ..engines.adapters import HTTPAdapter, registry as local_registry
 from ..engines.worker_url_policy import normalize_worker_endpoint
+from ..worker_route_metrics import worker_route_metrics
 
 router = APIRouter(prefix="/workers", tags=["workers"])
 WORKER_ROUTE_MAX_IN_FLIGHT = 4
@@ -418,6 +419,7 @@ def heartbeat(
 @router.post("/route")
 def route_request(req: RouteRequest):
     if not _worker_route_slots.acquire(blocking=False):
+        worker_route_metrics.observe_route("overloaded")
         raise HTTPException(
             429,
             "Worker route capacity is full; retry the request",
@@ -459,6 +461,7 @@ def _route_request(req: RouteRequest):
                               and (not req.revision or adapter.revision == req.revision)
                               and req.max_latency_ms is None)
         if not candidates:
+            worker_route_metrics.observe_route("no_candidate")
             raise HTTPException(503, "No healthy worker matches the pinned request")
         candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,
                                       w.get("cost_usd_per_call") or 0,
@@ -568,6 +571,11 @@ def _route_request(req: RouteRequest):
                 "fallback_reason": "all_attempted_workers_failed",
                 "worker_error_type": worker_error_type,
             })
+        worker_route_metrics.observe_route(
+            "failed",
+            ["error" if attempt["error_type"] is not None else "success"
+             for attempt in worker_attempts],
+        )
         return JSONResponse(
             status_code=502,
             content={"detail": {
@@ -580,7 +588,7 @@ def _route_request(req: RouteRequest):
     observed_route_latency_ms = round((perf_counter() - route_started) * 1000, 3)
     cost = selected.get("cost_usd_per_call")
     with db.engine.begin() as conn:
-        return db.save(conn, "worker_route", "route_id", inputs, {
+        receipt = db.save(conn, "worker_route", "route_id", inputs, {
             "attempted_worker": attempted_worker,
             "attempted_workers": attempted_workers,
             "worker_attempts": worker_attempts,
@@ -601,3 +609,9 @@ def _route_request(req: RouteRequest):
             "worker_error_type": worker_error_type,
             "result": result,
         })
+    worker_route_metrics.observe_route(
+        "fallback" if len(worker_attempts) > 1 else "success",
+        ["error" if attempt["error_type"] is not None else "success"
+         for attempt in worker_attempts],
+    )
+    return receipt

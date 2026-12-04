@@ -50,6 +50,12 @@ def _wait_healthy(port, container):
     raise AssertionError(f"worker did not become healthy on port {port}: {last_error}")
 
 
+def _counter(metrics_text, name, label):
+    prefix = f'{name}{{{label}}} '
+    line = next(line for line in metrics_text.splitlines() if line.startswith(prefix))
+    return int(line[len(prefix):])
+
+
 def test_authenticated_workers_fail_over_during_container_network_partition_and_recover(
     api, monkeypatch,
 ):
@@ -114,6 +120,20 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
         assert routed.json()["selected_worker"] == workers[0]["id"]
         assert routed.json()["result"]["container_hostname"]
 
+        before_fallback_scrape = api.get("metrics")
+        assert before_fallback_scrape.status_code == 200
+        fallbacks_before = _counter(
+            before_fallback_scrape.text,
+            "worldos_worker_routes_total", 'outcome="fallback"',
+        )
+        errors_before = _counter(
+            before_fallback_scrape.text,
+            "worldos_worker_route_attempts_total", 'result="error"',
+        )
+        successes_before = _counter(
+            before_fallback_scrape.text,
+            "worldos_worker_route_attempts_total", 'result="success"',
+        )
         primary_name = names[workers[0]["id"]]
         _docker("network", "disconnect", network, primary_name)
         partitioned = api.post("workers/route", json=request)
@@ -123,9 +143,27 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
         assert receipt["selected_worker"] == workers[1]["id"]
         assert receipt["fallback_reason"] == "remote_worker_failover"
         assert receipt["worker_attempts"][0]["error_type"] == "ConnectError"
+        fallback_scrape = api.get("metrics")
+        assert _counter(
+            fallback_scrape.text, "worldos_worker_routes_total", 'outcome="fallback"',
+        ) == fallbacks_before + 1
+        assert _counter(
+            fallback_scrape.text, "worldos_worker_route_attempts_total", 'result="error"',
+        ) == errors_before + 1
+        assert _counter(
+            fallback_scrape.text, "worldos_worker_route_attempts_total", 'result="success"',
+        ) == successes_before + 1
 
         backup_name = names[workers[1]["id"]]
         _docker("network", "disconnect", network, backup_name)
+        before_scrape = api.get("metrics")
+        assert before_scrape.status_code == 200, before_scrape.text
+        failed_before = _counter(
+            before_scrape.text, "worldos_worker_routes_total", 'outcome="failed"',
+        )
+        errors_before = _counter(
+            before_scrape.text, "worldos_worker_route_attempts_total", 'result="error"',
+        )
         unavailable = api.post("workers/route", json=request)
         assert unavailable.status_code == 502, unavailable.text
         failure = unavailable.json()["detail"]
@@ -144,6 +182,13 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
         assert metrics.status_code == 200, metrics.text
         assert metrics.json()["failed_route_count"] >= 1
         assert metrics.json()["cost_per_1000_certified_decisions"] == "UNKNOWN"
+        after_scrape = api.get("metrics")
+        assert _counter(
+            after_scrape.text, "worldos_worker_routes_total", 'outcome="failed"',
+        ) == failed_before + 1
+        assert _counter(
+            after_scrape.text, "worldos_worker_route_attempts_total", 'result="error"',
+        ) == errors_before + 2
 
         _docker("network", "connect", network, backup_name)
         _docker("network", "connect", network, primary_name)

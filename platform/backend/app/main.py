@@ -13,6 +13,7 @@ from .request_limits import (
     RequestBodyLimitMiddleware,
 )
 from .request_metrics import request_metrics
+from .worker_route_metrics import worker_route_metrics
 from .routers import (
     sim,
     wam,
@@ -155,7 +156,7 @@ def prometheus_metrics(request: Request):
                 headers={"WWW-Authenticate": "Bearer"},
             )
     return PlainTextResponse(
-        request_metrics.render(),
+        request_metrics.render() + worker_route_metrics.render(),
         media_type="text/plain; version=0.0.4; charset=utf-8",
     )
 
