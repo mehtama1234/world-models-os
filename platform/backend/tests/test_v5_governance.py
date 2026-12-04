@@ -301,6 +301,18 @@ def test_optional_pytorch_request_rejects_non_finite_observation_values(field, v
         TorchActionRequest.model_validate(payload)
 
 
+@pytest.mark.parametrize("pixel", [(1.5, 2, 3), (-1, 2, 3), (1, 2, 256), (1, 2)])
+def test_optional_pytorch_request_rejects_malformed_or_lossy_rgb_pixels(pixel):
+    from pydantic import ValidationError
+    from app.routers.torch_bridge import TorchActionRequest
+
+    with pytest.raises(ValidationError):
+        TorchActionRequest.model_validate({
+            "instruction": "pick up the cube",
+            "frames": [[[[*pixel]]]], "past_actions": [], "state": [],
+        })
+
+
 def test_worker_registry_rejects_remote_targets_without_an_operator_allowlist(api, monkeypatch):
     monkeypatch.delenv("WORLDOS_WORKER_ALLOWED_HOSTS", raising=False)
     response = api.post("workers/register", json={

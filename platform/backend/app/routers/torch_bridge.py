@@ -1,8 +1,7 @@
 """Explicit endpoint for the optional, checkpoint-backed PyTorch inference path."""
 
 import os
-from typing import Annotated
-from typing import Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -10,6 +9,7 @@ from pydantic import BaseModel, Field
 from ..engines.torch_cosmo_bridge import TorchCosmoSmallWAMBridge
 
 router = APIRouter(prefix="/torch", tags=["optional-pytorch"])
+RGBChannel = Annotated[int, Field(ge=0, le=255)]
 _bridge = (
     TorchCosmoSmallWAMBridge(
         os.environ["COSMO_CHECKPOINT_DIR"],
@@ -23,7 +23,7 @@ _bridge = (
 
 class TorchActionRequest(BaseModel):
     instruction: str = Field(min_length=1, max_length=500)
-    frames: list[Any]
+    frames: list[list[list[tuple[RGBChannel, RGBChannel, RGBChannel]]]]
     past_actions: list[list[Annotated[float, Field(allow_inf_nan=False)]]]
     state: list[Annotated[float, Field(allow_inf_nan=False)]]
     seed: int = Field(default=0, ge=0, le=2**32 - 1)

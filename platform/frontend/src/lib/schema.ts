@@ -1747,6 +1747,8 @@ export interface components {
             source_episode_hash: string;
             /** Physical Run Ref */
             physical_run_ref: string;
+            /** Episode Manifest Id */
+            episode_manifest_id?: string | null;
         };
         /** RecoveryRequest */
         RecoveryRequest: {
@@ -2286,7 +2288,11 @@ export interface components {
             /** Instruction */
             instruction: string;
             /** Frames */
-            frames: unknown[];
+            frames: [
+                number,
+                number,
+                number
+            ][][][];
             /** Past Actions */
             past_actions: number[][];
             /** State */
