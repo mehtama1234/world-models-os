@@ -32,6 +32,18 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   expect(errors).toEqual([]);
 });
 
+test("worker cockpit registers only the operations supported by HTTP workers", async ({ page }) => {
+  const workerId = `ui-http-worker-${crypto.randomUUID()}`;
+  await page.goto("/workers");
+  await expect(page.getByText("HTTP workers accept remote probes and rollouts only; action inference remains local.")).toBeVisible();
+  await page.getByLabel("Worker ID").fill(workerId);
+  const registration = page.waitForRequest(request => request.url().endsWith("/workers/register") && request.method() === "POST");
+  await page.getByRole("button", { name: "Register and heartbeat" }).click();
+  const body = (await registration).postDataJSON();
+  expect(body.operations).toEqual(["rollout", "probe"]);
+  await expect(page.getByRole("row", { name: new RegExp(`${workerId} HEALTHY`) })).toBeVisible();
+});
+
 test("failed worker route shows summed attempt estimates and the first attempted rate", async ({ page }) => {
   const suffix = crypto.randomUUID();
   const workerId = `ui-failed-cost-${suffix}`;
