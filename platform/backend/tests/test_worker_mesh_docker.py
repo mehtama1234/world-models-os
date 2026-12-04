@@ -140,6 +140,10 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
         assert [attempt["error_type"] for attempt in failed_receipt["worker_attempts"]] == [
             "ConnectError", "ConnectError",
         ]
+        metrics = api.get("workers/route-metrics", params={"limit": 200})
+        assert metrics.status_code == 200, metrics.text
+        assert metrics.json()["failed_route_count"] >= 1
+        assert metrics.json()["cost_per_1000_certified_decisions"] == "UNKNOWN"
 
         _docker("network", "connect", network, backup_name)
         _docker("network", "connect", network, primary_name)
