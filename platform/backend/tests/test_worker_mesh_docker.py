@@ -1,4 +1,4 @@
-"""Docker-network partition/recovery acceptance for remote HTTP workers.
+"""Docker-network partition, fail-closed, and recovery acceptance for remote HTTP workers.
 
 This simulates separate network namespaces on one Docker host. It is not
 independent-host, organizational, production-security, or field evidence.
@@ -124,6 +124,24 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
         assert receipt["fallback_reason"] == "remote_worker_failover"
         assert receipt["worker_attempts"][0]["error_type"] == "ConnectError"
 
+        backup_name = names[workers[1]["id"]]
+        _docker("network", "disconnect", network, backup_name)
+        unavailable = api.post("workers/route", json=request)
+        assert unavailable.status_code == 502, unavailable.text
+        failure = unavailable.json()["detail"]
+        assert failure["message"] == "All attempted workers failed; no result was selected"
+        route_id = failure["route_id"]
+        persisted = api.get("workers/routes", params={"limit": 200})
+        assert persisted.status_code == 200, persisted.text
+        failed_receipt = next(row for row in persisted.json() if row["route_id"] == route_id)
+        assert failed_receipt["attempted_workers"] == [workers[0]["id"], workers[1]["id"]]
+        assert failed_receipt["selected_worker"] is None
+        assert failed_receipt["fallback_reason"] == "all_attempted_workers_failed"
+        assert [attempt["error_type"] for attempt in failed_receipt["worker_attempts"]] == [
+            "ConnectError", "ConnectError",
+        ]
+
+        _docker("network", "connect", network, backup_name)
         _docker("network", "connect", network, primary_name)
         recovered = api.post("workers/route", json=request)
         assert recovered.status_code == 200, recovered.text
