@@ -174,4 +174,4 @@ These files were read directly from the repository. On 2026-12-04, the six stale
 | `platform/backend/app/main.py` | `49e9dd16b9d88001766cc3a4b77d12de25a30438cbec0489094f70201e9d9c54` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `fc0ff530f9d625085ead50c4df45372a9677ac1d909e66bb1980c97eba3832ee` | `complete_source_read` |
 
-No deterministic verification script is needed for this strategy memo. Implementation acceptance belongs to `vision/verify_platform.sh` and the lab runner.
+`vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

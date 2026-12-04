@@ -104,6 +104,9 @@ jobs:
       - name: Verify all vision documents remain draft-only
         run: python3 vision/verify_claims_gate.py
 
+      - name: Verify local North Star source pins
+        run: python3 vision/verify_north_star_sources.py
+
       - name: Validate Prometheus configuration and alert rules
         run: |
           token_file="$(mktemp)"
