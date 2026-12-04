@@ -20,13 +20,17 @@ PGDATABASE=postgres psql --no-psqlrc --set ON_ERROR_STOP=1 \
 backup_directory="$(mktemp -d)"
 trap 'rm -rf "$backup_directory"' EXIT
 
-python -m app.postgres_backup backup \
-  --database-url-env WORLDOS_SOURCE_URL \
-  --destination "$backup_directory/worldos.dump"
-python -m app.postgres_backup inspect --backup "$backup_directory/worldos.dump"
-python -m app.postgres_backup restore \
-  --backup "$backup_directory/worldos.dump" \
-  --target-url-env WORLDOS_TARGET_URL
+(
+  cd "$backup_directory"
+  # A leading-dash name must remain a filename, not become --clean on pg_restore.
+  python -m app.postgres_backup backup \
+    --database-url-env WORLDOS_SOURCE_URL \
+    --destination=--clean
+  python -m app.postgres_backup inspect --backup=--clean
+  python -m app.postgres_backup restore \
+    --backup=--clean \
+    --target-url-env WORLDOS_TARGET_URL
+)
 
 restored_row="$(PGDATABASE=worldos_restore psql --no-psqlrc --tuples-only --no-align \
   --set ON_ERROR_STOP=1 --command "SELECT id || ':' || payload FROM evidence")"
