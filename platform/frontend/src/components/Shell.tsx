@@ -13,6 +13,7 @@ const nav = [
   ["/kernel", "World kernel"],
   ["/fleet", "Fleet rollout"],
   ["/workers", "Worker mesh"],
+  ["/episodes", "Evidence intake"],
   ["/review", "Meaning review"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {

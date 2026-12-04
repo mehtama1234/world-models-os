@@ -50,6 +50,8 @@ For development start these in separate terminals:
 
 Open `http://localhost:3000` for the cockpit or `http://localhost:8099/docs` for the typed API. The Next.js rewrite proxies REST and WebSocket traffic to the backend. Set `WORLDOS_BACKEND_URL` for a different upstream. For direct browser access set `NEXT_PUBLIC_API_URL` to a full API prefix ending in `/api/v1` and configure `WORLDOS_ORIGINS`. Regenerate the checked-in TypeScript schema with `npm run types` while the API is running.
 
+Use **Evidence intake** (`/episodes`) to create a metadata-only episode manifest. Copy its ID into the picking paired-trial or pilot audit form. The screen shows the same unverified source-hash, consent, privacy, and retention statuses returned by the API; it is not a consent approval or field-evidence certification UI.
+
 ## State and deployment
 
 SQLite stores content-addressed inputs, results and review flags in `worldos.db`. A remediation writes the sim, tick, model, paired regressions and chain in one transaction. Download the immutable evidence by artifact ID. Session state stores gain estimates, the latest verified sample and the recovery latch. The WebSocket sends committed ticks and optionally filters by session ID.
