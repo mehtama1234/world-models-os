@@ -10,6 +10,7 @@ export PGSSLMODE="${PGSSLMODE:-disable}"
 export PGDATABASE="worldos_source"
 export WORLDOS_SOURCE_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source?sslmode=disable"
 export WORLDOS_TARGET_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_restore?sslmode=disable"
+backend_directory="$(pwd)"
 
 psql --no-psqlrc --set ON_ERROR_STOP=1 \
   --command 'CREATE TABLE evidence (id text PRIMARY KEY, payload text NOT NULL)' \
@@ -22,6 +23,7 @@ trap 'rm -rf "$backup_directory"' EXIT
 
 (
   cd "$backup_directory"
+  export PYTHONPATH="$backend_directory${PYTHONPATH:+:$PYTHONPATH}"
   # A leading-dash name must remain a filename, not become --clean on pg_restore.
   python -m app.postgres_backup backup \
     --database-url-env WORLDOS_SOURCE_URL \
