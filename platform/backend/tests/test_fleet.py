@@ -3,10 +3,10 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, update
+from sqlalchemy import create_engine, delete, select, update
 
 from app import db
-from app.engines.fleet import fleet_states
+from app.engines.fleet import fleet_event_index, fleet_states
 from app.routers import fleet as fleet_router
 from app.routers import kernel as kernel_router
 from app.routers import picking as picking_router
@@ -327,6 +327,75 @@ def test_fleet_event_verification_detects_mutated_projection(fleet_api):
     assert verification.status_code == 200
     assert verification.json()["chain_valid"] is False
     assert verification.json()["status"] == "INVALID"
+
+
+def test_fleet_event_verification_detects_mutated_artifact(fleet_api):
+    client, engine = fleet_api
+    issued = _run_cycle(client, scenario="fleet_event_artifact_tamper")
+    created = client.post("fleet/deployments", json={
+        "cycle_id": issued["cycle_id"],
+        "candidate_revision": "candidate-artifact-test",
+        "incumbent_revision": "incumbent-artifact-test",
+        "sites": SITES,
+    })
+    assert created.status_code == 200, created.text
+    deployment = created.json()
+    event_id = deployment["events"][0]["event_id"]
+    verification_path = f"fleet/deployments/{deployment['deployment_id']}/verify-events"
+    assert client.get(verification_path).json()["chain_valid"] is True
+
+    with engine.begin() as conn:
+        artifact = conn.execute(
+            select(db.records.c.result).where(db.records.c.id == event_id)
+        ).scalar_one()
+        artifact["type"] = "PROMOTE"
+        conn.execute(
+            update(db.records).where(db.records.c.id == event_id).values(result=artifact)
+        )
+
+    verification = client.get(verification_path)
+    assert verification.status_code == 200
+    assert verification.json()["chain_valid"] is False
+    assert verification.json()["status"] == "INVALID"
+
+
+def test_fleet_event_migration_preserves_legacy_history_as_unverified(fleet_api):
+    client, engine = fleet_api
+    issued = _run_cycle(client, scenario="fleet_event_legacy_migration")
+    created = client.post("fleet/deployments", json={
+        "cycle_id": issued["cycle_id"],
+        "candidate_revision": "candidate-legacy-test",
+        "incumbent_revision": "incumbent-legacy-test",
+        "sites": SITES,
+    })
+    assert created.status_code == 200, created.text
+    deployment = created.json()
+    deployment_id = deployment["deployment_id"]
+    verification_path = f"fleet/deployments/{deployment_id}/verify-events"
+    legacy_state = client.get(f"fleet/deployments/{deployment_id}").json()
+    legacy_state.pop("event_chain_version")
+    legacy_state.pop("latest_event_id")
+    legacy_state["events"] = [{"seq": 1, "type": "LEGACY_PROMOTE"}]
+    with engine.begin() as conn:
+        conn.execute(delete(fleet_event_index).where(
+            fleet_event_index.c.deployment_id == deployment_id
+        ))
+        conn.execute(update(fleet_states).where(
+            fleet_states.c.deployment_id == deployment_id
+        ).values(state_json=legacy_state))
+
+    legacy_verification = client.get(verification_path).json()
+    assert legacy_verification["chain_valid"] is False
+    assert legacy_verification["status"] == "LEGACY_UNVERIFIED"
+
+    promoted = client.post(f"fleet/deployments/{deployment_id}/promote")
+    assert promoted.status_code == 200, promoted.text
+    assert promoted.json()["legacy_events_unverified"] == legacy_state["events"]
+    verification = client.get(verification_path).json()
+    assert verification["chain_valid"] is True
+    assert verification["status"] == "VERIFIED_WITH_LEGACY_HISTORY"
+    assert verification["verified_events"] == 1
+    assert verification["legacy_events_unverified"] == 1
 
 
 def test_3_live_telemetry_breach_rolls_back_site_halts_fleet_and_plans_acquisition(fleet_api):
