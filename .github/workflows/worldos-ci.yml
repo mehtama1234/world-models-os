@@ -90,6 +90,11 @@ jobs:
       - name: Verify local North Star source pins
         run: python3 vision/verify_north_star_sources.py
 
+      - name: Validate release acceptance record gate
+        run: |
+          python3 -m unittest discover -s deploy/releases -p 'test_*.py'
+          python3 deploy/releases/validate_record.py deploy/releases/record.template.json
+
       - name: Validate Prometheus configuration and alert rules
         run: |
           token_file="$(mktemp)"

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Check completeness and internal consistency of an operator release record.
+
+This verifies supplied metadata and references only. It cannot authenticate
+evidence, establish deployment readiness, or replace a qualified review.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+
+REQUIRED_CHECKS = {
+    "exact_commit_ci",
+    "passport_and_evidence_chain",
+    "named_owners_and_authority",
+    "frozen_slos_and_safety_limits",
+    "production_identity_and_worker_security",
+    "private_telemetry_and_alerting",
+    "database_recovery",
+    "baseline_and_stage_measurements",
+    "rollback_and_event_chain",
+    "recovery_decision",
+    "independent_review",
+}
+STATUSES = {"PASS", "FAIL", "HOLD", "UNKNOWN", "NOT_RUN"}
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+IMAGE_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _utc(value: Any, field: str, errors: list[str]) -> datetime | None:
+    if not isinstance(value, str):
+        errors.append(f"{field} must be an ISO-8601 UTC timestamp")
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.utcoffset() is None or parsed.utcoffset().total_seconds() != 0:
+        errors.append(f"{field} must be an ISO-8601 UTC timestamp")
+        return None
+    return parsed
+
+
+def validate_record(record: Any) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(record, dict):
+        return ["record must be a JSON object"]
+    if record.get("schema_version") != 1:
+        errors.append("schema_version must equal 1")
+    decision = record.get("decision")
+    if not isinstance(decision, str) or decision not in {"PASS", "HOLD", "NOT_RUN"}:
+        errors.append("decision must be PASS, HOLD, or NOT_RUN")
+
+    checks = record.get("checks")
+    if not isinstance(checks, dict):
+        errors.append("checks must be an object")
+        checks = {}
+    missing = REQUIRED_CHECKS - checks.keys()
+    extra = checks.keys() - REQUIRED_CHECKS
+    if missing:
+        errors.append("missing checks: " + ", ".join(sorted(missing)))
+    if extra:
+        errors.append("unknown checks: " + ", ".join(sorted(extra)))
+
+    all_pass = not missing and not extra
+    for name in sorted(REQUIRED_CHECKS & checks.keys()):
+        check = checks[name]
+        if not isinstance(check, dict):
+            errors.append(f"checks.{name} must be an object")
+            all_pass = False
+            continue
+        status = check.get("status")
+        evidence = check.get("evidence")
+        if not isinstance(status, str) or status not in STATUSES:
+            errors.append(f"checks.{name}.status must be one of {', '.join(sorted(STATUSES))}")
+            all_pass = False
+        if not isinstance(evidence, list) or any(not isinstance(ref, str) or not ref.strip() for ref in evidence):
+            errors.append(f"checks.{name}.evidence must be an array of non-empty references")
+            all_pass = False
+            evidence = []
+        if status == "PASS" and not evidence:
+            errors.append(f"checks.{name} cannot PASS without an evidence reference")
+            all_pass = False
+        if status != "PASS":
+            all_pass = False
+
+    if decision == "PASS":
+        for field in ("release_id",):
+            if not isinstance(record.get(field), str) or not record[field].strip():
+                errors.append(f"{field} is required for a PASS decision")
+        if not isinstance(record.get("source_commit"), str) or not COMMIT_RE.fullmatch(record["source_commit"]):
+            errors.append("source_commit must be a full 40-character lowercase Git SHA for a PASS decision")
+        if not isinstance(record.get("image_digest"), str) or not IMAGE_RE.fullmatch(record["image_digest"]):
+            errors.append("image_digest must be sha256:<64 lowercase hex> for a PASS decision")
+        start = _utc(record.get("window_start_utc"), "window_start_utc", errors)
+        end = _utc(record.get("window_end_utc"), "window_end_utc", errors)
+        if start and end and start >= end:
+            errors.append("window_end_utc must be later than window_start_utc")
+        scope = record.get("scope")
+        if not isinstance(scope, dict):
+            errors.append("scope must be an object for a PASS decision")
+        else:
+            for field in ("sites", "task_strata", "hardware"):
+                values = scope.get(field)
+                if not isinstance(values, list) or not values or any(not isinstance(value, str) or not value.strip() for value in values):
+                    errors.append(f"scope.{field} must contain at least one non-empty value")
+            for field in ("candidate_revision", "incumbent_revision"):
+                if not isinstance(scope.get(field), str) or not scope[field].strip():
+                    errors.append(f"scope.{field} is required for a PASS decision")
+
+        ci = record.get("ci")
+        if not isinstance(ci, dict):
+            errors.append("ci must be an object for a PASS decision")
+        else:
+            if not isinstance(ci.get("run_id"), (str, int)) or not str(ci["run_id"]).strip():
+                errors.append("ci.run_id is required for a PASS decision")
+            if ci.get("source_commit") != record.get("source_commit"):
+                errors.append("ci.source_commit must match source_commit")
+            jobs = ci.get("jobs")
+            if not isinstance(jobs, dict):
+                errors.append("ci.jobs must record required hosted job conclusions")
+            else:
+                missing_jobs = REQUIRED_CI_JOBS - jobs.keys()
+                if missing_jobs:
+                    errors.append("ci.jobs is missing: " + ", ".join(sorted(missing_jobs)))
+                failed_jobs = [name for name in REQUIRED_CI_JOBS & jobs.keys() if jobs[name] != "success"]
+                if failed_jobs:
+                    errors.append("required hosted CI jobs must conclude success: " + ", ".join(sorted(failed_jobs)))
+        if not all_pass:
+            errors.append("decision cannot be PASS unless every required check is PASS with evidence")
+
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("record", type=Path, help="JSON release acceptance record")
+    args = parser.parse_args(argv)
+    try:
+        record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        print(f"ERROR: cannot read release record: {exc}", file=sys.stderr)
+        return 2
+    errors = validate_record(record)
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    print(f"OK: release record is internally consistent; decision={record['decision']}")
+    if record["decision"] == "PASS":
+        print("NOTE: this checks supplied references and consistency, not evidence authenticity or deployment readiness")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

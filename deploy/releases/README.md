@@ -2,6 +2,19 @@
 
 This is an operator acceptance procedure, not evidence that WorldOS is deployed or that a production rollback has been exercised. Deterministic fleet and recovery tests run in CI; they do not establish target-site safety, private observability, identity, on-call readiness, or rollback performance on a deployment topology.
 
+## Machine-checkable acceptance record
+
+Start with [`record.template.json`](record.template.json), fill it from the governed deployment evidence system, and validate it before recording a decision:
+
+```bash
+cp deploy/releases/record.template.json /tmp/worldos-release-record.json
+python3 deploy/releases/validate_record.py /tmp/worldos-release-record.json
+```
+
+The template intentionally validates as `NOT_RUN`. A `PASS` decision requires the full source commit, immutable image digest, ordered UTC window, declared sites/task strata/hardware and candidate/incumbent revisions, all three required hosted CI jobs green for the same commit, every release check set to `PASS`, and a non-empty evidence reference for each check. Unknown or missing checks, duplicate JSON keys, and malformed or incomplete fields fail validation. Use references into the governed evidence system; never include credentials or raw customer data in this file. Keep `HOLD` or `NOT_RUN` when a criterion is unresolved.
+
+The validator checks structure and internal consistency only. It does not open or authenticate referenced evidence, confirm that an external CI run belongs to the stated commit, assess reviewer qualifications, or prove production readiness. The evidence owner and independent reviewer remain responsible for those checks.
+
 ## Entry conditions
 
 Before scheduling a production or physical-site release, record:
@@ -45,7 +58,7 @@ Rollback immediately when a frozen safety limit or service objective is breached
 
 ## Acceptance record
 
-Store this record in the deployment's governed evidence system and link provider evidence there. A `PASS` requires every criterion and its source evidence. `NOT_RUN`, missing evidence, and inconclusive results do not pass.
+Store the completed JSON record in the deployment's governed evidence system and link provider evidence there. A `PASS` requires every criterion and its source evidence. `NOT_RUN`, missing evidence, and inconclusive results do not pass. The validator's required check IDs correspond to the criteria below.
 
 | Field | Initial state |
 | --- | --- |
@@ -61,5 +74,7 @@ Store this record in the deployment's governed evidence system and link provider
 | Incident impact, interventions, deviations, and follow-up owners | `NOT_RUN` |
 | Recovery decision and any new post-rollback evidence references | `NOT_RUN` |
 | Independent reviewer, decision, and review timestamp | `NOT_RUN` |
+
+The template's required CI job IDs are `platform-acceptance`, `postgres-backup-integration`, and `zero-gpu-labs`. Its required check IDs are `exact_commit_ci`, `passport_and_evidence_chain`, `named_owners_and_authority`, `frozen_slos_and_safety_limits`, `production_identity_and_worker_security`, `private_telemetry_and_alerting`, `database_recovery`, `baseline_and_stage_measurements`, `rollback_and_event_chain`, `recovery_decision`, and `independent_review`.
 
 This record does not itself configure identity, monitoring, alerting, backups, safety interlocks, or physical release. Keep research and vision claims at `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human records Meaning Review in the governed source. Never describe a runbook, simulation, public replay, or single-host CI test as representative field validation.
