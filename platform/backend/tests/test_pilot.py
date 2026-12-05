@@ -154,3 +154,51 @@ def test_orders_choose_distinct_trials_under_identical_costs(api):
     assert {k: v["pairs"] for k, v in report["scores"].items()} == {"WorldOS": 1, "Frozen gap": 3, "Checklist": 3}
     assert report["hours_reduction"] == pytest.approx(2 / 3)
     assert report["target_status"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_pilot_frame_cannot_reuse_a_failed_picking_run(api):
+    spec = protocol(api, jobs=("target",))
+    ref = "field-run-already-failed"
+    spec["batches"][0]["field_frame"] = [ref]
+    board = post(api, "picking/studies", {
+        "study_key": "failed-run-source",
+        "cell": "test cell",
+        "gripper": "parallel jaws",
+        "incumbent": "v1",
+        "candidate": "v2",
+        "forecast_source": "test predictor",
+        "site": "test-site",
+        "task_family": "bin-picking",
+        "conditions": [{
+            "setup": "bin 1", "incumbent_probability": .1,
+            "candidate_probability": .3, "minutes_per_trial": 1,
+        }],
+    })
+    study_id = board["study"]["study_id"]
+    trial = board["next_trial"]
+    episode = post(api, "episodes", {
+        "site": "test-site", "task_family": "bin-picking",
+        "episode_id": "field-run-already-failed-episode",
+        "source_episode_sha256": "a" * 64,
+        "physical_run_ref": ref,
+        "policy_revision": trial["revision"], "setup_id": trial["setup"],
+        "sampling_frame_ref": "frame-test",
+        "recorded_at": datetime.now(UTC).isoformat(),
+        "consent_record_ref": "consent-test", "privacy_review_ref": "privacy-test",
+        "retention_policy_ref": "retention-test", "study_ref": study_id,
+        "trial_ref": trial["trial_id"],
+    })
+    result = api.post(
+        f"picking/studies/{study_id}/trials/{trial['trial_id']}/disposition",
+        json={
+            "status": "FAILED", "reason": "Physical fault recorded",
+            "operator": "test operator", "recorded_at": datetime.now(UTC).isoformat(),
+            "physical_run_ref": ref, "episode_manifest_id": episode["episode_manifest_id"],
+        },
+    )
+    assert result.status_code == 200, result.text
+
+    conflict = api.post("picking/pilots", json=spec)
+    assert conflict.status_code == 409
+    assert "already used" in conflict.json()["detail"]
+    assert api.get("picking/pilots").json() == []

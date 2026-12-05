@@ -157,6 +157,10 @@ The observation and terminal-disposition endpoints use one database table with a
 
 The PostgreSQL integration suite launches eight writers together against one synthetic `(cell, physical_run_ref)` pair. Each writer uses a separate transaction and claims a different study/trial; the test requires exactly one winner, HTTP 409 for the rest, and a persisted owner matching that winner. This checks database uniqueness behavior on the production database engine rather than relying only on SQLite request tests. The first attempt surfaced a test-placement error; the corrected regression passed in hosted run `47464465606` on `30a2fcc2a3eaefe08f1aaa245463f3074681e38d`, along with platform acceptance and governance/source-pin gates. The API-image and Python-lock SBOM artifacts are retained through 2027-03-05 with digests `sha256:e0b205bb9c87f79a7117a989b8aaf9fe0210dadbf15b4ba214ab1df880fcc5a5` and `sha256:b5a9ce7b897001143d473e1a5c0270ece5e988693b6f1e0fa8b58732ea5ecea0`. Locally the integration test is skipped without `WORLDOS_POSTGRES_TEST_URL`. It establishes database conflict behavior only and makes no physical evidence claim; claims remain draft-only.
 
+### 6.17 Reserve pilot field opportunities in the shared physical-run ledger
+
+Pilot creation now reserves every frozen field-frame reference in the same `physical_run_claims` table used by picking observations and terminal dispositions. A pilot cannot include a run already assigned to a different picking trial, including one whose disposition is `FAILED`. Pilot field submission reasserts the reservation before storing and sealing the field result, which also registers legacy in-flight pilot reservations created before this invariant existed. The regression binds a failed picking disposition to its episode manifest and verifies that pilot creation returns HTTP 409 without persisting a pilot. Five pilot tests pass; full local platform acceptance passed (261 backend tests, 7 skipped; generated OpenAPI aligned; production frontend build; 38 browser checks), all 64 field-evidence tests passed, and all eight labs passed. Hosted validation is pending. This prevents repository-level reuse of one run reference across these workflows; CI rows are synthetic, and run references, measurements, operator identity, and physical outcomes remain unauthenticated. Claims remain draft-only.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -256,7 +260,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `3abe029203ba0792429b2721ddb4879d043694c9c4e9e4b891e7f294b5dd5351` | `selected_sections_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
-| `platform/backend/app/routers/pilots.py` | `14743111b36ba651158d4484db7084077271bc47efc40ccb1d1eaae7458056ec` | `complete_source_read` |
+| `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `cf2e95c915e8730e9119eef5106f49bd22872b8418e93553edf45a70b6626e12` | `complete_source_read` |

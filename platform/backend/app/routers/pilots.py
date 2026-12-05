@@ -11,7 +11,9 @@ from ..engines.release import candidate_failure
 from ..engines.release_benchmark import STRATEGIES
 from ..schemas import Contract
 from .episodes import manifest_binding
-from .picking import Label, Measurement, Study, freeze_study, insert_once, pairs, read_board
+from .picking import (
+    Label, Measurement, Study, claim_physical_run, freeze_study, insert_once, pairs, read_board,
+)
 
 router = APIRouter(prefix="/picking/pilots")
 registry = Table(
@@ -120,6 +122,13 @@ def start(req: Protocol):
             for ref in batch.field_frame:
                 key = db.digest([pid, ref])
                 # A reservation points to the frozen protocol until its measurement is sealed.
+                claim_physical_run(
+                    conn,
+                    cell=scope[0],
+                    physical_run_ref=ref,
+                    study_id=pid,
+                    trial_id=key,
+                )
                 insert_once(conn, pairs, trial=key, study=pid, artifact=pid, cell=scope[0], physical_run_ref=ref)
                 if conn.scalar(select(pairs.c.trial).where(pairs.c.trial == key)) is None:
                     raise HTTPException(409, "Field opportunity already reserved or used for testing")
@@ -235,6 +244,14 @@ def field(pilot_id: str, req: Measurement):
             raise HTTPException(422, "Record the physical pick outcome")
         if not report(conn, pilot)["collection_complete"]:
             raise HTTPException(409, "Finish the comparison arms before revealing field outcomes")
+        key = db.digest([pilot_id, ref])
+        claim_physical_run(
+            conn,
+            cell=pilot["cell"],
+            physical_run_ref=ref,
+            study_id=pilot_id,
+            trial_id=key,
+        )
         payload = req.model_dump(mode="json", exclude_none=True)
         episode_binding = manifest_binding(
             conn,
@@ -250,7 +267,6 @@ def field(pilot_id: str, req: Measurement):
                       {**payload, "pilot_id": pilot_id, "candidate": pilot["candidate"],
                        "failed": candidate_failure(pilot["metric"], payload),
                        "basis": "operator_reported_random_field_sample", **episode_binding})
-        key = db.digest([pilot_id, ref])
         conn.execute(update(pairs).where(pairs.c.trial == key, pairs.c.artifact == pilot_id)
                      .values(artifact=obs["observation_id"]))
         if conn.scalar(select(pairs.c.artifact).where(pairs.c.trial == key)) != obs["observation_id"]:
