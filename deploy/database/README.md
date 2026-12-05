@@ -130,3 +130,23 @@ python3 deploy/database/verify_recovery_record.py \
 ```
 
 The verifier rejects duplicate or unknown fields, missing evidence for `PASS` checks, digest mismatches, symlinks and path traversal, RPO/RTO misses, inconsistent decision states, and a reviewer principal equal to the operator principal. A `PASS` requires all eight checks, scoped source/backup/target references, measurements within the frozen limits, and a timestamped reviewer assertion. The report explicitly says deployment facts and reviewer qualification are unauthenticated; the record is not a production recovery result until its linked evidence and identities are independently accepted.
+
+Optionally sign the exact validated record bytes with a separately governed OpenSSH key, and verify the packet against the recovery-reviewer principal in an `allowed_signers` file:
+
+```bash
+python3 deploy/database/verify_recovery_record.py \
+  /secure/recovery-evidence/recovery-record.json \
+  --evidence-root /secure/recovery-evidence/staged \
+  --signing-key /secure/recovery-keys/recovery-review-key \
+  --signature-out /secure/recovery-evidence/recovery-record.json.sig \
+  --principal recovery-reviewer
+
+python3 deploy/database/verify_recovery_record.py \
+  /secure/recovery-evidence/recovery-record.json \
+  --evidence-root /secure/recovery-evidence/staged \
+  --signature /secure/recovery-evidence/recovery-record.json.sig \
+  --allowed-signers /secure/recovery-keys/allowed_signers \
+  --principal recovery-reviewer
+```
+
+The signature covers the exact JSON bytes, including whitespace, and therefore its declared evidence digests. The verifier checks the exact packet bytes before accepting the signature. A valid signature proves possession of the configured private key under the supplied allowlist; it does not prove the named person's identity, reviewer qualification, or independence. The report always leaves `assertions_authenticated` false.

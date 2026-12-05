@@ -11,8 +11,11 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
+import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -28,7 +31,10 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 RECORD_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$")
 MAX_EVIDENCE_FILE_BYTES = 20 * 1024 * 1024
 MAX_EVIDENCE_TOTAL_BYTES = 100 * 1024 * 1024
+MAX_RECORD_BYTES = 5 * 1024 * 1024
 MAX_INTERVAL_SECONDS = 1_000_000_000_000
+SIGNATURE_NAMESPACE = "worldos-postgres-recovery-record-v1"
+PRINCIPAL_RE = re.compile(r"^[A-Za-z0-9._@+-]{1,128}$")
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -260,17 +266,136 @@ def validate_recovery_record(record: dict[str, Any], evidence_root: str | Path) 
     }
 
 
+def _ssh_keygen(command: list[str], *, runner: Any, input_bytes: bytes | None = None) -> None:
+    try:
+        result = runner(command, check=False, capture_output=True, timeout=60, input=input_bytes)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"OpenSSH signature operation could not complete: {type(exc).__name__}") from exc
+    if result.returncode != 0:
+        raise ValueError(f"OpenSSH signature operation failed with exit code {result.returncode}.")
+
+
+def sign_record_bytes(
+    raw: bytes,
+    signature_output: str | Path,
+    *,
+    signing_key: str | Path,
+    principal: str,
+    ssh_keygen: str = "ssh-keygen",
+    runner: Any = subprocess.run,
+) -> dict[str, Any]:
+    """Sign the exact already-validated record bytes without replacing outputs."""
+    key_path = Path(signing_key)
+    output = Path(signature_output).absolute()
+    if not PRINCIPAL_RE.fullmatch(principal):
+        raise ValueError("principal must be a simple allowlist identity")
+    if key_path.is_symlink() or not key_path.is_file():
+        raise ValueError("signing key must be a regular non-symlink file")
+    key_path = key_path.resolve()
+    if key_path.stat().st_mode & 0o077:
+        raise ValueError("signing key permissions must exclude group and other access")
+    if output.is_symlink():
+        raise ValueError("signature output must not be a symlink")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    created = False
+    try:
+        with tempfile.TemporaryDirectory(prefix=".worldos-recovery-sign-", dir=output.parent) as temp_dir:
+            record_path = Path(temp_dir) / "recovery-record.json"
+            record_path.write_bytes(raw)
+            record_path.chmod(0o600)
+            _ssh_keygen(
+                [ssh_keygen, "-Y", "sign", "-f", str(key_path), "-n", SIGNATURE_NAMESPACE,
+                 "-O", "hashalg=sha512", str(record_path)], runner=runner,
+            )
+            generated = Path(f"{record_path}.sig")
+            if not generated.is_file() or generated.is_symlink():
+                raise ValueError("OpenSSH did not create a regular signature file")
+            os.link(generated, output)
+            created = True
+    except BaseException:
+        if created:
+            output.unlink(missing_ok=True)
+        raise
+    return {
+        "record_sha256": hashlib.sha256(raw).hexdigest(),
+        "signature_created": True,
+        "signer_principal": principal,
+    }
+
+
+def verify_record_signature(
+    raw: bytes,
+    signature: str | Path,
+    allowed_signers: str | Path,
+    *,
+    principal: str,
+    ssh_keygen: str = "ssh-keygen",
+    runner: Any = subprocess.run,
+) -> dict[str, Any]:
+    """Verify a record's exact bytes against the configured principal allowlist."""
+    signature_path = Path(signature)
+    signers_path = Path(allowed_signers)
+    if not PRINCIPAL_RE.fullmatch(principal):
+        raise ValueError("principal must be a simple allowlist identity")
+    if signature_path.is_symlink() or not signature_path.is_file():
+        raise ValueError("signature must be a regular non-symlink file")
+    if signers_path.is_symlink() or not signers_path.is_file():
+        raise ValueError("allowed signers must be a regular non-symlink file")
+    _ssh_keygen(
+        [ssh_keygen, "-Y", "verify", "-f", str(signers_path.resolve()), "-I", principal,
+         "-n", SIGNATURE_NAMESPACE, "-s", str(signature_path.resolve())],
+        runner=runner, input_bytes=raw,
+    )
+    return {
+        "record_sha256": hashlib.sha256(raw).hexdigest(),
+        "signature_verified": True,
+        "signer_principal": principal,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path)
     parser.add_argument("--evidence-root", type=Path, required=True)
+    parser.add_argument("--signing-key", type=Path)
+    parser.add_argument("--signature-out", type=Path)
+    parser.add_argument("--signature", type=Path)
+    parser.add_argument("--allowed-signers", type=Path)
+    parser.add_argument("--principal")
+    parser.add_argument("--ssh-keygen", default="ssh-keygen")
     args = parser.parse_args(argv)
     try:
+        if args.record.is_symlink() or not args.record.is_file():
+            raise ValueError("recovery record must be a regular non-symlink file")
+        if args.record.stat().st_size > MAX_RECORD_BYTES:
+            raise ValueError("recovery record exceeds the 5 MiB limit")
+        raw = args.record.read_bytes()
         record = json.loads(
-            args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object,
+            raw.decode("utf-8"), object_pairs_hook=_unique_object,
             parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"invalid JSON constant: {value}")),
         )
         result = validate_recovery_record(record, args.evidence_root)
+        result["record_sha256"] = hashlib.sha256(raw).hexdigest()
+        signing = (args.signing_key, args.signature_out)
+        verification = (args.signature, args.allowed_signers)
+        if any(signing) and (not all(signing) or any(verification) or not args.principal):
+            raise ValueError("signing requires --signing-key, --signature-out, and --principal only")
+        if any(verification) and (not all(verification) or any(signing) or not args.principal):
+            raise ValueError("verification requires --signature, --allowed-signers, and --principal only")
+        if args.principal and not any(signing + verification):
+            raise ValueError("--principal requires signing or signature verification options")
+        if all(signing):
+            result.update(sign_record_bytes(
+                raw, args.signature_out, signing_key=args.signing_key, principal=args.principal,
+                ssh_keygen=args.ssh_keygen,
+            ))
+        elif all(verification):
+            result.update(verify_record_signature(
+                raw, args.signature, args.allowed_signers, principal=args.principal,
+                ssh_keygen=args.ssh_keygen,
+            ))
+        else:
+            result["signature_verified"] = False
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: PostgreSQL recovery record validation failed: {exc}", file=sys.stderr)
         return 1

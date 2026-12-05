@@ -1,11 +1,20 @@
 import copy
 import hashlib
 import json
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from verify_recovery_record import CHECK_IDS, _unique_object, validate_recovery_record
+from verify_recovery_record import (
+    CHECK_IDS,
+    _unique_object,
+    sign_record_bytes,
+    validate_recovery_record,
+    verify_record_signature,
+)
 
 
 TEMPLATE = Path(__file__).with_name("recovery-record.template.json")
@@ -143,6 +152,68 @@ class RecoveryRecordTests(unittest.TestCase):
         record["objectives"]["rto_limit_seconds"] = float("inf")
         with self.assertRaisesRegex(ValueError, "finite"):
             validate_recovery_record(record, self.root)
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
+    def test_real_openssh_signature_authenticates_exact_packet_bytes(self):
+        raw = TEMPLATE.read_bytes()
+        signing_key = self.root / "recovery-review-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(signing_key)],
+                       check=True, capture_output=True, timeout=30)
+        key_type, key_data, *_ = Path(f"{signing_key}.pub").read_text().split()
+        allowed_signers = self.root / "allowed_signers"
+        allowed_signers.write_text(f"recovery-reviewer {key_type} {key_data}\n")
+        signature = self.root / "recovery-record.json.sig"
+
+        created = sign_record_bytes(raw, signature, signing_key=signing_key,
+                                    principal="recovery-reviewer")
+        verified = verify_record_signature(raw, signature, allowed_signers,
+                                           principal="recovery-reviewer")
+        self.assertTrue(created["signature_created"])
+        self.assertTrue(verified["signature_verified"])
+        self.assertEqual(created["record_sha256"], verified["record_sha256"])
+        with self.assertRaisesRegex(ValueError, "OpenSSH signature operation failed"):
+            verify_record_signature(raw + b" ", signature, allowed_signers,
+                                    principal="recovery-reviewer")
+        with self.assertRaises(FileExistsError):
+            sign_record_bytes(raw, signature, signing_key=signing_key,
+                              principal="recovery-reviewer")
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
+    def test_cli_sign_and_verify_round_trip_the_validated_packet(self):
+        record_path = self.root / "recovery-record.json"
+        record_path.write_bytes(TEMPLATE.read_bytes())
+        signing_key = self.root / "recovery-review-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(signing_key)],
+                       check=True, capture_output=True, timeout=30)
+        key_type, key_data, *_ = Path(f"{signing_key}.pub").read_text().split()
+        allowed_signers = self.root / "allowed_signers"
+        allowed_signers.write_text(f"recovery-reviewer {key_type} {key_data}\n")
+        signature = self.root / "recovery-record.json.sig"
+        verifier = Path(__file__).with_name("verify_recovery_record.py")
+        common = [sys.executable, str(verifier), str(record_path), "--evidence-root", str(self.root)]
+
+        signed = subprocess.run(
+            common + ["--signing-key", str(signing_key), "--signature-out", str(signature),
+                      "--principal", "recovery-reviewer"],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+        self.assertTrue(json.loads(signed.stdout)["signature_created"])
+        verified = subprocess.run(
+            common + ["--signature", str(signature), "--allowed-signers", str(allowed_signers),
+                      "--principal", "recovery-reviewer"],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+        verification_report = json.loads(verified.stdout)
+        self.assertTrue(verification_report["signature_verified"])
+        self.assertFalse(verification_report["assertions_authenticated"])
+        record_path.write_bytes(record_path.read_bytes() + b" ")
+        rejected = subprocess.run(
+            common + ["--signature", str(signature), "--allowed-signers", str(allowed_signers),
+                      "--principal", "recovery-reviewer"],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn("OpenSSH signature operation failed", rejected.stderr)
         record = copy.deepcopy(self.record)
         record["objectives"]["rto_limit_seconds"] = 10 ** 1000
         with self.assertRaisesRegex(ValueError, "finite"):
