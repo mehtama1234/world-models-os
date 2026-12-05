@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "evidence_mode": "SYNTHETIC_FIXTURE",
+  "fixture_notice": "SYNTHETIC EXAMPLE ONLY - not observed WorldOS economics",
+  "measurement": {
+    "measurement_id": "SYNTHETIC-ONLY-001",
+    "deployment_id": "example-deployment",
+    "source_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "policy_revision": "example-policy-v1",
+    "start_utc": "2026-01-01T00:00:00Z",
+    "end_utc": "2026-01-02T00:00:00Z",
+    "allocation_rule": "Example allocation: direct total only; no shared services"
+  },
+  "cost_sources_complete": true,
+  "cost_records": [
+    {"source_ref":"governed://example/invoice-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_type":"invoice","category":"compute","amount_usd":"12.00","currency":"USD","source_currency":"USD","fx_rate_to_usd":"1","tax_discount_treatment":"Example: tax included, no discounts","period_start_utc":"2026-01-01T00:00:00Z","period_end_utc":"2026-01-02T00:00:00Z"}
+  ],
+  "attempts_complete": true,
+  "attempts": [
+    {"attempt_id":"example-attempt-1","outcome":"ISSUED"},
+    {"attempt_id":"example-attempt-2","outcome":"FAILED"},
+    {"attempt_id":"example-attempt-3","outcome":"HOLD"}
+  ],
+  "receipts_complete": true,
+  "receipts": [
+    {"artifact_id":"example-passport-1","status":"ISSUED","eligible_scope_verified":true,"site":"example-site","task_family":"example-task","policy_revision":"example-policy-v1","verified_setup_id":"example-setup","evidence_ref":"governed://example/passport-1","evidence_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    {"artifact_id":"example-passport-2","status":"ISSUED","eligible_scope_verified":true,"site":"example-site","task_family":"example-task","policy_revision":"example-policy-v1","verified_setup_id":"example-setup","evidence_ref":"governed://example/passport-2","evidence_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+    {"artifact_id":"example-held-1","status":"HOLD","eligible_scope_verified":false,"site":"example-site","task_family":"example-task","policy_revision":"example-policy-v1"}
+  ]
+}

@@ -152,6 +152,12 @@ jobs:
       - name: Test partner-held source-byte verifier
         run: python3 -m unittest discover -s deploy/field-evidence -p 'test_*.py'
 
+      - name: Test offline economics reconciliation
+        run: |
+          python3 -m unittest discover -s deploy/economics/tests -p 'test_*.py'
+          python3 deploy/economics/reconcile.py deploy/economics/fixtures/synthetic-complete.json --output "$RUNNER_TEMP/worldos-economics-synthetic-report.json"
+          python3 -c 'import json, os; report=json.load(open(os.environ["RUNNER_TEMP"] + "/worldos-economics-synthetic-report.json")); assert report["status"] == "SYNTHETIC_EXAMPLE"; assert report["evidence_mode"] == "SYNTHETIC_FIXTURE"'
+
       - name: Generate and verify production Python dependency inventory
         run: |
           python3 deploy/releases/python_lock_sbom.py --write "$RUNNER_TEMP/worldos-python-lock-sbom.json"

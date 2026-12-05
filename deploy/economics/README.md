@@ -1,5 +1,31 @@
 # Measured cost per certified decision
 
+## Offline reconciliation tool
+
+`python3 deploy/economics/reconcile.py deploy/economics/fixtures/synthetic-complete.json`
+validates a normalized record and emits a deterministic JSON report. The input
+contract is illustrated by the fixture; its amounts and receipt IDs are invented
+and the resulting rate is **not** evidence about WorldOS economics. Use the
+template as a starting point, replace every fixture value with source-backed
+operator records, and retain source exports under the deployment's governed
+evidence controls. Do not commit bills or customer records to this repository.
+
+Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
+inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit
+allocation rule, complete cost and attempt inventories, and a complete receipt
+inventory. It counts only unique `ISSUED` receipts explicitly marked as
+independently scope-verified and bound to the frozen policy, site, task, verified
+setup identity, and SHA-256-pinned evidence. The flag records operator-provided
+verification; the tool cannot independently prove the evidence chain or verify
+hashes against source bytes. Ineligible receipts are listed with reasons.
+
+Missing inputs produce `UNKNOWN` and a null metric. Structurally malformed or
+duplicated IDs produce `INVALID` and exit code 2. A complete record produces
+`READY_FOR_REVIEW`; it is still not an independently reviewed or authenticated
+measurement. The report hash makes identical normalized inputs reproducible,
+but is not a digital signature. All work outcomes are tallied, and all actual
+operational cost records belong in the numerator regardless of outcome.
+
 This procedure defines the operational metric; it does not provide billing data or establish any observed cost. Until a deployment completes this record with provider/edge meters and reconciled issuance artifacts, WorldOS must report cost per certified decision as `UNKNOWN`. A worker's declared per-call estimate and route receipt estimate are not billed cost.
 
 ## Metric contract
