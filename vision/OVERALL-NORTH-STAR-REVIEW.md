@@ -224,6 +224,7 @@ Use the [consented, representative physical-evidence protocol](../deploy/field-e
 - Run `python3 labs/run_all_labs.py` and `PATH="$PWD/.venv/bin:$PATH" bash vision/verify_platform.sh`.
 - Confirm source review flags remain draft-only.
 - Commit and push only after the local acceptance gate passes; then verify `WorldOS CI Gate` succeeds on the pushed commit.
+- Pin every third-party GitHub Action used by the release and acceptance workflow to a full commit SHA; test that no mutable action tag enters the gate.
 
 ### Stage 5 — make production trust roots verifiable
 
@@ -313,7 +314,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/scripts/verify_postgres_backup.sh` | `11e0b149e49fe156b74835583d089fdf98587f4d67e639310fda69ae0cfd2396` | `complete_source_read` |
 | `deploy/releases/verify_build_provenance.py` | `204f62d0f99e0a5f7c5e625dfdf74351d25394299d8d5dfc1220c398eefb17cc` | `complete_source_read` |
 | `deploy/releases/test_verify_build_provenance.py` | `720a54976b65434c6d2383f6ea72bb1790c537397bc368776bffc35747a2d15a` | `complete_source_read` |
-| `deploy/releases/test_release_publication_workflow.py` | `d1fddb4da0c3e204ac0c111c99b99a512775df34b6c93275be0b00b6ddc1f86b` | `complete_source_read` |
+| `deploy/releases/test_release_publication_workflow.py` | `e81567c31b3d218f4edd5b4d7517cc53d5224e85c66c70c84c473910806f7835` | `complete_source_read` |
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `b7ad458630d91eb90005925cfeed359e6098345604b5c8f66e1f4c3d31de404b` | `complete_source_read` |
@@ -333,7 +334,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/test_stack.sh` | `19ee5e320ab3f0a0271919dbecce23e0623a19fa6ed83d64b702394520451253` | `complete_source_read` |
 | `deploy/production/README.md` | `075c9ff85cf5dd9c3e39dde81ca544c989c5f213a24afc5c6de097408d11cdf2` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `4fe03d6dffd789347731094719a1022a10cd0e2031e4bd9666f317613cb8b395` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `35b348d3847101e6b042822bedeed2dd26a87db4c9006a0c04021f33fdfc001e` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `23b37292428e02bd1509c48b0a4383407223f319e4243a0ad7e1387ad1bbb3f4` | `complete_source_read` |

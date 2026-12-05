@@ -12,6 +12,16 @@ class ReleasePublicationWorkflowTests(unittest.TestCase):
         cls.content = WORKFLOW.read_text(encoding="utf-8")
         cls.job = cls.content.split("  publish-release-image:\n", 1)[1]
 
+    def test_every_external_action_is_pinned_to_a_full_commit_sha(self):
+        action_lines = [line.strip() for line in self.content.splitlines() if "uses:" in line]
+        self.assertTrue(action_lines)
+        for line in action_lines:
+            self.assertRegex(
+                line,
+                r"uses: [A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+@[0-9a-f]{40} # .+",
+                msg=f"workflow action is not immutably pinned: {line}",
+            )
+
     def test_publication_is_explicit_manual_opt_in_from_main(self):
         inputs = self.content.split("      publish_release_image:\n", 1)[1].split("\n  permissions:", 1)[0]
         self.assertIn("type: boolean", inputs)
