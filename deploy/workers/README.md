@@ -39,7 +39,15 @@ The gateway currently accepts at most four in-flight routes per API process and 
 
 ## Evidence record
 
-Store the completed record with the deployment's governed evidence system. Preserve raw telemetry and receipts under the deployment's retention and access controls. A status of `PASS` requires the frozen criterion and its source evidence; `NOT_RUN`, missing evidence, and inconclusive results do not pass.
+Use [`acceptance-record.template.json`](acceptance-record.template.json) as a local packet template. Preserve evidence files beneath a separate evidence root, then run:
+
+```sh
+python3 deploy/workers/verify_acceptance_record.py path/to/acceptance-record.json --evidence-root path/to/evidence
+```
+
+The checker rejects duplicate JSON keys, path traversal and symlinks; recomputes the pinned evidence-file digests; bounds record/evidence sizes; and derives `NOT_RUN`, `HOLD`, or `READY_FOR_INDEPENDENT_REVIEW`. It never emits a technical acceptance `PASS`: `READY_FOR_INDEPENDENT_REVIEW` means all seven operator-reported criteria have complete, byte-matching evidence files and the packet is ready for a human to inspect. The report sets `assertions_authenticated=false` and `operator_facts_status=OPERATOR_REPORTED_UNVERIFIED`. It does not authenticate the evidence source, principals, host ownership, identity, production conditions, or reviewer qualification. Keep the governed record and raw telemetry under deployment retention and access controls; do not treat a local report as a release or field certificate.
+
+The template starts with every criterion `NOT_RUN`. Missing or inconclusive evidence must stay `NOT_RUN` or `UNKNOWN`; a failure derives `HOLD`.
 
 | Field | Record |
 | --- | --- |

@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Check a worker-mesh acceptance packet and recompute exact evidence-file hashes.
+
+This validates packet structure and byte integrity only. It does not authenticate
+operator assertions, identities, deployment conditions, or field outcomes.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+CHECK_IDS = (
+    "deployment_scope", "identity_transport", "worker_registry", "fault_recovery",
+    "token_rotation", "load_observability", "economics",
+)
+STATUSES = {"PASS", "FAIL", "NOT_RUN", "UNKNOWN"}
+DECISIONS = {"NOT_RUN", "HOLD", "READY_FOR_INDEPENDENT_REVIEW"}
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+RECORD_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$")
+MAX_RECORD_BYTES = 5 * 1024 * 1024
+MAX_EVIDENCE_FILE_BYTES = 20 * 1024 * 1024
+MAX_EVIDENCE_TOTAL_BYTES = 100 * 1024 * 1024
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _utc(value: Any) -> bool:
+    if not isinstance(value, str) or not value.endswith("Z"):
+        return False
+    try:
+        datetime.fromisoformat(value[:-1] + "+00:00")
+        return True
+    except ValueError:
+        return False
+
+
+def _safe_file(root: Path, value: Any) -> Path:
+    if not isinstance(value, str) or not value:
+        raise ValueError("evidence path must be a non-empty relative path")
+    relative = PurePosixPath(value)
+    if relative.is_absolute() or ".." in relative.parts or "\\" in value:
+        raise ValueError("evidence path must stay beneath the evidence root")
+    path = root
+    for part in relative.parts:
+        path = path / part
+        if path.is_symlink():
+            raise ValueError("evidence paths must not contain symlinks")
+    resolved = path.resolve(strict=True)
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError("evidence path must resolve to a regular file beneath the evidence root")
+    return resolved
+
+
+def _sha256(path: Path) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            size += len(chunk)
+            if size > MAX_EVIDENCE_FILE_BYTES:
+                raise ValueError("evidence file exceeds the 20 MiB limit")
+            digest.update(chunk)
+    return digest.hexdigest(), size
+
+
+def validate_record(record: dict[str, Any], evidence_root: str | Path) -> dict[str, Any]:
+    root = Path(evidence_root).resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("evidence root must be a directory")
+    if not isinstance(record, dict):
+        raise ValueError("acceptance record must be an object")
+    required = {"schema_version", "record_id", "decision", "scope", "checks", "review"}
+    if set(record) != required:
+        raise ValueError("record fields do not match schema version 1")
+    errors: list[str] = []
+    if isinstance(record["schema_version"], bool) or record["schema_version"] != 1:
+        errors.append("schema_version must equal integer 1")
+    if not isinstance(record["record_id"], str) or not RECORD_ID_RE.fullmatch(record["record_id"]):
+        errors.append("record_id must be a stable 3 to 128 character identifier")
+    if not isinstance(record["decision"], str) or record["decision"] not in DECISIONS:
+        errors.append("decision is invalid")
+
+    scope = record["scope"]
+    scope_fields = {"window_start_utc", "window_end_utc", "gateway_deployment_ref",
+                    "gateway_config_sha256", "workers", "load_profile_ref"}
+    if not isinstance(scope, dict) or set(scope) != scope_fields:
+        errors.append("scope fields do not match schema version 1")
+        scope = {}
+    for field in ("window_start_utc", "window_end_utc"):
+        if scope.get(field) is not None and not _utc(scope[field]):
+            errors.append(f"scope.{field} must be a UTC timestamp ending in Z or null")
+    start, end = scope.get("window_start_utc"), scope.get("window_end_utc")
+    if _utc(start) and _utc(end) and datetime.fromisoformat(end[:-1] + "+00:00") < datetime.fromisoformat(start[:-1] + "+00:00"):
+        errors.append("scope.window_end_utc must not precede window_start_utc")
+    for field in ("gateway_deployment_ref", "load_profile_ref"):
+        if scope.get(field) is not None and (not isinstance(scope[field], str) or not scope[field].strip()):
+            errors.append(f"scope.{field} must be a non-empty reference or null")
+    digest = scope.get("gateway_config_sha256")
+    if digest is not None and (not isinstance(digest, str) or not SHA256_RE.fullmatch(digest)):
+        errors.append("scope.gateway_config_sha256 must be lowercase SHA-256 or null")
+    workers = scope.get("workers")
+    if not isinstance(workers, list):
+        errors.append("scope.workers must be a list")
+        workers = []
+    seen_workers: set[str] = set()
+    worker_fields = {"worker_id", "deployment_ref", "host_owner_ref", "network_path_ref",
+                     "adapter", "revision", "hardware", "operations"}
+    for index, worker in enumerate(workers):
+        if not isinstance(worker, dict) or set(worker) != worker_fields:
+            errors.append(f"scope.workers[{index}] fields do not match schema version 1")
+            continue
+        worker_id = worker.get("worker_id")
+        if not isinstance(worker_id, str) or not worker_id.strip() or worker_id in seen_workers:
+            errors.append(f"scope.workers[{index}].worker_id must be non-empty and unique")
+        else:
+            seen_workers.add(worker_id)
+        for field in worker_fields - {"operations"}:
+            if not isinstance(worker.get(field), str) or not worker[field].strip():
+                errors.append(f"scope.workers[{index}].{field} must be a non-empty reference")
+        if not isinstance(worker.get("operations"), list) or not worker["operations"] or any(
+            not isinstance(operation, str) or operation not in {"probe", "rollout"}
+            for operation in worker["operations"]
+        ):
+            errors.append(f"scope.workers[{index}].operations must list probe and/or rollout")
+
+    checks = record["checks"]
+    if not isinstance(checks, dict) or set(checks) != set(CHECK_IDS):
+        errors.append("checks must contain exactly the required worker-mesh criteria")
+        checks = {}
+    statuses: list[str] = []
+    verified = []
+    total_bytes = 0
+    for check_id in CHECK_IDS:
+        item = checks.get(check_id)
+        if not isinstance(item, dict) or set(item) != {"status", "evidence"}:
+            errors.append(f"checks.{check_id} must contain exactly status and evidence")
+            continue
+        status, evidence = item["status"], item["evidence"]
+        if not isinstance(status, str) or status not in STATUSES:
+            errors.append(f"checks.{check_id}.status is invalid")
+            continue
+        statuses.append(status)
+        if not isinstance(evidence, list):
+            errors.append(f"checks.{check_id}.evidence must be a list")
+            continue
+        if status == "PASS" and not evidence:
+            errors.append(f"checks.{check_id} PASS requires evidence files")
+        for entry in evidence:
+            if not isinstance(entry, dict) or set(entry) != {"path", "sha256"}:
+                errors.append(f"checks.{check_id} evidence entries require path and sha256")
+                continue
+            if not isinstance(entry["sha256"], str) or not SHA256_RE.fullmatch(entry["sha256"]):
+                errors.append(f"checks.{check_id} evidence digest must be lowercase SHA-256")
+                continue
+            try:
+                file_path = _safe_file(root, entry["path"])
+                actual, size = _sha256(file_path)
+                total_bytes += size
+                if total_bytes > MAX_EVIDENCE_TOTAL_BYTES:
+                    raise ValueError("evidence files exceed the 100 MiB total limit")
+                if actual != entry["sha256"]:
+                    errors.append(f"checks.{check_id} evidence digest mismatch for {entry['path']}")
+                else:
+                    verified.append({"check_id": check_id, "sha256": actual, "bytes": size})
+            except (OSError, ValueError) as exc:
+                errors.append(f"checks.{check_id} evidence file invalid: {exc}")
+
+    review = record["review"]
+    review_fields = {"operator_principal", "independent_reviewer_principal", "reviewed_utc", "review_status"}
+    if not isinstance(review, dict) or set(review) != review_fields:
+        errors.append("review fields do not match schema version 1")
+        review = {}
+    review_status = review.get("review_status")
+    if not isinstance(review_status, str) or review_status not in {"NOT_RUN", "OPERATOR_REPORTED_UNVERIFIED"}:
+        errors.append("review.review_status must remain NOT_RUN or OPERATOR_REPORTED_UNVERIFIED")
+    for field in ("operator_principal", "independent_reviewer_principal"):
+        value = review.get(field)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            errors.append(f"review.{field} must be a non-empty principal reference or null")
+    if review.get("reviewed_utc") is not None and not _utc(review["reviewed_utc"]):
+        errors.append("review.reviewed_utc must be UTC timestamp ending in Z or null")
+    if review.get("review_status") == "OPERATOR_REPORTED_UNVERIFIED" and (
+        not review.get("operator_principal") or not review.get("independent_reviewer_principal")
+        or not review.get("reviewed_utc")
+    ):
+        errors.append("reported review requires principals and a timestamp, all unverified")
+
+    if any(status == "FAIL" for status in statuses):
+        computed = "HOLD"
+    elif len(statuses) == len(CHECK_IDS) and all(status == "PASS" for status in statuses):
+        computed = "READY_FOR_INDEPENDENT_REVIEW"
+    else:
+        computed = "NOT_RUN"
+    if record["decision"] != computed:
+        errors.append(f"decision must be {computed} based on check states")
+    if computed == "READY_FOR_INDEPENDENT_REVIEW":
+        for field in ("window_start_utc", "window_end_utc", "gateway_deployment_ref",
+                      "gateway_config_sha256", "load_profile_ref"):
+            if not scope.get(field):
+                errors.append(f"decision READY_FOR_INDEPENDENT_REVIEW requires scope.{field}")
+        if len(workers) < 2:
+            errors.append("decision READY_FOR_INDEPENDENT_REVIEW requires at least two worker deployments")
+        if len({worker.get("host_owner_ref") for worker in workers if isinstance(worker, dict)}) < 2:
+            errors.append("decision READY_FOR_INDEPENDENT_REVIEW requires distinct reported host-owner references")
+        if review.get("review_status") != "NOT_RUN":
+            errors.append("pre-review packet must keep review.review_status=NOT_RUN")
+    if errors:
+        raise ValueError("\n".join(errors))
+    return {
+        "schema_version": 1,
+        "record_id": record["record_id"],
+        "decision": computed,
+        "verified_evidence_files": verified,
+        "assertions_authenticated": False,
+        "operator_facts_status": "OPERATOR_REPORTED_UNVERIFIED",
+        "review_status": "NOT_RUN" if computed == "READY_FOR_INDEPENDENT_REVIEW" else review["review_status"],
+    }
+
+
+def _read_record(path: Path) -> dict[str, Any]:
+    if path.stat().st_size > MAX_RECORD_BYTES:
+        raise ValueError("acceptance record exceeds the 5 MiB limit")
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("record", type=Path)
+    parser.add_argument("--evidence-root", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        report = validate_record(_read_record(args.record), args.evidence_root)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(json.dumps({"decision": "HOLD", "error": str(exc)}, sort_keys=True), file=sys.stderr)
+        return 2
+    print(json.dumps(report, sort_keys=True, separators=(",", ":")))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

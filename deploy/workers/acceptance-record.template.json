@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "record_id": "replace-with-governed-acceptance-id",
+  "decision": "NOT_RUN",
+  "scope": {
+    "window_start_utc": null,
+    "window_end_utc": null,
+    "gateway_deployment_ref": null,
+    "gateway_config_sha256": null,
+    "workers": [],
+    "load_profile_ref": null
+  },
+  "checks": {
+    "deployment_scope": {"status": "NOT_RUN", "evidence": []},
+    "identity_transport": {"status": "NOT_RUN", "evidence": []},
+    "worker_registry": {"status": "NOT_RUN", "evidence": []},
+    "fault_recovery": {"status": "NOT_RUN", "evidence": []},
+    "token_rotation": {"status": "NOT_RUN", "evidence": []},
+    "load_observability": {"status": "NOT_RUN", "evidence": []},
+    "economics": {"status": "NOT_RUN", "evidence": []}
+  },
+  "review": {
+    "operator_principal": null,
+    "independent_reviewer_principal": null,
+    "reviewed_utc": null,
+    "review_status": "NOT_RUN"
+  }
+}
