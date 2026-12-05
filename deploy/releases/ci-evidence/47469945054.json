@@ -1,0 +1,15 @@
+{
+  "event": "push",
+  "head_branch": "main",
+  "jobs": {
+    "platform-acceptance": "success",
+    "postgres-backup-integration": "success",
+    "zero-gpu-labs": "success"
+  },
+  "repository": "mehtama1234/world-models-os",
+  "run_conclusion": "success",
+  "run_id": 47469945054,
+  "source_commit": "00ec642d3e094a4fa543be74cec0cf4780c72e1c",
+  "workflow_name": "WorldOS CI Gate",
+  "workflow_path": ".github/workflows/worldos-ci.yml"
+}
