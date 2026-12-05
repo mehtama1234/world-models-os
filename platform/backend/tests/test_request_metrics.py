@@ -31,3 +31,18 @@ def test_metrics_scrape_exports_bounded_worker_route_outcomes(api):
     assert 'worldos_worker_route_attempts_total{result="success"} ' in metrics.text
     assert "worldos_worker_routes_total{worker_id=" not in metrics.text
     assert "worldos_worker_routes_total{route_id=" not in metrics.text
+
+
+def test_worker_route_counters_survive_metrics_registry_restart(api):
+    from app import db
+    from app.worker_route_metrics import WorkerRouteMetrics
+
+    first_process = WorkerRouteMetrics()
+    first_process.observe_route("fallback", ["error", "success"])
+    restarted_process = WorkerRouteMetrics()
+    metrics = restarted_process.render(db.engine)
+
+    assert 'worldos_worker_routes_total{outcome="fallback"} 1' in metrics
+    assert 'worldos_worker_route_attempts_total{result="error"} 1' in metrics
+    assert 'worldos_worker_route_attempts_total{result="success"} 1' in metrics
+    assert "worldos_worker_route_metrics_storage_available 1" in metrics

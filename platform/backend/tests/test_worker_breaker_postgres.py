@@ -18,6 +18,7 @@ from app.main import readiness
 from app.routers import workers as worker_router
 from app.routers import reviews as review_router
 from app.routers import picking as picking_router
+from app.worker_route_metrics import WorkerRouteMetrics, worker_route_metrics
 
 
 @pytest.fixture
@@ -85,6 +86,30 @@ def test_concurrent_failures_are_not_lost(postgres_worker_engine):
                 delete(worker_router.workers)
                 .where(worker_router.workers.c.worker_id == worker_id)
             )
+
+
+def test_concurrent_worker_route_counters_are_durable_and_not_lost(postgres_worker_engine):
+    db.meta.create_all(postgres_worker_engine)
+    with postgres_worker_engine.begin() as conn:
+        conn.execute(delete(db.worker_route_counters))
+    count = 16
+    barrier = Barrier(count)
+
+    def record_route():
+        barrier.wait(timeout=10)
+        worker_route_metrics.observe_route("fallback", ["error", "success"])
+
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        futures = [pool.submit(record_route) for _ in range(count)]
+        for future in futures:
+            future.result(timeout=20)
+
+    metrics = WorkerRouteMetrics().render(postgres_worker_engine)
+    assert 'worldos_worker_routes_total{outcome="fallback"} 16' in metrics
+    assert 'worldos_worker_route_attempts_total{result="error"} 16' in metrics
+    assert 'worldos_worker_route_attempts_total{result="success"} 16' in metrics
+    with postgres_worker_engine.begin() as conn:
+        conn.execute(delete(db.worker_route_counters))
 
 
 def test_concurrent_meaning_reviews_append_one_verified_chain(postgres_worker_engine, monkeypatch):

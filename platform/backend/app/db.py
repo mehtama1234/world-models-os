@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Column,
     DateTime,
     Integer,
@@ -36,6 +37,12 @@ review_chain_lock = Table(
     meta,
     Column("id", String(40), primary_key=True),
     Column("revision", Integer, nullable=False),
+)
+worker_route_counters = Table(
+    "worker_route_counters",
+    meta,
+    Column("counter_name", String(80), primary_key=True),
+    Column("value", BigInteger, nullable=False),
 )
 
 
@@ -121,3 +128,25 @@ def recent_with_timestamps(conn, kind, limit=50):
             created_at = created_at.replace(tzinfo=timezone.utc)
         result.append({**row.result, "created_at": created_at.astimezone(timezone.utc).isoformat()})
     return result
+
+
+def increment_worker_route_counters(conn, increments):
+    """Atomically add low-cardinality worker counters in the caller's transaction."""
+    if not increments:
+        return
+    dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
+    for counter_name, amount in sorted(increments.items()):
+        if not isinstance(counter_name, str) or not counter_name or len(counter_name) > 80:
+            raise ValueError("worker route counter name is invalid")
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            raise ValueError("worker route counter increments must be positive integers")
+        insert = dialect.insert(worker_route_counters).values(counter_name=counter_name, value=amount)
+        conn.execute(insert.on_conflict_do_update(
+            index_elements=["counter_name"],
+            set_={"value": worker_route_counters.c.value + insert.excluded.value},
+        ))
+
+
+def read_worker_route_counters(conn):
+    return dict(conn.execute(select(worker_route_counters.c.counter_name,
+                                    worker_route_counters.c.value)).all())

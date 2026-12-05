@@ -173,7 +173,7 @@ def prometheus_metrics(request: Request):
                 headers={"WWW-Authenticate": "Bearer"},
             )
     return PlainTextResponse(
-        request_metrics.render() + worker_route_metrics.render(),
+        request_metrics.render() + worker_route_metrics.render(db.engine),
         media_type="text/plain; version=0.0.4; charset=utf-8",
     )
 

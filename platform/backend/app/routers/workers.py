@@ -460,12 +460,15 @@ def _route_request(req: RouteRequest):
                               and (not req.adapter or name == req.adapter)
                               and (not req.revision or adapter.revision == req.revision)
                               and req.max_latency_ms is None)
-        if not candidates:
-            worker_route_metrics.observe_route("no_candidate")
-            raise HTTPException(503, "No healthy worker matches the pinned request")
-        candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,
-                                      w.get("cost_usd_per_call") or 0,
-                                      w.get("queue_depth", 0), w["worker_id"]))
+        no_candidates = not candidates
+        if candidates:
+            candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,
+                                          w.get("cost_usd_per_call") or 0,
+                                          w.get("queue_depth", 0), w["worker_id"]))
+
+    if no_candidates:
+        worker_route_metrics.observe_route("no_candidate")
+        raise HTTPException(503, "No healthy worker matches the pinned request")
 
     # Candidate discovery ends its transaction before any local model or remote worker runs.
     selected = candidates[0]
@@ -571,11 +574,12 @@ def _route_request(req: RouteRequest):
                 "fallback_reason": "all_attempted_workers_failed",
                 "worker_error_type": worker_error_type,
             })
-        worker_route_metrics.observe_route(
-            "failed",
-            ["error" if attempt["error_type"] is not None else "success"
-             for attempt in worker_attempts],
-        )
+            worker_route_metrics.observe_route(
+                "failed",
+                ["error" if attempt["error_type"] is not None else "success"
+                 for attempt in worker_attempts],
+                conn=conn,
+            )
         return JSONResponse(
             status_code=502,
             content={"detail": {
@@ -609,9 +613,10 @@ def _route_request(req: RouteRequest):
             "worker_error_type": worker_error_type,
             "result": result,
         })
-    worker_route_metrics.observe_route(
-        "fallback" if len(worker_attempts) > 1 else "success",
-        ["error" if attempt["error_type"] is not None else "success"
-         for attempt in worker_attempts],
-    )
+        worker_route_metrics.observe_route(
+            "fallback" if len(worker_attempts) > 1 else "success",
+            ["error" if attempt["error_type"] is not None else "success"
+             for attempt in worker_attempts],
+            conn=conn,
+        )
     return receipt
