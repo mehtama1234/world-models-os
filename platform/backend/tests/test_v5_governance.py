@@ -201,6 +201,7 @@ def test_worker_registration_rejects_remote_action_and_action_routes_stay_local(
 
     registration_schema = worldos_app.openapi()["components"]["schemas"]["RegisterWorker"]
     assert registration_schema["properties"]["protocol_version"]["const"] == 2
+    assert "protocol_version" in registration_schema["required"]
     assert registration_schema["properties"]["operations"]["items"]["enum"] == [
         "rollout",
         "probe",

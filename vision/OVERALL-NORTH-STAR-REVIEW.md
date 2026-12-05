@@ -296,7 +296,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
 | `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
-| `platform/backend/tests/test_v5_governance.py` | `d5ad31c1bffc0eb31bf1b07af86fa1e4536bad3cd883b7beeca656caeebb2550` | `selected_sections_read` |
+| `platform/backend/tests/test_v5_governance.py` | `c5024d09019ca5529716ade964915feb2b267b0f4d1d83534abce361d2d316a2` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
