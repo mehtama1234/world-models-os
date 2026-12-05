@@ -54,3 +54,12 @@ groups:
         annotations:
           summary: WorldOS worker route capacity was exhausted
           description: At least one route was rejected by the in-process concurrency limit in the last five minutes.
+
+      - alert: WorldOSWorkerRouteMetricsStorageUnavailable
+        expr: worldos_worker_route_metrics_storage_available{job="worldos-api"} == 0
+        for: 2m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS durable worker route metrics are unavailable
+          description: The API cannot read persisted worker route counters; exported totals may be absent or stale. Check database connectivity and worker-route metrics logs.

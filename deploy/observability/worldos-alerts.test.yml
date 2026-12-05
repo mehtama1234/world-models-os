@@ -11,6 +11,8 @@ tests:
         values: '0 1 1 1 1 1'
       - series: 'worldos_worker_routes_total{job="worldos-api",outcome="overloaded"}'
         values: '0 1 1 1 1 1'
+      - series: 'worldos_worker_route_metrics_storage_available{job="worldos-api"}'
+        values: '0 0 0 0 0 0'
     alert_rule_test:
       - eval_time: 4m
         alertname: WorldOSWorkerRouteFailure
@@ -42,6 +44,15 @@ tests:
             exp_annotations:
               summary: WorldOS worker route capacity was exhausted
               description: At least one route was rejected by the in-process concurrency limit in the last five minutes.
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteMetricsStorageUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: worldos-api
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS durable worker route metrics are unavailable
+              description: The API cannot read persisted worker route counters; exported totals may be absent or stale. Check database connectivity and worker-route metrics logs.
 
   - interval: 1m
     input_series:
@@ -51,6 +62,8 @@ tests:
         values: '0 0 0 0 0 0'
       - series: 'worldos_worker_routes_total{job="worldos-api",outcome="overloaded"}'
         values: '0 0 0 0 0 0'
+      - series: 'worldos_worker_route_metrics_storage_available{job="worldos-api"}'
+        values: '1 1 1 1 1 1'
     alert_rule_test:
       - eval_time: 4m
         alertname: WorldOSWorkerRouteFailure
@@ -60,4 +73,7 @@ tests:
         exp_alerts: []
       - eval_time: 4m
         alertname: WorldOSWorkerRouteOverloaded
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: WorldOSWorkerRouteMetricsStorageUnavailable
         exp_alerts: []
