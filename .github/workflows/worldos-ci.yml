@@ -149,7 +149,11 @@ jobs:
         run: python3 vision/verify_north_star_sources.py
 
       - name: Test protected PostgreSQL backup bundles
-        run: python3 -m unittest discover -s deploy/database -p 'test_*.py'
+        run: |
+          python3 -m unittest discover -s deploy/database -p 'test_*.py'
+          python3 deploy/database/verify_recovery_record.py \
+            deploy/database/recovery-record.template.json \
+            --evidence-root deploy/database
 
       - name: Validate release acceptance record gate
         run: |

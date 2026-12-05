@@ -118,3 +118,15 @@ Store the completed record in the deployment's governed evidence system and link
 | Drill-copy cleanup and retention evidence | `NOT_RUN` |
 
 A successful drill covers only the recorded backup point, topology, checks, and time window. It does not prove multi-site physical recovery, field safety, representative outcomes, or claim approval. Vision and research claims must remain `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human completes Meaning Review in the governed source.
+
+## Machine-check the recovery packet
+
+Copy [`recovery-record.template.json`](recovery-record.template.json) into the deployment's governed evidence workspace. Fill in the frozen source/target references, predeclared RPO/RTO, check statuses, and evidence entries. Each evidence entry names a file relative to a separately protected staging root and the expected lowercase SHA-256 of its exact bytes. Use privacy-reviewed, minimized artifacts; do not stage database dumps, credentials, key material, raw customer records, or unrestricted provider exports. The verifier caps individual evidence files at 20 MiB and all staged evidence at 100 MiB.
+
+```bash
+python3 deploy/database/verify_recovery_record.py \
+  /secure/recovery-evidence/recovery-record.json \
+  --evidence-root /secure/recovery-evidence/staged
+```
+
+The verifier rejects duplicate or unknown fields, missing evidence for `PASS` checks, digest mismatches, symlinks and path traversal, RPO/RTO misses, inconsistent decision states, and a reviewer principal equal to the operator principal. A `PASS` requires all eight checks, scoped source/backup/target references, measurements within the frozen limits, and a timestamped reviewer assertion. The report explicitly says deployment facts and reviewer qualification are unauthenticated; the record is not a production recovery result until its linked evidence and identities are independently accepted.

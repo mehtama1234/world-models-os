@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "record_id": "RECOVERY-TEMPLATE",
+  "decision": "NOT_RUN",
+  "scope": {
+    "source_deployment_ref": null,
+    "source_backup_utc": null,
+    "encrypted_backup_ref": null,
+    "encrypted_backup_sha256": null,
+    "restore_target_ref": null,
+    "recovery_started_utc": null,
+    "recovery_completed_utc": null
+  },
+  "objectives": {
+    "rpo_limit_seconds": null,
+    "rpo_actual_seconds": null,
+    "rto_limit_seconds": null,
+    "rto_actual_seconds": null
+  },
+  "review": {
+    "operator_principal": null,
+    "independent_reviewer_principal": null,
+    "reviewed_utc": null,
+    "review_status": "NOT_RUN"
+  },
+  "checks": {
+    "source_scope": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "signed_backup": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "offhost_retention": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "empty_target": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "restore": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "application_smoke": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "rpo_rto": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "independent_review": {
+      "status": "NOT_RUN",
+      "evidence": []
+    }
+  }
+}

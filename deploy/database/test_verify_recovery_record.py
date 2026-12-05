@@ -1,0 +1,153 @@
+import copy
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from verify_recovery_record import CHECK_IDS, _unique_object, validate_recovery_record
+
+
+TEMPLATE = Path(__file__).with_name("recovery-record.template.json")
+
+
+class RecoveryRecordTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.record = json.loads(TEMPLATE.read_text())
+
+    def _complete_pass_record(self):
+        self.record["decision"] = "PASS"
+        self.record["scope"] = {
+            "source_deployment_ref": "deployment:source-1",
+            "source_backup_utc": "2026-12-05T09:55:00Z",
+            "encrypted_backup_ref": "object://recovery/bundle-1",
+            "encrypted_backup_sha256": "a" * 64,
+            "restore_target_ref": "deployment:isolated-restore-1",
+            "recovery_started_utc": "2026-12-05T10:00:00Z",
+            "recovery_completed_utc": "2026-12-05T10:01:00Z",
+        }
+        self.record["objectives"] = {
+            "rpo_limit_seconds": 600,
+            "rpo_actual_seconds": 300,
+            "rto_limit_seconds": 120,
+            "rto_actual_seconds": 60,
+        }
+        self.record["review"] = {
+            "operator_principal": "recovery-operator",
+            "independent_reviewer_principal": "reviewer-2",
+            "reviewed_utc": "2026-12-05T10:10:00Z",
+            "review_status": "OPERATOR_REPORTED_UNVERIFIED",
+        }
+        for check_id in CHECK_IDS:
+            artifact = self.root / f"{check_id}.json"
+            artifact.write_text(json.dumps({"evidence": check_id}, sort_keys=True))
+            self.record["checks"][check_id] = {
+                "status": "PASS",
+                "evidence": [{"path": artifact.name, "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}],
+            }
+
+    def test_not_run_template_is_valid_and_preserves_claim_boundary(self):
+        result = validate_recovery_record(self.record, self.root)
+        self.assertEqual(result["decision"], "NOT_RUN")
+        self.assertFalse(result["assertions_authenticated"])
+
+    def test_complete_pass_requires_and_verifies_all_staged_evidence(self):
+        self._complete_pass_record()
+        result = validate_recovery_record(self.record, self.root)
+        self.assertEqual(result["decision"], "PASS")
+        self.assertEqual(result["evidence_files_verified"], len(CHECK_IDS))
+        self.assertEqual(result["evidence_bytes_verified"], sum(p.stat().st_size for p in self.root.iterdir()))
+
+    def test_rejects_tampered_evidence_bytes(self):
+        self._complete_pass_record()
+        (self.root / "signed_backup.json").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "digest does not match exact file bytes"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_rejects_evidence_path_traversal_and_symlinks(self):
+        self._complete_pass_record()
+        entry = self.record["checks"]["source_scope"]["evidence"][0]
+        entry["path"] = "../outside.json"
+        with self.assertRaisesRegex(ValueError, "stay beneath"):
+            validate_recovery_record(self.record, self.root)
+        entry["path"] = "link.json"
+        (self.root / "link.json").symlink_to(self.root / "source_scope.json")
+        with self.assertRaisesRegex(ValueError, "must not contain symlinks"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_rejects_symlinked_parent_directories(self):
+        self._complete_pass_record()
+        (self.root / "actual").mkdir()
+        artifact = self.root / "actual" / "evidence.json"
+        artifact.write_text("staged")
+        (self.root / "alias").symlink_to(self.root / "actual", target_is_directory=True)
+        entry = self.record["checks"]["source_scope"]["evidence"][0]
+        entry["path"] = "alias/evidence.json"
+        entry["sha256"] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "must not contain symlinks"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_pass_requires_evidence_for_every_criterion(self):
+        self.record["decision"] = "PASS"
+        self.record["checks"]["source_scope"]["status"] = "PASS"
+        with self.assertRaisesRegex(ValueError, "PASS requires at least one evidence"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_rpo_and_rto_must_meet_predeclared_limits(self):
+        self._complete_pass_record()
+        self.record["objectives"]["rto_actual_seconds"] = 121
+        self.record["scope"]["recovery_completed_utc"] = "2026-12-05T10:02:01Z"
+        with self.assertRaisesRegex(ValueError, "RTO actual exceeds"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_rto_measurement_must_match_the_recorded_utc_window(self):
+        self._complete_pass_record()
+        self.record["objectives"]["rto_actual_seconds"] = 58
+        with self.assertRaisesRegex(ValueError, "must match the UTC recovery window"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_independent_review_cannot_name_the_operator_as_reviewer(self):
+        self._complete_pass_record()
+        self.record["review"]["independent_reviewer_principal"] = "recovery-operator"
+        with self.assertRaisesRegex(ValueError, "distinct operator/reviewer"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_decision_must_follow_fail_closed_check_states(self):
+        self.record["checks"]["restore"]["status"] = "FAIL"
+        with self.assertRaisesRegex(ValueError, "decision must be HOLD"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_recovery_completion_cannot_precede_start(self):
+        self._complete_pass_record()
+        self.record["scope"]["recovery_completed_utc"] = "2026-12-05T09:59:00Z"
+        with self.assertRaisesRegex(ValueError, "must not precede recovery start"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_duplicate_json_keys_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            _unique_object([("decision", "PASS"), ("decision", "NOT_RUN")])
+
+    def test_malformed_json_types_fail_with_validation_errors_not_type_errors(self):
+        record = copy.deepcopy(self.record)
+        record["decision"] = []
+        with self.assertRaisesRegex(ValueError, "decision must be"):
+            validate_recovery_record(record, self.root)
+        record = copy.deepcopy(self.record)
+        record["checks"]["source_scope"]["status"] = []
+        with self.assertRaisesRegex(ValueError, "status is invalid"):
+            validate_recovery_record(record, self.root)
+        record = copy.deepcopy(self.record)
+        record["objectives"]["rto_limit_seconds"] = float("inf")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            validate_recovery_record(record, self.root)
+        record = copy.deepcopy(self.record)
+        record["objectives"]["rto_limit_seconds"] = 10 ** 1000
+        with self.assertRaisesRegex(ValueError, "finite"):
+            validate_recovery_record(record, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
