@@ -57,7 +57,8 @@ def test_worker_rejects_invalid_revision_and_incomplete_frames(api, monkeypatch)
             yield httpx.Response(
                 200,
                 request=httpx.Request(method, url),
-                json={"revision": revision, "result": payload},
+                json={"version": 2, "request_id": kwargs["json"]["request_id"],
+                      "revision": revision, "result": payload},
             )
 
         monkeypatch.setattr(httpx, "stream", response)

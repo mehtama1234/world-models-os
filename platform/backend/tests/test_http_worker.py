@@ -22,6 +22,8 @@ from app.engines.truthbench_runner import COMMANDS
 from app.request_limits import MODEL_INFERENCE_BODY_LIMIT_BYTES
 from app.workers.cosmo_http_worker import create_worker_app
 
+REQUEST_ID = "a" * 32
+
 
 class EchoProbeAdapter:
     name = "EchoProbe"
@@ -68,6 +70,7 @@ def test_worker_health_and_env_configuration(tmp_path, monkeypatch):
         body = resp.json()
         assert body == {
             "status": "ok",
+            "protocol_version": 2,
             "name": "Cosmo_Small_WAM",
             "revision": "cosmo-small-wam-52m-dino-ddim10",
             "operations": ["probe", "rollout"],
@@ -107,7 +110,8 @@ def test_worker_bounds_invoke_body_and_concurrency():
         assert worker_app.state.invoke_slots.acquire(blocking=False)
         try:
             busy = client.post("/invoke", json={
-                "version": 1,
+                "version": 2,
+                    "request_id": REQUEST_ID,
                 "revision": adapter.revision,
                 "operation": "probe",
                 "payload": {},
@@ -255,7 +259,7 @@ def test_http_adapter_stops_slow_drip_worker_response_at_total_deadline(monkeypa
 
         def iter_bytes(self):
             self.chunks_read += 1
-            yield b'{"revision":"r1","result":{}}'
+            yield b'{"version":2,"request_id":"' + REQUEST_ID.encode() + b'","revision":"r1","result":{}}'
             self.chunks_read += 1
             yield b" "
 
@@ -279,11 +283,11 @@ def test_http_adapter_stops_slow_drip_worker_response_at_total_deadline(monkeypa
 
 
 @pytest.mark.parametrize("body", [
-    b'{"revision":"r1","result":NaN}',
-    b'{"revision":"r1","revision":"r1","result":{}}',
-    b'{"revision":"r1","result":{"key":1,"key":2}}',
-    b'{"revision":"r1","result":{"nested":' + b"[" * 100 + b"0" + b"]" * 100 + b"}}",
-    b'{"revision":"r1","result":"\xff"}',
+    b'{"version":2,"request_id":"' + REQUEST_ID.encode() + b'","revision":"r1","result":NaN}',
+    b'{"version":2,"request_id":"' + REQUEST_ID.encode() + b'","revision":"r1","revision":"r1","result":{}}',
+    b'{"version":2,"request_id":"' + REQUEST_ID.encode() + b'","revision":"r1","result":{"key":1,"key":2}}',
+    b'{"version":2,"request_id":"' + REQUEST_ID.encode() + b'","revision":"r1","result":{"nested":' + b"[" * 100 + b"0" + b"]" * 100 + b"}}",
+    b'{"version":2,"request_id":"' + REQUEST_ID.encode() + b'","revision":"r1","result":"\xff"}',
 ])
 def test_http_adapter_rejects_invalid_or_excessively_nested_worker_json(monkeypatch, body):
     class InvalidJsonResponse:
@@ -368,7 +372,7 @@ def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
     worker_app = create_worker_app(adapter, bearer_token="test-secret")
     with TestClient(worker_app) as client:
         body = {
-            "version": 1, "revision": adapter.revision, "operation": "probe",
+            "version": 2, "request_id": REQUEST_ID, "revision": adapter.revision, "operation": "probe",
             "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
         }
         unauthenticated = client.post("/invoke", json=body)
@@ -387,6 +391,31 @@ def test_http_worker_bearer_authentication_and_adapter_forwarding(monkeypatch):
         )
         result = http_adapter.invoke("probe", body["payload"])
         assert result == {"operation": "probe", "payload": body["payload"]}
+        echoed = client.post(
+            "/invoke", json=body, headers={"Authorization": "Bearer test-secret"}
+        )
+        assert echoed.status_code == 200
+        assert echoed.json()["request_id"] == REQUEST_ID
+
+
+def test_http_adapter_v2_rejects_a_response_for_another_request(monkeypatch):
+    captured = {}
+
+    @contextmanager
+    def stale_response(method, url, *, json, **kwargs):
+        captured.update(json)
+        yield httpx.Response(
+            200, request=httpx.Request(method, url),
+            json={"version": 2, "request_id": "f" * 32, "revision": "r1", "result": {}},
+        )
+
+    monkeypatch.setattr(adapters.httpx, "stream", stale_response)
+    worker = HTTPAdapter("correlated-worker", "r1", ("probe",), "http://127.0.0.1:8010/invoke")
+    with pytest.raises(ValueError, match="Worker request ID mismatch"):
+        worker.invoke("probe", {})
+    assert captured["version"] == 2
+    assert len(captured["request_id"]) == 32
+    assert all(char in "0123456789abcdef" for char in captured["request_id"])
 
 
 def test_standalone_worker_rejects_remote_action_before_adapter_invocation():
@@ -394,7 +423,8 @@ def test_standalone_worker_rejects_remote_action_before_adapter_invocation():
     worker_app = create_worker_app(adapter)
     with TestClient(worker_app) as client:
         response = client.post("/invoke", json={
-            "version": 1,
+            "version": 2,
+            "request_id": REQUEST_ID,
             "revision": adapter.revision,
             "operation": "action",
             "payload": {"command": "MOVE_FWD"},
@@ -425,7 +455,8 @@ def test_production_worker_requires_strong_token_and_authenticates_invocations(m
     token = "w" * 32
     worker_app = create_worker_app(adapter, bearer_token=token)
     body = {
-        "version": 1,
+        "version": 2,
+        "request_id": REQUEST_ID,
         "revision": adapter.revision,
         "operation": "probe",
         "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
@@ -442,7 +473,8 @@ def test_worker_accepts_previous_token_only_until_explicit_expiry(monkeypatch):
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
     adapter = EchoProbeAdapter()
     body = {
-        "version": 1,
+        "version": 2,
+        "request_id": REQUEST_ID,
         "revision": adapter.revision,
         "operation": "probe",
         "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
@@ -503,7 +535,8 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_blocks_remote_ac
         direct_resp = client.post(
             "/invoke",
             json={
-                "version": 1,
+                "version": 2,
+                "request_id": REQUEST_ID,
                 "revision": "cosmo-small-wam-52m-vae-ddim3",
                 "operation": "rollout",
                 "payload": {
@@ -520,7 +553,8 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_blocks_remote_ac
         invalid_op_resp = client.post(
             "/invoke",
             json={
-                "version": 1,
+                "version": 2,
+                "request_id": REQUEST_ID,
                 "revision": adapter.revision,
                 "operation": "teleport",
                 "payload": {},
@@ -529,10 +563,23 @@ def test_http_worker_revision_mismatch_returns_409_and_dispatch_blocks_remote_ac
         assert invalid_op_resp.status_code == 422
 
         # Invalid envelope version returns 422
+        legacy_v1_resp = client.post(
+            "/invoke",
+            json={
+                "version": 1,
+                "request_id": REQUEST_ID,
+                "revision": adapter.revision,
+                "operation": "rollout",
+                "payload": {},
+            },
+        )
+        assert legacy_v1_resp.status_code == 422
+
         invalid_ver_resp = client.post(
             "/invoke",
             json={
-                "version": 2,
+                "version": 3,
+                "request_id": REQUEST_ID,
                 "revision": adapter.revision,
                 "operation": "rollout",
                 "payload": {},

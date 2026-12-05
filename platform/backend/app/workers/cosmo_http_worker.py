@@ -1,4 +1,4 @@
-"""Standalone HTTPAdapter v1 edge worker server for CosmoSmallWAMAdapter.
+"""Standalone HTTPAdapter v2 edge worker server for CosmoSmallWAMAdapter.
 
 Run with:
     uvicorn app.workers.cosmo_http_worker:app --host 0.0.0.0 --port 8010
@@ -23,7 +23,8 @@ EXPORTED_WORKER_OPERATIONS = frozenset({"rollout", "probe"})
 
 
 class InvokeEnvelope(BaseModel):
-    version: Literal[1]
+    version: Literal[2]
+    request_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     revision: str = Field(min_length=1)
     operation: WorkerOperation
     payload: dict[str, Any]
@@ -53,7 +54,7 @@ def create_worker_app(
     previous_bearer_token: str | None = None,
     previous_token_expires_at: str | None = None,
 ) -> FastAPI:
-    """Build a standalone FastAPI HTTPAdapter v1 worker app."""
+    """Build a standalone FastAPI HTTPAdapter v2 worker app."""
     resolved = adapter if adapter is not None else _default_adapter_from_env()
     token = bearer_token if bearer_token is not None else os.getenv("COSMO_WORKER_TOKEN")
     previous_token = (
@@ -101,7 +102,7 @@ def create_worker_app(
 
     worker_app = FastAPI(
         title="WorldOS Cosmo HTTPAdapter Worker",
-        version="1.0.0",
+        version="2.0.0",
     )
     invoke_slots = BoundedSemaphore(value=1)
     worker_app.state.invoke_slots = invoke_slots
@@ -113,6 +114,7 @@ def create_worker_app(
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
+            "protocol_version": 2,
             "name": resolved.name,
             "revision": resolved.revision,
             "operations": sorted(resolved.operations & EXPORTED_WORKER_OPERATIONS),
@@ -166,7 +168,8 @@ def create_worker_app(
         finally:
             invoke_slots.release()
         return {
-            "version": 1,
+            "version": 2,
+            "request_id": envelope.request_id,
             "revision": resolved.revision,
             "result": result,
         }

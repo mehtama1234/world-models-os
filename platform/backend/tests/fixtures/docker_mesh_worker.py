@@ -1,8 +1,9 @@
-"""Minimal HTTPAdapter v1 probe endpoint for Docker network acceptance."""
+"""Minimal HTTPAdapter v2 probe endpoint for Docker network acceptance."""
 
 import hmac
 import json
 import os
+import re
 import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -46,14 +47,17 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError):
             self._send(400, {"detail": "invalid JSON"})
             return
-        if envelope.get("version") != 1 or envelope.get("revision") != REVISION:
+        if (envelope.get("version") != 2 or envelope.get("revision") != REVISION
+                or not isinstance(envelope.get("request_id"), str)
+                or re.fullmatch(r"[0-9a-f]{32}", envelope["request_id"]) is None):
             self._send(409, {"detail": "revision mismatch"})
             return
         if envelope.get("operation") != "probe":
             self._send(422, {"detail": "unsupported operation"})
             return
         self._send(200, {
-            "version": 1,
+            "version": 2,
+            "request_id": envelope.get("request_id"),
             "revision": REVISION,
             "result": {
                 "worker_id": WORKER_ID,

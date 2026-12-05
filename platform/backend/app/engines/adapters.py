@@ -2,6 +2,7 @@
 
 import json
 import os
+import secrets
 from time import monotonic
 from typing import Literal, Protocol
 import httpx
@@ -81,6 +82,7 @@ class HTTPAdapter:
     def invoke(self, operation, payload):
         timeout_seconds = 0.18 if operation == "action" else 10
         deadline = monotonic() + timeout_seconds
+        request_id = secrets.token_hex(16)
 
         def enforce_deadline():
             if monotonic() >= deadline:
@@ -96,7 +98,8 @@ class HTTPAdapter:
             "POST",
             self.url,
             json={
-                "version": 1,
+                "version": 2,
+                "request_id": request_id,
                 "revision": self.revision,
                 "operation": operation,
                 "payload": payload,
@@ -135,7 +138,8 @@ class HTTPAdapter:
         except (RecursionError, UnicodeDecodeError) as exc:
             raise ValueError("Worker response contains invalid JSON") from exc
         enforce_deadline()
-        if not isinstance(envelope, dict) or not isinstance(envelope.get("result"), dict):
+        if (not isinstance(envelope, dict) or not isinstance(envelope.get("result"), dict)
+                or envelope.get("version") != 2):
             raise ValueError("Worker response envelope is invalid")
         stack = [(iter((envelope,)), 0)]
         visited_nodes = 0
@@ -154,6 +158,8 @@ class HTTPAdapter:
                     raise ValueError("Worker response JSON is nested too deeply")
                 children = value.values() if isinstance(value, dict) else value
                 stack.append((iter(children), depth + 1))
+        if envelope.get("request_id") != request_id:
+            raise ValueError("Worker request ID mismatch")
         if envelope.get("revision") != self.revision:
             raise ValueError("Worker revision mismatch")
         return envelope["result"]

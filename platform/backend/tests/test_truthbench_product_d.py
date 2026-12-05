@@ -30,6 +30,8 @@ def test_external_worker(api, monkeypatch):
             200,
             request=httpx.Request(method, url),
             json={
+                "version": 2,
+                "request_id": json["request_id"],
                 "revision": "rev1",
                 "result": {"visual_proxy": 40, "observations": [1, 1, 1]},
             },
