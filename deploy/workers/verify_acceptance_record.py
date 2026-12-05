@@ -306,6 +306,8 @@ def verify_review_assertion(
         raise ValueError("OpenSSH review signature verification failed")
     return {
         "review_signature_verified": True,
+        "review_assertion_sha256": hashlib.sha256(assertion_bytes).hexdigest(),
+        "review_signature_sha256": hashlib.sha256(signature_bytes).hexdigest(),
         "review_assertion_packet_sha256": packet_digest,
         "allowed_signers_sha256": allowed_signers_sha256,
         "signer_principal": principal,
@@ -380,6 +382,8 @@ def main() -> int:
             parse_constant=_reject_json_constant,
         )
         report = validate_record(packet, args.evidence_root)
+        report["record_sha256"] = hashlib.sha256(packet_bytes).hexdigest()
+        report["verifier_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         review_options = (
             args.review_assertion, args.review_signature, args.allowed_signers,
             args.allowed_signers_sha256,
