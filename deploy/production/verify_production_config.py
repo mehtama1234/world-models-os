@@ -79,6 +79,34 @@ def _https_url(value: str, label: str) -> None:
         raise ValueError(f"{label} must be an HTTPS URL without user-info or a fragment")
 
 
+def _validate_browser_origins(env: dict[str, str]) -> int:
+    raw = env.get("WORLDOS_ORIGINS", "").strip()
+    if not raw:
+        raise ValueError("WORLDOS_ORIGINS must be explicitly set to HTTPS browser origins for production")
+    origins = [item.strip() for item in raw.split(",")]
+    if any(not item for item in origins):
+        raise ValueError("WORLDOS_ORIGINS must not contain empty entries")
+    normalized: set[tuple[str, int]] = set()
+    for origin in origins:
+        parsed = urlsplit(origin)
+        try:
+            hostname = parsed.hostname
+            parsed_port = parsed.port
+            port = 443 if parsed_port is None else parsed_port
+        except ValueError as exc:
+            raise ValueError("WORLDOS_ORIGINS contains an invalid HTTPS origin") from exc
+        if (parsed.scheme != "https" or not hostname or "*" in hostname or any(char.isspace() for char in origin)
+                or parsed.netloc.endswith(":") or not 1 <= port <= 65535
+                or parsed.username or parsed.password
+                or parsed.path or parsed.query or parsed.fragment):
+            raise ValueError("WORLDOS_ORIGINS entries must be HTTPS origins without paths, query, fragment, or user-info")
+        identity = (hostname.casefold(), port)
+        if identity in normalized:
+            raise ValueError("WORLDOS_ORIGINS must not contain duplicate origins")
+        normalized.add(identity)
+    return len(origins)
+
+
 def _inspect_network(name: str) -> dict[str, Any]:
     result = subprocess.run(
         ["docker", "network", "inspect", "--format", "{{json .}}", name],
@@ -171,6 +199,9 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         sources = {item.get("source") for item in service_secrets if isinstance(item, dict)}
         if sources != expected_service_secrets[service]:
             raise ValueError(f"resolved Compose secret mounts for {service} do not match the reviewed topology")
+    api_environment = services["api"].get("environment")
+    if not isinstance(api_environment, dict) or api_environment.get("WORLDOS_ORIGINS") != env.get("WORLDOS_ORIGINS"):
+        raise ValueError("resolved Compose browser origins do not match the explicitly validated setting")
 
     for name in ("backend", "monitoring"):
         network = networks.get(name)
@@ -203,6 +234,7 @@ def validate_config(
     compose_inspector: Callable[[dict[str, str], dict[str, str]], dict[str, Any]] = _inspect_compose,
 ) -> dict[str, Any]:
     images = inspect_images(env)
+    browser_origin_count = _validate_browser_origins(env)
     secrets: dict[str, dict[str, str]] = {}
     secret_values: dict[str, str] = {}
     for label, variable in SECRET_FILES.items():
@@ -250,6 +282,7 @@ def validate_config(
         "images": {name: {"reference": images[name], "digest_pinned": True} for name in SERVICES},
         "secret_files": secrets,
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
+        "browser_origin_count": browser_origin_count,
         "egress_networks": networks,
         "resolved_compose_model": compose_model,
         "destination_allowlists": "UNKNOWN",

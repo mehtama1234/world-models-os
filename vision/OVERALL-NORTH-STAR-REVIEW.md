@@ -333,8 +333,8 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/compose.yaml` | `5aaa435e0bdf23785cc41e9e7007be2f6634c659d67679549fdefc69fed80673` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `64dd4eccc0d439aafd4f4489c295a7758dabe5df84f536be4af82848fd723d4d` | `complete_source_read` |
-| `deploy/production/README.md` | `9960af37a563854fc41b178846457429cbcd88844003d7ab28c78c3e0f0216f0` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `19e40d4d57ae3837b360312e6ccfb0ef4e5f622f623d953ca85e8f3614146039` | `complete_source_read` |
+| `deploy/production/README.md` | `9d6b9938d6e518e3bf68f7cf831d0b29a7df2703c8f0216a2efdc448377b8c0e` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `382752a09fd955eb854e4261a45394ad5a2c3ff55a3b871a6c6991a1d19674e8` | `complete_source_read` |
 | `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `4edf6ebdeacd36c0e9d03d971c696aec69aa8404025d49c7621024b5c949200a` | `complete_source_read` |

@@ -37,6 +37,7 @@ class ProductionConfigTests(unittest.TestCase):
             "WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL": "https://identity.example.invalid/introspect",
             "WORLDOS_REVIEWER_OIDC_CLIENT_ID": "worldos-production",
             "WORLDOS_REVIEWER_OIDC_AUDIENCE": "worldos-review",
+            "WORLDOS_ORIGINS": "https://worldos.example.invalid",
         }
         for label, variable in SECRET_FILES.items():
             path = self.secret_dir / label
@@ -58,6 +59,7 @@ class ProductionConfigTests(unittest.TestCase):
     def valid_compose_model(self):
         services = {
             "api": {"networks": {"backend": None, "monitoring": None, "worker_egress": None},
+                    "environment": {"WORLDOS_ORIGINS": self.env["WORLDOS_ORIGINS"]},
                     "secrets": [{"source": item} for item in ("worldos_api_token", "worldos_metrics_token", "worldos_postgres_password", "worldos_reviewer_oidc_client_secret")],
                     "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
                     "ports": [{"host_ip": "127.0.0.1", "target": 8000}]},
@@ -131,6 +133,25 @@ class ProductionConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one line"):
             self.run_config_check()
 
+    def test_requires_explicit_unique_https_browser_origins(self):
+        self.env.pop("WORLDOS_ORIGINS")
+        with self.assertRaisesRegex(ValueError, "must be explicitly set"):
+            self.run_config_check()
+        for value in (
+            "http://worldos.example.invalid",
+            "https://worldos.example.invalid/console",
+            "https://*.example.invalid",
+            "https://worldos.example.invalid,https://worldos.example.invalid:443",
+            "https://worldos.example.invalid:0",
+            "https://worldos.example.invalid:",
+            "https://world os.example.invalid",
+        ):
+            self.env["WORLDOS_ORIGINS"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.run_config_check()
+        self.env["WORLDOS_ORIGINS"] = "https://worldos.example.invalid, https://review.example.invalid:8443"
+        self.assertEqual(self.run_config_check()["browser_origin_count"], 2)
+
     def test_rejects_publicly_accessible_secret_directory_and_missing_egress_network(self):
         os.chmod(self.secret_dir, 0o755)
         with self.assertRaisesRegex(ValueError, "mode 0700"):
@@ -151,7 +172,9 @@ class ProductionConfigTests(unittest.TestCase):
         report = json.loads(original)
         rendered = report_path.read_text(encoding="utf-8")
         self.assertEqual(report["decision"], "PASS")
+        self.assertEqual(report["browser_origin_count"], 1)
         self.assertNotIn(str(self.root), rendered)
+        self.assertNotIn("worldos.example.invalid", rendered)
         self.assertNotIn("worldos-worker-egress", rendered)
         self.assertNotIn("worldos-alert-egress", rendered)
         for secret in ("worldos-api-token-value", "worldos-metrics-token-value", "worldos-webhook-token-value"):
