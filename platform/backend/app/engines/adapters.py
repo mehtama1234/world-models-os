@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import ssl
 from time import monotonic
 from typing import Literal, Protocol
 import httpx
@@ -18,6 +19,26 @@ from .worker_url_policy import normalize_worker_endpoint
 Operation = Literal["rollout", "action", "probe"]
 MAX_WORKER_RESPONSE_JSON_DEPTH = 64
 MAX_WORKER_RESPONSE_JSON_NODES = 100_000
+
+
+def _worker_tls_context(url: str) -> ssl.SSLContext | bool:
+    """Build outbound worker TLS trust and optional client identity from mounted files."""
+    ca_file = os.getenv("WORLDOS_WORKER_TLS_CA_FILE") or None
+    client_cert_file = os.getenv("WORLDOS_WORKER_TLS_CLIENT_CERT_FILE") or None
+    client_key_file = os.getenv("WORLDOS_WORKER_TLS_CLIENT_KEY_FILE") or None
+    if bool(client_cert_file) != bool(client_key_file):
+        raise ValueError("Worker TLS client certificate and key must be configured together")
+    if (ca_file or client_cert_file or client_key_file) and not url.lower().startswith("https://"):
+        raise ValueError("Worker TLS files require an HTTPS endpoint")
+    if not (ca_file or client_cert_file):
+        return True
+    try:
+        context = ssl.create_default_context(cafile=ca_file)
+        if client_cert_file and client_key_file:
+            context.load_cert_chain(certfile=client_cert_file, keyfile=client_key_file)
+    except (OSError, ssl.SSLError) as exc:
+        raise ValueError("Worker TLS trust or client identity files are invalid") from exc
+    return context
 
 
 def _unique_json_object(pairs):
@@ -71,6 +92,7 @@ class LocalAdapter:
 class HTTPAdapter:
     def __init__(self, name, revision, operations, url, bearer_token=None):
         url = normalize_worker_endpoint(url)
+        tls_verify = _worker_tls_context(url)
         self.name, self.revision, self.operations, self.url = (
             name,
             revision,
@@ -78,6 +100,7 @@ class HTTPAdapter:
             url,
         )
         self.bearer_token = bearer_token
+        self.tls_verify = tls_verify
 
     def invoke(self, operation, payload):
         timeout_seconds = 0.18 if operation == "action" else 10
@@ -106,6 +129,7 @@ class HTTPAdapter:
             },
             headers=headers,
             timeout=timeout_seconds,
+            verify=self.tls_verify,
         ) as response:
             enforce_deadline()
             response.raise_for_status()

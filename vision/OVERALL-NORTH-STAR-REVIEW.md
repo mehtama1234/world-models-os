@@ -207,6 +207,10 @@ The hosted restore-mechanics job now writes a mode-0600, no-overwrite JSON repor
 
 The acceptance workflow validates the generated report before artifact upload. The verifier rejects duplicate or unexpected fields, mutable image references, mismatched source commit/repository/run metadata, producer-script digest drift, incorrect fixture results, and any report that upgrades provider authentication or production restore claims. Its deterministic result identifies the report and archive digests while keeping assertions unauthenticated. This verifies internal report consistency and exact workflow input bindings only; it does not authenticate GitHub metadata, a publisher, provider storage, or production recovery.
 
+### 6.29 Support mutual TLS from the federated worker gateway
+
+`HTTPAdapter` can now use a deployment-mounted CA bundle and present a gateway client certificate to HTTPS workers. Certificate and key must be supplied as a pair, and TLS identity files are rejected for HTTP endpoints. The focused acceptance test creates short-lived test certificates, exercises a real TLS handshake where the worker requires the client certificate, and confirms a gateway without that identity is rejected. This makes mutual TLS available as a transport control; certificate issuance, secure mounts, server-side TLS termination, rotation, host independence, and partner-operated acceptance remain deployment-owned.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -373,8 +377,9 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
-| `platform/backend/app/engines/adapters.py` | `1922d400480f928390f14e925fa0fc7fefb1298139766dad6158717d89108009` | `selected_sections_read` |
+| `platform/backend/app/engines/adapters.py` | `7e948896ce0aad8f7f4e5f397aec4ec0a8d62d08746e0af4646a05ce0a6b4d86` | `selected_sections_read` |
 | `platform/backend/tests/test_http_worker.py` | `4c4b6b55fee727b62b00e1e0ec42b26ffff1f243fdaec8e5be554bd7e3944cf9` | `selected_sections_read` |
+| `platform/backend/tests/test_worker_mtls.py` | `d400123913ef0a19315cbb6d9df7d66276bf80a488139cc75b655fdc0ea71b78` | `complete_source_read` |
 | `platform/backend/tests/test_control_contracts.py` | `ab9aaccd5320943d83b0207bf91abc8d62fab8a7998d3ae962d434a9a292ba96` | `selected_sections_read` |
 | `platform/backend/tests/test_truthbench_product_d.py` | `d27d45473f493f092839a1d858051249bfbcb7ed93b4858d8bf3017c590fdb85` | `selected_sections_read` |
 | `platform/backend/tests/test_worker_mesh_docker.py` | `10c25aacfadac367a9aad5be34c7a562b171f9a3b8ae334f0c767192a24d672b` | `selected_sections_read` |
@@ -383,7 +388,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/workers/test_verify_acceptance_record.py` | `ddec3b28597f4c886cab2c419457c5c3e71db31b2906fce8cfc2a9ebdf9cda7a` | `complete_source_read` |
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
-| `deploy/workers/README.md` | `0676ecb30a4a5acfc139dc2ca4980c7727b88d8cebd1b2796042c078b646e3c9` | `complete_source_read` |
+| `deploy/workers/README.md` | `9746556c65228ad1cc5c1df99ddc1b928630e5f7fa9ee5e2b2545e62c008276e` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `652f65e00ad2e84158e40671b2e414c40645efa6cdff57f3960d0912c27fcb9e` | `complete_source_read` |
 | `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |

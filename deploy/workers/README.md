@@ -12,7 +12,7 @@ The deployment owner records these before starting:
 
 - Gateway and at least two workers on separately administered hosts and network paths. Record who controls each host and the relevant network boundary.
 - Supported hardware, worker adapter and immutable revision for every worker, plus the operation each worker will serve.
-- Private DNS, TLS termination and certificate ownership, ingress/egress restrictions, and a deployment identity gateway. The application checks HTTPS and bearer credentials; it does not provide mTLS, enterprise identity, or network egress enforcement.
+- Private DNS, TLS termination and certificate ownership, ingress/egress restrictions, and a deployment identity gateway. The gateway can validate a deployment-mounted CA bundle and present a client certificate to HTTPS workers that require mutual TLS. It does not terminate worker-side TLS, provision or rotate certificates, establish enterprise identity, or enforce network egress policy.
 - Secret-manager references for the gateway API token, worker admin token, per-worker current tokens, and any bounded prior-token overlap. Never put token values in this record or source control.
 - An approved non-actuating probe request, a maintenance window, fault-injection owner, rollback owner, and alert contact.
 - A predeclared request rate, concurrency, duration, latency objective, queue limit, failure objective, and billing source with a cost denominator. If any item is unavailable, record it as unknown and do not claim the corresponding gate passed.
@@ -20,9 +20,10 @@ The deployment owner records these before starting:
 ## Configure and register
 
 1. Run the gateway in production mode with `WORLDOS_ENVIRONMENT=production`, a deployment-managed `WORLDOS_API_TOKEN`, `WORLDOS_WORKER_ADMIN_TOKEN`, and `WORLDOS_WORKER_AUTH_TOKENS` mapping each worker ID to its token configuration. Set `WORLDOS_WORKER_ALLOWED_HOSTS` to the exact remote hostnames or IP addresses. Use HTTPS endpoints. See [platform deployment details](../../platform/README.md#state-and-deployment).
-2. On each worker, configure its matching `COSMO_WORKER_TOKEN`. The standalone HTTP worker exposes `/health` and `/invoke`; make them reachable only through the intended private TLS path. Confirm health from the gateway network and confirm an untrusted host cannot reach the invoke endpoint.
-3. Register each worker with the exact worker ID, adapter, revision, endpoint, hardware, supported operations, and declared per-call estimate if one exists. A declared estimate is not billed cost. Set no estimate when the value is unknown.
-4. Confirm authenticated heartbeat and ready state. Route only a non-actuating `probe` with adapter, revision, and hardware pinned. Preserve route receipt IDs and the ordered attempt list. Treat gateway-observed duration as a route measurement; worker-reported latency and route estimates are not hardware SLO or billing evidence.
+2. When a worker ingress requires mutual TLS, mount its issuing CA bundle and the gateway client certificate and private key into the gateway as read-only deployment secrets. Set `WORLDOS_WORKER_TLS_CA_FILE`, `WORLDOS_WORKER_TLS_CLIENT_CERT_FILE`, and `WORLDOS_WORKER_TLS_CLIENT_KEY_FILE` to their in-container paths, and set `WORLDOS_REQUIRE_WORKER_TLS=true`. The client certificate and key must be configured together; TLS files are rejected for HTTP endpoints. Configure the worker TLS terminator to require and trust that client identity. Without a custom CA file, the gateway uses the system trust store. Keep private-key rotation and trust-policy review under deployment control.
+3. On each worker, configure its matching `COSMO_WORKER_TOKEN`. The standalone HTTP worker exposes `/health` and `/invoke`; make them reachable only through the intended private TLS path. Confirm health from the gateway network and confirm an untrusted host cannot reach the invoke endpoint.
+4. Register each worker with the exact worker ID, adapter, revision, endpoint, hardware, supported operations, and declared per-call estimate if one exists. A declared estimate is not billed cost. Set no estimate when the value is unknown.
+5. Confirm authenticated heartbeat and ready state. Route only a non-actuating `probe` with adapter, revision, and hardware pinned. Preserve route receipt IDs and the ordered attempt list. Treat gateway-observed duration as a route measurement; worker-reported latency and route estimates are not hardware SLO or billing evidence.
 
 ## Exercise faults and recovery
 
