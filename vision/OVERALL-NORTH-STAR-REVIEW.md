@@ -334,7 +334,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `64dd4eccc0d439aafd4f4489c295a7758dabe5df84f536be4af82848fd723d4d` | `complete_source_read` |
 | `deploy/production/README.md` | `9960af37a563854fc41b178846457429cbcd88844003d7ab28c78c3e0f0216f0` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `0e30941f07ff4134fa1e9be17061e8636d15eb35fd2b4c0e65b6791057eec6f0` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `19e40d4d57ae3837b360312e6ccfb0ef4e5f622f623d953ca85e8f3614146039` | `complete_source_read` |
 | `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `4edf6ebdeacd36c0e9d03d971c696aec69aa8404025d49c7621024b5c949200a` | `complete_source_read` |

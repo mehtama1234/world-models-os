@@ -181,12 +181,14 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         if not isinstance(network, dict) or network.get("external") is not True or network.get("name") != expected_name:
             raise ValueError(f"resolved Compose {key} must use the configured external network")
 
+    for service in ("api", "postgres", "prometheus", "alertmanager"):
+        configured = services[service]
+        if "no-new-privileges:true" not in (configured.get("security_opt") or []):
+            raise ValueError(f"resolved Compose {service} must enable no-new-privileges")
     for service in ("api", "prometheus", "alertmanager"):
         configured = services[service]
         if configured.get("read_only") is not True or "ALL" not in (configured.get("cap_drop") or []):
             raise ValueError(f"resolved Compose {service} must use a read-only root and drop all capabilities")
-        if "no-new-privileges:true" not in (configured.get("security_opt") or []):
-            raise ValueError(f"resolved Compose {service} must enable no-new-privileges")
     api_ports = services["api"].get("ports") or []
     if len(api_ports) != 1 or api_ports[0].get("host_ip") != "127.0.0.1" or api_ports[0].get("target") != 8000:
         raise ValueError("resolved API ingress must be bound only to loopback port 8000")
@@ -244,7 +246,7 @@ def validate_config(
         "schema_version": 1,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-        "scope": "local configuration and Docker network existence; does not verify image signatures, OIDC provider behavior, or destination allowlists",
+        "scope": "local secret and endpoint configuration, Docker network existence, and resolved Compose topology; does not verify image signatures, Docker host identity, OIDC provider behavior, or destination allowlists",
         "images": {name: {"reference": images[name], "digest_pinned": True} for name in SERVICES},
         "secret_files": secrets,
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
