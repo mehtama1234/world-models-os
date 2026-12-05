@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -329,6 +330,39 @@ def verify_pass_provenance(
     return digest
 
 
+def verify_pass_recovery(record: dict[str, Any], recovery_record: Path,
+                         evidence_root: Path, report_path: Path) -> str:
+    """Validate the staged recovery packet and pin the deterministic verifier report."""
+    verifier = Path(__file__).resolve().parents[1] / "database" / "verify_recovery_record.py"
+    try:
+        result = subprocess.run(
+            [sys.executable, str(verifier), str(recovery_record), "--evidence-root", str(evidence_root)],
+            check=False, capture_output=True, text=True, timeout=120,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"database recovery verifier could not complete: {type(exc).__name__}") from exc
+    if result.returncode:
+        raise ValueError("database recovery packet validation failed")
+    try:
+        report = json.loads(result.stdout, object_pairs_hook=_unique_object)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("database recovery verifier returned invalid JSON") from exc
+    if not isinstance(report, dict) or report.get("decision") != "PASS" or report.get("checks_valid") is not True:
+        raise ValueError("database recovery packet must validate with decision PASS")
+    report["verification_scope"] = "packet structure, staged evidence bytes, and declared thresholds only; deployment facts and reviewer qualification are not authenticated"
+    raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    evidence = record["checks"]["database_recovery"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("database_recovery evidence must pin the live verification report " + digest)
+    try:
+        with report_path.open("xb") as output:
+            output.write(raw)
+    except FileExistsError as exc:
+        raise ValueError("recovery report output must not overwrite an existing file") from exc
+    return digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
@@ -346,6 +380,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="preserve cosign's exact verified SLSA response envelope")
     parser.add_argument("--sbom-response-out", type=Path,
                         help="preserve cosign's exact verified CycloneDX response envelope")
+    parser.add_argument("--recovery-record", type=Path, help="staged PostgreSQL recovery record JSON")
+    parser.add_argument("--recovery-evidence-root", type=Path, help="root containing the recovery record's staged evidence")
+    parser.add_argument("--recovery-report-out", type=Path, help="write the deterministic live recovery verification report")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -376,6 +413,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.sbom_response_out is None:
             print("ERROR: --sbom-response-out is required for a PASS decision", file=sys.stderr)
             return 1
+        if args.recovery_record is None or args.recovery_evidence_root is None or args.recovery_report_out is None:
+            print("ERROR: --recovery-record, --recovery-evidence-root, and --recovery-report-out are required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -383,6 +423,7 @@ def main(argv: list[str] | None = None) -> int:
                 record, args.sbom, args.provenance_report_out,
                 args.provenance_response_out, args.sbom_response_out,
             )
+            verify_pass_recovery(record, args.recovery_record, args.recovery_evidence_root, args.recovery_report_out)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
             return 1

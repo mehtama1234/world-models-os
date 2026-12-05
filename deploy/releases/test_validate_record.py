@@ -10,7 +10,8 @@ from pathlib import Path
 from pin_evidence import pin_file
 from verify_evidence import verify_pin
 from validate_record import (_unique_object, main as validate_record_main, validate_record,
-                             verify_pass_ci, verify_runtime_report, verify_pass_provenance)
+                             verify_pass_ci, verify_runtime_report, verify_pass_provenance,
+                             verify_pass_recovery)
 from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
@@ -405,6 +406,9 @@ class ReleaseRecordTests(unittest.TestCase):
                 ("--ci-report-out", "ci.json"), ("--runtime-report", "runtime.json"),
                 ("--sbom", "sbom.json"), ("--provenance-report-out", "provenance-report.json"),
                 ("--sbom-response-out", "sbom-envelope.json"),
+                ("--recovery-record", "recovery.json"),
+                ("--recovery-evidence-root", "recovery-evidence"),
+                ("--recovery-report-out", "recovery-report.json"),
             ):
                 args.extend([flag, str(Path(directory) / filename)])
             error = io.StringIO()
@@ -412,6 +416,36 @@ class ReleaseRecordTests(unittest.TestCase):
                 result = validate_record_main(args)
         self.assertEqual(result, 1)
         self.assertIn("--provenance-response-out is required", error.getvalue())
+
+    def test_pass_recovery_report_must_be_pinned_and_is_written_once(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "recovery.json"
+            evidence_root = root / "evidence"
+            output = root / "recovery-report.json"
+            recovery.write_text("{}", encoding="utf-8")
+            evidence_root.mkdir()
+            verified = {"schema_version": 1, "record_id": "restore-001", "decision": "PASS",
+                        "checks_valid": True, "evidence_files_verified": 8, "evidence_bytes_verified": 8,
+                        "assertions_authenticated": False,
+                        "scope": "record structure, staged evidence bytes, and declared thresholds only; deployment facts and reviewer qualification are not authenticated"}
+            verified["record_sha256"] = hashlib.sha256(recovery.read_bytes()).hexdigest()
+            verified["signature_verified"] = False
+            fake = type("Result", (), {"returncode": 0, "stdout": json.dumps({
+                key: value for key, value in verified.items() if key != "verification_scope"
+            }), "stderr": ""})()
+            with patch("validate_record.subprocess.run", return_value=fake):
+                with self.assertRaisesRegex(ValueError, "must pin the live verification report") as caught:
+                    verify_pass_recovery(self.record, recovery, evidence_root, output)
+                digest = caught.exception.args[0].rsplit(" ", 1)[-1]
+                self.record["checks"]["database_recovery"]["evidence"] = [{"ref": "evidence://recovery/verification", "sha256": digest}]
+                self.assertEqual(verify_pass_recovery(self.record, recovery, evidence_root, output), digest)
+            expected_report = json.loads(output.read_text())
+            self.assertFalse(expected_report["assertions_authenticated"])
+            self.assertIn("not authenticated", expected_report["verification_scope"])
+            with patch("validate_record.subprocess.run", return_value=fake), self.assertRaisesRegex(ValueError, "must not overwrite"):
+                verify_pass_recovery(self.record, recovery, evidence_root, output)
 
     def test_pass_cli_requires_runtime_report(self):
         self.test_pass_requires_all_checks_and_evidence()
