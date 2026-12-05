@@ -89,7 +89,7 @@ def validate_telemetry_retention_record(
         raise ValueError("evidence root must be a directory")
     if not isinstance(record, dict) or set(record) != {
         "schema_version", "record_id", "decision", "observed_utc", "scope", "object",
-        "protection", "policy", "review", "evidence",
+        "protection", "policy", "restore", "review", "evidence",
     }:
         raise ValueError("telemetry retention record fields do not match schema version 1")
     if record["schema_version"] != 1:
@@ -107,13 +107,15 @@ def validate_telemetry_retention_record(
     observed = _timestamp(record["observed_utc"], "observed_utc")
     scope = record["scope"]
     if not isinstance(scope, dict) or set(scope) != {
-        "deployment_ref", "prometheus_retention_time", "coverage_start_utc",
+        "deployment_ref", "prometheus_version", "prometheus_retention_time", "coverage_start_utc",
         "coverage_end_utc", "archive_sha256",
     }:
         raise ValueError("telemetry retention scope fields are invalid")
     for key in ("deployment_ref",):
         if not isinstance(scope[key], str) or not scope[key].strip():
             raise ValueError(f"scope.{key} must be a non-empty reference")
+    if not isinstance(scope["prometheus_version"], str) or not scope["prometheus_version"].strip():
+        raise ValueError("scope.prometheus_version must record the source Prometheus version")
     if scope["prometheus_retention_time"] != expected_retention:
         raise ValueError("telemetry retention period must match the production preflight report")
     local_retention_seconds = _duration_seconds(expected_retention, "prometheus_retention_time")
@@ -163,6 +165,37 @@ def validate_telemetry_retention_record(
     if not isinstance(policy["access_policy_ref"], str) or not policy["access_policy_ref"].strip():
         raise ValueError("policy.access_policy_ref must be a non-empty reference")
 
+    restore = record["restore"]
+    if not isinstance(restore, dict) or set(restore) != {
+        "decision", "target_deployment_ref", "prometheus_version", "archive_sha256",
+        "started_utc", "completed_utc", "duration_seconds", "query_check_ref", "evidence",
+    }:
+        raise ValueError("telemetry restore fields are invalid")
+    if restore["decision"] != "PASS":
+        raise ValueError("telemetry retention PASS requires a restore drill PASS")
+    target_ref = restore["target_deployment_ref"]
+    if (not isinstance(target_ref, str) or not target_ref.strip()
+            or target_ref == scope["deployment_ref"]):
+        raise ValueError("restore target must be a distinct deployment reference")
+    if restore["prometheus_version"] != scope["prometheus_version"]:
+        raise ValueError("restore Prometheus version must match the archived source version")
+    if restore["archive_sha256"] != scope["archive_sha256"]:
+        raise ValueError("restore archive digest must match the retained telemetry archive")
+    restore_started = _timestamp(restore["started_utc"], "restore.started_utc")
+    restore_completed = _timestamp(restore["completed_utc"], "restore.completed_utc")
+    if restore_started < observed or restore_completed < restore_started:
+        raise ValueError("restore window must follow archive observation and have ordered timestamps")
+    duration = restore["duration_seconds"]
+    elapsed = (restore_completed - restore_started).total_seconds()
+    if (not isinstance(duration, (int, float)) or isinstance(duration, bool)
+            or duration < 0 or abs(duration - elapsed) > 1):
+        raise ValueError("restore.duration_seconds must match the recorded UTC restore window within one second")
+    if not isinstance(restore["query_check_ref"], str) or not restore["query_check_ref"].strip():
+        raise ValueError("restore.query_check_ref must identify the declared query check")
+    restore_evidence = restore["evidence"]
+    if not isinstance(restore_evidence, list) or not restore_evidence:
+        raise ValueError("telemetry restore PASS requires staged restore and query-check evidence")
+
     review = record["review"]
     if not isinstance(review, dict) or set(review) != {
         "operator_principal", "independent_reviewer_principal", "reviewed_utc", "review_status",
@@ -173,8 +206,8 @@ def validate_telemetry_retention_record(
             or not reviewer.strip() or operator == reviewer):
         raise ValueError("telemetry PASS requires distinct operator and reviewer principals")
     reviewed = _timestamp(review["reviewed_utc"], "reviewed_utc")
-    if reviewed < observed:
-        raise ValueError("reviewed_utc must not precede observed_utc")
+    if reviewed < restore_completed:
+        raise ValueError("reviewed_utc must not precede telemetry restore completion")
     if review["review_status"] != "OPERATOR_REPORTED_UNVERIFIED":
         raise ValueError("telemetry review status must preserve OPERATOR_REPORTED_UNVERIFIED")
 
@@ -183,31 +216,41 @@ def validate_telemetry_retention_record(
         raise ValueError("telemetry PASS requires raw provider evidence")
     evidence_bytes = 0
     digests = set()
-    for item in evidence:
-        if not isinstance(item, dict) or set(item) != {"path", "sha256"} or not SHA256_RE.fullmatch(str(item.get("sha256", ""))):
-            raise ValueError("telemetry evidence entries must contain path and lowercase SHA-256")
-        path = _safe_evidence_file(root, item["path"])
-        size = path.stat().st_size
-        evidence_bytes += size
-        if size > MAX_EVIDENCE_FILE_BYTES:
-            raise ValueError("telemetry evidence file exceeds 20 MiB")
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
-        if actual != item["sha256"]:
-            raise ValueError("telemetry evidence digest does not match exact file bytes")
-        if actual in digests:
-            raise ValueError("telemetry evidence entries must not duplicate file digests")
-        digests.add(actual)
+    evidence_file_count = 0
+    for category, entries in (("telemetry", evidence), ("restore", restore_evidence)):
+        for item in entries:
+            if (not isinstance(item, dict) or set(item) != {"path", "sha256"}
+                    or not isinstance(item.get("sha256"), str)
+                    or not SHA256_RE.fullmatch(item["sha256"])):
+                raise ValueError(f"{category} evidence entries must contain path and lowercase SHA-256")
+            path = _safe_evidence_file(root, item["path"])
+            size = path.stat().st_size
+            evidence_bytes += size
+            if size > MAX_EVIDENCE_FILE_BYTES:
+                raise ValueError(f"{category} evidence file exceeds 20 MiB")
+            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+            if actual != item["sha256"]:
+                raise ValueError(f"{category} evidence digest does not match exact file bytes")
+            if actual in digests:
+                raise ValueError("telemetry and restore evidence must reference unique file digests")
+            digests.add(actual)
+            evidence_file_count += 1
     if evidence_bytes > MAX_EVIDENCE_TOTAL_BYTES:
         raise ValueError("telemetry evidence exceeds 100 MiB total")
 
     return {"schema_version": 1, "record_id": record["record_id"], "decision": "PASS",
             "checks_valid": True, "observed_utc": record["observed_utc"],
             "deployment_ref": scope["deployment_ref"],
+            "source_prometheus_version": scope["prometheus_version"],
             "prometheus_retention_time": expected_retention,
             "coverage_start_utc": scope["coverage_start_utc"],
             "coverage_end_utc": scope["coverage_end_utc"],
             "archive_sha256": scope["archive_sha256"], "object_version_ref": obj["version_id"],
-            "evidence_files_verified": len(evidence), "evidence_bytes_verified": evidence_bytes,
+            "restore_target_ref": target_ref, "prometheus_version": restore["prometheus_version"],
+            "restore_started_utc": restore["started_utc"],
+            "restore_completed_utc": restore["completed_utc"],
+            "restore_duration_seconds": elapsed, "query_check_ref": restore["query_check_ref"],
+            "evidence_files_verified": evidence_file_count, "evidence_bytes_verified": evidence_bytes,
             "signature_verified": False, "signer_principal": None,
             "assertions_authenticated": False,
             "scope": "declared telemetry object metadata and exact staged evidence bytes; provider facts and reviewer qualification are not authenticated"}

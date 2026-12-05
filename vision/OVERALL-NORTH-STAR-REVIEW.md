@@ -191,6 +191,10 @@ The PostgreSQL recovery packet verifier now validates a normalized retention rec
 
 The release CLI now requires a signed telemetry retention packet for `PASS`. Its verifier matches the archive digest and coverage window to the production preflight's exact Prometheus retention, checks the remote version, encryption, versioning, lock mode, policy interval, and staged provider-capture digests, then pins a deterministic report under `private_telemetry_and_alerting`. The report keeps `assertions_authenticated: false`; signatures prove configured-key possession only, and provider facts and reviewer qualification remain unauthenticated. The packet template remains `NOT_RUN`; external telemetry storage and retention remain unverified until an operator supplies real records and an independent reviewer evaluates them.
 
+### 6.25 Require a separate telemetry restore drill
+
+The telemetry retention packet now binds a restore decision to the exact remote archive digest and archived Prometheus version. It requires a distinct target deployment, measured UTC restore window, query-check reference, and SHA-256-verified staged restore artifacts. This makes an archive retention declaration insufficient for release `PASS` without a corresponding restore packet. Local fixtures only exercise the record contract; the verifier does not fetch the remote object or perform the restore. Provider facts, restored time-series contents, and reviewer qualification remain unverified until a deployment operator supplies exact artifacts for independent review.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -314,7 +318,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `a6178ed3248de64e9e43526f97452a08afbaf2549e4347ae4fc1d494bca67ce5` | `selected_sections_read` |
+| `deploy/releases/README.md` | `8aeb488493fb54f18c5cb6ae2963f03c75f302f75ebb8f77e0b8588e6dc30371` | `selected_sections_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
 | `deploy/releases/validate_record.py` | `b213e3e767b747d71b5769f16a0891892f82546dcb4190093cd847614b964bdb` | `selected_sections_read` |
 | `deploy/releases/test_validate_record.py` | `a918fbc3456ada69fb6c864464bde4653a0735b92a33d2ae9e0cc7b331920fef` | `complete_source_read` |
@@ -368,8 +372,8 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
-| `deploy/releases/telemetry-retention-record.template.json` | `02656d35d259c49dc4a659ae8a7e75df6434b1d719c53f8e7030139f27e10b59` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `6d59b279ef49a99e7186633637fdf274e33dc5100be3b5d7bf43a481e18319db` | `complete_source_read` |
-| `deploy/releases/verify_telemetry_retention.py` | `125bda888ea6a3fac03c1598061c80c4c9720c045b0ba52eca42a44a42d1eef9` | `complete_source_read` |
+| `deploy/releases/telemetry-retention-record.template.json` | `44430982b6eb00bc11659eb7b351673cc8ce3117d9212ff81274bff071656ad2` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `b5ee92df3c8938855548bd0252e727866d0d7218ea7bcb970bdda35851515d63` | `complete_source_read` |
+| `deploy/releases/verify_telemetry_retention.py` | `db521068f6e2ee63fe3b8584a9437bb2404a7e34ec17747a3bb3de76290e2935` | `complete_source_read` |
 
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

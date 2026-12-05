@@ -5,6 +5,7 @@
   "observed_utc": null,
   "scope": {
     "deployment_ref": null,
+    "prometheus_version": null,
     "prometheus_retention_time": null,
     "coverage_start_utc": null,
     "coverage_end_utc": null,
@@ -26,6 +27,17 @@
   "policy": {
     "minimum_retention_days": null,
     "access_policy_ref": null
+  },
+  "restore": {
+    "decision": "NOT_RUN",
+    "target_deployment_ref": null,
+    "prometheus_version": null,
+    "archive_sha256": null,
+    "started_utc": null,
+    "completed_utc": null,
+    "duration_seconds": null,
+    "query_check_ref": null,
+    "evidence": []
   },
   "review": {
     "operator_principal": null,

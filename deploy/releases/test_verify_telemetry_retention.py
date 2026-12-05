@@ -25,12 +25,15 @@ class TelemetryRetentionTests(unittest.TestCase):
     def make_pass(self):
         raw = b"provider retention metadata capture"
         (self.evidence_root / "provider-capture.json").write_bytes(raw)
+        restore_raw = b"restored Prometheus query check output"
+        (self.evidence_root / "restore-query-check.json").write_bytes(restore_raw)
         self.record.update({
             "record_id": "TELEMETRY-RETENTION-001",
             "decision": "PASS",
             "observed_utc": "2026-12-05T12:00:00Z",
             "scope": {
                 "deployment_ref": "deployment:metrics-prod-1",
+                "prometheus_version": "3.8.1",
                 "prometheus_retention_time": "30d",
                 "coverage_start_utc": "2026-11-05T12:00:00Z",
                 "coverage_end_utc": "2026-12-05T12:00:00Z",
@@ -50,6 +53,18 @@ class TelemetryRetentionTests(unittest.TestCase):
                 "retain_until_utc": "2027-12-05T12:00:00Z",
             },
             "policy": {"minimum_retention_days": 365, "access_policy_ref": "policy:telemetry-read"},
+            "restore": {
+                "decision": "PASS",
+                "target_deployment_ref": "deployment:metrics-restore-drill-1",
+                "prometheus_version": "3.8.1",
+                "archive_sha256": "a" * 64,
+                "started_utc": "2026-12-05T12:05:00Z",
+                "completed_utc": "2026-12-05T12:10:00Z",
+                "duration_seconds": 300,
+                "query_check_ref": "evidence://restore/query-check-001",
+                "evidence": [{"path": "restore-query-check.json",
+                              "sha256": hashlib.sha256(restore_raw).hexdigest()}],
+            },
             "review": {
                 "operator_principal": "metrics-operator",
                 "independent_reviewer_principal": "metrics-reviewer",
@@ -70,7 +85,7 @@ class TelemetryRetentionTests(unittest.TestCase):
         report = validate_telemetry_retention_record(self.make_pass(), self.evidence_root,
                                                      expected_retention="30d")
         self.assertEqual(report["decision"], "PASS")
-        self.assertEqual(report["evidence_files_verified"], 1)
+        self.assertEqual(report["evidence_files_verified"], 2)
         self.assertFalse(report["assertions_authenticated"])
 
     def test_rejects_preflight_retention_mismatch(self):
@@ -103,6 +118,39 @@ class TelemetryRetentionTests(unittest.TestCase):
         record = self.make_pass()
         record["object"]["sha256"] = "b" * 64
         with self.assertRaisesRegex(ValueError, "must match scope.archive_sha256"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_restore_drill_must_use_the_exact_retained_archive(self):
+        record = self.make_pass()
+        record["restore"]["archive_sha256"] = "b" * 64
+        with self.assertRaisesRegex(ValueError, "restore archive digest must match"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_restore_drill_uses_the_archived_prometheus_version(self):
+        record = self.make_pass()
+        record["restore"]["prometheus_version"] = "3.9.0"
+        with self.assertRaisesRegex(ValueError, "must match the archived source version"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_restore_drill_requires_a_distinct_target_and_query_evidence(self):
+        record = self.make_pass()
+        record["restore"]["target_deployment_ref"] = record["scope"]["deployment_ref"]
+        with self.assertRaisesRegex(ValueError, "distinct deployment reference"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+        record = self.make_pass()
+        record["restore"]["evidence"] = []
+        with self.assertRaisesRegex(ValueError, "requires staged restore and query-check evidence"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_restore_duration_must_match_measured_utc_window(self):
+        record = self.make_pass()
+        record["restore"]["duration_seconds"] = 302
+        with self.assertRaisesRegex(ValueError, "must match the recorded UTC restore window"):
             validate_telemetry_retention_record(record, self.evidence_root,
                                                 expected_retention="30d")
 
