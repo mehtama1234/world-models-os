@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from datetime import datetime
@@ -35,6 +36,7 @@ REQUIRED_CHECKS = {
     "production_identity_and_worker_security",
     "private_telemetry_and_alerting",
     "database_recovery",
+    "worker_mesh_acceptance",
     "baseline_and_stage_measurements",
     "rollback_and_event_chain",
     "recovery_decision",
@@ -77,8 +79,8 @@ def validate_record(record: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(record, dict):
         return ["record must be a JSON object"]
-    if record.get("schema_version") != 5:
-        errors.append("schema_version must equal 5")
+    if record.get("schema_version") != 6:
+        errors.append("schema_version must equal 6")
     decision = record.get("decision")
     if not isinstance(decision, str) or decision not in {"PASS", "HOLD", "NOT_RUN"}:
         errors.append("decision must be PASS, HOLD, or NOT_RUN")
@@ -461,6 +463,70 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     return digest
 
 
+def verify_pass_worker_acceptance(
+    record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
+    review_assertion: Path, review_signature: Path, allowed_signers: Path,
+    allowed_signers_sha256: str,
+) -> str:
+    """Recompute a cross-host worker packet and require a signed ACCEPT assertion."""
+    verifier = Path(__file__).resolve().parents[1] / "workers" / "verify_acceptance_record.py"
+    try:
+        result = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path),
+             "--evidence-root", str(evidence_root), "--report-out", str(report_path),
+             "--review-assertion", str(review_assertion), "--review-signature", str(review_signature),
+             "--allowed-signers", str(allowed_signers), "--allowed-signers-sha256", allowed_signers_sha256],
+            check=False, capture_output=True, text=True, timeout=120,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"worker acceptance verifier could not complete: {type(exc).__name__}") from exc
+    if result.returncode:
+        raise ValueError("worker acceptance packet or signed reviewer assertion failed verification")
+    if report_path.is_symlink() or not report_path.is_file() or report_path.stat().st_size > 1024 * 1024:
+        raise ValueError("worker acceptance verification report must be a regular file no larger than 1 MiB")
+    if stat.S_IMODE(report_path.stat().st_mode) != 0o600:
+        raise ValueError("worker acceptance verification report must have mode 0600")
+    raw = report_path.read_bytes()
+    try:
+        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("worker acceptance verifier report is not unambiguous JSON") from exc
+    packet_raw = packet_path.read_bytes()
+    expected_packet_digest = hashlib.sha256(packet_raw).hexdigest()
+    try:
+        packet = json.loads(packet_raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("worker acceptance packet is not unambiguous JSON") from exc
+    packet_scope = packet.get("scope") if isinstance(packet, dict) else None
+    worker_start = _utc(packet_scope.get("window_start_utc"), "worker acceptance window_start_utc", []) if isinstance(packet_scope, dict) else None
+    worker_end = _utc(packet_scope.get("window_end_utc"), "worker acceptance window_end_utc", []) if isinstance(packet_scope, dict) else None
+    release_start = datetime.fromisoformat(record["window_start_utc"].replace("Z", "+00:00"))
+    release_end = datetime.fromisoformat(record["window_end_utc"].replace("Z", "+00:00"))
+    if not worker_start or not worker_end or worker_start < release_start or worker_end > release_end or worker_start >= worker_end:
+        raise ValueError("worker acceptance evidence window must be ordered within the release window")
+    release_hardware = set(record["scope"]["hardware"])
+    worker_hardware = {item.get("hardware") for item in packet_scope.get("workers", []) if isinstance(item, dict)}
+    if not worker_hardware or not worker_hardware <= release_hardware:
+        raise ValueError("worker acceptance hardware must be included in the release scope")
+    if (not isinstance(report, dict)
+            or report.get("decision") != "READY_FOR_INDEPENDENT_REVIEW"
+            or report.get("record_sha256") != expected_packet_digest
+            or report.get("review_signature_verified") is not True
+            or report.get("review_asserted_outcome") != "ACCEPT"
+            or report.get("acceptance_decision_issued") is not False
+            or report.get("reviewer_identity_qualified") is not False
+            or report.get("assertions_authenticated") is not False
+            or report.get("operator_facts_status") != "OPERATOR_REPORTED_UNVERIFIED"):
+        raise ValueError("worker packet must be ready for independent review with a signed ACCEPT assertion and unverified operator facts")
+    digest = hashlib.sha256(raw).hexdigest()
+    evidence = record["checks"]["worker_mesh_acceptance"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("worker_mesh_acceptance evidence must pin the live verification report " + digest)
+    return digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
@@ -486,6 +552,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recovery-principal", help="principal expected in the recovery record signature")
     parser.add_argument("--production-config-report", type=Path, help="exact redacted production preflight report")
     parser.add_argument("--production-config-report-out", type=Path, help="write the deterministic production config verification report")
+    parser.add_argument("--worker-acceptance-record", type=Path, help="cross-host worker acceptance packet JSON")
+    parser.add_argument("--worker-acceptance-evidence-root", type=Path, help="root containing the packet's staged evidence files")
+    parser.add_argument("--worker-acceptance-report-out", type=Path, help="write the deterministic worker acceptance verification report")
+    parser.add_argument("--worker-review-assertion", type=Path, help="reviewer assertion bound to exact worker packet bytes")
+    parser.add_argument("--worker-review-signature", type=Path, help="OpenSSH signature over the worker reviewer assertion")
+    parser.add_argument("--worker-allowed-signers", type=Path, help="governed allowed-signers policy for worker review")
+    parser.add_argument("--worker-allowed-signers-sha256", help="expected SHA-256 of the worker review allowed-signers policy")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -524,6 +597,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.production_config_report is None or args.production_config_report_out is None:
             print("ERROR: --production-config-report and --production-config-report-out are required for a PASS decision", file=sys.stderr)
             return 1
+        if any(value is None for value in (args.worker_acceptance_record, args.worker_acceptance_evidence_root,
+                                           args.worker_acceptance_report_out, args.worker_review_assertion,
+                                           args.worker_review_signature, args.worker_allowed_signers,
+                                           args.worker_allowed_signers_sha256)):
+            print("ERROR: worker acceptance packet, evidence root, report output, signed ACCEPT assertion, allowed signers, and signer-policy digest are required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -536,6 +615,12 @@ def main(argv: list[str] | None = None) -> int:
                                  args.recovery_allowed_signers, args.recovery_principal)
             verify_production_config_report(record, args.production_config_report,
                                             args.production_config_report_out)
+            verify_pass_worker_acceptance(
+                record, args.worker_acceptance_record, args.worker_acceptance_evidence_root,
+                args.worker_acceptance_report_out, args.worker_review_assertion,
+                args.worker_review_signature, args.worker_allowed_signers,
+                args.worker_allowed_signers_sha256,
+            )
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
             return 1

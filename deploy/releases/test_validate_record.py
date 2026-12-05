@@ -1,6 +1,8 @@
 import json
 import hashlib
 import io
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
@@ -12,6 +14,7 @@ from verify_evidence import verify_pin
 from validate_record import (_unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
                              verify_pass_recovery, verify_production_config_report)
+from validate_record import verify_pass_worker_acceptance
 from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
@@ -24,8 +27,116 @@ class ReleaseRecordTests(unittest.TestCase):
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
-        self.assertEqual(self.record["schema_version"], 5)
+        self.assertEqual(self.record["schema_version"], 6)
         self.assertEqual(self.record["decision"], "NOT_RUN")
+
+    def make_signed_worker_packet(self, root, *, outcome="ACCEPT", worker_start="2026-12-04T10:15:00Z",
+                                  worker_end="2026-12-04T10:45:00Z", hardware="robot-a"):
+        evidence_root = root / "worker-evidence"
+        evidence_root.mkdir()
+        checks = {}
+        for check_id in ("deployment_scope", "identity_transport", "worker_registry", "fault_recovery",
+                         "token_rotation", "load_observability", "economics"):
+            name = f"{check_id}.json"
+            raw = (json.dumps({"criterion": check_id}, sort_keys=True) + "\n").encode()
+            (evidence_root / name).write_bytes(raw)
+            checks[check_id] = {"status": "PASS", "evidence": [{
+                "path": name, "sha256": hashlib.sha256(raw).hexdigest(),
+            }]}
+        packet = {
+            "schema_version": 1,
+            "record_id": "mesh-acceptance-release-001",
+            "decision": "READY_FOR_INDEPENDENT_REVIEW",
+            "scope": {
+                "window_start_utc": worker_start,
+                "window_end_utc": worker_end,
+                "gateway_deployment_ref": "deployment://gateway/1",
+                "gateway_config_sha256": "a" * 64,
+                "workers": [
+                    {"worker_id": "worker-a", "deployment_ref": "deployment://worker/a",
+                     "host_owner_ref": "operator://a", "network_path_ref": "network://a",
+                     "adapter": "World_On_Rails_Sim", "revision": "rev-a", "hardware": hardware,
+                     "operations": ["probe"]},
+                    {"worker_id": "worker-b", "deployment_ref": "deployment://worker/b",
+                     "host_owner_ref": "operator://b", "network_path_ref": "network://b",
+                     "adapter": "World_On_Rails_Sim", "revision": "rev-b", "hardware": hardware,
+                     "operations": ["probe"]},
+                ],
+                "load_profile_ref": "evidence://load/profile",
+            },
+            "checks": checks,
+            "review": {"operator_principal": None, "independent_reviewer_principal": None,
+                       "reviewed_utc": None, "review_status": "NOT_RUN"},
+        }
+        packet_path = root / "worker-acceptance.json"
+        packet_raw = (json.dumps(packet, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        packet_path.write_bytes(packet_raw)
+
+        key_path = root / "worker-review-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)],
+                       check=True, capture_output=True)
+        public_key = key_path.with_suffix(".pub").read_text(encoding="ascii").split()
+        allowed_signers = root / "allowed_signers"
+        allowed_signers.write_text(f"worker-reviewer {public_key[0]} {public_key[1]}\n", encoding="ascii")
+        assertion_path = root / "review-assertion.json"
+        assertion = {"schema_version": 1, "packet_sha256": hashlib.sha256(packet_raw).hexdigest(),
+                     "reviewer_principal": "worker-reviewer", "reviewed_utc": "2026-12-04T10:50:00Z",
+                     "outcome": outcome}
+        assertion_path.write_text(json.dumps(assertion, sort_keys=True, separators=(",", ":")) + "\n",
+                                  encoding="utf-8")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key_path),
+                        "-n", "worldos-worker-mesh-review-v1", str(assertion_path)],
+                       check=True, capture_output=True)
+        signature_path = Path(str(assertion_path) + ".sig")
+        allowlist_sha = hashlib.sha256(allowed_signers.read_bytes()).hexdigest()
+        initial_report = root / "initial-worker-report.json"
+        verifier = Path(__file__).resolve().parents[1] / "workers" / "verify_acceptance_record.py"
+        subprocess.run([sys.executable, str(verifier), str(packet_path), "--evidence-root", str(evidence_root),
+                        "--report-out", str(initial_report), "--review-assertion", str(assertion_path),
+                        "--review-signature", str(signature_path), "--allowed-signers", str(allowed_signers),
+                        "--allowed-signers-sha256", allowlist_sha], check=True, capture_output=True, text=True)
+        report_digest = hashlib.sha256(initial_report.read_bytes()).hexdigest()
+        self.record["checks"]["worker_mesh_acceptance"] = {
+            "status": "PASS", "evidence": [{"ref": "evidence://release/worker-acceptance-report",
+                                              "sha256": report_digest}],
+        }
+        return packet_path, evidence_root, assertion_path, signature_path, allowed_signers, allowlist_sha
+
+    def test_worker_acceptance_is_recomputed_and_digest_pinned(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, evidence, assertion, signature, signers, signers_sha = self.make_signed_worker_packet(root)
+            report = root / "worker-report.json"
+            digest = verify_pass_worker_acceptance(
+                self.record, packet, evidence, report, assertion, signature, signers, signers_sha,
+            )
+            self.assertEqual(hashlib.sha256(report.read_bytes()).hexdigest(), digest)
+            self.assertEqual(report.stat().st_mode & 0o777, 0o600)
+
+    def test_worker_acceptance_rejects_unaccepted_review_and_scope_mismatch(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, evidence, assertion, signature, signers, signers_sha = self.make_signed_worker_packet(
+                root, outcome="HOLD",
+            )
+            with self.assertRaisesRegex(ValueError, "signed ACCEPT assertion"):
+                verify_pass_worker_acceptance(
+                    self.record, packet, evidence, root / "report-hold.json", assertion, signature, signers,
+                    signers_sha,
+                )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, evidence, assertion, signature, signers, signers_sha = self.make_signed_worker_packet(
+                root, worker_start="2026-12-04T09:00:00Z",
+            )
+            with self.assertRaisesRegex(ValueError, "within the release window"):
+                verify_pass_worker_acceptance(
+                    self.record, packet, evidence, root / "report-window.json", assertion, signature, signers,
+                    signers_sha,
+                )
 
     def test_pass_requires_all_checks_and_evidence(self):
         self.record["decision"] = "PASS"

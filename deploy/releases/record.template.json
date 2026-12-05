@@ -1,5 +1,5 @@
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "release_id": null,
   "source_commit": null,
   "image_digest": null,
@@ -52,6 +52,7 @@
     "production_identity_and_worker_security": {"status": "NOT_RUN", "evidence": []},
     "private_telemetry_and_alerting": {"status": "NOT_RUN", "evidence": []},
     "database_recovery": {"status": "NOT_RUN", "evidence": []},
+    "worker_mesh_acceptance": {"status": "NOT_RUN", "evidence": []},
     "baseline_and_stage_measurements": {"status": "NOT_RUN", "evidence": []},
     "rollback_and_event_chain": {"status": "NOT_RUN", "evidence": []},
     "recovery_decision": {"status": "NOT_RUN", "evidence": []},
