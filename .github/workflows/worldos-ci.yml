@@ -153,6 +153,13 @@ jobs:
       - name: Verify local North Star source pins
         run: python3 vision/verify_north_star_sources.py
 
+      - name: Test worker-mesh acceptance evidence packet
+        run: |
+          python3 -m unittest discover -s deploy/workers -p 'test_*.py'
+          python3 deploy/workers/verify_acceptance_record.py \
+            deploy/workers/acceptance-record.template.json \
+            --evidence-root "$RUNNER_TEMP"
+
       - name: Test protected PostgreSQL backup bundles
         run: |
           python3 -m unittest discover -s deploy/database -p 'test_*.py'

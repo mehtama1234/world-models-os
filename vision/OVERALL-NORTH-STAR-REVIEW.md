@@ -337,7 +337,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/verify_production_config.py` | `c77abc651c848186277d1d3f9353ada084ca654fea281df174fe92523801c3d6` | `complete_source_read` |
 | `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `4edf6ebdeacd36c0e9d03d971c696aec69aa8404025d49c7621024b5c949200a` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `0e67bba4c4799f7891a0f8ecd05e30c4ecc5b133d33e1159b85c78fbd21ffd3d` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `1922d400480f928390f14e925fa0fc7fefb1298139766dad6158717d89108009` | `selected_sections_read` |
@@ -347,7 +347,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_mesh_docker.py` | `10c25aacfadac367a9aad5be34c7a562b171f9a3b8ae334f0c767192a24d672b` | `selected_sections_read` |
 | `deploy/workers/verify_acceptance_record.py` | `fef8c7a920a19662e9fdce1d8cac6ec82b1b9c37d974e06efa42eca141aa5cd2` | `complete_source_read` |
 | `deploy/workers/acceptance-record.template.json` | `9b16553d43ff9821ad452a1248a5f0f0170bd6b70fa7b36b27a6d711f957f2ab` | `complete_source_read` |
-| `deploy/workers/test_verify_acceptance_record.py` | `012e100a94d3e47637d0ef39b47b51366c4149fcf8cc437d5fde880f8a13547d` | `complete_source_read` |
+| `deploy/workers/test_verify_acceptance_record.py` | `5e0bc84584b8603d61d04cdb20e33de016a8606e27e55137bf1f6076bd4e6d14` | `complete_source_read` |
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
 | `deploy/workers/README.md` | `e04e252b07b9abba0b2daa6ef2318e10baaf0f62120010f68843346f711e7a6e` | `complete_source_read` |
