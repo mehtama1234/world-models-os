@@ -51,16 +51,20 @@ An independent reviewer may create a separate JSON assertion containing exactly 
 
 ```sh
 sha256sum path/to/acceptance-record.json
-# Put the printed digest in review-assertion.json, then:
+# Compare the allowlist file with its expected digest from deployment governance:
+sha256sum path/to/allowed_signers
+# Put the packet digest in review-assertion.json, then set EXPECTED_ALLOWED_SIGNERS_SHA256
+# to the separately governed allowlist pin before verification:
 ssh-keygen -Y sign -f reviewer_key -n worldos-worker-mesh-review-v1 review-assertion.json
 python3 deploy/workers/verify_acceptance_record.py path/to/acceptance-record.json \
   --evidence-root path/to/evidence \
   --review-assertion review-assertion.json \
   --review-signature review-assertion.json.sig \
-  --allowed-signers path/to/allowed_signers
+  --allowed-signers path/to/allowed_signers \
+  --allowed-signers-sha256 "$EXPECTED_ALLOWED_SIGNERS_SHA256"
 ```
 
-The verifier requires the assertion's packet digest to match the exact reviewed record bytes and checks the signature against the asserted principal in the supplied allowlist. Its report exposes `review_signature_verified`, `signer_principal`, and `review_asserted_outcome`, but keeps `reviewer_identity_qualified=false`, `assertions_authenticated=false`, and `acceptance_decision_issued=false`. A valid OpenSSH signature establishes configured-key possession and byte binding only; it does not establish the principal's real identity, independence, qualification, or factual correctness.
+The verifier requires the assertion's packet digest to match the exact reviewed record bytes and requires the supplied allowlist bytes to match an expected SHA-256 recorded by deployment governance before checking the signature against its asserted principal. Its report exposes `review_signature_verified`, `signer_principal`, and `review_asserted_outcome`, but keeps `reviewer_identity_qualified=false`, `assertions_authenticated=false`, and `acceptance_decision_issued=false`. A valid OpenSSH signature establishes configured-key possession and byte binding only; the allowlist digest identifies the trust-policy bytes but does not establish the principal's real identity, independence, qualification, or factual correctness.
 
 The template starts with every criterion `NOT_RUN`. Missing or inconclusive evidence must stay `NOT_RUN` or `UNKNOWN`; a failure derives `HOLD`.
 

@@ -155,15 +155,26 @@ class AcceptanceRecordTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
              "--review-assertion", str(assertion_path), "--review-signature",
-             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers)],
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers),
+             "--allowed-signers-sha256", hashlib.sha256(allowed_signers.read_bytes()).hexdigest()],
             check=True, capture_output=True, text=True, timeout=30,
         )
         report = json.loads(result.stdout)
         self.assertTrue(report["review_signature_verified"])
+        self.assertEqual(report["allowed_signers_sha256"], hashlib.sha256(allowed_signers.read_bytes()).hexdigest())
         self.assertEqual(report["review_asserted_outcome"], "ACCEPT")
         self.assertFalse(report["reviewer_identity_qualified"])
         self.assertFalse(report["acceptance_decision_issued"])
         self.assertFalse(report["assertions_authenticated"])
+        bad_allowlist_pin = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
+             "--review-assertion", str(assertion_path), "--review-signature",
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers),
+             "--allowed-signers-sha256", "0" * 64],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(bad_allowlist_pin.returncode, 2)
+        self.assertIn("allowed-signers file digest", bad_allowlist_pin.stderr)
 
         incomplete = json.loads(packet_bytes)
         incomplete["decision"] = "NOT_RUN"
@@ -181,7 +192,8 @@ class AcceptanceRecordTests(unittest.TestCase):
         incomplete_accept = subprocess.run(
             [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
              "--review-assertion", str(assertion_path), "--review-signature",
-             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers)],
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers),
+             "--allowed-signers-sha256", hashlib.sha256(allowed_signers.read_bytes()).hexdigest()],
             check=False, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(incomplete_accept.returncode, 2)
@@ -191,7 +203,8 @@ class AcceptanceRecordTests(unittest.TestCase):
         tampered = subprocess.run(
             [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
              "--review-assertion", str(assertion_path), "--review-signature",
-             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers)],
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers),
+             "--allowed-signers-sha256", hashlib.sha256(allowed_signers.read_bytes()).hexdigest()],
             check=False, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(tampered.returncode, 2)

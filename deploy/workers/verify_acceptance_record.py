@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -240,6 +241,7 @@ def verify_review_assertion(
     signature_path: str | Path,
     allowed_signers: str | Path,
     *,
+    expected_allowed_signers_sha256: str,
     ssh_keygen: str = "ssh-keygen",
 ) -> dict[str, Any]:
     """Verify key possession over a reviewer assertion bound to exact packet bytes."""
@@ -271,16 +273,31 @@ def verify_review_assertion(
         raise ValueError("review signature must be a regular non-symlink file")
     if signers.is_symlink() or not signers.is_file():
         raise ValueError("allowed signers must be a regular non-symlink file")
-    if signature.stat().st_size > MAX_REVIEW_ASSERTION_BYTES:
-        raise ValueError("review signature exceeds the 1 MiB limit")
-    if signers.stat().st_size > MAX_REVIEW_ASSERTION_BYTES:
-        raise ValueError("allowed signers file exceeds the 1 MiB limit")
+    if not isinstance(expected_allowed_signers_sha256, str) or not SHA256_RE.fullmatch(expected_allowed_signers_sha256):
+        raise ValueError("expected allowed-signers digest must be lowercase SHA-256")
+    signature_bytes = _read_bounded_regular_file(
+        signature, "review signature", MAX_REVIEW_ASSERTION_BYTES,
+    )
+    signers_bytes = _read_bounded_regular_file(
+        signers, "allowed signers file", MAX_REVIEW_ASSERTION_BYTES,
+    )
+    allowed_signers_sha256 = hashlib.sha256(signers_bytes).hexdigest()
+    if allowed_signers_sha256 != expected_allowed_signers_sha256:
+        raise ValueError("allowed-signers file digest does not match the pinned SHA-256")
     try:
-        verified = subprocess.run(
-            [ssh_keygen, "-Y", "verify", "-f", str(signers.resolve()), "-I", principal,
-             "-n", REVIEW_NAMESPACE, "-s", str(signature.resolve())],
-            check=False, capture_output=True, timeout=60, input=assertion_bytes,
-        )
+        with tempfile.TemporaryDirectory(prefix=".worldos-worker-review-") as temp_dir:
+            temp_root = Path(temp_dir)
+            signer_snapshot = temp_root / "allowed_signers"
+            signature_snapshot = temp_root / "review.sig"
+            signer_snapshot.write_bytes(signers_bytes)
+            signature_snapshot.write_bytes(signature_bytes)
+            signer_snapshot.chmod(0o600)
+            signature_snapshot.chmod(0o600)
+            verified = subprocess.run(
+                [ssh_keygen, "-Y", "verify", "-f", str(signer_snapshot), "-I", principal,
+                 "-n", REVIEW_NAMESPACE, "-s", str(signature_snapshot)],
+                check=False, capture_output=True, timeout=60, input=assertion_bytes,
+            )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"OpenSSH review signature verification could not complete: {type(exc).__name__}") from exc
     if verified.returncode != 0:
@@ -288,6 +305,7 @@ def verify_review_assertion(
     return {
         "review_signature_verified": True,
         "review_assertion_packet_sha256": packet_digest,
+        "allowed_signers_sha256": allowed_signers_sha256,
         "signer_principal": principal,
         "review_asserted_outcome": assertion["outcome"],
         "reviewed_utc": assertion["reviewed_utc"],
@@ -321,6 +339,7 @@ def main() -> int:
     parser.add_argument("--review-assertion", type=Path)
     parser.add_argument("--review-signature", type=Path)
     parser.add_argument("--allowed-signers", type=Path)
+    parser.add_argument("--allowed-signers-sha256")
     parser.add_argument("--ssh-keygen", default="ssh-keygen")
     args = parser.parse_args()
     try:
@@ -330,15 +349,22 @@ def main() -> int:
             parse_constant=_reject_json_constant,
         )
         report = validate_record(packet, args.evidence_root)
-        review_options = (args.review_assertion, args.review_signature, args.allowed_signers)
+        review_options = (
+            args.review_assertion, args.review_signature, args.allowed_signers,
+            args.allowed_signers_sha256,
+        )
         if any(review_options) and not all(review_options):
-            raise ValueError("review verification requires --review-assertion, --review-signature, and --allowed-signers")
+            raise ValueError(
+                "review verification requires --review-assertion, --review-signature, "
+                "--allowed-signers, and --allowed-signers-sha256"
+            )
         if all(review_options):
             assertion_bytes = _read_bounded_regular_file(
                 args.review_assertion, "review assertion", MAX_REVIEW_ASSERTION_BYTES,
             )
             assertion_report = verify_review_assertion(
                 packet_bytes, assertion_bytes, args.review_signature, args.allowed_signers,
+                expected_allowed_signers_sha256=args.allowed_signers_sha256,
                 ssh_keygen=args.ssh_keygen,
             )
             if (assertion_report["review_asserted_outcome"] == "ACCEPT"
