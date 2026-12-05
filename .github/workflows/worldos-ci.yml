@@ -361,7 +361,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          tags: ghcr.io/${{ github.repository_owner }}/worldos-api:sha-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           build-args: |
             SOURCE_COMMIT=${{ github.sha }}
 
