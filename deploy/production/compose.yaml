@@ -82,7 +82,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=${WORLDOS_METRICS_RETENTION:-15d}
+      - --storage.tsdb.retention.time=${WORLDOS_METRICS_RETENTION:?Set WORLDOS_METRICS_RETENTION to an explicit Prometheus retention period}
       - --web.enable-lifecycle
     environment:
       NO_PROXY: "${NO_PROXY:-},api,postgres,prometheus,localhost,127.0.0.1"

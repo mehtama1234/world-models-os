@@ -16,6 +16,7 @@ export WORLDOS_PROMETHEUS_IMAGE="${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.
 export WORLDOS_ALERTMANAGER_IMAGE="${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba}"
 export WORLDOS_EGRESS_NETWORK="$network"
 export WORLDOS_ALERT_EGRESS_NETWORK="$alert_network"
+export WORLDOS_METRICS_RETENTION="15d"
 export WORLDOS_API_TOKEN_FILE="$secret_dir/api-token"
 export WORLDOS_METRICS_TOKEN_FILE="$secret_dir/metrics-token"
 export WORLDOS_POSTGRES_PASSWORD_FILE="$secret_dir/postgres-password"
@@ -116,6 +117,20 @@ docker_build+=("$repo_root")
 "${docker_build[@]}"
 
 docker compose --project-name "$project" --file "$compose_file" up --detach --wait --wait-timeout 90
+prometheus_container="$(docker compose --project-name "$project" --file "$compose_file" ps --quiet prometheus)"
+test -n "$prometheus_container"
+docker inspect --format '{{json .}}' "$prometheus_container" | python3 -c '
+import json
+import sys
+
+container = json.load(sys.stdin)
+expected = "--storage.tsdb.retention.time=15d"
+command = container["Config"]["Cmd"]
+assert command.count(expected) == 1, f"Prometheus runtime command did not preserve {expected}"
+mounts = [item for item in container["Mounts"] if item.get("Destination") == "/prometheus"]
+assert len(mounts) == 1 and mounts[0].get("Type") == "volume" and mounts[0].get("RW") is True
+assert mounts[0].get("Name"), "Prometheus TSDB volume must have a stable Docker volume name"
+'
 api_url="http://127.0.0.1:$WORLDOS_API_PORT"
 
 python3 - "$api_url" <<'PY'

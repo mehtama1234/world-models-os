@@ -9,7 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from verify_production_config import SECRET_FILES, _inspect_compose, _inspect_network, main, validate_config
+from verify_production_config import (SECRET_FILES, _inspect_compose, _inspect_network, _validate_metrics_retention,
+                                      main, validate_config)
 
 
 class ProductionConfigTests(unittest.TestCase):
@@ -38,6 +39,7 @@ class ProductionConfigTests(unittest.TestCase):
             "WORLDOS_REVIEWER_OIDC_CLIENT_ID": "worldos-production",
             "WORLDOS_REVIEWER_OIDC_AUDIENCE": "worldos-review",
             "WORLDOS_ORIGINS": "https://worldos.example.invalid",
+            "WORLDOS_METRICS_RETENTION": "30d",
         }
         for label, variable in SECRET_FILES.items():
             path = self.secret_dir / label
@@ -66,6 +68,9 @@ class ProductionConfigTests(unittest.TestCase):
             "postgres": {"networks": {"backend": None}, "secrets": [{"source": "worldos_postgres_password"}],
                          "security_opt": ["no-new-privileges:true"], "ports": []},
             "prometheus": {"networks": {"monitoring": None}, "secrets": [{"source": "worldos_metrics_token"}],
+                           "command": ["--config.file=/etc/prometheus/prometheus.yml",
+                                       "--storage.tsdb.path=/prometheus",
+                                       f"--storage.tsdb.retention.time={self.env['WORLDOS_METRICS_RETENTION']}"],
                            "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"], "ports": []},
             "alertmanager": {"networks": {"monitoring": None, "alert_egress": None},
                              "secrets": [{"source": item} for item in ("worldos_alertmanager_config", "worldos_alertmanager_webhook_url", "worldos_alertmanager_webhook_token")],
@@ -113,6 +118,11 @@ class ProductionConfigTests(unittest.TestCase):
     def test_valid_config_passes_without_disclosing_secret_material(self):
         report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
+        self.assertEqual(report["schema_version"], 2)
+        self.assertEqual(report["metrics_retention"], {
+            "status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
+            "storage": "named_local_volume", "off_host_retention": "UNKNOWN",
+        })
         self.assertEqual(len(report["images"]), 4)
         self.assertEqual(len(report["secret_files"]), 7)
         self.assertEqual(report["destination_allowlists"], "UNKNOWN")
@@ -129,6 +139,16 @@ class ProductionConfigTests(unittest.TestCase):
         api_path.write_text("worldos-metrics-token-value-0123456789\n", encoding="ascii")
         with self.assertRaisesRegex(ValueError, "must all differ"):
             self.run_config_check()
+
+    def test_metrics_retention_is_explicit_valid_and_at_least_fifteen_days(self):
+        for value in ("", "14d", "0d", "15days", "30d;--web.enable-lifecycle", "1.5d"):
+            with self.subTest(value=value):
+                self.env["WORLDOS_METRICS_RETENTION"] = value
+                with self.assertRaises(ValueError):
+                    self.run_config_check()
+        self.env["WORLDOS_METRICS_RETENTION"] = "2w1d"
+        self.assertEqual(_validate_metrics_retention(self.env), "2w1d")
+        self.assertEqual(self.run_config_check()["metrics_retention"]["prometheus_retention_time"], "2w1d")
 
     def test_rejects_non_https_provider_or_notification_urls(self):
         self.env["WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL"] = "http://identity.example.invalid/introspect"
@@ -225,6 +245,12 @@ class ProductionConfigTests(unittest.TestCase):
         result = _inspect_compose(self.env, images)
         self.assertEqual(result["sha256"], hashlib.sha256(raw.encode()).hexdigest())
         self.assertTrue(result["security_topology_checked"])
+
+        model = self.valid_compose_model()
+        model["services"]["prometheus"]["command"][-1] = "--storage.tsdb.retention.time=14d"
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "validated retention"):
+            _inspect_compose(self.env, images)
 
         model = self.valid_compose_model()
         model["services"]["prometheus"]["volumes"][1]["source"] = "/tmp/unreviewed-alerts.yml"

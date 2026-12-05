@@ -49,7 +49,7 @@ IMAGE_REF_RE = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 EVIDENCE_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
 RUNTIME_REPORT_SCOPE = "local Docker inspection; operator supplied and not remotely authenticated"
-PRODUCTION_CONFIG_SCOPE = "local secret and endpoint configuration, Docker network existence, and resolved Compose topology; does not verify image signatures, Docker host identity, OIDC provider behavior, or destination allowlists"
+PRODUCTION_CONFIG_SCOPE = "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -398,11 +398,11 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         raise ValueError("production config report is not unambiguous JSON") from exc
     if not isinstance(report, dict) or set(report) != {
         "schema_version", "decision", "checked_at", "scope", "images", "secret_files",
-        "reviewer_oidc", "browser_origin_count", "egress_networks", "resolved_compose_model",
+        "reviewer_oidc", "browser_origin_count", "metrics_retention", "egress_networks", "resolved_compose_model",
         "destination_allowlists",
     }:
-        raise ValueError("production config report fields do not match schema version 1")
-    if report["schema_version"] != 1 or report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
+        raise ValueError("production config report fields do not match schema version 2")
+    if report["schema_version"] != 2 or report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
         raise ValueError("production config report must be a supported PASS report")
     checked = report["checked_at"]
     if not isinstance(checked, str) or not checked.endswith("Z"):
@@ -432,6 +432,26 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     if (not isinstance(report["browser_origin_count"], int) or isinstance(report["browser_origin_count"], bool)
             or report["browser_origin_count"] < 1):
         raise ValueError("production config report must confirm at least one HTTPS browser origin")
+    metrics_retention = report["metrics_retention"]
+    if (not isinstance(metrics_retention, dict)
+            or set(metrics_retention) != {"status", "prometheus_retention_time", "storage", "off_host_retention"}
+            or metrics_retention.get("status") != "CONFIGURED_UNVERIFIED"
+            or metrics_retention.get("storage") != "named_local_volume"
+            or metrics_retention.get("off_host_retention") != "UNKNOWN"):
+        raise ValueError("production config report must preserve local and off-host telemetry retention status")
+    retention = metrics_retention.get("prometheus_retention_time")
+    duration_units = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800, "y": 31536000}
+    position = 0
+    retention_seconds = 0.0
+    if isinstance(retention, str):
+        for match in re.finditer(r"([1-9][0-9]*)(ms|s|m|h|d|w|y)", retention):
+            if match.start() != position:
+                raise ValueError("production config report Prometheus retention is invalid")
+            retention_seconds += int(match.group(1)) * duration_units[match.group(2)]
+            position = match.end()
+    if (not isinstance(retention, str) or position != len(retention)
+            or retention_seconds < 15 * 24 * 60 * 60):
+        raise ValueError("production config report Prometheus retention must be at least 15d")
     networks = report["egress_networks"]
     if (not isinstance(networks, list) or len(networks) != 2
             or any(item != {"exists": True, "internal": False} for item in networks)):
@@ -443,12 +463,17 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         raise ValueError("production config report must confirm the resolved Compose security topology")
     if report["destination_allowlists"] != "UNKNOWN":
         raise ValueError("production config report must preserve destination allowlists as UNKNOWN")
+    source_digest = hashlib.sha256(raw).hexdigest()
+    telemetry_evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == source_digest for item in telemetry_evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin the exact production config report " + source_digest)
     summary = {
-        "schema_version": 1, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
-        "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, and destination allowlists are not authenticated",
+        "schema_version": 2, "decision": "PASS", "production_config_report_sha256": source_digest,
+        "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, off-host telemetry retention, and destination allowlists are not authenticated",
         "destination_allowlists": "UNKNOWN", "digest_pinned_images": len(images),
         "protected_secret_files": len(secrets), "https_browser_origins": report["browser_origin_count"],
         "external_egress_networks": len(networks), "resolved_compose_model_sha256": compose["sha256"],
+        "prometheus_retention_time": retention, "off_host_telemetry_retention": "UNKNOWN",
     }
     summary_bytes = (json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(summary_bytes).hexdigest()

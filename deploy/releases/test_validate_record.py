@@ -581,11 +581,13 @@ class ReleaseRecordTests(unittest.TestCase):
         secret_names = ("api_token", "metrics_token", "postgres_password", "reviewer_oidc_client_secret",
                         "alertmanager_config", "alertmanager_webhook_url", "alertmanager_webhook_token")
         report = {
-            "schema_version": 1, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
-            "scope": "local secret and endpoint configuration, Docker network existence, and resolved Compose topology; does not verify image signatures, Docker host identity, OIDC provider behavior, or destination allowlists",
+            "schema_version": 2, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
+            "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",
             "images": {name: {"reference": f"registry.example/{name}@sha256:{'a' * 64}", "digest_pinned": True} for name in image_names},
             "secret_files": {name: {"permission_check": "PASS", "file_mode": "0644"} for name in secret_names},
             "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
+            "metrics_retention": {"status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
+                                  "storage": "named_local_volume", "off_host_retention": "UNKNOWN"},
             "browser_origin_count": 1, "egress_networks": [{"exists": True, "internal": False} for _ in range(2)],
             "resolved_compose_model": {"sha256": "b" * 64, "security_topology_checked": True},
             "destination_allowlists": "UNKNOWN",
@@ -597,18 +599,33 @@ class ReleaseRecordTests(unittest.TestCase):
             raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(raw)
             summary = {
-                "schema_version": 1, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
-                "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, and destination allowlists are not authenticated",
+                "schema_version": 2, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
+                "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, off-host telemetry retention, and destination allowlists are not authenticated",
                 "destination_allowlists": "UNKNOWN", "digest_pinned_images": 4,
                 "protected_secret_files": 7, "https_browser_origins": 1, "external_egress_networks": 2,
                 "resolved_compose_model_sha256": "b" * 64,
+                "prometheus_retention_time": "30d", "off_host_telemetry_retention": "UNKNOWN",
             }
             digest = hashlib.sha256((json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
             self.record["checks"]["production_identity_and_worker_security"]["evidence"] = [
                 {"ref": "evidence://release/production-config-verification", "sha256": digest}
             ]
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://release/production-config-report", "sha256": hashlib.sha256(raw).hexdigest()}
+            ]
             self.assertEqual(verify_production_config_report(self.record, report_path, output_path), digest)
             self.assertEqual(json.loads(output_path.read_text()), summary)
+            bad_retention = {**report, "metrics_retention": {**report["metrics_retention"], "prometheus_retention_time": "14d"}}
+            report_path.write_text(json.dumps(bad_retention), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "at least 15d"):
+                verify_production_config_report(self.record, report_path, root / "invalid-retention.json")
+            report_path.write_bytes(raw)
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = []
+            with self.assertRaisesRegex(ValueError, "must pin the exact production config report"):
+                verify_production_config_report(self.record, report_path, root / "unpinned-telemetry.json")
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://release/production-config-report", "sha256": hashlib.sha256(raw).hexdigest()}
+            ]
             report["destination_allowlists"] = "PASS"
             report_path.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "preserve destination allowlists"):

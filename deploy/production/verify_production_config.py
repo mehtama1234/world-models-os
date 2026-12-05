@@ -34,6 +34,26 @@ SECRET_FILES = {
 BEARER_SECRETS = ("api_token", "metrics_token", "alertmanager_webhook_token")
 NETWORK_VARS = ("WORLDOS_EGRESS_NETWORK", "WORLDOS_ALERT_EGRESS_NETWORK")
 NETWORK_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
+RETENTION_TOKEN = re.compile(r"([1-9][0-9]*)(ms|s|m|h|d|w|y)")
+MIN_METRICS_RETENTION_SECONDS = 15 * 24 * 60 * 60
+
+
+def _validate_metrics_retention(env: dict[str, str]) -> str:
+    value = env.get("WORLDOS_METRICS_RETENTION", "").strip()
+    if not value:
+        raise ValueError("WORLDOS_METRICS_RETENTION must be explicitly set (minimum 15d)")
+    units = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400,
+             "w": 7 * 86400, "y": 365 * 86400}
+    position = 0
+    seconds = 0.0
+    for match in RETENTION_TOKEN.finditer(value):
+        if match.start() != position:
+            raise ValueError("WORLDOS_METRICS_RETENTION must use Prometheus duration units")
+        seconds += int(match.group(1)) * units[match.group(2)]
+        position = match.end()
+    if position != len(value) or seconds < MIN_METRICS_RETENTION_SECONDS:
+        raise ValueError("WORLDOS_METRICS_RETENTION must be a valid Prometheus duration of at least 15d")
+    return value
 
 
 def _one_line(path: Path, label: str) -> str:
@@ -147,6 +167,7 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         raise ValueError("docker compose returned an invalid resolved model") from exc
     if not isinstance(model, dict):
         raise ValueError("resolved Compose model must be an object")
+    retention = _validate_metrics_retention(env)
 
     services = model.get("services")
     networks = model.get("networks")
@@ -200,6 +221,11 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         sources = {item.get("source") for item in service_secrets if isinstance(item, dict)}
         if sources != expected_service_secrets[service]:
             raise ValueError(f"resolved Compose secret mounts for {service} do not match the reviewed topology")
+    prometheus_command = services["prometheus"].get("command")
+    if (not isinstance(prometheus_command, list)
+            or f"--storage.tsdb.retention.time={retention}" not in prometheus_command
+            or "--storage.tsdb.path=/prometheus" not in prometheus_command):
+        raise ValueError("resolved Prometheus command must use the validated retention and persistent storage path")
     api_environment = services["api"].get("environment")
     if not isinstance(api_environment, dict) or api_environment.get("WORLDOS_ORIGINS") != env.get("WORLDOS_ORIGINS"):
         raise ValueError("resolved Compose browser origins do not match the explicitly validated setting")
@@ -269,6 +295,7 @@ def validate_config(
     env: dict[str, str], network_inspector: Callable[[str], dict[str, Any]] = _inspect_network,
     compose_inspector: Callable[[dict[str, str], dict[str, str]], dict[str, Any]] = _inspect_compose,
 ) -> dict[str, Any]:
+    metrics_retention = _validate_metrics_retention(env)
     images = inspect_images(env)
     browser_origin_count = _validate_browser_origins(env)
     secrets: dict[str, dict[str, str]] = {}
@@ -311,14 +338,20 @@ def validate_config(
     networks = [network_inspector(name) for name in names]
     compose_model = compose_inspector(env, images)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-        "scope": "local secret and endpoint configuration, Docker network existence, and resolved Compose topology; does not verify image signatures, Docker host identity, OIDC provider behavior, or destination allowlists",
+        "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",
         "images": {name: {"reference": images[name], "digest_pinned": True} for name in SERVICES},
         "secret_files": secrets,
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
         "browser_origin_count": browser_origin_count,
+        "metrics_retention": {
+            "status": "CONFIGURED_UNVERIFIED",
+            "prometheus_retention_time": metrics_retention,
+            "storage": "named_local_volume",
+            "off_host_retention": "UNKNOWN",
+        },
         "egress_networks": networks,
         "resolved_compose_model": compose_model,
         "destination_allowlists": "UNKNOWN",
