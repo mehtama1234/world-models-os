@@ -400,14 +400,31 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError("production config report is not unambiguous JSON") from exc
-    if not isinstance(report, dict) or set(report) != {
+    base_report_fields = {
         "schema_version", "decision", "checked_at", "scope", "images", "secret_files",
         "reviewer_oidc", "browser_origin_count", "metrics_retention", "egress_networks", "resolved_compose_model",
         "destination_allowlists",
-    }:
-        raise ValueError("production config report fields do not match schema version 2")
-    if report["schema_version"] != 2 or report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
+    }
+    schema_version = report.get("schema_version") if isinstance(report, dict) else None
+    expected_report_fields = base_report_fields | ({"worker_tls"} if schema_version == 3 else set())
+    if not isinstance(report, dict) or schema_version not in {2, 3} or set(report) != expected_report_fields:
+        raise ValueError("production config report fields do not match schema version 2 or 3")
+    if report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
         raise ValueError("production config report must be a supported PASS report")
+    worker_tls = None
+    if schema_version == 3:
+        worker_tls = report["worker_tls"]
+        if (not isinstance(worker_tls, dict)
+                or set(worker_tls) != {"minimum_certificate_validity_seconds", "certificate_profile_check"}):
+            raise ValueError("production config report must include a valid worker TLS profile summary")
+        minimum_validity = worker_tls["minimum_certificate_validity_seconds"]
+        profile_check = worker_tls["certificate_profile_check"]
+        if minimum_validity is None:
+            if profile_check != "NOT_CONFIGURED":
+                raise ValueError("production config report worker TLS status must remain NOT_CONFIGURED")
+        elif (not isinstance(minimum_validity, int) or isinstance(minimum_validity, bool)
+                or not 60 <= minimum_validity <= 31536000 or profile_check != "PASS"):
+            raise ValueError("production config report worker TLS profile check must PASS within the validity bounds")
     checked = report["checked_at"]
     if not isinstance(checked, str) or not checked.endswith("Z"):
         raise ValueError("production config report checked_at must be UTC")
@@ -472,13 +489,15 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     if not any(isinstance(item, dict) and item.get("sha256") == source_digest for item in telemetry_evidence):
         raise ValueError("private_telemetry_and_alerting evidence must pin the exact production config report " + source_digest)
     summary = {
-        "schema_version": 2, "decision": "PASS", "production_config_report_sha256": source_digest,
+        "schema_version": schema_version, "decision": "PASS", "production_config_report_sha256": source_digest,
         "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, off-host telemetry retention, and destination allowlists are not authenticated",
         "destination_allowlists": "UNKNOWN", "digest_pinned_images": len(images),
         "protected_secret_files": len(secrets), "https_browser_origins": report["browser_origin_count"],
         "external_egress_networks": len(networks), "resolved_compose_model_sha256": compose["sha256"],
         "prometheus_retention_time": retention, "off_host_telemetry_retention": "UNKNOWN",
     }
+    if schema_version == 3:
+        summary["worker_tls"] = worker_tls
     summary_bytes = (json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(summary_bytes).hexdigest()
     evidence = record["checks"]["production_identity_and_worker_security"]["evidence"]

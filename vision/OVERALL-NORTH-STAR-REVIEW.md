@@ -231,6 +231,10 @@ The production Docker acceptance resolves a second allowlisted DNS alias to the 
 
 The production stack acceptance now stages a second gateway identity under the same synthetic CA, updates the mounted certificate/key pair, recreates the API container, and requires the worker to report the new identity on a correlated v2 probe. It then probes with the superseded certificate through a disposable production API image container and requires the worker identity policy to deny it. Finally, it restores the prior worker policy and pair, recreates the API container, and requires a successful probe. This verifies the repository's pair-swap, restart, rejection, and rollback mechanics with synthetic same-host identities. It does not establish production PKI, a safe operator overlap window, key custody, independently operated workers, or a production recovery procedure.
 
+### 6.35 Validate worker certificate purpose and renewal window before startup
+
+The production preflight now parses each PEM in the worker trust bundle and gateway certificate chain, verifies each remains valid for a configured minimum window (seven days by default), and checks the gateway leaf supports TLS client authentication. The bound is between 60 seconds and one year. OpenSSL runs on the operator host when the TLS overlay is enabled; the redacted report records the configured window and profile-check status under schema version 3. The release verifier accepts legacy schema-v2 reports and strictly validates the new TLS fields and digest-binds them in v3 summaries. The verifier rejects malformed PEM, oversized or overlong bundles, short validity, and server-only gateway certificates. This is local syntax and validity evidence; it does not authenticate PKI, subject identity, worker policy, or deployment facts.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -356,8 +360,8 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `8aeb488493fb54f18c5cb6ae2963f03c75f302f75ebb8f77e0b8588e6dc30371` | `selected_sections_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `b213e3e767b747d71b5769f16a0891892f82546dcb4190093cd847614b964bdb` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `a918fbc3456ada69fb6c864464bde4653a0735b92a33d2ae9e0cc7b331920fef` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `d5f5a8118ed5225aa9b2c222ea7d9acd03a316a9d0ebc6198f1b8292b5c817ec` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `107fc21a2e517956b6c65c930e02a7533f62d4665478d5fcfad51a2d36432405` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |
@@ -384,14 +388,14 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `8d7c5e937563aa0240f2b84f0a925c3fe0b2a21e543dfc9a5c68ed4feac75ba7` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `4fcab70e097c18b13751d2c7edf058363e2201621a915891f933e59a9a9f6686` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `782223684c89d3ccebe551999b02e1f487fcd5132068c7bcd1f194f4136348fc` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `d3caa0e87e92b2f425c37ae3322e6fdebab932bc5bdcdf5975a83bd0a69d1250` | `complete_source_read` |
-| `deploy/production/test_verify_production_config.py` | `d77d74a4c90297cc9a5b3ad3d9191d90f652202f56be02f44d27332431650883` | `complete_source_read` |
+| `deploy/production/README.md` | `fc5c44db277114e2fa680b094e3c01e5c32e6cf4960644abb132d5da86c8f923` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `00a1bc7b36e14e8b764617d0ec786e8acf30bc094d6f4080f7cd1900a0afb4d0` | `complete_source_read` |
+| `deploy/production/test_verify_production_config.py` | `33bf9986dab3ead453bbbfba7b493820be857ad47558e74b91dad9190d35cd01` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
 | `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `ecde987208643f3c4f5e01ab2945527ea585982ae88e0337694237d49b374e13` | `complete_source_read` |

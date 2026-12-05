@@ -53,6 +53,15 @@ WORKER_TLS_ENV_VARS = tuple(
     variable for _, variable, _ in WORKER_MTLS_SECRETS.values()
 ) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values()) + ("WORLDOS_WORKER_ALLOWED_HOSTS",)
 WORKER_ALLOWED_HOSTS_ENV = "WORLDOS_WORKER_ALLOWED_HOSTS"
+WORKER_TLS_MIN_VALIDITY_ENV = "WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS"
+DEFAULT_WORKER_TLS_MIN_VALIDITY_SECONDS = 604800
+MAX_WORKER_TLS_MIN_VALIDITY_SECONDS = 31536000
+MAX_WORKER_TLS_CERT_BUNDLE_BYTES = 5 * 1024 * 1024
+MAX_WORKER_TLS_CERTIFICATES = 128
+PEM_CERTIFICATE_PATTERN = re.compile(
+    r"-----BEGIN CERTIFICATE-----\s+.*?-----END CERTIFICATE-----",
+    re.DOTALL,
+)
 
 
 def _validate_metrics_retention(env: dict[str, str]) -> str:
@@ -135,12 +144,24 @@ def _validate_worker_mtls(env: dict[str, str]) -> Path | None:
         if source.stat().st_size == 0:
             raise ValueError(f"{source_var} must not refer to an empty file")
         sources[secret_name] = source
+    min_validity_seconds = _worker_tls_min_validity_seconds(env)
     _validate_worker_tls_material(
         sources["worldos_worker_tls_ca"],
         sources["worldos_worker_tls_client_cert"],
         sources["worldos_worker_tls_client_key"],
+        min_validity_seconds,
     )
     return overlay
+
+
+def _worker_tls_min_validity_seconds(env: dict[str, str]) -> int:
+    raw = env.get(WORKER_TLS_MIN_VALIDITY_ENV, str(DEFAULT_WORKER_TLS_MIN_VALIDITY_SECONDS)).strip()
+    if not raw.isascii() or not raw.isdecimal():
+        raise ValueError(f"{WORKER_TLS_MIN_VALIDITY_ENV} must be an integer from 60 to {MAX_WORKER_TLS_MIN_VALIDITY_SECONDS}")
+    seconds = int(raw)
+    if not 60 <= seconds <= MAX_WORKER_TLS_MIN_VALIDITY_SECONDS:
+        raise ValueError(f"{WORKER_TLS_MIN_VALIDITY_ENV} must be an integer from 60 to {MAX_WORKER_TLS_MIN_VALIDITY_SECONDS}")
+    return seconds
 
 
 def _validate_worker_allowed_hosts(raw: str) -> None:
@@ -166,12 +187,74 @@ def _validate_worker_allowed_hosts(raw: str) -> None:
         normalized.add(candidate)
 
 
-def _validate_worker_tls_material(ca_file: Path, cert_file: Path, key_file: Path) -> None:
+def _validate_worker_tls_material(
+    ca_file: Path,
+    cert_file: Path,
+    key_file: Path,
+    min_validity_seconds: int = DEFAULT_WORKER_TLS_MIN_VALIDITY_SECONDS,
+) -> None:
     try:
         context = ssl.create_default_context(cafile=str(ca_file))
         context.load_cert_chain(certfile=str(cert_file), keyfile=str(key_file))
     except (OSError, ssl.SSLError) as exc:
         raise ValueError("worker mutual TLS CA, certificate, or key is invalid") from exc
+    ca_certificates = _read_pem_certificates(ca_file)
+    client_certificates = _read_pem_certificates(cert_file)
+    for certificate in (*ca_certificates, *client_certificates):
+        _openssl_x509_checkend(certificate, min_validity_seconds)
+    try:
+        purpose = subprocess.run(
+            ["openssl", "x509", "-noout", "-purpose"],
+            input=client_certificates[0],
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError("OpenSSL could not validate the worker gateway certificate profile") from exc
+    if purpose.returncode != 0 or "SSL client : Yes" not in purpose.stdout.splitlines():
+        raise ValueError("worker gateway certificate is not valid for TLS client authentication")
+
+
+def _read_pem_certificates(path: Path) -> list[str]:
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(MAX_WORKER_TLS_CERT_BUNDLE_BYTES + 1)
+    except (OSError, UnicodeError) as exc:
+        raise ValueError("worker mutual TLS certificate bundle is not readable PEM") from exc
+    if len(data) > MAX_WORKER_TLS_CERT_BUNDLE_BYTES:
+        raise ValueError("worker mutual TLS certificate bundle exceeds the size limit")
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise ValueError("worker mutual TLS certificate bundle is not readable PEM") from exc
+    matches = list(PEM_CERTIFICATE_PATTERN.finditer(text))
+    if len(matches) > MAX_WORKER_TLS_CERTIFICATES:
+        raise ValueError("worker mutual TLS certificate bundle contains too many certificates")
+    if not matches or text[:matches[0].start()].strip() or text[matches[-1].end():].strip():
+        raise ValueError("worker mutual TLS certificate bundle must contain PEM certificates only")
+    if any(text[left.end():right.start()].strip() for left, right in zip(matches, matches[1:])):
+        raise ValueError("worker mutual TLS certificate bundle contains unsupported data")
+    return [match.group(0) + "\n" for match in matches]
+
+
+def _openssl_x509_checkend(certificate: str, min_validity_seconds: int) -> None:
+    try:
+        result = subprocess.run(
+            ["openssl", "x509", "-noout", "-checkend", str(min_validity_seconds)],
+            input=certificate,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("OpenSSL is required to validate worker certificate validity") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("OpenSSL timed out while validating worker certificate validity") from exc
+    if result.returncode != 0:
+        raise ValueError("worker mutual TLS CA or gateway certificate expires before the configured validity window")
 
 
 def _https_url(value: str, label: str) -> None:
@@ -458,6 +541,11 @@ def validate_config(
     if len(set(secret_values.values())) != len(secret_values):
         raise ValueError("API, metrics, and Alertmanager bearer credentials must all differ")
 
+    worker_tls_min_validity = (
+        _worker_tls_min_validity_seconds(env)
+        if env.get(WORKER_MTLS_OVERLAY_ENV, "").strip()
+        else None
+    )
     _validate_worker_mtls(env)
 
     for variable in (
@@ -479,12 +567,16 @@ def validate_config(
     networks = [network_inspector(name) for name in names]
     compose_model = compose_inspector(env, images)
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",
         "images": {name: {"reference": images[name], "digest_pinned": True} for name in SERVICES},
         "secret_files": secrets,
+        "worker_tls": {
+            "minimum_certificate_validity_seconds": worker_tls_min_validity,
+            "certificate_profile_check": "PASS" if worker_tls_min_validity is not None else "NOT_CONFIGURED",
+        },
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
         "browser_origin_count": browser_origin_count,
         "metrics_retention": {

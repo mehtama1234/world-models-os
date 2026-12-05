@@ -12,7 +12,9 @@ from unittest.mock import patch
 
 from verify_production_config import (SECRET_FILES, WORKER_MTLS_SECRETS, _assert_worker_mtls_overlay_only_changes_tls,
                                       _inspect_compose, _inspect_network, _validate_metrics_retention,
-                                      _validate_worker_mtls, main, validate_config)
+                                      _validate_worker_mtls, _validate_worker_tls_material,
+                                      _read_pem_certificates, _worker_tls_min_validity_seconds,
+                                      main, validate_config)
 
 
 class ProductionConfigTests(unittest.TestCase):
@@ -120,13 +122,17 @@ class ProductionConfigTests(unittest.TestCase):
     def test_valid_config_passes_without_disclosing_secret_material(self):
         report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
-        self.assertEqual(report["schema_version"], 2)
+        self.assertEqual(report["schema_version"], 3)
         self.assertEqual(report["metrics_retention"], {
             "status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
             "storage": "named_local_volume", "off_host_retention": "UNKNOWN",
         })
         self.assertEqual(len(report["images"]), 4)
         self.assertEqual(len(report["secret_files"]), 7)
+        self.assertEqual(report["worker_tls"], {
+            "minimum_certificate_validity_seconds": None,
+            "certificate_profile_check": "NOT_CONFIGURED",
+        })
         self.assertEqual(report["destination_allowlists"], "UNKNOWN")
         self.assertEqual(self.networks, ["worldos-worker-egress", "worldos-alert-egress"])
         rendered = str(report)
@@ -170,6 +176,73 @@ class ProductionConfigTests(unittest.TestCase):
         env["WORLDOS_WORKER_TLS_CA_FILE"] = "/run/secrets/worldos_worker_tls_ca"
         with self.assertRaisesRegex(ValueError, "WORLDOS_WORKER_MTLS_OVERLAY_FILE is required"):
             _validate_worker_mtls(env)
+
+    def test_worker_tls_minimum_validity_window_has_bounded_decimal_input(self):
+        self.assertEqual(_worker_tls_min_validity_seconds({}), 604800)
+        self.assertEqual(_worker_tls_min_validity_seconds({"WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS": "3600"}), 3600)
+        for raw in ("0", "59", "31536001", "1.5", " 3600x", "１２３"):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS"):
+                _worker_tls_min_validity_seconds({"WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS": raw})
+
+    def test_worker_tls_material_requires_validity_window_and_client_auth_profile(self):
+        ca = self.secret_dir / "ca.pem"
+        cert = self.secret_dir / "client.pem"
+        key = self.secret_dir / "client.key"
+        pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+        ca.write_text(pem + pem, encoding="ascii")
+        cert.write_text(pem, encoding="ascii")
+        key.write_text("private key", encoding="ascii")
+        results = [
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="SSL client : Yes\n", stderr=""),
+        ]
+        with patch("verify_production_config.ssl.create_default_context") as make_context, \
+             patch("verify_production_config.subprocess.run", side_effect=results) as run:
+            _validate_worker_tls_material(ca, cert, key, 3600)
+        make_context.return_value.load_cert_chain.assert_called_once_with(certfile=str(cert), keyfile=str(key))
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(run.call_args_list[0].args[0][-2:], ["-checkend", "3600"])
+
+    def test_worker_tls_material_rejects_near_expiry_certificates(self):
+        ca = self.secret_dir / "ca.pem"
+        cert = self.secret_dir / "client.pem"
+        key = self.secret_dir / "client.key"
+        pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+        ca.write_text(pem, encoding="ascii")
+        cert.write_text(pem, encoding="ascii")
+        key.write_text("private key", encoding="ascii")
+        with patch("verify_production_config.ssl.create_default_context"), \
+             patch("verify_production_config.subprocess.run", return_value=SimpleNamespace(
+                 returncode=1, stdout="", stderr="Certificate will expire"
+             )):
+            with self.assertRaisesRegex(ValueError, "expires before the configured validity window"):
+                _validate_worker_tls_material(ca, cert, key, 3600)
+
+    def test_worker_tls_material_rejects_wrong_certificate_purpose(self):
+        ca = self.secret_dir / "ca.pem"
+        cert = self.secret_dir / "client.pem"
+        key = self.secret_dir / "client.key"
+        pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+        ca.write_text(pem, encoding="ascii")
+        cert.write_text(pem, encoding="ascii")
+        key.write_text("private key", encoding="ascii")
+        results = [
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="SSL client : No\n", stderr=""),
+        ]
+        with patch("verify_production_config.ssl.create_default_context"), \
+             patch("verify_production_config.subprocess.run", side_effect=results):
+            with self.assertRaisesRegex(ValueError, "not valid for TLS client authentication"):
+                _validate_worker_tls_material(ca, cert, key, 3600)
+
+    def test_worker_tls_certificate_bundles_are_size_bounded(self):
+        bundle = self.secret_dir / "oversized.pem"
+        bundle.write_bytes(b"x" * (5 * 1024 * 1024 + 1))
+        with self.assertRaisesRegex(ValueError, "exceeds the size limit"):
+            _read_pem_certificates(bundle)
 
     def test_worker_mtls_overlay_may_only_add_tls_settings_and_secrets(self):
         base = {

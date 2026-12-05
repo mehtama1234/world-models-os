@@ -17,6 +17,7 @@ export WORLDOS_ALERTMANAGER_IMAGE="${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanag
 export WORLDOS_EGRESS_NETWORK="$network"
 export WORLDOS_ALERT_EGRESS_NETWORK="$alert_network"
 export WORLDOS_METRICS_RETENTION="15d"
+export WORLDOS_ORIGINS="https://worldos.example.invalid"
 export WORLDOS_API_TOKEN_FILE="$secret_dir/api-token"
 export WORLDOS_METRICS_TOKEN_FILE="$secret_dir/metrics-token"
 export WORLDOS_POSTGRES_PASSWORD_FILE="$secret_dir/postgres-password"
@@ -48,6 +49,7 @@ export WORLDOS_WORKER_TLS_CA_SOURCE="$worker_tls_dir/ca.crt"
 export WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE="$worker_tls_dir/client.crt"
 export WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE="$worker_tls_dir/client.key"
 export WORLDOS_WORKER_ALLOWED_HOSTS="worldos-mtls-worker,wrong-name-mtls-worker"
+export WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS="3600"
 compose_files=(--file "$compose_file" --file "$worker_mtls_overlay")
 export WORLDOS_TEST_RECEIVER="$receiver_container"
 
@@ -121,6 +123,28 @@ from verify_production_config import _validate_worker_mtls
 assert _validate_worker_mtls(os.environ) == Path(os.environ["WORLDOS_WORKER_MTLS_OVERLAY_FILE"])
 print("PASS worker TLS material preflight")
 '
+if PYTHONPATH=deploy/production python3 -c '
+from pathlib import Path
+from verify_production_config import _validate_worker_tls_material
+root = Path("'"$worker_tls_dir"'")
+_validate_worker_tls_material(root / "ca.crt", root / "client.crt", root / "client.key", 172800)
+' >/dev/null 2>&1; then
+  echo "worker TLS preflight accepted a certificate inside the minimum validity window" >&2
+  exit 1
+else
+  echo "PASS worker TLS preflight rejects certificates inside the minimum validity window"
+fi
+if PYTHONPATH=deploy/production python3 -c '
+from pathlib import Path
+from verify_production_config import _validate_worker_tls_material
+root = Path("'"$worker_tls_dir"'")
+_validate_worker_tls_material(root / "ca.crt", root / "server.crt", root / "server.key", 3600)
+' >/dev/null 2>&1; then
+  echo "worker TLS preflight accepted a server-only certificate as a gateway identity" >&2
+  exit 1
+else
+  echo "PASS worker TLS preflight rejects a certificate without client-auth purpose"
+fi
 docker network create "$network" >/dev/null
 docker network create "$alert_network" >/dev/null
 cat > "$secret_dir/receiver.py" <<'PY'
@@ -183,6 +207,29 @@ elif [[ -n "${CODEX_PROXY_CERT:-}" && -r "$CODEX_PROXY_CERT" ]]; then
 fi
 docker_build+=("$repo_root")
 "${docker_build[@]}"
+
+# The disposable build has no registry repository digest; use its content ID only
+# for the preflight model fixture, never as a production registry assertion.
+api_image_id="$(docker image inspect --format '{{.Id}}' "$WORLDOS_API_IMAGE")"
+printf '%s\n' 'https://alerts.example.invalid/acceptance' > "$secret_dir/preflight-alertmanager-webhook-url"
+chmod 0644 "$secret_dir/preflight-alertmanager-webhook-url"
+WORLDOS_API_IMAGE="local/worldos-api@$api_image_id" \
+WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE="$secret_dir/preflight-alertmanager-webhook-url" \
+  python3 deploy/production/verify_production_config.py \
+  --report "$secret_dir/worker-tls-production-preflight.json"
+python3 - "$secret_dir/worker-tls-production-preflight.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as report_file:
+    report = json.load(report_file)
+assert report["schema_version"] == 3, report
+assert report["worker_tls"] == {
+    "minimum_certificate_validity_seconds": 3600,
+    "certificate_profile_check": "PASS",
+}, report["worker_tls"]
+print("PASS redacted production preflight records worker TLS profile and renewal window")
+PY
 
 docker compose --project-name "$project" "${compose_files[@]}" up --detach --wait --wait-timeout 90
 prometheus_container="$(docker compose --project-name "$project" --file "$compose_file" ps --quiet prometheus)"
