@@ -304,6 +304,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/database/README.md` | `bed4d11cf64fd1b38d9ac6557250ccf2a85fc6dfbfd1e65c651d17af03ec9b6f` | `complete_source_read` |
 | `deploy/database/protected_backup.py` | `e5a4d5a5b1c576319e0526a282347f701b5d30eff51b93affc856a06f2c08c15` | `complete_source_read` |
 | `deploy/database/test_protected_backup.py` | `446c840886e55d4ae102eb45780e607ca9a2e00719d6e9d4127718acb2076127` | `complete_source_read` |
+| `platform/backend/scripts/verify_postgres_backup.sh` | `6ca1170e9e961ebc483de1638e812cb98410da39ce02347776ff910b39558bf2` | `complete_source_read` |
 | `deploy/releases/verify_build_provenance.py` | `204f62d0f99e0a5f7c5e625dfdf74351d25394299d8d5dfc1220c398eefb17cc` | `complete_source_read` |
 | `deploy/releases/test_verify_build_provenance.py` | `720a54976b65434c6d2383f6ea72bb1790c537397bc368776bffc35747a2d15a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `bb174af6e1a2ac392428c8f61609ffb652bade16f4fcb5747c927a2311e388b2` | `selected_sections_read` |
@@ -316,7 +317,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/prometheus.yml` | `20c605056fb18a77b3d2807eb88e03546bb3d4da92fad8f814fa713be76c2949` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `15a4c0c6bbec558814f1df0b5c04eb663d3008553ce8e5a3be1b933d27264923` | `complete_source_read` |
 | `deploy/production/README.md` | `29d94631e5319aad6d9938f7677af1e7ed5a2a399f2d501ac7d86efd47223593` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `4295183372546666c3e8b800dbb6efb03f5bd4b6461d6fce1eb2e3f3159fff8d` | `selected_sections_read` |
+| `.github/workflows/worldos-ci.yml` | `c7f35dc27f2a282f272b95fcb67c3091ea28013f1045b5830a5e3b02ba56eef9` | `selected_sections_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 

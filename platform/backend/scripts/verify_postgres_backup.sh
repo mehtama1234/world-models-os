@@ -10,13 +10,17 @@ export PGSSLMODE="${PGSSLMODE:-disable}"
 export PGDATABASE="worldos_source"
 export WORLDOS_SOURCE_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source?sslmode=disable"
 export WORLDOS_TARGET_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_restore?sslmode=disable"
+export WORLDOS_ENCRYPTED_TARGET_URL="postgresql://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_protected_restore?sslmode=disable"
 backend_directory="$(pwd)"
+repository_root="$(git -C "$backend_directory" rev-parse --show-toplevel)"
 
 psql --no-psqlrc --set ON_ERROR_STOP=1 \
   --command 'CREATE TABLE evidence (id text PRIMARY KEY, payload text NOT NULL)' \
   --command "INSERT INTO evidence VALUES ('e1', 'validated')"
 PGDATABASE=postgres psql --no-psqlrc --set ON_ERROR_STOP=1 \
   --command 'CREATE DATABASE worldos_restore'
+PGDATABASE=postgres psql --no-psqlrc --set ON_ERROR_STOP=1 \
+  --command 'CREATE DATABASE worldos_protected_restore'
 
 backup_directory="$(mktemp -d)"
 trap 'rm -rf "$backup_directory"' EXIT
@@ -32,6 +36,24 @@ trap 'rm -rf "$backup_directory"' EXIT
   python -m app.postgres_backup restore \
     --backup=--clean \
     --target-url-env WORLDOS_TARGET_URL
+
+  # Exercise the complete protected bundle path with a real, ephemeral age key.
+  # The fixture and database are disposable CI data; identity material is deleted
+  # by the trap and is never uploaded as an artifact.
+  umask 077
+  age-keygen -o "$backup_directory/age-identity.txt" 2>"$backup_directory/age-keygen.log"
+  export WORLDOS_AGE_RECIPIENT="$(age-keygen -y "$backup_directory/age-identity.txt")"
+  python "$repository_root/deploy/database/protected_backup.py" encrypt \
+    --backup=--clean \
+    --destination="$backup_directory/worldos.dump.tar.age" \
+    --recipient "$WORLDOS_AGE_RECIPIENT"
+  python "$repository_root/deploy/database/protected_backup.py" verify \
+    --encrypted "$backup_directory/worldos.dump.tar.age" \
+    --identity-file "$backup_directory/age-identity.txt"
+  python "$repository_root/deploy/database/protected_backup.py" restore \
+    --encrypted "$backup_directory/worldos.dump.tar.age" \
+    --identity-file "$backup_directory/age-identity.txt" \
+    --target-url-env WORLDOS_ENCRYPTED_TARGET_URL
 )
 
 # A second restore must fail before pg_restore can modify this now-populated target.
@@ -52,4 +74,7 @@ grep --fixed-strings --quiet \
 restored_row="$(PGDATABASE=worldos_restore psql --no-psqlrc --tuples-only --no-align \
   --set ON_ERROR_STOP=1 --command "SELECT id || ':' || payload FROM evidence")"
 test "$restored_row" = "e1:validated"
-printf 'PostgreSQL backup/restore integration passed: %s\n' "$restored_row"
+protected_restored_row="$(PGDATABASE=worldos_protected_restore psql --no-psqlrc --tuples-only --no-align \
+  --set ON_ERROR_STOP=1 --command "SELECT id || ':' || payload FROM evidence")"
+test "$protected_restored_row" = "e1:validated"
+printf 'PostgreSQL plaintext and age-protected backup/restore integration passed: %s\n' "$restored_row"
