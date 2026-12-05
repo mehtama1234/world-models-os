@@ -21,6 +21,15 @@ Build the reviewed API image, or set `WORLDOS_API_IMAGE` to its immutable review
 
 The repository defaults for PostgreSQL, Prometheus, and Alertmanager are immutable multi-platform manifest digests. Review and intentionally update those pins as part of dependency maintenance; do not replace them with floating tags.
 
+To run the reference stack with mutual TLS to remote workers, set `WORLDOS_WORKER_TLS_CA_SOURCE`, `WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE`, and `WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE` to the absolute paths of the protected source files. The source files must be container-readable; keep their parent directory private. Then pass the included overlay to the startup wrapper:
+
+```sh
+bash deploy/production/start.sh /secure/worldos/deployment/production-config-preflight.json \
+  "$PWD/deploy/production/compose.worker-mtls.yaml.example"
+```
+
+The wrapper validates the CA and matching client certificate/key, resolves the base stack and overlay, rejects overlays that change anything beyond the three TLS secrets and their API environment settings, writes the preflight report, and starts using the exact same two Compose files. Configure worker ingress to require and trust the gateway client certificate. Certificate issuance, rotation, remote ingress policy, and remote identity remain deployment responsibilities. Without the overlay, the reference Compose stack does not mount worker TLS secrets.
+
 The required hosted acceptance job also runs [`test_telemetry_snapshot_restore.py`](test_telemetry_snapshot_restore.py). It starts the repository-pinned Prometheus image and a pinned synthetic exporter in an isolated disposable Docker network, enables the admin API only on that temporary Prometheus instance, snapshots a known metric, archives the snapshot, and restores it into a separate instance of the same image before querying it and running `promtool tsdb analyze`. The job preserves a mode-0600 JSON report for 90 days, bound to the source commit, workflow run, exact test-script digest, pinned images, and archive digest; report writes refuse to replace an existing file. Before upload, [`verify_telemetry_restore_acceptance.py`](verify_telemetry_restore_acceptance.py) validates the report schema, immutable image references, exact workflow binding, producer-script digest, and synthetic-only claims. The verifier checks structure and binding consistency only; it does not authenticate GitHub metadata or assertions. This exercises archive mechanics only. The fixture is synthetic, provider facts are unauthenticated, and the test does not prove off-host retention, production restoration, or operator recovery readiness. The production Compose stack continues to keep the Prometheus admin API disabled.
 
 Before starting a production stack, set all four image variables (`WORLDOS_API_IMAGE`, `WORLDOS_POSTGRES_IMAGE`, `WORLDOS_PROMETHEUS_IMAGE`, and `WORLDOS_ALERTMANAGER_IMAGE`) to reviewed `repository@sha256:<64-hex>` references. Run the fail-closed syntax preflight and retain its new, mode-0600 JSON report with the deployment packet:

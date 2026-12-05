@@ -207,6 +207,10 @@ The hosted restore-mechanics job now writes a mode-0600, no-overwrite JSON repor
 
 The acceptance workflow validates the generated report before artifact upload. The verifier rejects duplicate or unexpected fields, mutable image references, mismatched source commit/repository/run metadata, producer-script digest drift, incorrect fixture results, and any report that upgrades provider authentication or production restore claims. Its deterministic result identifies the report and archive digests while keeping assertions unauthenticated. This verifies internal report consistency and exact workflow input bindings only; it does not authenticate GitHub metadata, a publisher, provider storage, or production recovery.
 
+### 6.30 Make worker mTLS operator-configurable in production Compose
+
+An optional, reviewed Compose overlay mounts a deployment-managed CA bundle and gateway client certificate/key into the API container and sets the runtime to require worker TLS. Production preflight validates all three protected host files and the TLS material, resolves the base stack and overlay, checks the exact TLS environment and secret targets, and rejects any overlay delta outside those three secrets and API settings. `start.sh` validates and starts with the same overlay. This closes the repository-owned wiring gap between the gateway transport and the reference deployment. It does not issue or rotate certificates, validate remote worker ingress, establish secret custody, or prove independent workers or production deployment; those outcomes remain `NOT_RUN`/deployment-owned.
+
 ### 6.29 Support mutual TLS from the federated worker gateway
 
 `HTTPAdapter` can now use a deployment-mounted CA bundle and present a gateway client certificate to HTTPS workers. Certificate and key must be supplied as a pair, and TLS identity files are rejected for HTTP endpoints. The focused acceptance test creates short-lived test certificates, exercises a real TLS handshake where the worker requires the client certificate, and confirms a gateway without that identity is rejected. This makes mutual TLS available as a transport control; certificate issuance, secure mounts, server-side TLS termination, rotation, host independence, and partner-operated acceptance remain deployment-owned.
@@ -369,10 +373,11 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `5f63d3de7828a7b997a4c7f88b75f7d4a554cb79358362789670f16ad7e6d274` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `bbaaca0d33c69ed822c5687de32f5a1902ae26607881f12b52b59af79cb0e355` | `complete_source_read` |
-| `deploy/production/test_verify_production_config.py` | `8ced0b588933e264055aecebc5b85ebd2c67ffc0389a069ce39cfa88cb4b4d34` | `complete_source_read` |
-| `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
+| `deploy/production/README.md` | `f78a9f49bddd3a83c34a63b959f60de68ce1eede6c729daeae5e74a6bf67d38f` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `80d8a6180cdfa3728663eb60d872078ec544aac212ff3d8a545b00d5385b0400` | `complete_source_read` |
+| `deploy/production/test_verify_production_config.py` | `1c50d03b33363797ba53695b7d99498fabfb57931b878bdac25a0154425a57c7` | `complete_source_read` |
+| `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
+| `deploy/production/compose.worker-mtls.yaml.example` | `2821ac4de13df4ce2cef44f1b1b626c826e1e4cee77e7142ce3e5e397cb8f0a1` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |

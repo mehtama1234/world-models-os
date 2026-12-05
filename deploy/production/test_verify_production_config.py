@@ -1,4 +1,5 @@
 import contextlib
+import copy
 import hashlib
 import io
 import json
@@ -9,8 +10,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from verify_production_config import (SECRET_FILES, _inspect_compose, _inspect_network, _validate_metrics_retention,
-                                      main, validate_config)
+from verify_production_config import (SECRET_FILES, WORKER_MTLS_SECRETS, _assert_worker_mtls_overlay_only_changes_tls,
+                                      _inspect_compose, _inspect_network, _validate_metrics_retention,
+                                      _validate_worker_mtls, main, validate_config)
 
 
 class ProductionConfigTests(unittest.TestCase):
@@ -130,6 +132,55 @@ class ProductionConfigTests(unittest.TestCase):
         rendered = str(report)
         self.assertNotIn("worldos-api-token-value", rendered)
         self.assertNotIn(str(self.secret_dir), rendered)
+
+    def test_worker_mtls_overlay_requires_three_protected_source_files(self):
+        overlay = self.root / "compose.worker-mtls.yaml"
+        overlay.write_text("services: {}\n", encoding="utf-8")
+        env = dict(self.env)
+        env["WORLDOS_WORKER_MTLS_OVERLAY_FILE"] = str(overlay)
+        env["WORLDOS_REQUIRE_WORKER_TLS"] = "true"
+        for secret_name, (source_var, _, _) in WORKER_MTLS_SECRETS.items():
+            source = self.secret_dir / secret_name
+            source.write_text("TLS material", encoding="utf-8")
+            os.chmod(source, 0o644)
+            env[source_var] = str(source)
+
+        with patch("verify_production_config._validate_worker_tls_material"):
+            self.assertEqual(_validate_worker_mtls(env), overlay)
+
+        env.pop("WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE")
+        with self.assertRaisesRegex(ValueError, "WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE is required"):
+            _validate_worker_mtls(env)
+
+    def test_worker_tls_file_settings_require_the_compose_overlay(self):
+        env = dict(self.env)
+        env["WORLDOS_WORKER_TLS_CA_FILE"] = "/run/secrets/worldos_worker_tls_ca"
+        with self.assertRaisesRegex(ValueError, "WORLDOS_WORKER_MTLS_OVERLAY_FILE is required"):
+            _validate_worker_mtls(env)
+
+    def test_worker_mtls_overlay_may_only_add_tls_settings_and_secrets(self):
+        base = {
+            "services": {"api": {"environment": {"WORLDOS_ORIGINS": "https://worldos.invalid"},
+                                   "secrets": [{"source": "worldos_api_token"}],
+                                   "image": "api@sha256:abc"}},
+            "secrets": {"worldos_api_token": {"file": "/secure/api-token"}},
+        }
+        combined = copy.deepcopy(base)
+        api = combined["services"]["api"]
+        api["environment"].update({
+            "WORLDOS_REQUIRE_WORKER_TLS": "true",
+            "WORLDOS_WORKER_TLS_CA_FILE": "/run/secrets/worldos_worker_tls_ca",
+            "WORLDOS_WORKER_TLS_CLIENT_CERT_FILE": "/run/secrets/worldos_worker_tls_client_cert",
+            "WORLDOS_WORKER_TLS_CLIENT_KEY_FILE": "/run/secrets/worldos_worker_tls_client_key",
+        })
+        api["secrets"].extend({"source": name} for name in WORKER_MTLS_SECRETS)
+        combined["secrets"].update({name: {"file": "/secure/" + name} for name in WORKER_MTLS_SECRETS})
+
+        _assert_worker_mtls_overlay_only_changes_tls(base, combined)
+
+        combined["services"]["api"]["image"] = "attacker@sha256:bad"
+        with self.assertRaisesRegex(ValueError, "may only add its TLS"):
+            _assert_worker_mtls_overlay_only_changes_tls(base, combined)
 
     def test_rejects_weak_duplicate_or_insecure_bearer_credentials(self):
         api_path = Path(self.env["WORLDOS_API_TOKEN_FILE"])

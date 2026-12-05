@@ -1,0 +1,19 @@
+services:
+  api:
+    environment:
+      WORLDOS_REQUIRE_WORKER_TLS: "true"
+      WORLDOS_WORKER_TLS_CA_FILE: /run/secrets/worldos_worker_tls_ca
+      WORLDOS_WORKER_TLS_CLIENT_CERT_FILE: /run/secrets/worldos_worker_tls_client_cert
+      WORLDOS_WORKER_TLS_CLIENT_KEY_FILE: /run/secrets/worldos_worker_tls_client_key
+    secrets:
+      - worldos_worker_tls_ca
+      - worldos_worker_tls_client_cert
+      - worldos_worker_tls_client_key
+
+secrets:
+  worldos_worker_tls_ca:
+    file: ${WORLDOS_WORKER_TLS_CA_SOURCE:?Set the protected worker TLS CA bundle file}
+  worldos_worker_tls_client_cert:
+    file: ${WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE:?Set the protected worker TLS client certificate file}
+  worldos_worker_tls_client_key:
+    file: ${WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE:?Set the protected worker TLS client key file}

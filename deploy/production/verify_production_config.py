@@ -8,11 +8,13 @@ establish registry trust, destination allowlists, or identity-provider behavior.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
 import re
 import stat
+import ssl
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -36,6 +38,19 @@ NETWORK_VARS = ("WORLDOS_EGRESS_NETWORK", "WORLDOS_ALERT_EGRESS_NETWORK")
 NETWORK_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 RETENTION_TOKEN = re.compile(r"([1-9][0-9]*)(ms|s|m|h|d|w|y)")
 MIN_METRICS_RETENTION_SECONDS = 15 * 24 * 60 * 60
+WORKER_MTLS_OVERLAY_ENV = "WORLDOS_WORKER_MTLS_OVERLAY_FILE"
+WORKER_MTLS_SECRETS = {
+    "worldos_worker_tls_ca": ("WORLDOS_WORKER_TLS_CA_SOURCE", "WORLDOS_WORKER_TLS_CA_FILE", "/run/secrets/worldos_worker_tls_ca"),
+    "worldos_worker_tls_client_cert": ("WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE", "WORLDOS_WORKER_TLS_CLIENT_CERT_FILE", "/run/secrets/worldos_worker_tls_client_cert"),
+    "worldos_worker_tls_client_key": ("WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE", "WORLDOS_WORKER_TLS_CLIENT_KEY_FILE", "/run/secrets/worldos_worker_tls_client_key"),
+}
+WORKER_TLS_CONTAINER_VARS = {
+    "WORLDOS_REQUIRE_WORKER_TLS": "true",
+    **{container_var: target for _, container_var, target in WORKER_MTLS_SECRETS.values()},
+}
+WORKER_TLS_ENV_VARS = tuple(
+    variable for _, variable, _ in WORKER_MTLS_SECRETS.values()
+) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values())
 
 
 def _validate_metrics_retention(env: dict[str, str]) -> str:
@@ -93,6 +108,46 @@ def _inspect_secret(env: dict[str, str], label: str, variable: str) -> tuple[Pat
     return path, {"permission_check": "PASS", "file_mode": f"{mode:04o}"}
 
 
+def _validate_worker_mtls(env: dict[str, str]) -> Path | None:
+    """Validate the optional mTLS overlay and its three protected input files."""
+    raw_overlay = env.get(WORKER_MTLS_OVERLAY_ENV, "").strip()
+    configured = [env.get(variable, "").strip() for variable in WORKER_TLS_ENV_VARS]
+    if not raw_overlay:
+        if any(configured):
+            raise ValueError(f"{WORKER_MTLS_OVERLAY_ENV} is required when worker TLS file settings are configured")
+        return None
+
+    overlay = Path(raw_overlay)
+    if not overlay.is_absolute():
+        raise ValueError(f"{WORKER_MTLS_OVERLAY_ENV} must be an absolute path")
+    try:
+        overlay_stat = overlay.lstat()
+    except OSError as exc:
+        raise ValueError(f"{WORKER_MTLS_OVERLAY_ENV} must point to an existing regular file") from exc
+    if not stat.S_ISREG(overlay_stat.st_mode) or stat.S_ISLNK(overlay_stat.st_mode):
+        raise ValueError(f"{WORKER_MTLS_OVERLAY_ENV} must point to a regular non-symlink file")
+    sources: dict[str, Path] = {}
+    for secret_name, (source_var, _, _) in WORKER_MTLS_SECRETS.items():
+        source, file_report = _inspect_secret(env, secret_name, source_var)
+        if source.stat().st_size == 0:
+            raise ValueError(f"{source_var} must not refer to an empty file")
+        sources[secret_name] = source
+    _validate_worker_tls_material(
+        sources["worldos_worker_tls_ca"],
+        sources["worldos_worker_tls_client_cert"],
+        sources["worldos_worker_tls_client_key"],
+    )
+    return overlay
+
+
+def _validate_worker_tls_material(ca_file: Path, cert_file: Path, key_file: Path) -> None:
+    try:
+        context = ssl.create_default_context(cafile=str(ca_file))
+        context.load_cert_chain(certfile=str(cert_file), keyfile=str(key_file))
+    except (OSError, ssl.SSLError) as exc:
+        raise ValueError("worker mutual TLS CA, certificate, or key is invalid") from exc
+
+
 def _https_url(value: str, label: str) -> None:
     parsed = urlsplit(value)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
@@ -146,18 +201,13 @@ def _inspect_network(name: str) -> dict[str, Any]:
     return {"exists": True, "internal": False}
 
 
-def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, Any]:
-    repo_root = Path(__file__).resolve().parents[2]
-    compose_dir = repo_root / "deploy" / "production"
-    compose_file = compose_dir / "compose.yaml"
+def _compose_model(compose_files: list[Path], env: dict[str, str], repo_root: Path) -> tuple[dict[str, Any], str]:
+    command = ["docker", "compose"]
+    for compose_file in compose_files:
+        command.extend(("--file", str(compose_file)))
+    command.extend(("config", "--format", "json"))
     result = subprocess.run(
-        ["docker", "compose", "--file", str(compose_file), "config", "--format", "json"],
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=repo_root,
-        env=env,
-        timeout=15,
+        command, capture_output=True, text=True, check=False, cwd=repo_root, env=env, timeout=15,
     )
     if result.returncode != 0:
         raise ValueError("docker compose config could not resolve the production stack")
@@ -167,6 +217,40 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         raise ValueError("docker compose returned an invalid resolved model") from exc
     if not isinstance(model, dict):
         raise ValueError("resolved Compose model must be an object")
+    return model, result.stdout
+
+
+def _assert_worker_mtls_overlay_only_changes_tls(base: dict[str, Any], combined: dict[str, Any]) -> None:
+    """Reject an overlay that changes anything beyond the three TLS secrets/settings."""
+    normalized = copy.deepcopy(combined)
+    try:
+        api = normalized["services"]["api"]
+        for variable in WORKER_TLS_CONTAINER_VARS:
+            api.get("environment", {}).pop(variable, None)
+        api["secrets"] = [
+            item for item in api.get("secrets", [])
+            if item.get("source") not in WORKER_MTLS_SECRETS
+        ]
+        for secret_name in WORKER_MTLS_SECRETS:
+            normalized["secrets"].pop(secret_name, None)
+    except (KeyError, AttributeError, TypeError) as exc:
+        raise ValueError("worker mTLS overlay produced an invalid Compose model") from exc
+    if normalized != base:
+        raise ValueError("worker mTLS overlay may only add its TLS environment and three TLS secrets")
+
+
+def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, Any]:
+    repo_root = Path(__file__).resolve().parents[2]
+    compose_dir = repo_root / "deploy" / "production"
+    compose_file = compose_dir / "compose.yaml"
+    overlay_raw = env.get(WORKER_MTLS_OVERLAY_ENV, "").strip()
+    if overlay_raw:
+        overlay = Path(overlay_raw)
+        base_model, _ = _compose_model([compose_file], env, repo_root)
+        model, rendered = _compose_model([compose_file, overlay], env, repo_root)
+        _assert_worker_mtls_overlay_only_changes_tls(base_model, model)
+    else:
+        model, rendered = _compose_model([compose_file], env, repo_root)
     retention = _validate_metrics_retention(env)
 
     services = model.get("services")
@@ -203,6 +287,12 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         "worldos_alertmanager_webhook_url": "WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE",
         "worldos_alertmanager_webhook_token": "WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE",
     }
+    if overlay_raw:
+        expected_service_secrets["api"].update(WORKER_MTLS_SECRETS)
+        expected_secret_files.update({
+            secret_name: source_var
+            for secret_name, (source_var, _, _) in WORKER_MTLS_SECRETS.items()
+        })
     if set(secrets) != set(expected_secret_files):
         raise ValueError("resolved Compose secret set does not match the reviewed production topology")
     for secret_name, variable in expected_secret_files.items():
@@ -229,6 +319,10 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
     api_environment = services["api"].get("environment")
     if not isinstance(api_environment, dict) or api_environment.get("WORLDOS_ORIGINS") != env.get("WORLDOS_ORIGINS"):
         raise ValueError("resolved Compose browser origins do not match the explicitly validated setting")
+    if overlay_raw:
+        for variable, expected_value in WORKER_TLS_CONTAINER_VARS.items():
+            if api_environment.get(variable) != expected_value:
+                raise ValueError(f"resolved Compose API setting {variable} does not match the reviewed worker mTLS overlay")
 
     for name in ("backend", "monitoring"):
         network = networks.get(name)
@@ -288,7 +382,10 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
     if services["postgres"].get("ports") or services["prometheus"].get("ports") or services["alertmanager"].get("ports"):
         raise ValueError("resolved Compose model must not publish database or monitoring ports")
 
-    return {"sha256": hashlib.sha256(result.stdout.encode("utf-8")).hexdigest(), "security_topology_checked": True}
+    return {
+        "sha256": hashlib.sha256(rendered.encode("utf-8")).hexdigest(),
+        "security_topology_checked": True,
+    }
 
 
 def validate_config(
@@ -318,6 +415,8 @@ def validate_config(
                 raise ValueError(f"{variable} must not be empty")
     if len(set(secret_values.values())) != len(secret_values):
         raise ValueError("API, metrics, and Alertmanager bearer credentials must all differ")
+
+    _validate_worker_mtls(env)
 
     for variable in (
         "WORLDOS_REVIEWER_OIDC_ISSUER",
