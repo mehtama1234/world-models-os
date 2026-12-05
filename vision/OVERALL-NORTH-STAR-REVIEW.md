@@ -235,6 +235,10 @@ The production stack acceptance now stages a second gateway identity under the s
 
 The production preflight now parses each PEM in the worker trust bundle and gateway certificate chain, verifies each remains valid for a configured minimum window (seven days by default), and checks the gateway leaf supports TLS client authentication. The bound is between 60 seconds and one year. OpenSSL runs on the operator host when the TLS overlay is enabled; the redacted report records the configured window and profile-check status under schema version 3. The release verifier accepts legacy schema-v2 reports and strictly validates the new TLS fields and digest-binds them in v3 summaries. The verifier rejects malformed PEM, oversized or overlong bundles, short validity, and server-only gateway certificates. This is local syntax and validity evidence; it does not authenticate PKI, subject identity, worker policy, or deployment facts.
 
+### 6.36 Measure synthetic worker rotation readiness interruption
+
+The production-stack acceptance samples API readiness every 50 ms while it switches gateway identity, rejects the superseded identity, and rolls back. The exclusive mode-0600 report records readiness outage windows, source commit, monitor and acceptance-script hashes, and hosted workflow metadata. Its verifier rejects stale source hashes and mismatched commit or CI run bindings; hosted CI retains the verified report for 90 days. The duration is bounded by the first failed sample and the next successful sample plus probe timing, and outages shorter than a probe gap may not be observed. This is synthetic same-host sampling only; it does not establish production RTO or availability. Workflow metadata remains report data rather than independently authenticated provenance.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -388,19 +392,22 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `4fcab70e097c18b13751d2c7edf058363e2201621a915891f933e59a9a9f6686` | `complete_source_read` |
+| `deploy/production/measure_worker_rotation.py` | `1eb4cb01c1273e1c2f083e0617d1b8aa520ef31b2717bd08ea67a1fe0d9c089c` | `complete_source_read` |
+| `deploy/production/verify_worker_rotation_report.py` | `b440258aa65f175e163feb910bc8a3c84af5e7a9f2ed208430c82df7b4b26a44` | `complete_source_read` |
+| `deploy/production/test_verify_worker_rotation_report.py` | `fd714f28414139acba8ceeee72ca276c265e2ef66d10acebd4180a0830ee6c60` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `788d64a0cdadc5c48512b972715243f12d966a64f13949ab1d9c700ecf68eb38` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `fc5c44db277114e2fa680b094e3c01e5c32e6cf4960644abb132d5da86c8f923` | `complete_source_read` |
+| `deploy/production/README.md` | `8d76127a6cc38667e6f5466a74bfa2aa69582030c89d3ed89a92e05a46fa32d9` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `00a1bc7b36e14e8b764617d0ec786e8acf30bc094d6f4080f7cd1900a0afb4d0` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `33bf9986dab3ead453bbbfba7b493820be857ad47558e74b91dad9190d35cd01` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
 | `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `ecde987208643f3c4f5e01ab2945527ea585982ae88e0337694237d49b374e13` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `d38746706525cc7a9fe21c39bd1dfb2cc3fbf7eca7d446d02b0aeb02c376a614` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |

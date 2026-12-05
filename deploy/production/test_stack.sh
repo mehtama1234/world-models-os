@@ -52,9 +52,16 @@ export WORLDOS_WORKER_ALLOWED_HOSTS="worldos-mtls-worker,wrong-name-mtls-worker"
 export WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS="3600"
 compose_files=(--file "$compose_file" --file "$worker_mtls_overlay")
 export WORLDOS_TEST_RECEIVER="$receiver_container"
+rotation_report_output="${WORLDOS_ROTATION_REPORT_OUTPUT:-$secret_dir/worker-rotation-report.json}"
+rotation_ready_marker="$secret_dir/worker-rotation-monitor.ready"
+rotation_monitor_pid=""
 
 cleanup() {
   result=$?
+  if [[ -n "$rotation_monitor_pid" ]] && kill -0 "$rotation_monitor_pid" >/dev/null 2>&1; then
+    kill -TERM "$rotation_monitor_pid" >/dev/null 2>&1 || true
+    wait "$rotation_monitor_pid" >/dev/null 2>&1 || true
+  fi
   if [[ "$result" != "0" ]]; then
     docker compose --project-name "$project" "${compose_files[@]}" logs --no-color >&2 || true
     docker logs "$mtls_worker_container" >&2 || true
@@ -314,6 +321,24 @@ PY
 docker compose --project-name "$project" "${compose_files[@]}" exec -T \
   api python -c "$wrong_hostname_probe"
 
+test ! -e "$rotation_report_output"
+python3 deploy/production/measure_worker_rotation.py \
+  --endpoint "$api_url/api/v1/ready" \
+  --output "$rotation_report_output" \
+  --ready-marker "$rotation_ready_marker" \
+  --source-commit "$source_commit" &
+rotation_monitor_pid="$!"
+for _ in {1..200}; do
+  if [[ -f "$rotation_ready_marker" ]]; then
+    break
+  fi
+  if ! kill -0 "$rotation_monitor_pid" >/dev/null 2>&1; then
+    wait "$rotation_monitor_pid"
+  fi
+  sleep 0.05
+done
+test -f "$rotation_ready_marker"
+
 rotate_worker_probe="$(cat <<'PY'
 from app.engines.adapters import HTTPAdapter
 
@@ -381,6 +406,17 @@ start_mtls_worker 'WorldOS acceptance gateway'
 docker compose --project-name "$project" "${compose_files[@]}" up --detach --wait \
   --wait-timeout 90 --force-recreate --no-deps api
 docker compose --project-name "$project" "${compose_files[@]}" exec -T api python -c "$rollback_worker_probe"
+kill -TERM "$rotation_monitor_pid"
+wait "$rotation_monitor_pid"
+rotation_monitor_pid=""
+rotation_report_args=(--report "$rotation_report_output" --source-commit "$source_commit")
+if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
+  rotation_report_args+=(--repository "$GITHUB_REPOSITORY")
+fi
+if [[ -n "${GITHUB_RUN_ID:-}" ]]; then
+  rotation_report_args+=(--workflow-run-id "$GITHUB_RUN_ID")
+fi
+python3 deploy/production/verify_worker_rotation_report.py "${rotation_report_args[@]}"
 
 python3 - "$api_url" <<'PY'
 import json

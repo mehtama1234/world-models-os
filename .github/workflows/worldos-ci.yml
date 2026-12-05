@@ -78,7 +78,28 @@ jobs:
         run: bash platform/backend/scripts/verify_production_image.sh
 
       - name: Exercise production reference deployment stack
+        env:
+          WORLDOS_ROTATION_REPORT_OUTPUT: ${{ runner.temp }}/worldos-worker-rotation-${{ github.sha }}.json
         run: bash deploy/production/test_stack.sh
+
+      - name: Test worker rotation report validation
+        run: python3 -m unittest discover -s deploy/production -p 'test_verify_worker_rotation_report.py'
+
+      - name: Verify synthetic worker rotation timing report
+        run: |
+          python3 deploy/production/verify_worker_rotation_report.py \
+            --report "$RUNNER_TEMP/worldos-worker-rotation-${GITHUB_SHA}.json" \
+            --source-commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow-run-id "$GITHUB_RUN_ID"
+
+      - name: Preserve synthetic worker rotation timing report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: worldos-worker-rotation-${{ github.sha }}-run-${{ github.run_id }}
+          path: ${{ runner.temp }}/worldos-worker-rotation-${{ github.sha }}.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Test telemetry restore report permissions and overwrite protection
         run: |
