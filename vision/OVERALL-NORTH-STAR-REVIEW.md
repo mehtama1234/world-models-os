@@ -320,7 +320,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/prometheus.yml` | `20c605056fb18a77b3d2807eb88e03546bb3d4da92fad8f814fa713be76c2949` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `15a4c0c6bbec558814f1df0b5c04eb663d3008553ce8e5a3be1b933d27264923` | `complete_source_read` |
 | `deploy/production/README.md` | `29d94631e5319aad6d9938f7677af1e7ed5a2a399f2d501ac7d86efd47223593` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `f062ba424f89125f4b1c6a8a0504e733bd03eead20dc03f43fe991a5f5d2c249` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `4fe03d6dffd789347731094719a1022a10cd0e2031e4bd9666f317613cb8b395` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `23b37292428e02bd1509c48b0a4383407223f319e4243a0ad7e1387ad1bbb3f4` | `complete_source_read` |

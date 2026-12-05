@@ -330,8 +330,6 @@ jobs:
       id-token: write
     env:
       IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/worldos-api
-      SBOM_PATH: ${{ runner.temp }}/worldos-release-image-sbom.cdx.json
-      PREDICATE_PATH: ${{ runner.temp }}/worldos-release-image-provenance.json
     steps:
       - name: Check out the exact main commit
         uses: actions/checkout@v5
@@ -382,15 +380,15 @@ jobs:
           IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
-          "$SYFT_CMD" "$image_ref" -o "cyclonedx-json=$SBOM_PATH"
+          "$SYFT_CMD" "$image_ref" -o "cyclonedx-json=$RUNNER_TEMP/worldos-release-image-sbom.cdx.json"
           python3 deploy/releases/reconcile_image_dependencies.py \
             --create "$RUNNER_TEMP/worldos-release-image-dependencies.json" \
             --lock platform/backend/requirements-prod.lock \
-            --sbom "$SBOM_PATH"
+            --sbom "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json"
           python3 deploy/releases/reconcile_image_dependencies.py \
             --verify "$RUNNER_TEMP/worldos-release-image-dependencies.json" \
             --lock platform/backend/requirements-prod.lock \
-            --sbom "$SBOM_PATH"
+            --sbom "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json"
 
       - name: Create source-bound SLSA predicate
         run: |
@@ -401,7 +399,7 @@ jobs:
             --run-attempt "$GITHUB_RUN_ATTEMPT" \
             --workflow-path .github/workflows/worldos-ci.yml \
             --ref refs/heads/main \
-            --output "$PREDICATE_PATH"
+            --output "$RUNNER_TEMP/worldos-release-image-provenance.json"
 
       - name: Sign image provenance and CycloneDX SBOM with GitHub OIDC
         env:
@@ -409,9 +407,9 @@ jobs:
         run: |
           image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
           cosign attest --yes --type slsaprovenance \
-            --predicate "$PREDICATE_PATH" "$image_ref"
+            --predicate "$RUNNER_TEMP/worldos-release-image-provenance.json" "$image_ref"
           cosign attest --yes --type cyclonedx \
-            --predicate "$SBOM_PATH" "$image_ref"
+            --predicate "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json" "$image_ref"
 
       - name: Verify signatures and source/image/SBOM bindings
         env:
@@ -424,7 +422,7 @@ jobs:
             --run-id "$GITHUB_RUN_ID" \
             --source-commit "$GITHUB_SHA" \
             --image-ref "$image_ref" \
-            --sbom "$SBOM_PATH" \
+            --sbom "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json" \
             --provenance-response-out "$RUNNER_TEMP/worldos-release-provenance-verified.json" \
             --sbom-response-out "$RUNNER_TEMP/worldos-release-sbom-attestation-verified.json"
           printf '%s\n' "$image_ref" > "$RUNNER_TEMP/worldos-release-image-ref.txt"
