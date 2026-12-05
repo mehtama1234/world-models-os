@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -11,6 +12,16 @@ class WorkerHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         client_certificate = self.connection.getpeercert()
+        common_names = [
+            value
+            for relative_name in client_certificate.get("subject", ())
+            for name, value in relative_name
+            if name == "commonName"
+        ]
+        if os.environ.get("WORLDOS_ACCEPTED_CLIENT_CN") not in common_names:
+            self.send_response(403)
+            self.end_headers()
+            return
         body = json.dumps({
             "version": 2,
             "request_id": request["request_id"],
@@ -18,6 +29,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
             "result": {
                 "status": "probe_ok",
                 "client_certificate_present": bool(client_certificate),
+                "client_certificate_common_name": common_names[0] if common_names else None,
             },
         }).encode("utf-8")
         self.send_response(200)

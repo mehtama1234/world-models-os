@@ -227,6 +227,10 @@ The Docker smoke first succeeds against the disposable worker with the mounted C
 
 The production Docker acceptance resolves a second allowlisted DNS alias to the same disposable worker. The CA and gateway client identity remain valid, but the server certificate SAN names only `worldos-mtls-worker`; a probe to `wrong-name-mtls-worker` must fail with a transport error. The trusted-name success, untrusted-CA rejection, and hostname mismatch rejection exercise the three core TLS peer checks through the production API container. CI fixtures are synthetic and same-host: they do not establish DNS ownership, certificate issuance policy, production trust distribution, or independent worker operation.
 
+### 6.34 Exercise gateway certificate rotation and rollback
+
+The production stack acceptance now stages a second gateway identity under the same synthetic CA, updates the mounted certificate/key pair, recreates the API container, and requires the worker to report the new identity on a correlated v2 probe. It then probes with the superseded certificate through a disposable production API image container and requires the worker identity policy to deny it. Finally, it restores the prior worker policy and pair, recreates the API container, and requires a successful probe. This verifies the repository's pair-swap, restart, rejection, and rollback mechanics with synthetic same-host identities. It does not establish production PKI, a safe operator overlap window, key custody, independently operated workers, or a production recovery procedure.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -380,16 +384,16 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `59389675e0804ad6d74af876ec345cc1bae2afa1a44e8918edcfb692f6ddda7c` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `8d7c5e937563aa0240f2b84f0a925c3fe0b2a21e543dfc9a5c68ed4feac75ba7` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `ffa901b61acc0ba6c3c512af1dd332fcabf768c3b7d5b19dd118e352687f7395` | `complete_source_read` |
+| `deploy/production/README.md` | `782223684c89d3ccebe551999b02e1f487fcd5132068c7bcd1f194f4136348fc` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `d3caa0e87e92b2f425c37ae3322e6fdebab932bc5bdcdf5975a83bd0a69d1250` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `d77d74a4c90297cc9a5b3ad3d9191d90f652202f56be02f44d27332431650883` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
-| `deploy/production/mtls_worker_server.py` | `fa84a3253a575010e60caca7e11d4facf6056ed6bde3561f0a7130c386bfe5fb` | `complete_source_read` |
+| `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `ecde987208643f3c4f5e01ab2945527ea585982ae88e0337694237d49b374e13` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |

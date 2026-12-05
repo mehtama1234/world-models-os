@@ -100,9 +100,18 @@ printf '%s\n' 'extendedKeyUsage=clientAuth' 'keyUsage=digitalSignature,keyEnciph
 openssl x509 -req -in "$worker_tls_dir/client.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
   -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
   -days 1 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
+cp "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" "$worker_tls_dir/client-original.crt"
+cp "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE" "$worker_tls_dir/client-original.key"
+openssl req -newkey rsa:2048 -nodes -keyout "$worker_tls_dir/client-rotated.key" \
+  -out "$worker_tls_dir/client-rotated.csr" -subj '/CN=WorldOS acceptance gateway rotated' >/dev/null 2>&1
+openssl x509 -req -in "$worker_tls_dir/client-rotated.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
+  -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$worker_tls_dir/client-rotated.crt" \
+  -days 1 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
 chmod 0644 "$WORLDOS_WORKER_TLS_CA_SOURCE" "$worker_tls_dir/server.crt" \
   "$worker_tls_dir/server.key" "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
-  "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE"
+  "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE" "$worker_tls_dir/client-original.crt" \
+  "$worker_tls_dir/client-original.key" "$worker_tls_dir/client-rotated.crt" \
+  "$worker_tls_dir/client-rotated.key"
 cp deploy/production/mtls_worker_server.py "$worker_tls_dir/worker.py"
 chmod 0644 "$worker_tls_dir/worker.py"
 PYTHONPATH=deploy/production python3 -c '
@@ -143,16 +152,22 @@ docker run --detach --name "$receiver_container" --network "$alert_network" --ne
   --env "WORLDOS_ALERTMANAGER_TEST_TOKEN=$WORLDOS_ALERTMANAGER_TEST_TOKEN" \
   --volume "$secret_dir/receiver.py:/receiver.py:ro" \
   python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 python /receiver.py >/dev/null
-docker run --detach --name "$mtls_worker_container" --network "$network" \
-  --network-alias wrong-name-mtls-worker \
-  --network-alias worldos-mtls-worker --read-only --cap-drop ALL \
-  --security-opt no-new-privileges:true --tmpfs /tmp:size=8m,noexec,nosuid,nodev \
-  --volume "$worker_tls_dir/ca.crt:/tmp/ca.crt:ro" \
-  --volume "$worker_tls_dir/server.crt:/tmp/server.crt:ro" \
-  --volume "$worker_tls_dir/server.key:/tmp/server.key:ro" \
-  --volume "$worker_tls_dir/worker.py:/tmp/worker.py:ro" \
-  python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 \
-  python /tmp/worker.py >/dev/null
+start_mtls_worker() {
+  local accepted_client_cn="$1"
+  docker rm --force "$mtls_worker_container" >/dev/null 2>&1 || true
+  docker run --detach --name "$mtls_worker_container" --network "$network" \
+    --network-alias wrong-name-mtls-worker \
+    --network-alias worldos-mtls-worker --read-only --cap-drop ALL \
+    --security-opt no-new-privileges:true --tmpfs /tmp:size=8m,noexec,nosuid,nodev \
+    --env "WORLDOS_ACCEPTED_CLIENT_CN=$accepted_client_cn" \
+    --volume "$worker_tls_dir/ca.crt:/tmp/ca.crt:ro" \
+    --volume "$worker_tls_dir/server.crt:/tmp/server.crt:ro" \
+    --volume "$worker_tls_dir/server.key:/tmp/server.key:ro" \
+    --volume "$worker_tls_dir/worker.py:/tmp/worker.py:ro" \
+    python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 \
+    python /tmp/worker.py >/dev/null
+}
+start_mtls_worker 'WorldOS acceptance gateway'
 python3 platform/backend/scripts/verify_prod_lock.py
 
 docker_build=(
@@ -203,7 +218,11 @@ while True:
         if time.monotonic() >= deadline:
             raise
         time.sleep(1)
-assert result == {"status": "probe_ok", "client_certificate_present": True}, result
+assert result == {
+    "status": "probe_ok",
+    "client_certificate_present": True,
+    "client_certificate_common_name": "WorldOS acceptance gateway",
+}, result
 print("PASS worker mTLS through production API container")
 PY
 )"
@@ -247,6 +266,74 @@ PY
 )"
 docker compose --project-name "$project" "${compose_files[@]}" exec -T \
   api python -c "$wrong_hostname_probe"
+
+rotate_worker_probe="$(cat <<'PY'
+from app.engines.adapters import HTTPAdapter
+
+worker = HTTPAdapter(
+    "rotated-client-acceptance", "acceptance-revision", ("probe",),
+    "https://worldos-mtls-worker:8443/invoke",
+)
+result = worker.invoke("probe", {"acceptance": "rotated-client"})
+assert result["status"] == "probe_ok", result
+assert result["client_certificate_common_name"] == "WorldOS acceptance gateway rotated", result
+print("PASS rotated gateway certificate accepted after API recreation")
+PY
+)"
+old_client_rejection="$(cat <<'PY'
+import httpx
+from app.engines.adapters import HTTPAdapter
+
+worker = HTTPAdapter(
+    "old-client-acceptance", "acceptance-revision", ("probe",),
+    "https://worldos-mtls-worker:8443/invoke",
+)
+try:
+    worker.invoke("probe", {"acceptance": "old-client"})
+except httpx.HTTPStatusError as exc:
+    assert exc.response.status_code == 403, exc.response.status_code
+    print("PASS worker identity policy rejects superseded gateway certificate")
+else:
+    raise AssertionError("worker accepted the superseded gateway identity")
+PY
+)"
+rollback_worker_probe="$(cat <<'PY'
+from app.engines.adapters import HTTPAdapter
+
+worker = HTTPAdapter(
+    "rollback-client-acceptance", "acceptance-revision", ("probe",),
+    "https://worldos-mtls-worker:8443/invoke",
+)
+result = worker.invoke("probe", {"acceptance": "rollback-client"})
+assert result["status"] == "probe_ok", result
+assert result["client_certificate_common_name"] == "WorldOS acceptance gateway", result
+print("PASS prior gateway certificate restored after coordinated rollback")
+PY
+)"
+cp "$worker_tls_dir/client-rotated.crt" "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE"
+cp "$worker_tls_dir/client-rotated.key" "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE"
+start_mtls_worker 'WorldOS acceptance gateway rotated'
+docker compose --project-name "$project" "${compose_files[@]}" up --detach --wait \
+  --wait-timeout 90 --force-recreate --no-deps api
+docker compose --project-name "$project" "${compose_files[@]}" exec -T api python -c "$rotate_worker_probe"
+docker run --rm --network "$network" --read-only --user 10001:10001 \
+  --tmpfs /tmp:size=8m,noexec,nosuid,nodev \
+  --env WORLDOS_WORKER_TLS_CA_FILE=/run/secrets/worldos-worker-ca.pem \
+  --env WORLDOS_WORKER_TLS_CLIENT_CERT_FILE=/run/secrets/worldos-old-client.crt \
+  --env WORLDOS_WORKER_TLS_CLIENT_KEY_FILE=/run/secrets/worldos-old-client.key \
+  --env WORLDOS_WORKER_ALLOWED_HOSTS=worldos-mtls-worker,wrong-name-mtls-worker \
+  --env NO_PROXY=worldos-mtls-worker,wrong-name-mtls-worker,localhost,127.0.0.1 \
+  --env no_proxy=worldos-mtls-worker,wrong-name-mtls-worker,localhost,127.0.0.1 \
+  --volume "$WORLDOS_WORKER_TLS_CA_SOURCE:/run/secrets/worldos-worker-ca.pem:ro" \
+  --volume "$worker_tls_dir/client-original.crt:/run/secrets/worldos-old-client.crt:ro" \
+  --volume "$worker_tls_dir/client-original.key:/run/secrets/worldos-old-client.key:ro" \
+  "$WORLDOS_API_IMAGE" python -c "$old_client_rejection"
+cp "$worker_tls_dir/client-original.crt" "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE"
+cp "$worker_tls_dir/client-original.key" "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE"
+start_mtls_worker 'WorldOS acceptance gateway'
+docker compose --project-name "$project" "${compose_files[@]}" up --detach --wait \
+  --wait-timeout 90 --force-recreate --no-deps api
+docker compose --project-name "$project" "${compose_files[@]}" exec -T api python -c "$rollback_worker_probe"
 
 python3 - "$api_url" <<'PY'
 import json
@@ -364,5 +451,5 @@ else:
     )
     raise AssertionError("Alertmanager did not deliver the smoke alert to the webhook receiver: " + logs.stdout[-1500:])
 
-print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, and wrong-hostname mTLS worker probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
+print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY
