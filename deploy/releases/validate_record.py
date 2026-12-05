@@ -24,6 +24,10 @@ from urllib.request import urlopen
 
 from verify_ci import serialize_report, verify_run
 from verify_build_provenance import verify_build_provenance
+from verify_telemetry_retention import (
+    MAX_PACKET_BYTES, _unique_object as _unique_retention_object,
+    validate_telemetry_retention_record, verify_signature as verify_telemetry_signature,
+)
 
 
 REQUIRED_CHECKS = {
@@ -488,6 +492,50 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     return digest
 
 
+def verify_pass_telemetry_retention(
+    record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
+    signature: Path, allowed_signers: Path, principal: str, allowed_signers_sha256: str,
+    *, expected_retention: str,
+) -> str:
+    """Validate and signature-check telemetry retention declarations, then pin report."""
+    if packet_path.is_symlink() or not packet_path.is_file() or packet_path.stat().st_size > MAX_PACKET_BYTES:
+        raise ValueError("telemetry retention record must be a regular file no larger than 5 MiB")
+    raw = packet_path.read_bytes()
+    try:
+        packet = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_retention_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("telemetry retention record is not unambiguous JSON") from exc
+    review = packet.get("review") if isinstance(packet, dict) else None
+    if not isinstance(review, dict) or review.get("independent_reviewer_principal") != principal:
+        raise ValueError("telemetry signature principal must match the claimed independent reviewer principal")
+    if not EVIDENCE_SHA_RE.fullmatch(allowed_signers_sha256):
+        raise ValueError("telemetry allowed-signers digest must be a lowercase SHA-256")
+    if allowed_signers.is_symlink() or not allowed_signers.is_file() or hashlib.sha256(allowed_signers.read_bytes()).hexdigest() != allowed_signers_sha256:
+        raise ValueError("telemetry allowed-signers policy does not match its pinned digest")
+    report = validate_telemetry_retention_record(packet, evidence_root, expected_retention=expected_retention)
+    if report.get("decision") != "PASS" or report.get("checks_valid") is not True:
+        raise ValueError("off-host telemetry retention packet must validate PASS")
+    verify_telemetry_signature(raw, signature, allowed_signers, principal)
+    report["record_sha256"] = hashlib.sha256(raw).hexdigest()
+    report["signature_verified"] = True
+    report["signer_principal"] = principal
+    report["allowed_signers_sha256"] = allowed_signers_sha256
+    report["assertions_authenticated"] = False
+    report["scope"] = "declared telemetry object metadata and exact staged evidence bytes; signature proves configured-key possession only; provider facts and reviewer qualification are not authenticated"
+    output = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+    digest = hashlib.sha256(output).hexdigest()
+    evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin the live telemetry retention report " + digest)
+    try:
+        with report_path.open("xb") as stream:
+            stream.write(output)
+    except FileExistsError as exc:
+        raise ValueError("telemetry retention report output must not overwrite an existing file") from exc
+    return digest
+
+
 def verify_pass_worker_acceptance(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     review_assertion: Path, review_signature: Path, allowed_signers: Path,
@@ -577,6 +625,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recovery-principal", help="principal expected in the recovery record signature")
     parser.add_argument("--production-config-report", type=Path, help="exact redacted production preflight report")
     parser.add_argument("--production-config-report-out", type=Path, help="write the deterministic production config verification report")
+    parser.add_argument("--telemetry-retention-record", type=Path, help="signed off-host telemetry retention packet JSON")
+    parser.add_argument("--telemetry-retention-evidence-root", type=Path, help="root containing raw provider evidence for the telemetry packet")
+    parser.add_argument("--telemetry-retention-report-out", type=Path, help="write the deterministic telemetry retention verification report")
+    parser.add_argument("--telemetry-retention-signature", type=Path, help="OpenSSH signature over exact telemetry retention packet bytes")
+    parser.add_argument("--telemetry-retention-allowed-signers", type=Path, help="governed telemetry-review allowed-signers policy")
+    parser.add_argument("--telemetry-retention-principal", help="principal expected in the telemetry packet signature")
+    parser.add_argument("--telemetry-retention-allowed-signers-sha256", help="expected SHA-256 of the telemetry-review allowlist")
     parser.add_argument("--worker-acceptance-record", type=Path, help="cross-host worker acceptance packet JSON")
     parser.add_argument("--worker-acceptance-evidence-root", type=Path, help="root containing the packet's staged evidence files")
     parser.add_argument("--worker-acceptance-report-out", type=Path, help="write the deterministic worker acceptance verification report")
@@ -622,6 +677,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.production_config_report is None or args.production_config_report_out is None:
             print("ERROR: --production-config-report and --production-config-report-out are required for a PASS decision", file=sys.stderr)
             return 1
+        if any(value is None for value in (args.telemetry_retention_record, args.telemetry_retention_evidence_root,
+                                           args.telemetry_retention_report_out, args.telemetry_retention_signature,
+                                           args.telemetry_retention_allowed_signers, args.telemetry_retention_principal,
+                                           args.telemetry_retention_allowed_signers_sha256)):
+            print("ERROR: signed telemetry retention record, evidence root, report output, signature, allowlist, principal, and allowlist digest are required for a PASS decision", file=sys.stderr)
+            return 1
         if any(value is None for value in (args.worker_acceptance_record, args.worker_acceptance_evidence_root,
                                            args.worker_acceptance_report_out, args.worker_review_assertion,
                                            args.worker_review_signature, args.worker_allowed_signers,
@@ -640,6 +701,23 @@ def main(argv: list[str] | None = None) -> int:
                                  args.recovery_allowed_signers, args.recovery_principal)
             verify_production_config_report(record, args.production_config_report,
                                             args.production_config_report_out)
+            if args.production_config_report.is_symlink():
+                raise ValueError("production config report must remain a regular non-symlink file")
+            preflight_raw = args.production_config_report.read_bytes()
+            preflight_sha = hashlib.sha256(preflight_raw).hexdigest()
+            if not any(item.get("sha256") == preflight_sha
+                       for item in record["checks"]["private_telemetry_and_alerting"]["evidence"]
+                       if isinstance(item, dict)):
+                raise ValueError("production config report changed after validation")
+            preflight = json.loads(preflight_raw.decode("utf-8"), object_pairs_hook=_unique_object)
+            expected_retention = preflight["metrics_retention"]["prometheus_retention_time"]
+            verify_pass_telemetry_retention(
+                record, args.telemetry_retention_record, args.telemetry_retention_evidence_root,
+                args.telemetry_retention_report_out, args.telemetry_retention_signature,
+                args.telemetry_retention_allowed_signers, args.telemetry_retention_principal,
+                args.telemetry_retention_allowed_signers_sha256,
+                expected_retention=expected_retention,
+            )
             verify_pass_worker_acceptance(
                 record, args.worker_acceptance_record, args.worker_acceptance_evidence_root,
                 args.worker_acceptance_report_out, args.worker_review_assertion,

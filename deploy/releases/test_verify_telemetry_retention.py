@@ -1,0 +1,171 @@
+import hashlib
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from verify_telemetry_retention import validate_telemetry_retention_record
+from validate_record import verify_pass_telemetry_retention
+
+
+TEMPLATE = Path(__file__).with_name("telemetry-retention-record.template.json")
+
+
+class TelemetryRetentionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.evidence_root = self.root / "evidence"
+        self.evidence_root.mkdir()
+        self.record = json.loads(TEMPLATE.read_text())
+
+    def make_pass(self):
+        raw = b"provider retention metadata capture"
+        (self.evidence_root / "provider-capture.json").write_bytes(raw)
+        self.record.update({
+            "record_id": "TELEMETRY-RETENTION-001",
+            "decision": "PASS",
+            "observed_utc": "2026-12-05T12:00:00Z",
+            "scope": {
+                "deployment_ref": "deployment:metrics-prod-1",
+                "prometheus_retention_time": "30d",
+                "coverage_start_utc": "2026-11-05T12:00:00Z",
+                "coverage_end_utc": "2026-12-05T12:00:00Z",
+                "archive_sha256": "a" * 64,
+            },
+            "object": {
+                "provider_ref": "provider:prod",
+                "object_ref": "object://metrics/archive-1",
+                "version_id": "version-1",
+                "sha256": "a" * 64,
+                "size_bytes": 4096,
+            },
+            "protection": {
+                "server_side_encrypted": True,
+                "versioning_enabled": True,
+                "lock_mode": "COMPLIANCE",
+                "retain_until_utc": "2027-12-05T12:00:00Z",
+            },
+            "policy": {"minimum_retention_days": 365, "access_policy_ref": "policy:telemetry-read"},
+            "review": {
+                "operator_principal": "metrics-operator",
+                "independent_reviewer_principal": "metrics-reviewer",
+                "reviewed_utc": "2026-12-05T13:00:00Z",
+                "review_status": "OPERATOR_REPORTED_UNVERIFIED",
+            },
+            "evidence": [{"path": "provider-capture.json", "sha256": hashlib.sha256(raw).hexdigest()}],
+        })
+        return self.record
+
+    def test_not_run_template_preserves_unverified_boundary(self):
+        report = validate_telemetry_retention_record(self.record, self.evidence_root,
+                                                     expected_retention="30d")
+        self.assertEqual(report["decision"], "NOT_RUN")
+        self.assertFalse(report["assertions_authenticated"])
+
+    def test_pass_binds_archive_window_and_remote_retention(self):
+        report = validate_telemetry_retention_record(self.make_pass(), self.evidence_root,
+                                                     expected_retention="30d")
+        self.assertEqual(report["decision"], "PASS")
+        self.assertEqual(report["evidence_files_verified"], 1)
+        self.assertFalse(report["assertions_authenticated"])
+
+    def test_rejects_preflight_retention_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "match the production preflight"):
+            validate_telemetry_retention_record(self.make_pass(), self.evidence_root,
+                                                 expected_retention="45d")
+
+    def test_rejects_incomplete_archive_coverage(self):
+        record = self.make_pass()
+        record["scope"]["coverage_start_utc"] = "2026-11-20T12:00:00Z"
+        with self.assertRaisesRegex(ValueError, "coverage must meet configured"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_rejects_short_remote_lock_window(self):
+        record = self.make_pass()
+        record["protection"]["retain_until_utc"] = "2026-12-06T12:00:00Z"
+        with self.assertRaisesRegex(ValueError, "shorter than the declared minimum"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_rejects_remote_retention_policy_shorter_than_minimum(self):
+        record = self.make_pass()
+        record["policy"]["minimum_retention_days"] = 14
+        with self.assertRaisesRegex(ValueError, "integer from 15 to 36500"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_rejects_object_digest_not_bound_to_archive(self):
+        record = self.make_pass()
+        record["object"]["sha256"] = "b" * 64
+        with self.assertRaisesRegex(ValueError, "must match scope.archive_sha256"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    def test_rejects_tampered_provider_evidence(self):
+        record = self.make_pass()
+        (self.evidence_root / "provider-capture.json").write_text("tampered")
+        with self.assertRaisesRegex(ValueError, "digest does not match exact file bytes"):
+            validate_telemetry_retention_record(record, self.evidence_root,
+                                                expected_retention="30d")
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
+    def test_release_gate_requires_signed_report_digest_pin(self):
+        record = self.make_pass()
+        raw = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        packet_path = self.root / "retention-record.json"
+        packet_path.write_bytes(raw)
+        key_path = self.root / "telemetry-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)],
+                       check=True, capture_output=True, timeout=30)
+        public_key = Path(str(key_path) + ".pub").read_text().split()
+        signers = self.root / "allowed_signers"
+        signers.write_text(f"metrics-reviewer {public_key[0]} {public_key[1]}\n")
+        signers_sha256 = hashlib.sha256(signers.read_bytes()).hexdigest()
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key_path), "-n",
+                        "worldos-telemetry-retention-v1", str(packet_path)],
+                       check=True, capture_output=True, timeout=30)
+        signature = Path(str(packet_path) + ".sig")
+        initial_report = validate_telemetry_retention_record(record, self.evidence_root,
+                                                             expected_retention="30d")
+        initial_report.update({"record_sha256": hashlib.sha256(raw).hexdigest(),
+                               "signature_verified": True, "signer_principal": "metrics-reviewer",
+                               "allowed_signers_sha256": signers_sha256})
+        initial_report["scope"] = (
+            "declared telemetry object metadata and exact staged evidence bytes; signature proves "
+            "configured-key possession only; provider facts and reviewer qualification are not authenticated"
+        )
+        initial_report["assertions_authenticated"] = False
+        report_bytes = (json.dumps(initial_report, sort_keys=True, indent=2) + "\n").encode()
+        report_digest = hashlib.sha256(report_bytes).hexdigest()
+        release_record = {"checks": {"private_telemetry_and_alerting": {"evidence": [
+            {"ref": "evidence://release/telemetry-retention-report", "sha256": report_digest},
+        ]}}}
+        output = self.root / "verified-report.json"
+        with self.assertRaisesRegex(ValueError, "allowed-signers policy does not match its pinned digest"):
+            verify_pass_telemetry_retention(
+                release_record, packet_path, self.evidence_root, self.root / "bad-digest-report.json",
+                signature, signers, "metrics-reviewer", "b" * 64, expected_retention="30d")
+        self.assertEqual(verify_pass_telemetry_retention(
+            release_record, packet_path, self.evidence_root, output, signature, signers,
+            "metrics-reviewer", signers_sha256, expected_retention="30d"), report_digest)
+        self.assertFalse(json.loads(output.read_text())["assertions_authenticated"])
+
+    def test_rejects_review_principal_mismatch(self):
+        record = self.make_pass()
+        packet = self.root / "retention-record.json"
+        packet.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "principal must match"):
+            verify_pass_telemetry_retention(
+                {"checks": {"private_telemetry_and_alerting": {"evidence": []}}},
+                packet, self.evidence_root, self.root / "out.json",
+                self.root / "signature", self.root / "signers", "wrong-reviewer", "a" * 64,
+                expected_retention="30d")
+
+
+if __name__ == "__main__":
+    unittest.main()

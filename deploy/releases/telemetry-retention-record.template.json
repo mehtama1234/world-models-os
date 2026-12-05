@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "record_id": "TELEMETRY-RETENTION-TEMPLATE",
+  "decision": "NOT_RUN",
+  "observed_utc": null,
+  "scope": {
+    "deployment_ref": null,
+    "prometheus_retention_time": null,
+    "coverage_start_utc": null,
+    "coverage_end_utc": null,
+    "archive_sha256": null
+  },
+  "object": {
+    "provider_ref": null,
+    "object_ref": null,
+    "version_id": null,
+    "sha256": null,
+    "size_bytes": null
+  },
+  "protection": {
+    "server_side_encrypted": false,
+    "versioning_enabled": false,
+    "lock_mode": null,
+    "retain_until_utc": null
+  },
+  "policy": {
+    "minimum_retention_days": null,
+    "access_policy_ref": null
+  },
+  "review": {
+    "operator_principal": null,
+    "independent_reviewer_principal": null,
+    "reviewed_utc": null,
+    "review_status": "NOT_RUN"
+  },
+  "evidence": []
+}
