@@ -152,12 +152,17 @@ def validate_config(
     }
 
 
-def main() -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    env: dict[str, str] | None = None,
+    network_inspector: Callable[[str], dict[str, Any]] = _inspect_network,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", required=True, type=Path, help="new private JSON report path")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        report = validate_config(dict(os.environ))
+        report = validate_config(dict(os.environ) if env is None else env, network_inspector)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(args.report, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as output:

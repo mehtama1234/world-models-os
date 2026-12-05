@@ -1,9 +1,12 @@
+import contextlib
+import io
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-from verify_production_config import SECRET_FILES, validate_config
+from verify_production_config import SECRET_FILES, main, validate_config
 
 
 class ProductionConfigTests(unittest.TestCase):
@@ -91,6 +94,28 @@ class ProductionConfigTests(unittest.TestCase):
         os.chmod(self.secret_dir, 0o700)
         with self.assertRaisesRegex(ValueError, "missing or not inspectable"):
             validate_config(self.env, lambda _: (_ for _ in ()).throw(ValueError("missing or not inspectable")))
+
+    def test_cli_writes_private_redacted_report_and_refuses_overwrite(self):
+        report_path = self.root / "reports" / "production-config.json"
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network)
+        self.assertEqual(result, 0, stderr.getvalue())
+        original = report_path.read_bytes()
+        self.assertEqual(report_path.stat().st_mode & 0o777, 0o600)
+        report = json.loads(original)
+        rendered = report_path.read_text(encoding="utf-8")
+        self.assertEqual(report["decision"], "PASS")
+        self.assertNotIn(str(self.root), rendered)
+        self.assertNotIn("worldos-worker-egress", rendered)
+        self.assertNotIn("worldos-alert-egress", rendered)
+        for secret in ("worldos-api-token-value", "worldos-metrics-token-value", "worldos-webhook-token-value"):
+            self.assertNotIn(secret, rendered)
+
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network)
+        self.assertEqual(result, 2)
+        self.assertEqual(report_path.read_bytes(), original)
 
 
 if __name__ == "__main__":
