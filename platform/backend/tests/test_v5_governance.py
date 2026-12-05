@@ -159,6 +159,7 @@ def test_worker_heartbeat_freshness_and_revision_pinning(api):
         "hardware": "edge_gpu", "operations": ["probe"],
     })
     assert registered.status_code == 200
+    assert registered.json()["protocol_version"] == 2
     response = api.post("workers/edge-a/heartbeat", json={"ready": True, "latency_ms": 120})
     assert response.status_code == 200
     workers = api.get("workers").json()["registered"]
@@ -168,16 +169,48 @@ def test_worker_heartbeat_freshness_and_revision_pinning(api):
     assert mismatch.status_code == 503
 
 
+def test_legacy_worker_registration_without_protocol_is_not_routable(api):
+    from app import db
+    from app.routers import workers as worker_router
+
+    registered = api.post("workers/register", json={
+        "worker_id": "legacy-worker", "adapter": "Legacy_Probe",
+        "revision": "r1", "endpoint": "http://127.0.0.1:1",
+        "hardware": "edge", "operations": ["probe"],
+    })
+    assert registered.status_code == 200
+    with db.engine.begin() as conn:
+        state = worker_router._read(conn, "legacy-worker")
+        state.pop("protocol_version")
+        worker_router._put(conn, "legacy-worker", state)
+
+    legacy = next(item for item in api.get("workers").json()["registered"]
+                  if item["worker_id"] == "legacy-worker")
+    assert legacy["protocol_version"] is None
+    assert legacy["healthy"] is False
+    route = api.post("workers/route", json={
+        "operation": "probe", "adapter": "Legacy_Probe", "payload": {},
+    })
+    assert route.status_code == 503
+
+
 def test_worker_registration_rejects_remote_action_and_action_routes_stay_local(api, monkeypatch):
     from app.routers import workers as worker_router
 
     from app.main import app as worldos_app
 
     registration_schema = worldos_app.openapi()["components"]["schemas"]["RegisterWorker"]
+    assert registration_schema["properties"]["protocol_version"]["const"] == 2
     assert registration_schema["properties"]["operations"]["items"]["enum"] == [
         "rollout",
         "probe",
     ]
+    incompatible = api.post("workers/register", json={
+        "worker_id": "legacy-v1", "protocol_version": 1,
+        "adapter": "Cosmo_Small_WAM", "revision": "r1",
+        "endpoint": "http://127.0.0.1:1", "operations": ["probe"],
+    })
+    assert incompatible.status_code == 422
 
     class LocalActionAdapter:
         revision = "local-r1"

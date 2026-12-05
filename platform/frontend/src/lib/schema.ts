@@ -1832,6 +1832,12 @@ export interface components {
         RegisterWorker: {
             /** Worker Id */
             worker_id: string;
+            /**
+             * Protocol Version
+             * @default 2
+             * @constant
+             */
+            protocol_version: 2;
             /** Adapter */
             adapter: string;
             /** Revision */

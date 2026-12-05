@@ -40,6 +40,7 @@ RemoteOperation = Literal["rollout", "probe"]
 
 class RegisterWorker(BaseModel):
     worker_id: str = Field(min_length=1, max_length=120)
+    protocol_version: Literal[2] = 2
     adapter: str = Field(min_length=1, max_length=120)
     revision: str = Field(min_length=1, max_length=160)
     endpoint: str = Field(min_length=1, max_length=500)
@@ -263,6 +264,8 @@ def _all(conn):
                 _put(conn, state["worker_id"], state)
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(state["last_heartbeat"])).total_seconds()
         public_state = {k: v for k, v in state.items() if k != "auth_token"}
+        public_state.setdefault("protocol_version", None)
+        protocol_compatible = state.get("protocol_version") == 2
         public_state["auth_configured"] = state["worker_id"] in _worker_auth_tokens()
         auth_healthy = not _worker_auth_required() or public_state["auth_configured"]
         try:
@@ -272,13 +275,15 @@ def _all(conn):
             endpoint_policy_ok = False
         result.append({**public_state, "heartbeat_age_seconds": round(max(0, age), 3),
                        "endpoint_policy_ok": endpoint_policy_ok,
-                       "healthy": (age <= 30 and state["ready"]
+                       "healthy": (protocol_compatible and age <= 30 and state["ready"]
                                    and state["breaker"] != "OPEN" and auth_healthy
                                    and endpoint_policy_ok)})
     return result
 
 
 def _invoke_remote_worker(req: RouteRequest, selected: dict):
+    if selected.get("protocol_version") != 2:
+        raise HTTPException(503, "Worker protocol is incompatible; re-register it as HTTPAdapter v2")
     try:
         auth_required = _worker_auth_required()
     except RuntimeError as exc:
