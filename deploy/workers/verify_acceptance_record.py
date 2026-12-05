@@ -220,6 +220,14 @@ def validate_record(record: dict[str, Any], evidence_root: str | Path) -> dict[s
                 errors.append(f"decision READY_FOR_INDEPENDENT_REVIEW requires scope.{field}")
         if len(workers) < 2:
             errors.append("decision READY_FOR_INDEPENDENT_REVIEW requires at least two worker deployments")
+        worker_deployments = {worker.get("deployment_ref") for worker in workers if isinstance(worker, dict)}
+        if len(worker_deployments) != len(workers):
+            errors.append("decision READY_FOR_INDEPENDENT_REVIEW requires distinct reported worker deployments")
+        if scope.get("gateway_deployment_ref") in worker_deployments:
+            errors.append("worker deployments must be distinct from the gateway deployment")
+        worker_paths = {worker.get("network_path_ref") for worker in workers if isinstance(worker, dict)}
+        if len(worker_paths) != len(workers):
+            errors.append("decision READY_FOR_INDEPENDENT_REVIEW requires distinct reported worker network paths")
         if len({worker.get("host_owner_ref") for worker in workers if isinstance(worker, dict)}) < 2:
             errors.append("decision READY_FOR_INDEPENDENT_REVIEW requires distinct reported host-owner references")
         if review.get("review_status") != "NOT_RUN":

@@ -124,6 +124,22 @@ class AcceptanceRecordTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "distinct reported host-owner"):
             validate_record(record, self.root)
 
+    def test_review_readiness_requires_independent_deployments_and_paths(self):
+        mutations = (
+            ("deployment_ref", "deployment-a", "distinct reported worker deployments"),
+            ("network_path_ref", "path-a", "distinct reported worker network paths"),
+            ("deployment_ref", "gateway-deployment", "distinct from the gateway deployment"),
+        )
+        for field, value, message in mutations:
+            with self.subTest(field=field, value=value):
+                record = self.record()
+                if value == "gateway-deployment":
+                    record["scope"]["gateway_deployment_ref"] = record["scope"]["workers"][0]["deployment_ref"]
+                else:
+                    record["scope"]["workers"][1][field] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_record(record, self.root)
+
     def test_failures_derive_hold_and_incomplete_stays_not_run(self):
         record = self.record()
         record["checks"]["fault_recovery"] = {"status": "FAIL", "evidence": []}
