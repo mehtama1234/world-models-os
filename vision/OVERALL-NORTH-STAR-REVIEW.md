@@ -302,7 +302,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/src/lib/schema.ts` | `e1feace26b092899ed2e7fed7d073ab2fe39d4d6be42b24478b4f047b992e61b` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `4cbd35d065732521cc374bea0cc6b21cb24567f796a0d5b6f4fb974fd795f47f` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `b1a8806b3e27ccc25de7cc969362c5dc2f8411cb6a7d258dcee1beaacc58db32` | `complete_source_read` |
+| `deploy/releases/README.md` | `3869abaa90dfe8dd9dc3cd2236307b3d7ab1d5b063f764e759ef9d4584d32ad2` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `5911511c803f517b1dc92b9c2a279c6e22d116ebdf6d2e463981e24843b10450` | `complete_source_read` |
 | `deploy/releases/validate_record.py` | `eec746d0656395f59876d41af50532c832915c21f2ffb007f7662c8d503e3678` | `complete_source_read` |
 | `deploy/releases/test_validate_record.py` | `1982745a4e607bbd42a7c928c77dbb9953594c1ca059d9cd74f7986ed040b45a` | `complete_source_read` |

@@ -21,6 +21,22 @@ python3 deploy/releases/validate_record.py /tmp/worldos-release-record.json
 
 The version 5 template intentionally validates as `NOT_RUN`. A `PASS` decision requires the full source commit, immutable image digest, a pinned runtime report binding the running container to that digest and commit, ordered UTC window, declared sites/task strata/hardware and candidate/incumbent revisions, all three required hosted CI jobs green for the same commit, every release check set to `PASS`, and at least one governed evidence reference with a 64-character lowercase SHA-256 digest for each check. It also requires a signed build-provenance record and SBOM digest whose source commit, repository, and image subject match the release record. Unknown or missing checks, duplicate JSON keys, and malformed or incomplete fields fail validation. These digests are supplied by the operator; the validator does not fetch evidence or recalculate hashes. Use references into the governed evidence system; never include credentials or raw customer data in this file. Keep `HOLD` or `NOT_RUN` when a criterion is unresolved.
 
+## Production configuration receipt
+
+Start the Compose reference stack through [`deploy/production/start.sh`](../production/start.sh), which runs the local configuration and Docker-network preflight before bringing up services. Preserve its mode-0600 `production-config-preflight.json` report, pin and verify its exact bytes, then add that evidence to `checks.production_identity_and_worker_security`:
+
+```sh
+python3 deploy/releases/pin_evidence.py \
+  /secure/worldos/deployment/production-config-preflight.json \
+  --ref evidence://release/RELEASE_ID/production-config-preflight \
+  > /tmp/worldos-production-config-pin.json
+python3 deploy/releases/verify_evidence.py \
+  /secure/worldos/deployment/production-config-preflight.json \
+  /tmp/worldos-production-config-pin.json
+```
+
+Copy the resulting `ref` and `sha256` into the release record. This receipt confirms the local secret-file checks, HTTPS endpoint syntax, digest-pinned references, and Docker network existence at preflight time. It is not signed, does not authenticate the Docker host or identity provider, and explicitly leaves destination allowlists `UNKNOWN`; supply independent deployment-owned evidence for those requirements and leave the release check `HOLD` or `NOT_RUN` until they are verified.
+
 To prepare `checks.exact_commit_ci` evidence, generate the verifier report and pin its exact bytes:
 
 ```sh
