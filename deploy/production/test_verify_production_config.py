@@ -5,8 +5,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from verify_production_config import SECRET_FILES, main, validate_config
+from verify_production_config import SECRET_FILES, _inspect_network, main, validate_config
 
 
 class ProductionConfigTests(unittest.TestCase):
@@ -116,6 +118,20 @@ class ProductionConfigTests(unittest.TestCase):
             result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network)
         self.assertEqual(result, 2)
         self.assertEqual(report_path.read_bytes(), original)
+
+    @patch("verify_production_config.subprocess.run")
+    def test_docker_network_inspection_accepts_only_existing_external_networks(self, run):
+        run.return_value = SimpleNamespace(returncode=0, stdout='{"Name":"worker-egress","Internal":false}')
+        self.assertEqual(_inspect_network("worker-egress"), {"exists": True, "internal": False})
+        self.assertEqual(run.call_args.args[0][-1], "worker-egress")
+
+        run.return_value = SimpleNamespace(returncode=0, stdout='{"Name":"worker-egress","Internal":true}')
+        with self.assertRaisesRegex(ValueError, "Internal=false"):
+            _inspect_network("worker-egress")
+
+        run.return_value = SimpleNamespace(returncode=1, stdout="")
+        with self.assertRaisesRegex(ValueError, "missing or not inspectable"):
+            _inspect_network("missing-network")
 
 
 if __name__ == "__main__":
