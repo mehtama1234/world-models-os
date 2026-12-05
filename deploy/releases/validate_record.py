@@ -335,6 +335,17 @@ def verify_pass_recovery(record: dict[str, Any], recovery_record: Path,
                          evidence_root: Path, report_path: Path, signature: Path,
                          allowed_signers: Path, principal: str) -> str:
     """Validate and authenticate the staged recovery packet bytes, then pin the report."""
+    if recovery_record.is_symlink() or not recovery_record.is_file() or recovery_record.stat().st_size > 5 * 1024 * 1024:
+        raise ValueError("recovery record must be a regular file no larger than 5 MiB")
+    recovery_raw = recovery_record.read_bytes()
+    try:
+        recovery_data = json.loads(recovery_raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                                  parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("recovery record is not unambiguous JSON") from exc
+    review = recovery_data.get("review") if isinstance(recovery_data, dict) else None
+    if not isinstance(review, dict) or review.get("independent_reviewer_principal") != principal:
+        raise ValueError("recovery signature principal must match the claimed independent reviewer principal")
     verifier = Path(__file__).resolve().parents[1] / "database" / "verify_recovery_record.py"
     try:
         result = subprocess.run(
@@ -351,7 +362,7 @@ def verify_pass_recovery(record: dict[str, Any], recovery_record: Path,
         report = json.loads(result.stdout, object_pairs_hook=_unique_object)
     except (json.JSONDecodeError, ValueError) as exc:
         raise ValueError("database recovery verifier returned invalid JSON") from exc
-    expected_record_digest = hashlib.sha256(recovery_record.read_bytes()).hexdigest()
+    expected_record_digest = hashlib.sha256(recovery_raw).hexdigest()
     if (not isinstance(report, dict) or report.get("decision") != "PASS"
             or report.get("checks_valid") is not True
             or report.get("record_sha256") != expected_record_digest

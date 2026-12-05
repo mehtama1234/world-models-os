@@ -431,7 +431,9 @@ class ReleaseRecordTests(unittest.TestCase):
             output = root / "recovery-report.json"
             signature = root / "recovery.json.sig"
             allowed_signers = root / "allowed_signers"
-            recovery.write_text("{}", encoding="utf-8")
+            recovery.write_text(json.dumps({"review": {
+                "independent_reviewer_principal": "recovery-operator"
+            }}), encoding="utf-8")
             evidence_root.mkdir()
             signature.write_text("mock signature", encoding="utf-8")
             allowed_signers.write_text("recovery-operator ssh-ed25519 AAAA\n", encoding="utf-8")
@@ -456,6 +458,9 @@ class ReleaseRecordTests(unittest.TestCase):
             expected_report = json.loads(output.read_text())
             self.assertFalse(expected_report["assertions_authenticated"])
             self.assertIn("not authenticated", expected_report["verification_scope"])
+            with self.assertRaisesRegex(ValueError, "must match the claimed independent reviewer"):
+                verify_pass_recovery(self.record, recovery, evidence_root, root / "mismatched-principal.json",
+                                     signature, allowed_signers, "different-operator")
             with patch("validate_record.subprocess.run", return_value=fake), self.assertRaisesRegex(ValueError, "must not overwrite"):
                 verify_pass_recovery(self.record, recovery, evidence_root, output,
                                      signature, allowed_signers, "recovery-operator")
