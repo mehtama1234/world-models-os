@@ -131,7 +131,7 @@ def test_concurrent_picking_claims_assign_one_physical_run(postgres_worker_engin
                     picking_router.physical_run_claims.c.physical_run_ref == run_ref,
                 )
             ).one()
-        winner = winners.index(next(value for value in winners if value is not None))
+        winner = next(value for value in winners if value is not None)
         assert owner.study == f"study-{winner}"
         assert owner.trial == f"trial-{winner}"
     finally:
