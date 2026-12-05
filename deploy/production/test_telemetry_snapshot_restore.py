@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import secrets
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -141,6 +142,18 @@ def _restore_archive(archive: Path, restore_dir: Path) -> None:
         bundle.extractall(restore_dir, members=members, filter="data")
 
 
+def _write_report(path: Path, report: dict[str, object]) -> None:
+    """Create a private, immutable-by-default acceptance report file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        output.write(json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n")
+        output.flush()
+        os.fsync(output.fileno())
+    if stat.S_IMODE(path.stat().st_mode) != 0o600:
+        raise RuntimeError("telemetry restore report permissions are not mode 0600")
+
+
 def main() -> int:
     network = "worldos-prom-snapshot-" + secrets.token_hex(5)
     source_name = network + "-source"
@@ -207,7 +220,8 @@ def main() -> int:
                     f"restored TSDB query returned {restored_value!r}; expected archived value {METRIC_VALUE}"
                 )
             analyze = _run(["docker", "exec", restore_name, "promtool", "tsdb", "analyze", "/prometheus"], capture=True)
-            print(json.dumps({
+            report: dict[str, object] = {
+                "schema_version": 1,
                 "decision": "PASS",
                 "scope": "disposable pinned Prometheus image; synthetic metric only",
                 "prometheus_image": IMAGE,
@@ -219,7 +233,23 @@ def main() -> int:
                 "promtool_analysis": analyze.stdout.strip().splitlines()[-1:] or ["completed"],
                 "provider_facts_authenticated": False,
                 "production_restore_proven": False,
-            }, sort_keys=True))
+                "source_commit": os.environ.get("GITHUB_SHA"),
+                "repository": os.environ.get("GITHUB_REPOSITORY"),
+                "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+                "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+                "workflow_run_url": (
+                    f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+                    f"/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+                    if all(os.environ.get(key) for key in (
+                        "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"
+                    )) else None
+                ),
+                "test_script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            }
+            report_path = os.environ.get("WORLDOS_TELEMETRY_RESTORE_REPORT")
+            if report_path:
+                _write_report(Path(report_path), report)
+            print(json.dumps(report, sort_keys=True))
         return 0
     except Exception:
         for name in created_containers:

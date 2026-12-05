@@ -199,6 +199,10 @@ The telemetry retention packet now binds a restore decision to the exact remote 
 
 Required hosted acceptance now runs a disposable snapshot/restore round trip against the source-pinned Prometheus image. It scrapes a synthetic metric from a pinned exporter, creates a TSDB snapshot with the admin API enabled only on the isolated test instance, archives it, restores into a distinct instance of the exact image, and checks the metric plus `promtool tsdb analyze`. This demonstrates repository-owned mechanics with synthetic data. It does not prove retrieval of a retained remote object, off-host retention, a production deployment restore, provider authenticity, or operator readiness; the release packet remains `NOT_RUN` until real deployment evidence is reviewed.
 
+### 6.27 Preserve synthetic telemetry restore acceptance evidence
+
+The hosted restore-mechanics job now writes a mode-0600, no-overwrite JSON report and retains it for 90 days. The report binds the source commit and workflow run to the exact test-script digest, pinned Prometheus/exporter images, snapshot archive digest, and restored query result. Its explicit synthetic-only scope and unauthenticated-provider/production-restore flags prevent CI evidence from being mistaken for deployment recovery evidence. Report permission and overwrite behavior are covered by standard-library regressions.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -353,12 +357,14 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `c4b553f8b53b00c82f430528ed384bd1f7f294efa2ad99300a04579d9e0b8c5e` | `complete_source_read` |
-| `deploy/production/README.md` | `331c85bc6effef1e2fce99960a4a490b21d364c8e842a7f9e958377790161918` | `complete_source_read` |
+| `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
+| `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
+| `deploy/production/README.md` | `ecb0792713d33c0cbcd6a4543353f80f46aa26075f72a3d90cd7fedeb5c0318b` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `bbaaca0d33c69ed822c5687de32f5a1902ae26607881f12b52b59af79cb0e355` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `8ced0b588933e264055aecebc5b85ebd2c67ffc0389a069ce39cfa88cb4b4d34` | `complete_source_read` |
 | `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `86d0307c7f1aa533a78ec1b49ec14208a66b107f74cc7bfa03d4605fe91b4436` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `19d581a0a463689466ee9ae26cec0131aea582ba50e7f94dc4e917c2f1b93de1` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `1922d400480f928390f14e925fa0fc7fefb1298139766dad6158717d89108009` | `selected_sections_read` |

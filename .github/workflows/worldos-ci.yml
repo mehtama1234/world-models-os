@@ -80,8 +80,21 @@ jobs:
       - name: Exercise production reference deployment stack
         run: bash deploy/production/test_stack.sh
 
+      - name: Test telemetry restore report permissions and overwrite protection
+        run: python3 -m unittest discover -s deploy/production -p 'test_telemetry_restore_report.py'
+
       - name: Exercise disposable Prometheus snapshot archive and restore
+        env:
+          WORLDOS_TELEMETRY_RESTORE_REPORT: ${{ runner.temp }}/worldos-telemetry-restore-acceptance.json
         run: python3 deploy/production/test_telemetry_snapshot_restore.py
+
+      - name: Preserve synthetic telemetry restore acceptance report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: worldos-telemetry-restore-${{ github.sha }}
+          path: ${{ runner.temp }}/worldos-telemetry-restore-acceptance.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Install pinned Syft scanner
         id: syft
