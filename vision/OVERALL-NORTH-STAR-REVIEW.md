@@ -385,7 +385,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `e1d2e0132d56a853188eac05fdf1388618a629a2c347fb2ef4f8fde1e5c60030` | `complete_source_read` |
+| `deploy/production/README.md` | `ffa901b61acc0ba6c3c512af1dd332fcabf768c3b7d5b19dd118e352687f7395` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `d3caa0e87e92b2f425c37ae3322e6fdebab932bc5bdcdf5975a83bd0a69d1250` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `d77d74a4c90297cc9a5b3ad3d9191d90f652202f56be02f44d27332431650883` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
