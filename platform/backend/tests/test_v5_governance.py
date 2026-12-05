@@ -578,6 +578,7 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
     ("result", "decision", "Reject"),
     ("result", "review_id", None),
     ("result", "claims_allowed", True),
+    ("result", "eligibility_evidence_sha256", "0" * 64),
     ("inputs", None, []),
     ("result", None, []),
 ])
@@ -682,7 +683,14 @@ def test_production_meaning_review_requires_identity_bound_reviewer_token(api, m
         ensure_ascii=False, allow_nan=False).encode()).hexdigest()
     request = {"target_type": "finding", "target_id": entry["paper_id"],
         "content_sha256": content_hash, "decision": "Accept", "reviewer_identity": "reviewer@example.org",
-        "rationale": "Reviewed the pinned source and wording."}
+        "rationale": "Reviewed the pinned source and wording.",
+        "qualification_policy_ref": "evidence://review/qualification-policy-v1",
+        "qualification_policy_sha256": "3" * 64,
+        "eligibility_evidence_ref": "evidence://review/reviewer-eligibility",
+        "eligibility_evidence_sha256": "1" * 64,
+        "conflict_check_ref": "evidence://review/conflict-check",
+        "conflict_check_sha256": "2" * 64,
+        "conflict_status": "clear"}
     api_headers = {"Authorization": f"Bearer {api_token}"}
     assert api.post("reviews", json=request, headers=api_headers).status_code == 401
     assert api.post("reviews", json=request, headers={
@@ -700,8 +708,51 @@ def test_production_meaning_review_requires_identity_bound_reviewer_token(api, m
     receipt = accepted.json()
     assert receipt["review_status"] == "draft_awaiting_meaning_review"
     assert receipt["claims_allowed"] is False
+    assert receipt["qualification_evidence_status"] == "OPERATOR_SUPPLIED_UNVERIFIED"
+    assert receipt["conflict_check_evidence_status"] == "OPERATOR_SUPPLIED_CLEAR_UNVERIFIED"
     assert reviewer_token not in json.dumps(receipt)
     assert api.get("reviews/verify-chain", headers=api_headers).json()["chain_valid"] is True
+
+
+def test_production_meaning_review_requires_pinned_qualification_and_clear_conflict_evidence(api, monkeypatch):
+    api_token = "a" * 40
+    reviewer_token = "r" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", json.dumps({"reviewer@example.org": reviewer_token}))
+
+    entry = api.get("papers", headers={"Authorization": f"Bearer {api_token}"}).json()["papers"][0]
+    content_hash = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+    request = {"target_type": "finding", "target_id": entry["paper_id"],
+        "content_sha256": content_hash, "decision": "Accept", "reviewer_identity": "reviewer@example.org",
+        "rationale": "Reviewed the pinned source and wording."}
+    headers = {"Authorization": f"Bearer {api_token}", "X-WorldOS-Reviewer-Token": f"Bearer {reviewer_token}"}
+    missing = api.post("reviews", json=request, headers=headers)
+    assert missing.status_code == 422
+    assert "pinned qualification and conflict-check references" in missing.json()["detail"]
+
+    complete = {**request,
+        "qualification_policy_ref": "evidence://review/qualification-policy-v1",
+        "qualification_policy_sha256": "3" * 64,
+        "eligibility_evidence_ref": "evidence://review/reviewer-eligibility",
+        "eligibility_evidence_sha256": "1" * 64,
+        "conflict_check_ref": "evidence://review/conflict-check",
+        "conflict_check_sha256": "2" * 64,
+        "conflict_status": "unknown"}
+    conflict_unknown = api.post("reviews", json=complete, headers=headers)
+    assert conflict_unknown.status_code == 422
+    assert api.get("reviews", headers={"Authorization": f"Bearer {api_token}"}).json() == []
+
+
+def test_review_intake_rejects_unpaired_evidence_hashes():
+    from app.routers.reviews import ReviewInput
+
+    with pytest.raises(ValueError, match="must be provided together"):
+        ReviewInput(target_type="finding", target_id="finding-1", content_sha256="a" * 64,
+                    decision="Accept", reviewer_identity="reviewer@example.org", rationale="Reviewed.",
+                    eligibility_evidence_ref="evidence://review/eligibility")
 
 
 def test_production_meaning_review_fails_closed_without_valid_reviewer_registry(api, monkeypatch):

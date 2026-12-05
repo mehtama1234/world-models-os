@@ -234,6 +234,53 @@ test("Meaning Review warns when receipt chain verification fails", async ({ page
   await expect(warning).toContainText("Do not rely on these receipts until the chain is investigated.");
 });
 
+test("Meaning Review records qualification and conflict references as unverified", async ({ page }) => {
+  const finding = { paper_id: "finding-review-1", title: "Pinned finding", summary: "Synthetic-only scope" };
+  let submission: Record<string, unknown> | undefined;
+  await page.route("**/api/v1/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/reviews/verify-chain")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ chain_valid: true, checked: [] }) });
+    }
+    if (url.pathname.endsWith("/papers")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ papers: [finding] }) });
+    }
+    if (url.pathname.endsWith("/reviews") && route.request().method() === "POST") {
+      submission = route.request().postDataJSON();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        review_id: "meaning_review_test", review_status: "draft_awaiting_meaning_review", claims_allowed: false,
+        qualification_evidence_status: "OPERATOR_SUPPLIED_UNVERIFIED",
+        conflict_check_evidence_status: "OPERATOR_SUPPLIED_CLEAR_UNVERIFIED",
+      }) });
+    }
+    if (url.pathname.endsWith("/reviews")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    }
+    return route.continue();
+  });
+  await page.goto("/review");
+  await page.getByLabel("Reviewer identity").fill("reviewer@example.org");
+  await page.getByLabel("Qualification policy reference").fill("evidence://review/policy-v1");
+  await page.getByLabel("Qualification policy SHA-256").fill("3".repeat(64));
+  await page.getByLabel("Eligibility evidence reference").fill("evidence://review/eligibility");
+  await page.getByLabel("Eligibility evidence SHA-256").fill("1".repeat(64));
+  await page.getByLabel("Conflict-check evidence reference").fill("evidence://review/conflict");
+  await page.getByLabel("Conflict-check SHA-256").fill("2".repeat(64));
+  await page.getByLabel("Conflict check").selectOption("clear");
+  await page.getByLabel("Rationale").fill("Reviewed the exact pinned wording.");
+  await page.getByRole("button", { name: "Save review receipt" }).click();
+
+  await expect.poll(() => submission).toMatchObject({
+    qualification_policy_ref: "evidence://review/policy-v1",
+    qualification_policy_sha256: "3".repeat(64),
+    eligibility_evidence_sha256: "1".repeat(64),
+    conflict_check_sha256: "2".repeat(64),
+    conflict_status: "clear",
+  });
+  await expect(page.getByText("Qualification and conflict references are operator supplied.")).toBeVisible();
+  await expect(page.getByText("All drafts remain")).toContainText("claims_allowed: false");
+});
+
 test("Meaning Review warns when receipt chain verification is unavailable", async ({ page }) => {
   await page.route("**/api/v1/**", route => {
     const path = new URL(route.request().url()).pathname;

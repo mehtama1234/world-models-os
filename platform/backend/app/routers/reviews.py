@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
 from .. import db
@@ -35,6 +35,26 @@ class ReviewInput(BaseModel):
     decision: Literal["Accept", "Revise", "Reject"]
     reviewer_identity: str = Field(min_length=1, max_length=200)
     rationale: str = Field(min_length=1, max_length=4000)
+    qualification_policy_ref: str | None = Field(default=None, min_length=1, max_length=1000)
+    qualification_policy_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    eligibility_evidence_ref: str | None = Field(default=None, min_length=1, max_length=1000)
+    eligibility_evidence_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    conflict_check_ref: str | None = Field(default=None, min_length=1, max_length=1000)
+    conflict_check_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    conflict_status: Literal["clear", "conflict", "unknown"] | None = None
+
+    @model_validator(mode="after")
+    def evidence_references_are_pinned(self):
+        for ref_field, sha_field in (
+            ("qualification_policy_ref", "qualification_policy_sha256"),
+            ("eligibility_evidence_ref", "eligibility_evidence_sha256"),
+            ("conflict_check_ref", "conflict_check_sha256"),
+        ):
+            ref = getattr(self, ref_field)
+            digest = getattr(self, sha_field)
+            if (ref is None) != (digest is None):
+                raise ValueError(f"{ref_field} and {sha_field} must be provided together")
+        return self
 
 
 def _review_environment() -> str:
@@ -100,6 +120,24 @@ def _authenticate_reviewer(identity: str, authorization: str | None) -> None:
         )
 
 
+def _require_review_intake(req: ReviewInput) -> None:
+    required = {
+        "qualification_policy_ref": req.qualification_policy_ref,
+        "qualification_policy_sha256": req.qualification_policy_sha256,
+        "eligibility_evidence_ref": req.eligibility_evidence_ref,
+        "eligibility_evidence_sha256": req.eligibility_evidence_sha256,
+        "conflict_check_ref": req.conflict_check_ref,
+        "conflict_check_sha256": req.conflict_check_sha256,
+        "conflict_status": req.conflict_status,
+    }
+    missing = [name for name, value in required.items() if value is None]
+    if missing or req.conflict_status != "clear":
+        raise HTTPException(
+            422,
+            "Production Meaning Review requires pinned qualification and conflict-check references with conflict_status=clear",
+        )
+
+
 def _canonical_hash(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
                                    ensure_ascii=False, allow_nan=False).encode()).hexdigest()
@@ -129,8 +167,10 @@ def create_review(
     reviewer_authorization: str | None = Header(default=None, alias="X-WorldOS-Reviewer-Token"),
 ):
     try:
-        if _review_auth_required():
+        auth_required = _review_auth_required()
+        if auth_required:
             _authenticate_reviewer(req.reviewer_identity, reviewer_authorization)
+            _require_review_intake(req)
     except RuntimeError as exc:
         raise HTTPException(503, "Reviewer authentication is not configured correctly") from exc
     with db.engine.begin() as conn:
@@ -149,6 +189,21 @@ def create_review(
                        {"target_type": req.target_type, "target_id": req.target_id,
                         "decision": req.decision, "reviewer_identity": req.reviewer_identity,
                         "rationale": req.rationale,
+                        "qualification_policy_ref": req.qualification_policy_ref,
+                        "qualification_policy_sha256": req.qualification_policy_sha256,
+                        "eligibility_evidence_ref": req.eligibility_evidence_ref,
+                        "eligibility_evidence_sha256": req.eligibility_evidence_sha256,
+                        "conflict_check_ref": req.conflict_check_ref,
+                        "conflict_check_sha256": req.conflict_check_sha256,
+                        "conflict_status": req.conflict_status,
+                        "qualification_evidence_status": (
+                            "OPERATOR_SUPPLIED_UNVERIFIED" if req.eligibility_evidence_ref else "NOT_PROVIDED"
+                        ),
+                        "conflict_check_evidence_status": (
+                            "OPERATOR_SUPPLIED_CLEAR_UNVERIFIED"
+                            if req.conflict_check_ref and req.conflict_status == "clear"
+                            else "NOT_PROVIDED"
+                        ),
                         "previous_receipt_sha256": inputs["previous_receipt_sha256"],
                         "receipt_sha256": receipt_sha,
                         "claims_allowed": False,
@@ -180,6 +235,10 @@ def verify_review_chain():
         expected = db.digest({"kind": "meaning_review", "inputs": inputs})
         output_fields = {
             "target_type", "target_id", "decision", "reviewer_identity", "rationale",
+            "qualification_policy_ref", "eligibility_evidence_ref", "eligibility_evidence_sha256",
+            "qualification_policy_sha256",
+            "conflict_check_ref", "conflict_check_sha256", "conflict_status",
+            "qualification_evidence_status", "conflict_check_evidence_status",
             "previous_receipt_sha256", "receipt_sha256", "claims_allowed", "effect",
         }
         outputs = {key: result[key] for key in output_fields if key in result}

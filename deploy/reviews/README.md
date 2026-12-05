@@ -11,7 +11,7 @@ This procedure defines how a qualified human review is recorded. The API's appen
 
 ## Record the decision
 
-Submit `Accept`, `Revise`, or `Reject` through `POST /api/v1/reviews` with the exact content hash, reviewer identity, and concise rationale. In production, use both the platform API credential and the identity-mapped reviewer token. Record the returned review ID, receipt hash, timestamp, target, content hash, decision, and rationale in the deployment's governed record. Verify the append-only chain with `GET /api/v1/reviews/verify-chain` and preserve its result alongside the receipt.
+Submit `Accept`, `Revise`, or `Reject` through `POST /api/v1/reviews` with the exact content hash, reviewer identity, and concise rationale. In production, use both the platform API credential and the identity-mapped reviewer token. Also supply the qualification policy reference and SHA-256, eligibility evidence reference and SHA-256, conflict-check reference and SHA-256, and `conflict_status: "clear"`. The API requires these pins in production and includes them in the append-only receipt. It labels them `OPERATOR_SUPPLIED_UNVERIFIED`; WorldOS does not fetch the governed evidence or verify reviewer qualifications, independence, or identity-provider roles. A missing, unknown, or conflicting status is rejected. Record the returned review ID, receipt hash, timestamp, target, content hash, decision, and rationale in the deployment's governed record. Verify the append-only chain with `GET /api/v1/reviews/verify-chain` and preserve its result alongside the receipt.
 
 - `Accept` means the reviewer accepts the exact wording and its scope. It does not certify technical safety, issue a passport, or prove field performance.
 - `Revise` means the wording needs changes. Revise the governed source, calculate its new hash, and request a new review; never reuse the old receipt for changed text.
@@ -26,8 +26,8 @@ Keep the record in the deployment's governed system, not in an unauthenticated i
 | Field | Initial state |
 | --- | --- |
 | Review ID, target type, target ID, and exact content hash | `NOT_RUN` |
-| Qualification policy reference and reviewer eligibility evidence | `NOT_RUN` |
-| Independence and conflict check | `NOT_RUN` |
+| Qualification policy reference and SHA-256, plus reviewer eligibility evidence reference and SHA-256 | `NOT_RUN` |
+| Independence and conflict-check evidence reference and SHA-256 | `NOT_RUN` |
 | Decision, rationale, and UTC timestamp | `NOT_RUN` |
 | API receipt ID/hash and chain verification result | `NOT_RUN` |
 | Governed source update matching the reviewed hash | `NOT_RUN` |

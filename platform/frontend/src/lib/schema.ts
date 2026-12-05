@@ -1977,6 +1977,20 @@ export interface components {
             reviewer_identity: string;
             /** Rationale */
             rationale: string;
+            /** Qualification Policy Ref */
+            qualification_policy_ref?: string | null;
+            /** Qualification Policy Sha256 */
+            qualification_policy_sha256?: string | null;
+            /** Eligibility Evidence Ref */
+            eligibility_evidence_ref?: string | null;
+            /** Eligibility Evidence Sha256 */
+            eligibility_evidence_sha256?: string | null;
+            /** Conflict Check Ref */
+            conflict_check_ref?: string | null;
+            /** Conflict Check Sha256 */
+            conflict_check_sha256?: string | null;
+            /** Conflict Status */
+            conflict_status?: ("clear" | "conflict" | "unknown") | null;
         };
         /** RouteRequest */
         RouteRequest: {
