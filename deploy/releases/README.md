@@ -38,6 +38,23 @@ python deploy/releases/validate_record.py /path/to/release-record.json \
 
 For `build_provenance`, record the source repository, the trusted build workflow identity and run ID, the exact source commit, the immutable image digest, the SBOM digest, and a governed reference plus SHA-256 for the signed attestation. Before marking `checks.signed_build_provenance` as `PASS`, an independent reviewer must verify the attestation signature and issuer under the deployment's trusted policy, confirm its subject is the exact image digest, confirm the source repository/commit and workflow identity, and verify the SBOM is bound to that image. Also confirm the running deployment reports the same image digest. The release-record validator checks that the recorded values agree with one another; it does not verify a signature, fetch an SBOM, inspect a registry, or authenticate the deployed bytes. Without the trusted attestation verifier and deployment digest evidence, leave this check `NOT_RUN`.
 
+`verify_build_provenance.py` supplies a repository-owned verifier for registries that expose Sigstore attestations created by GitHub Actions. Install a trusted `cosign` release, preserve the final CycloneDX SBOM, and run:
+
+```bash
+python3 deploy/releases/verify_build_provenance.py \
+  --repository OWNER/REPO \
+  --workflow .github/workflows/build.yml \
+  --run-id 123456789 \
+  --source-commit FULL_GIT_SHA \
+  --image-ref ghcr.io/OWNER/IMAGE@sha256:IMAGE_DIGEST \
+  --sbom /secure/evidence/image-sbom.cdx.json \
+  --provenance-response-out /secure/evidence/verified-provenance.json \
+  --sbom-response-out /secure/evidence/verified-sbom-attestation.json \
+  > /secure/evidence/verified-build-provenance.json
+```
+
+The verifier asks cosign to verify both SLSA provenance and CycloneDX attestations with the GitHub Actions OIDC issuer and exact `refs/heads/main` workflow identity. It checks both subjects against the immutable image digest, then checks the SLSA source repository, workflow path, commit, and run ID. The signed SBOM predicate must match the supplied CycloneDX object; its raw-file SHA-256 is included in the machine-readable report. A cosign failure, absent attestation, unsupported predicate, wrong identity, mutable tag, duplicate JSON keys, or any binding mismatch fails closed. The two response files preserve cosign's exact verified envelopes, and output paths must be new files. Preserve the verifier report, response files, and exact image/SBOM bytes in the governed evidence store. This is a verifier for deployment-owned signed attestations; the current CI still builds a CI-local image and does not publish or sign it. The verifier does not establish that a deployment runs that image, authenticate human operators, or replace independent release review.
+
 CI retains two complementary inventories. The deterministic CycloneDX 1.6 Python input inventory comes from `platform/backend/requirements-prod.lock` and is verified against that lock. Reproduce it with `python3 deploy/releases/python_lock_sbom.py --write /tmp/worldos-python-lock-sbom.json`; verify it with `--verify /tmp/worldos-python-lock-sbom.json`. Separately, the PostgreSQL integration job scans the built, non-root API image with Syft `v1.57.2` and retains its CycloneDX SBOM with a binding record and a Python dependency reconciliation report. `reconcile_image_dependencies.py` compares every discovered Python distribution in the image against the lock for Linux CPython, accounting for its platform markers; the final image removes pip after locked dependency installation so the base image's package manager is not an unexplained extra. The report and SBOM are retained together. This check covers Python distributions only, not operating-system package policy. `bind_image_sbom.py` checks the SBOM format and nonempty component list, reads the Docker image ID and source revision label from the local image, and binds those to the SBOM SHA-256, source commit, repository, and workflow run. These are unsigned CI receipts: they do not publish the image, authenticate the scanner or workflow, or prove that a deployment runs those bytes. Production release PASS still requires an independently verified final-image SBOM, trusted signed attestation, and evidence of the actual deployed digest.
 
 Generate each evidence pin from a local file using the helper below. It reads the file in bounded chunks and prints only the governed reference and digest; it does not copy or upload the file:
