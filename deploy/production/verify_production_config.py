@@ -8,6 +8,7 @@ establish registry trust, destination allowlists, or identity-provider behavior.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -97,8 +98,107 @@ def _inspect_network(name: str) -> dict[str, Any]:
     return {"exists": True, "internal": False}
 
 
+def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, Any]:
+    repo_root = Path(__file__).resolve().parents[2]
+    compose_file = repo_root / "deploy" / "production" / "compose.yaml"
+    result = subprocess.run(
+        ["docker", "compose", "--file", str(compose_file), "config", "--format", "json"],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=repo_root,
+        env=env,
+        timeout=15,
+    )
+    if result.returncode != 0:
+        raise ValueError("docker compose config could not resolve the production stack")
+    try:
+        model = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise ValueError("docker compose returned an invalid resolved model") from exc
+    if not isinstance(model, dict):
+        raise ValueError("resolved Compose model must be an object")
+
+    services = model.get("services")
+    networks = model.get("networks")
+    secrets = model.get("secrets")
+    if not isinstance(services, dict) or not isinstance(networks, dict) or not isinstance(secrets, dict):
+        raise ValueError("resolved Compose model is missing services, networks, or secrets")
+    if set(services) != set(images):
+        raise ValueError("resolved Compose service set does not match the reviewed production topology")
+    if set(networks) != {"backend", "monitoring", "worker_egress", "alert_egress"}:
+        raise ValueError("resolved Compose network set does not match the reviewed production topology")
+    expected_network_names = {
+        "worker_egress": env.get("WORLDOS_EGRESS_NETWORK") or "worldos-worker-egress",
+        "alert_egress": env.get("WORLDOS_ALERT_EGRESS_NETWORK") or "worldos-alert-egress",
+    }
+    expected_service_networks = {
+        "api": {"backend", "monitoring", "worker_egress"},
+        "postgres": {"backend"},
+        "prometheus": {"monitoring"},
+        "alertmanager": {"monitoring", "alert_egress"},
+    }
+    expected_service_secrets = {
+        "api": {"worldos_api_token", "worldos_metrics_token", "worldos_postgres_password", "worldos_reviewer_oidc_client_secret"},
+        "postgres": {"worldos_postgres_password"},
+        "prometheus": {"worldos_metrics_token"},
+        "alertmanager": {"worldos_alertmanager_config", "worldos_alertmanager_webhook_url", "worldos_alertmanager_webhook_token"},
+    }
+    expected_secret_files = {
+        "worldos_api_token": "WORLDOS_API_TOKEN_FILE",
+        "worldos_metrics_token": "WORLDOS_METRICS_TOKEN_FILE",
+        "worldos_postgres_password": "WORLDOS_POSTGRES_PASSWORD_FILE",
+        "worldos_reviewer_oidc_client_secret": "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE",
+        "worldos_alertmanager_config": "WORLDOS_ALERTMANAGER_CONFIG_FILE",
+        "worldos_alertmanager_webhook_url": "WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE",
+        "worldos_alertmanager_webhook_token": "WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE",
+    }
+    if set(secrets) != set(expected_secret_files):
+        raise ValueError("resolved Compose secret set does not match the reviewed production topology")
+    for secret_name, variable in expected_secret_files.items():
+        configured = secrets.get(secret_name)
+        if not isinstance(configured, dict) or configured.get("file") != env.get(variable):
+            raise ValueError(f"resolved Compose file source for {secret_name} does not match its preflighted path")
+
+    for service, image in images.items():
+        configured = services.get(service)
+        if not isinstance(configured, dict) or configured.get("image") != image:
+            raise ValueError(f"resolved Compose image for {service} does not match its preflighted reference")
+        attached = configured.get("networks")
+        if not isinstance(attached, dict) or set(attached) != expected_service_networks[service]:
+            raise ValueError(f"resolved Compose network attachments for {service} do not match the reviewed topology")
+        service_secrets = configured.get("secrets") or []
+        sources = {item.get("source") for item in service_secrets if isinstance(item, dict)}
+        if sources != expected_service_secrets[service]:
+            raise ValueError(f"resolved Compose secret mounts for {service} do not match the reviewed topology")
+
+    for name in ("backend", "monitoring"):
+        network = networks.get(name)
+        if not isinstance(network, dict) or network.get("internal") is not True:
+            raise ValueError(f"resolved Compose {name} network must be internal")
+    for key, expected_name in expected_network_names.items():
+        network = networks.get(key)
+        if not isinstance(network, dict) or network.get("external") is not True or network.get("name") != expected_name:
+            raise ValueError(f"resolved Compose {key} must use the configured external network")
+
+    for service in ("api", "prometheus", "alertmanager"):
+        configured = services[service]
+        if configured.get("read_only") is not True or "ALL" not in (configured.get("cap_drop") or []):
+            raise ValueError(f"resolved Compose {service} must use a read-only root and drop all capabilities")
+        if "no-new-privileges:true" not in (configured.get("security_opt") or []):
+            raise ValueError(f"resolved Compose {service} must enable no-new-privileges")
+    api_ports = services["api"].get("ports") or []
+    if len(api_ports) != 1 or api_ports[0].get("host_ip") != "127.0.0.1" or api_ports[0].get("target") != 8000:
+        raise ValueError("resolved API ingress must be bound only to loopback port 8000")
+    if services["postgres"].get("ports") or services["prometheus"].get("ports") or services["alertmanager"].get("ports"):
+        raise ValueError("resolved Compose model must not publish database or monitoring ports")
+
+    return {"sha256": hashlib.sha256(result.stdout.encode("utf-8")).hexdigest(), "security_topology_checked": True}
+
+
 def validate_config(
     env: dict[str, str], network_inspector: Callable[[str], dict[str, Any]] = _inspect_network,
+    compose_inspector: Callable[[dict[str, str], dict[str, str]], dict[str, Any]] = _inspect_compose,
 ) -> dict[str, Any]:
     images = inspect_images(env)
     secrets: dict[str, dict[str, str]] = {}
@@ -139,6 +239,7 @@ def validate_config(
     if names[0] == names[1] or any(not NETWORK_NAME.fullmatch(name) for name in names):
         raise ValueError("worker and alert egress networks must have distinct valid Docker network names")
     networks = [network_inspector(name) for name in names]
+    compose_model = compose_inspector(env, images)
     return {
         "schema_version": 1,
         "decision": "PASS",
@@ -148,6 +249,7 @@ def validate_config(
         "secret_files": secrets,
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
         "egress_networks": networks,
+        "resolved_compose_model": compose_model,
         "destination_allowlists": "UNKNOWN",
     }
 
@@ -157,12 +259,13 @@ def main(
     *,
     env: dict[str, str] | None = None,
     network_inspector: Callable[[str], dict[str, Any]] = _inspect_network,
+    compose_inspector: Callable[[dict[str, str], dict[str, str]], dict[str, Any]] = _inspect_compose,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", required=True, type=Path, help="new private JSON report path")
     args = parser.parse_args(argv)
     try:
-        report = validate_config(dict(os.environ) if env is None else env, network_inspector)
+        report = validate_config(dict(os.environ) if env is None else env, network_inspector, compose_inspector)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(args.report, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as output:

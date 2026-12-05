@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -8,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from verify_production_config import SECRET_FILES, _inspect_network, main, validate_config
+from verify_production_config import SECRET_FILES, _inspect_compose, _inspect_network, main, validate_config
 
 
 class ProductionConfigTests(unittest.TestCase):
@@ -51,8 +52,48 @@ class ProductionConfigTests(unittest.TestCase):
         self.networks.append(name)
         return {"exists": True, "internal": False}
 
+    def inspect_compose(self, env, images):
+        return {"sha256": "0" * 64, "security_topology_checked": True}
+
+    def valid_compose_model(self):
+        services = {
+            "api": {"networks": {"backend": None, "monitoring": None, "worker_egress": None},
+                    "secrets": [{"source": item} for item in ("worldos_api_token", "worldos_metrics_token", "worldos_postgres_password", "worldos_reviewer_oidc_client_secret")],
+                    "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
+                    "ports": [{"host_ip": "127.0.0.1", "target": 8000}]},
+            "postgres": {"networks": {"backend": None}, "secrets": [{"source": "worldos_postgres_password"}], "ports": []},
+            "prometheus": {"networks": {"monitoring": None}, "secrets": [{"source": "worldos_metrics_token"}],
+                           "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"], "ports": []},
+            "alertmanager": {"networks": {"monitoring": None, "alert_egress": None},
+                             "secrets": [{"source": item} for item in ("worldos_alertmanager_config", "worldos_alertmanager_webhook_url", "worldos_alertmanager_webhook_token")],
+                             "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"], "ports": []},
+        }
+        for service in services:
+            services[service]["image"] = self.env[f"WORLDOS_{service.upper()}_IMAGE"]
+        secret_names = {
+            "worldos_api_token": "WORLDOS_API_TOKEN_FILE",
+            "worldos_metrics_token": "WORLDOS_METRICS_TOKEN_FILE",
+            "worldos_postgres_password": "WORLDOS_POSTGRES_PASSWORD_FILE",
+            "worldos_reviewer_oidc_client_secret": "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE",
+            "worldos_alertmanager_config": "WORLDOS_ALERTMANAGER_CONFIG_FILE",
+            "worldos_alertmanager_webhook_url": "WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE",
+            "worldos_alertmanager_webhook_token": "WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE",
+        }
+        return {
+            "services": services,
+            "networks": {
+                "backend": {"internal": True}, "monitoring": {"internal": True},
+                "worker_egress": {"external": True, "name": "worldos-worker-egress"},
+                "alert_egress": {"external": True, "name": "worldos-alert-egress"},
+            },
+            "secrets": {name: {"file": self.env[variable]} for name, variable in secret_names.items()},
+        }
+
+    def run_config_check(self):
+        return validate_config(self.env, self.inspect_network, self.inspect_compose)
+
     def test_valid_config_passes_without_disclosing_secret_material(self):
-        report = validate_config(self.env, self.inspect_network)
+        report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
         self.assertEqual(len(report["images"]), 4)
         self.assertEqual(len(report["secret_files"]), 7)
@@ -66,42 +107,43 @@ class ProductionConfigTests(unittest.TestCase):
         api_path = Path(self.env["WORLDOS_API_TOKEN_FILE"])
         api_path.write_text("short\n", encoding="ascii")
         with self.assertRaisesRegex(ValueError, "at least 32"):
-            validate_config(self.env, self.inspect_network)
+            self.run_config_check()
         api_path.write_text("worldos-metrics-token-value-0123456789\n", encoding="ascii")
         with self.assertRaisesRegex(ValueError, "must all differ"):
-            validate_config(self.env, self.inspect_network)
+            self.run_config_check()
 
     def test_rejects_non_https_provider_or_notification_urls(self):
         self.env["WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL"] = "http://identity.example.invalid/introspect"
         with self.assertRaisesRegex(ValueError, "must be an HTTPS URL"):
-            validate_config(self.env, self.inspect_network)
+            self.run_config_check()
         self.env["WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL"] = "https://identity.example.invalid/introspect"
         Path(self.env["WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE"]).write_text(
             "http://alerts.example.invalid/notify\n", encoding="ascii"
         )
         with self.assertRaisesRegex(ValueError, "must be an HTTPS URL"):
-            validate_config(self.env, self.inspect_network)
+            self.run_config_check()
 
     def test_rejects_multiline_secret_values(self):
         Path(self.env["WORLDOS_POSTGRES_PASSWORD_FILE"]).write_text(
             "password-line-one\npassword-line-two\n", encoding="ascii"
         )
         with self.assertRaisesRegex(ValueError, "exactly one line"):
-            validate_config(self.env, self.inspect_network)
+            self.run_config_check()
 
     def test_rejects_publicly_accessible_secret_directory_and_missing_egress_network(self):
         os.chmod(self.secret_dir, 0o755)
         with self.assertRaisesRegex(ValueError, "mode 0700"):
-            validate_config(self.env, self.inspect_network)
+            self.run_config_check()
         os.chmod(self.secret_dir, 0o700)
         with self.assertRaisesRegex(ValueError, "missing or not inspectable"):
-            validate_config(self.env, lambda _: (_ for _ in ()).throw(ValueError("missing or not inspectable")))
+            validate_config(self.env, lambda _: (_ for _ in ()).throw(ValueError("missing or not inspectable")), self.inspect_compose)
 
     def test_cli_writes_private_redacted_report_and_refuses_overwrite(self):
         report_path = self.root / "reports" / "production-config.json"
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network)
+            result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network,
+                          compose_inspector=self.inspect_compose)
         self.assertEqual(result, 0, stderr.getvalue())
         original = report_path.read_bytes()
         self.assertEqual(report_path.stat().st_mode & 0o777, 0o600)
@@ -115,7 +157,8 @@ class ProductionConfigTests(unittest.TestCase):
             self.assertNotIn(secret, rendered)
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network)
+            result = main(["--report", str(report_path)], env=self.env, network_inspector=self.inspect_network,
+                          compose_inspector=self.inspect_compose)
         self.assertEqual(result, 2)
         self.assertEqual(report_path.read_bytes(), original)
 
@@ -132,6 +175,34 @@ class ProductionConfigTests(unittest.TestCase):
         run.return_value = SimpleNamespace(returncode=1, stdout="")
         with self.assertRaisesRegex(ValueError, "missing or not inspectable"):
             _inspect_network("missing-network")
+
+    @patch("verify_production_config.subprocess.run")
+    def test_resolved_compose_model_binds_images_secrets_networks_and_security(self, run):
+        images = {name: self.env[f"WORLDOS_{name.upper()}_IMAGE"]
+                  for name in ("api", "postgres", "prometheus", "alertmanager")}
+        model = self.valid_compose_model()
+        raw = json.dumps(model, sort_keys=True)
+        run.return_value = SimpleNamespace(returncode=0, stdout=raw)
+        result = _inspect_compose(self.env, images)
+        self.assertEqual(result["sha256"], hashlib.sha256(raw.encode()).hexdigest())
+        self.assertTrue(result["security_topology_checked"])
+
+        model["services"]["api"]["image"] = "registry.example/other@sha256:" + "e" * 64
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "image for api"):
+            _inspect_compose(self.env, images)
+
+        model = self.valid_compose_model()
+        model["networks"]["monitoring"]["internal"] = False
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "monitoring network must be internal"):
+            _inspect_compose(self.env, images)
+
+        model = self.valid_compose_model()
+        model["services"]["unexpected"] = {}
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "service set does not match"):
+            _inspect_compose(self.env, images)
 
 
 if __name__ == "__main__":
