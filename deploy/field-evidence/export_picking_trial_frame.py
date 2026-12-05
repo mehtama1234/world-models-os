@@ -51,6 +51,7 @@ def export(board: dict[str, Any]) -> tuple[bytes, bytes]:
         raise ValueError("saved picking response must contain nonempty conditions and trials")
 
     expected: dict[str, tuple[str, set[str]]] = {}
+    expected_trials: dict[str, tuple[str, str, str]] = {}
     for index, condition in enumerate(conditions):
         if not isinstance(condition, dict):
             raise ValueError(f"study.conditions[{index}] must be an object")
@@ -58,6 +59,9 @@ def export(board: dict[str, Any]) -> tuple[bytes, bytes]:
         if setup in expected:
             raise ValueError(f"duplicate setup in frozen study: {setup}")
         expected[setup] = (setup, {incumbent, candidate})
+        for role, revision in (("incumbent", incumbent), ("candidate", candidate)):
+            expected_trial_ref = hashlib.sha256(_canonical([study_ref, index, role])).hexdigest()
+            expected_trials[expected_trial_ref] = (setup, revision, role)
 
     seen_trial_ids: set[str] = set()
     roles_by_setup: dict[str, set[str]] = {setup: set() for setup in expected}
@@ -71,10 +75,12 @@ def export(board: dict[str, Any]) -> tuple[bytes, bytes]:
         role = trial.get("role")
         if trial_ref in seen_trial_ids:
             raise ValueError(f"duplicate frozen trial ID: {trial_ref}")
-        if setup not in expected or revision not in expected[setup][1]:
+        if trial_ref not in expected_trials:
+            raise ValueError(f"trial {trial_ref} does not match a deterministic frozen trial ID")
+        if (setup, revision, role) != expected_trials[trial_ref]:
             raise ValueError(f"trial {trial_ref} does not match a frozen setup and revision")
-        if role != ("incumbent" if revision == incumbent else "candidate"):
-            raise ValueError(f"trial {trial_ref} has a role inconsistent with its frozen revision")
+        if setup not in expected:
+            raise ValueError(f"trial {trial_ref} references an unknown frozen setup")
         if role in roles_by_setup[setup]:
             raise ValueError(f"duplicate {role} assignment for setup: {setup}")
         seen_trial_ids.add(trial_ref)

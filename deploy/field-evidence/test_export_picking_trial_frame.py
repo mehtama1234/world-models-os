@@ -27,7 +27,14 @@ def board_fixture():
     for index, condition in enumerate(study["conditions"]):
         for role, revision in (("incumbent", study["incumbent"]), ("candidate", study["candidate"])):
             trials.append({
-                "trial_id": f"trial-{index}-{role}",
+                "trial_id": hashlib.sha256(
+                    json.dumps(
+                        [study["study_id"], index, role],
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    ).encode()
+                ).hexdigest(),
                 "setup": condition["setup"],
                 "revision": revision,
                 "role": role,
@@ -77,7 +84,13 @@ class ExportPickingTrialFrameTests(unittest.TestCase):
             export(board)
         board = board_fixture()
         board["trials"][0]["revision"] = board["study"]["candidate"]
-        with self.assertRaisesRegex(ValueError, "role inconsistent"):
+        with self.assertRaisesRegex(ValueError, "frozen setup and revision"):
+            export(board)
+
+    def test_rejects_forged_but_opaque_trial_id(self):
+        board = board_fixture()
+        board["trials"][0]["trial_id"] = "operator-entered-trial-id"
+        with self.assertRaisesRegex(ValueError, "deterministic frozen trial ID"):
             export(board)
 
     def test_rejects_unpaired_setup_and_duplicate_json_keys(self):

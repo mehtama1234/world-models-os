@@ -65,7 +65,7 @@ The audit requires the API response to retain its explicit unverified/not-fetche
 - The frozen assignment file binds to the exact frame bytes and assigns every planned opaque trial reference to one declared stratum. Assigned count must meet or exceed that stratum's target.
 - The trial ledger binds to the exact assignment bytes and gives each assigned trial one status: `COMPLETED`, `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED`.
 
-For a saved `GET /api/v1/picking/studies/{study_id}` response, `export_picking_trial_frame.py` creates the frame and assignment files without manually copying trial IDs. It treats each frozen setup as a finite stratum with two planned trials (one incumbent and one candidate), hashes the canonical saved study object as the protocol reference, and binds assignments to the exact frame bytes. It rejects duplicate IDs/setups, missing pairs, and revision/role mismatches.
+For a saved `GET /api/v1/picking/studies/{study_id}` response, `export_picking_trial_frame.py` creates the frame and assignment files without manually copying trial IDs. It treats each frozen setup as a finite stratum with two planned trials (one incumbent and one candidate), hashes the canonical saved study object as the protocol reference, and binds assignments to the exact frame bytes. It recomputes the API trial IDs from the frozen study digest, condition position, and role, and rejects duplicate IDs/setups, missing pairs, and revision/role mismatches.
 
 ```bash
 python3 deploy/field-evidence/export_picking_trial_frame.py \
