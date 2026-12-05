@@ -70,6 +70,79 @@ def _valid_interval(value: Any) -> bool:
             and 0 <= value <= MAX_INTERVAL_SECONDS)
 
 
+def _validate_offhost_receipt(path: Path, backup_ref: Any, backup_sha256: Any) -> list[str]:
+    """Check the normalized object-retention declaration bound to this backup.
+
+    This validates declared metadata only. It does not authenticate a storage provider.
+    """
+    errors: list[str] = []
+    try:
+        raw = path.read_bytes()
+        if len(raw) > 1024 * 1024:
+            return ["offhost retention receipt exceeds the 1 MiB limit"]
+        receipt = json.loads(raw, object_pairs_hook=_unique_object)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return [f"offhost retention receipt is invalid JSON: {type(exc).__name__}"]
+    required = {"schema_version", "receipt_id", "observed_utc", "object", "protection", "policy"}
+    if not isinstance(receipt, dict) or set(receipt) != required:
+        return ["offhost retention receipt fields do not match schema version 1"]
+    if receipt["schema_version"] != 1:
+        errors.append("offhost receipt schema_version must equal 1")
+    if not isinstance(receipt["receipt_id"], str) or not RECORD_ID_RE.fullmatch(receipt["receipt_id"]):
+        errors.append("offhost receipt receipt_id is invalid")
+    observed = receipt["observed_utc"]
+    if not _utc_timestamp(observed, "offhost receipt observed_utc"):
+        errors.append("offhost receipt observed_utc must be UTC RFC 3339 ending in Z")
+    obj = receipt["object"]
+    if not isinstance(obj, dict) or set(obj) != {"provider_ref", "object_ref", "version_id", "sha256", "size_bytes"}:
+        errors.append("offhost receipt object fields are invalid")
+        obj = {}
+    for key in ("provider_ref", "object_ref", "version_id"):
+        if not isinstance(obj.get(key), str) or not obj[key].strip():
+            errors.append(f"offhost receipt object.{key} must be a non-empty reference")
+    if not isinstance(obj.get("sha256"), str) or not SHA256_RE.fullmatch(obj["sha256"]):
+        errors.append("offhost receipt object.sha256 must be a lowercase SHA-256 digest")
+    elif backup_sha256 is not None and obj["sha256"] != backup_sha256:
+        errors.append("offhost receipt digest does not match scope.encrypted_backup_sha256")
+    if backup_sha256 is None:
+        errors.append("offhost retention PASS requires scope.encrypted_backup_sha256")
+    if not isinstance(backup_ref, str) or not backup_ref.strip():
+        errors.append("offhost retention PASS requires scope.encrypted_backup_ref")
+    if isinstance(backup_ref, str) and obj.get("object_ref") != backup_ref:
+        errors.append("offhost receipt object reference does not match scope.encrypted_backup_ref")
+    if (not isinstance(obj.get("size_bytes"), int) or isinstance(obj.get("size_bytes"), bool)
+            or obj["size_bytes"] <= 0):
+        errors.append("offhost receipt object.size_bytes must be a positive integer")
+    protection = receipt["protection"]
+    if not isinstance(protection, dict) or set(protection) != {"server_side_encrypted", "versioning_enabled", "lock_mode", "retain_until_utc"}:
+        errors.append("offhost receipt protection fields are invalid")
+        protection = {}
+    for key in ("server_side_encrypted", "versioning_enabled"):
+        if protection.get(key) is not True:
+            errors.append(f"offhost receipt protection.{key} must be true")
+    if protection.get("lock_mode") not in {"COMPLIANCE", "GOVERNANCE"}:
+        errors.append("offhost receipt protection.lock_mode must be COMPLIANCE or GOVERNANCE")
+    retained = protection.get("retain_until_utc")
+    if not _utc_timestamp(retained, "offhost receipt retain_until_utc"):
+        errors.append("offhost receipt retain_until_utc must be UTC RFC 3339 ending in Z")
+    policy = receipt["policy"]
+    if not isinstance(policy, dict) or set(policy) != {"minimum_retention_days", "access_policy_ref"}:
+        errors.append("offhost receipt policy fields are invalid")
+        policy = {}
+    days = policy.get("minimum_retention_days")
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 36500:
+        errors.append("offhost receipt policy.minimum_retention_days must be an integer from 1 to 36500")
+    if not isinstance(policy.get("access_policy_ref"), str) or not policy["access_policy_ref"].strip():
+        errors.append("offhost receipt policy.access_policy_ref must be a non-empty reference")
+    if (_utc_timestamp(observed, "observed_utc") and _utc_timestamp(retained, "retain_until_utc")
+            and isinstance(days, int) and not isinstance(days, bool)):
+        observed_dt = datetime.fromisoformat(observed[:-1] + "+00:00")
+        retained_dt = datetime.fromisoformat(retained[:-1] + "+00:00")
+        if (retained_dt - observed_dt).total_seconds() < days * 86400:
+            errors.append("offhost receipt retain_until_utc is shorter than the declared minimum retention")
+    return errors
+
+
 def _safe_evidence_path(root: Path, value: Any) -> Path:
     if not isinstance(value, str) or not value:
         raise ValueError("evidence path must be a non-empty relative path")
@@ -193,6 +266,9 @@ def validate_recovery_record(record: dict[str, Any], evidence_root: str | Path) 
             continue
         if status == "PASS" and not evidence:
             errors.append(f"checks.{check_id} PASS requires at least one evidence artifact")
+        if check_id == "offhost_retention" and status == "PASS":
+            if len(evidence) < 2:
+                errors.append("checks.offhost_retention PASS requires a normalized receipt and raw provider evidence")
         for entry in evidence:
             if not isinstance(entry, dict) or set(entry) != {"path", "sha256"}:
                 errors.append(f"checks.{check_id} evidence entries must contain exactly path and sha256")
@@ -208,6 +284,10 @@ def validate_recovery_record(record: dict[str, Any], evidence_root: str | Path) 
                     errors.append(f"checks.{check_id} evidence file exceeds the 20 MiB limit")
                 if _hash_file(evidence_path) != entry["sha256"]:
                     errors.append(f"checks.{check_id} evidence digest does not match exact file bytes")
+                if check_id == "offhost_retention" and entry is evidence[0]:
+                    errors.extend(_validate_offhost_receipt(
+                        evidence_path, scope.get("encrypted_backup_ref"),
+                        scope.get("encrypted_backup_sha256")))
             except (OSError, ValueError) as exc:
                 errors.append(f"checks.{check_id} evidence cannot be verified: {exc}")
     if total_evidence_size > MAX_EVIDENCE_TOTAL_BYTES:

@@ -183,6 +183,10 @@ Pilot creation now reserves every frozen field-frame reference in the same `phys
 
 The production stack requires an explicit Prometheus retention of at least 15 days, verifies that exact value in the resolved Compose model, and persists data in its named local volume. The mode-0600 preflight report records the configured value as `CONFIGURED_UNVERIFIED` and retains `off_host_retention: UNKNOWN`. The release CLI validates the schema-v2 report, includes the local retention value in its deterministic summary, and requires the exact report digest in both `production_identity_and_worker_security` and `private_telemetry_and_alerting`. This binds configured retention to a release packet; it does not prove that a live TSDB retains data, that target storage has adequate capacity, or that telemetry is copied off-host. Those still need operator-run retention and restore evidence.
 
+### 6.23 Bind off-host retention declarations to the recovery object
+
+The PostgreSQL recovery packet verifier now validates a normalized retention receipt when `offhost_retention` is `PASS`. The first evidence file must bind the exact encrypted object reference and SHA-256 in the recovery scope to a versioned remote object, declared encryption/versioning, a retention lock mode, a minimum retention interval, and an opaque access-policy reference; additional staged evidence must include raw provider capture(s). Invalid or short lock windows and missing raw captures are rejected. The template remains `NOT_RUN`, and the report explicitly says assertions are unauthenticated. The check is a structural contract only: no provider API, object, retention lock, access policy, or operator identity is authenticated. Production recovery and off-host retention remain `NOT_RUN` until exact external evidence is independently reviewed.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -249,7 +253,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, and field-evidence instructions. The signed-provenance verifier and its regressions were read completely for the current release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, and the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -312,7 +316,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/releases/test_validate_record.py` | `a918fbc3456ada69fb6c864464bde4653a0735b92a33d2ae9e0cc7b331920fef` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
-| `deploy/database/README.md` | `c81757acdc23cc485d53a570eeaa5f645945a491f624b88e8f2c92d4bd8a4a19` | `complete_source_read` |
+| `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |
 | `deploy/database/protected_backup.py` | `6c97ae6329c18ef6af9ec3636f401690b35be918e20771b8ecd163aab7659d3f` | `complete_source_read` |
 | `deploy/database/test_protected_backup.py` | `64376fc99e92443dfa926cd525dada9f8b1bd31f17bd3d4d0edf022124793af7` | `complete_source_read` |
 | `platform/backend/scripts/verify_postgres_backup.sh` | `11e0b149e49fe156b74835583d089fdf98587f4d67e639310fda69ae0cfd2396` | `complete_source_read` |
@@ -356,8 +360,9 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
 | `deploy/workers/README.md` | `0676ecb30a4a5acfc139dc2ca4980c7727b88d8cebd1b2796042c078b646e3c9` | `complete_source_read` |
-| `deploy/database/verify_recovery_record.py` | `23b37292428e02bd1509c48b0a4383407223f319e4243a0ad7e1387ad1bbb3f4` | `complete_source_read` |
-| `deploy/database/test_verify_recovery_record.py` | `d9eb96e86eb5e6b6d3db5edf260184ef564604e49c9f1180bcbb965863b9a126` | `complete_source_read` |
+| `deploy/database/verify_recovery_record.py` | `652f65e00ad2e84158e40671b2e414c40645efa6cdff57f3960d0912c27fcb9e` | `complete_source_read` |
+| `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
+| `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

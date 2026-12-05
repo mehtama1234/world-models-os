@@ -57,6 +57,24 @@ class RecoveryRecordTests(unittest.TestCase):
                 "status": "PASS",
                 "evidence": [{"path": artifact.name, "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}],
             }
+        receipt = {
+            "schema_version": 1,
+            "receipt_id": "RETENTION-001",
+            "observed_utc": "2026-12-05T09:00:00Z",
+            "object": {"provider_ref": "provider:prod", "object_ref": "object://recovery/bundle-1",
+                       "version_id": "version-1", "sha256": "a" * 64, "size_bytes": 1024},
+            "protection": {"server_side_encrypted": True, "versioning_enabled": True,
+                           "lock_mode": "COMPLIANCE", "retain_until_utc": "2027-12-05T09:00:00Z"},
+            "policy": {"minimum_retention_days": 365, "access_policy_ref": "policy:recovery-read"},
+        }
+        artifact = self.root / "offhost-retention-receipt.json"
+        artifact.write_text(json.dumps(receipt, sort_keys=True))
+        provider_capture = self.root / "provider-retention-capture.json"
+        provider_capture.write_text('{"capture":"operator-staged raw provider response"}')
+        self.record["checks"]["offhost_retention"]["evidence"] = [
+            {"path": artifact.name, "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()},
+            {"path": provider_capture.name, "sha256": hashlib.sha256(provider_capture.read_bytes()).hexdigest()},
+        ]
 
     def test_not_run_template_is_valid_and_preserves_claim_boundary(self):
         result = validate_recovery_record(self.record, self.root)
@@ -67,13 +85,50 @@ class RecoveryRecordTests(unittest.TestCase):
         self._complete_pass_record()
         result = validate_recovery_record(self.record, self.root)
         self.assertEqual(result["decision"], "PASS")
-        self.assertEqual(result["evidence_files_verified"], len(CHECK_IDS))
-        self.assertEqual(result["evidence_bytes_verified"], sum(p.stat().st_size for p in self.root.iterdir()))
+        self.assertEqual(result["evidence_files_verified"], len(CHECK_IDS) + 1)
+        self.assertEqual(result["evidence_bytes_verified"], sum(
+            (self.root / entry["path"]).stat().st_size
+            for check in self.record["checks"].values() for entry in check["evidence"]))
 
     def test_rejects_tampered_evidence_bytes(self):
         self._complete_pass_record()
         (self.root / "signed_backup.json").write_text("changed")
         with self.assertRaisesRegex(ValueError, "digest does not match exact file bytes"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_offhost_retention_pass_binds_encrypted_backup_and_lock_window(self):
+        self._complete_pass_record()
+        receipt_path = self.root / "offhost-retention-receipt.json"
+        receipt = json.loads(receipt_path.read_text())
+        receipt["object"]["sha256"] = "b" * 64
+        receipt_path.write_text(json.dumps(receipt, sort_keys=True))
+        self.record["checks"]["offhost_retention"]["evidence"][0]["sha256"] = hashlib.sha256(
+            receipt_path.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "does not match scope.encrypted_backup_sha256"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_offhost_retention_pass_requires_raw_provider_capture(self):
+        self._complete_pass_record()
+        self.record["checks"]["offhost_retention"]["evidence"] = self.record["checks"][
+            "offhost_retention"]["evidence"][:1]
+        with self.assertRaisesRegex(ValueError, "normalized receipt and raw provider evidence"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_offhost_retention_pass_rejects_short_lock_window(self):
+        self._complete_pass_record()
+        receipt_path = self.root / "offhost-retention-receipt.json"
+        receipt = json.loads(receipt_path.read_text())
+        receipt["protection"]["retain_until_utc"] = "2026-12-06T09:00:00Z"
+        receipt_path.write_text(json.dumps(receipt, sort_keys=True))
+        self.record["checks"]["offhost_retention"]["evidence"][0]["sha256"] = hashlib.sha256(
+            receipt_path.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "shorter than the declared minimum"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_offhost_retention_pass_requires_a_scoped_backup_digest(self):
+        self._complete_pass_record()
+        self.record["scope"]["encrypted_backup_sha256"] = None
+        with self.assertRaisesRegex(ValueError, "requires scope.encrypted_backup_sha256"):
             validate_recovery_record(self.record, self.root)
 
     def test_rejects_evidence_path_traversal_and_symlinks(self):

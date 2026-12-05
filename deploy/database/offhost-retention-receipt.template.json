@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "receipt_id": "RETENTION-TEMPLATE",
+  "observed_utc": null,
+  "object": {
+    "provider_ref": null,
+    "object_ref": null,
+    "version_id": null,
+    "sha256": null,
+    "size_bytes": null
+  },
+  "protection": {
+    "server_side_encrypted": false,
+    "versioning_enabled": false,
+    "lock_mode": null,
+    "retain_until_utc": null
+  },
+  "policy": {
+    "minimum_retention_days": null,
+    "access_policy_ref": null
+  }
+}
