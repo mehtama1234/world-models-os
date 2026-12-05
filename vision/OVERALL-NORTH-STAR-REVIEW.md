@@ -135,7 +135,11 @@ The trial reconciler can take a partner-held episode-audit index and a local rep
 
 ### 6.11 Bind episode manifests to frozen study and trial identities
 
-Episode manifests optionally store study_ref and trial_ref as a complete pair. When a manifest is linked to a picking or pilot outcome, the observation endpoint compares both with the actual study and assigned trial/run context; mismatches fail closed. The manifest receipt and local source-byte audit carry the references forward. The trial reconciler then requires the audit report's study reference to match the frozen frame and its trial reference to match the assigned row. This closes a weak link where a local index alone could pair an unrelated, otherwise valid receipt audit to a trial. The references remain operator supplied: they do not authenticate protocol ownership, a WorldOS response, receipt authorship, source origin, consent/privacy/safety approvals, or representativeness. Focused backend, frontend, and field-evidence coverage is in place. Full local acceptance passed (255 backend tests, 6 skipped; production build; 36 desktop/mobile checks), along with all 45 field-evidence tests. Hosted validation is pending.
+Episode manifests optionally store study_ref and trial_ref as a complete pair. When a manifest is linked to a picking or pilot outcome, the observation endpoint compares both with the actual study and assigned trial/run context; mismatches fail closed. The manifest receipt and local source-byte audit carry the references forward. The trial reconciler then requires the audit report's study reference to match the frozen frame and its trial reference to match the assigned row. This closes a weak link where a local index alone could pair an unrelated, otherwise valid receipt audit to a trial. The references remain operator supplied: they do not authenticate protocol ownership, a WorldOS response, receipt authorship, source origin, consent/privacy/safety approvals, or representativeness. Full local acceptance passed (255 backend tests, 6 skipped; production build; 36 desktop/mobile checks), along with all 45 field-evidence tests. Hosted run `47449688379` passed all three required jobs on `f5abbfb88a2f5617cd50ffe81a46cb4682fcee22`; the standard API-image and Python-lock SBOM artifacts were retained through 2027-03-04. CI used synthetic fixtures only.
+
+### 6.12 Export frozen picking assignments into the field-evidence reconciler
+
+`export_picking_trial_frame.py` converts a saved picking-study API response into deterministic metadata-only frame and assignment inputs. It hashes the canonical frozen study object, treats each finite setup as a stratum with two trials, checks that every setup has exactly one incumbent and one candidate trial, and binds assignments to the exact exported frame bytes. Focused regressions cover deterministic export, malformed pair rejection, and a complete exporter-to-reconciler flow. Full local platform acceptance passed (255 backend tests, 6 skipped; generated OpenAPI types aligned; production build; 36 desktop/mobile checks) and all 49 field-evidence tests passed. This removes manual copying between the frozen picking checklist and the offline ledger tool. It does not authenticate the saved API response, establish a sampling frame, or infer field representativeness; all inputs remain partner-held and claims remain draft-only.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -202,7 +206,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-04, six stale local-source digests were revalidated, and source pins were added for the partner-byte verifier, episode-receipt link, local receipt-link audit, frozen trial-frame reconciliation, and episode-to-trial binding. `complete_source_read` applies to each listed local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-04, six stale local-source digests were revalidated, and source pins were added for the partner-byte verifier, episode-receipt link, local receipt-link audit, frozen trial-frame reconciliation, episode-to-trial binding, and picking-frame exporter. `complete_source_read` applies to each listed local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -223,12 +227,14 @@ These files were read directly from the repository. On 2026-12-04, six stale loc
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
 | `deploy/field-evidence/reconcile_trial_frame.py` | `1a510f58bf5accd851c30d4316eca7234340d3a8c64e8fbfb7f79080d00753b6` | `complete_source_read` |
+| `deploy/field-evidence/export_picking_trial_frame.py` | `b1b2700ca37d410cb5544a5b53b708a7a5a33d7ce723cf80e4e5f45a474ce275` | `complete_source_read` |
+| `deploy/field-evidence/test_export_picking_trial_frame.py` | `412a12f1753b7ef7a91a37982ccb60d3f9ccc44eefbd566ff24a2966b6789438` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `1b034b0c8ce1691838b133a7530f4e597b3cbd671ec7a3f1e5921ea5367b8d9b` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `bae55339b4f4302844bed2ec51f0c09a17d4e882fda3b8d787b32ffb2cfad17c` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `8c522c122ee2458a5a9dae16211e54e6655287cb24e2f5ba9ccc87964ed17644` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `baaeee1fafa35aa9b8b656a110f4b0c4bce45f420f2d510b7d7da7d2e8694234` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `ab67b0eb0a532bab4cd5fe9de52c58899efeb78e67cd89ed15cdce8207fe3ae1` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `ced98c6b81be2ebb1853f574e590ba04a1ba0cc69e8aa9d17b9049630bbddbcf` | `complete_source_read` |
 | `platform/backend/app/routers/pilots.py` | `14743111b36ba651158d4484db7084077271bc47efc40ccb1d1eaae7458056ec` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |

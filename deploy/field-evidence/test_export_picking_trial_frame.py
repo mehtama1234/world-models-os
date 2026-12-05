@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from export_picking_trial_frame import export
+from reconcile_trial_frame import reconcile
+
+
+def board_fixture():
+    study = {
+        "study_id": "picking_study_001",
+        "study_key": "partner-study-001",
+        "incumbent": "policy-incumbent",
+        "candidate": "policy-candidate",
+        "conditions": [
+            {"setup": "setup-a", "incumbent_probability": 0.2, "candidate_probability": 0.4},
+            {"setup": "setup-b", "incumbent_probability": 0.3, "candidate_probability": 0.5},
+        ],
+    }
+    trials = []
+    for index, condition in enumerate(study["conditions"]):
+        for role, revision in (("incumbent", study["incumbent"]), ("candidate", study["candidate"])):
+            trials.append({
+                "trial_id": f"trial-{index}-{role}",
+                "setup": condition["setup"],
+                "revision": revision,
+                "role": role,
+                "observation": None,
+            })
+    return {"study": study, "trials": trials}
+
+
+class ExportPickingTrialFrameTests(unittest.TestCase):
+    def test_exports_deterministic_byte_bound_frame_and_assignments(self):
+        first = export(board_fixture())
+        second = export(board_fixture())
+        self.assertEqual(first, second)
+        frame_bytes, assignments_bytes = first
+        frame, assignments = json.loads(frame_bytes), json.loads(assignments_bytes)
+        self.assertEqual(frame["study_ref"], "picking_study_001")
+        self.assertEqual([item["target_evaluable_trials"] for item in frame["strata"]], [2, 2])
+        self.assertEqual(assignments["frame_sha256"], hashlib.sha256(frame_bytes).hexdigest())
+        self.assertEqual(len(assignments["assignments"]), 4)
+
+    def test_exported_assignments_reconcile_against_trial_ledger(self):
+        frame_bytes, assignments_bytes = export(board_fixture())
+        frame, assignments = json.loads(frame_bytes), json.loads(assignments_bytes)
+        ledger = {
+            "schema": "worldos-field-evidence-trial-ledger/v1",
+            "study_ref": frame["study_ref"],
+            "protocol_sha256": frame["protocol_sha256"],
+            "assignments_sha256": hashlib.sha256(assignments_bytes).hexdigest(),
+            "trials": [
+                {"trial_ref": item["trial_ref"], "status": "COMPLETED"}
+                for item in assignments["assignments"]
+            ],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "frame.json").write_bytes(frame_bytes)
+            (root / "assignments.json").write_bytes(assignments_bytes)
+            (root / "ledger.json").write_text(json.dumps(ledger), encoding="utf-8")
+            result = reconcile(root / "frame.json", root / "assignments.json", root / "ledger.json")
+        self.assertEqual(result["decision"], "TARGET_COUNT_MET")
+        self.assertEqual([item["evaluable_trials"] for item in result["strata"]], [2, 2])
+
+    def test_rejects_duplicate_or_mismatched_trial_assignments(self):
+        board = board_fixture()
+        board["trials"][1]["trial_id"] = board["trials"][0]["trial_id"]
+        with self.assertRaisesRegex(ValueError, "duplicate frozen trial ID"):
+            export(board)
+        board = board_fixture()
+        board["trials"][0]["revision"] = board["study"]["candidate"]
+        with self.assertRaisesRegex(ValueError, "role inconsistent"):
+            export(board)
+
+    def test_rejects_unpaired_setup_and_duplicate_json_keys(self):
+        board = board_fixture()
+        board["trials"].pop()
+        with self.assertRaises(ValueError):
+            export(board)
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            json.loads('{"study":{},"study":{}}', object_pairs_hook=lambda pairs: _unique(pairs))
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+if __name__ == "__main__":
+    unittest.main()

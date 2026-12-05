@@ -65,6 +65,17 @@ The audit requires the API response to retain its explicit unverified/not-fetche
 - The frozen assignment file binds to the exact frame bytes and assigns every planned opaque trial reference to one declared stratum. Assigned count must meet or exceed that stratum's target.
 - The trial ledger binds to the exact assignment bytes and gives each assigned trial one status: `COMPLETED`, `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED`.
 
+For a saved `GET /api/v1/picking/studies/{study_id}` response, `export_picking_trial_frame.py` creates the frame and assignment files without manually copying trial IDs. It treats each frozen setup as a finite stratum with two planned trials (one incumbent and one candidate), hashes the canonical saved study object as the protocol reference, and binds assignments to the exact frame bytes. It rejects duplicate IDs/setups, missing pairs, and revision/role mismatches.
+
+```bash
+python3 deploy/field-evidence/export_picking_trial_frame.py \
+  --study-response /secure/governed/study/picking-study-response.json \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json
+```
+
+The exporter fails rather than overwriting outputs. Its summary is unsigned and the saved API response can be forged; retain it within the partner's governed boundary. Setup strata only reconcile the finite frozen checklist; they do not define representative site/task sampling or support population claims.
+
 Create and later recheck a deterministic local reconciliation report:
 
 ```bash
