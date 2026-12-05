@@ -165,6 +165,10 @@ Pilot creation now reserves every frozen field-frame reference in the same `phys
 
 `export_pilot_field_ledger.py` verifies the nested report and sealed-receipt hashes in an exact saved pilot receipt, matches each report job against its frozen protocol batch, and emits every randomly drawn field opportunity as `COMPLETED` or `MISSING`. Completed rows retain a canonical observation digest and manifest/source-verification status references, while missing rows stay visible. Five focused regressions cover ledger generation and verification, exclusive creation, tampered hashes, out-of-frame observations, duplicate samples, and mismatched episode bindings; the full field-evidence suite passes 69 tests. This gives partner-side evidence bundles a deterministic sample-accounting artifact. Hosted run `47467400557` passed PostgreSQL, platform acceptance, and governance/source-pin gates on `4d3583ea86c5523090ddcf3f021ef2b765cadb3b`; API-image and Python-lock SBOM artifacts are retained through 2027-03-05 with digests `sha256:15a8abf3bff7290b7990501a74e81b589caa0e72656608ed236d21b0b2060f8e` and `sha256:61a41ca889f67bb7a7badecc56a789946ab563d554e323038762c7eca8e470a`. The API response and ledger remain unsigned, operator supplied, and non-authenticating; source bytes, physical outcomes, consent/privacy/retention, and representative sampling remain external. Claims remain draft-only.
 
+### 6.19 Link pilot samples to local episode source audits
+
+`build_pilot_episode_audit_index.py` matches each completed sample with an episode manifest to exactly one passing local source audit on pilot ID, physical run, manifest ID and digest, and source digest. Missing outcomes and observations without a manifest remain in the index as `UNRESOLVED_MISSING_OUTCOME` or `UNRESOLVED_UNLINKED`, forcing an `INCOMPLETE` decision; a linked sample without a matching audit fails index creation. Four focused tests cover a ledger-to-source-audit flow, fully audited `PASS`, unresolved rows, absent or duplicated audits, hash mismatch, and invalid references; the full field-evidence suite passes 73 tests. These checks bind partner-held files internally but do not authenticate the API response, source origin, audit author, physical result, consent/privacy/retention, or sampling frame. Claims remain draft-only.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -253,8 +257,10 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `1a510f58bf5accd851c30d4316eca7234340d3a8c64e8fbfb7f79080d00753b6` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `f5e316420b4e3691ea581bfecaa7f9b02030e60f2839f1fe1c0df156a9c3f635` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `0810c31321fb5a47228ce047d0c04a60b0c8ba8f210a0e9a840112af3d0707c6` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `5a2abbf7e12c478a4d180b4340f14a1b768e330e3ab71bd686c01c7a5c8f0616` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `187cfe63bdd3017105772793646639e29253d6b72fadd985b9f014679674708c` | `complete_source_read` |
+| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `3a60ca41b7dcf747a49fdb9e6949deb5abe7ac6507d3692e10f4f5bcff167e4b` | `complete_source_read` |
+| `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `02564522e3782dc058760604b6ed916427233ccffb3e5c53472ab66fb2d48a22` | `complete_source_read` |
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `acce92204db3354f09427341e84f67bc9608a8ad072e48e9d30d0a736d85c610` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `62c7990db6c0fe8c614ccb55ee48ee9e2639a4b848af89a648072d560461fcd6` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
@@ -264,7 +270,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `8c522c122ee2458a5a9dae16211e54e6655287cb24e2f5ba9ccc87964ed17644` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `1ce730075f1c0f34e3bf9b38484f3d3d0acdaa7ccb20cc20f4afc7c518d649d8` | `selected_sections_read` |
+| `deploy/field-evidence/README.md` | `3e050f7ca460d712b9b7be06ce0dd60b9018fda58bb944b504b5ffa03a5e344a` | `selected_sections_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |

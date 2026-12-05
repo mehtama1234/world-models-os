@@ -128,6 +128,7 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
                 "episode_manifest_sha256": observation.get("episode_manifest_sha256"),
                 "study_ref": observation.get("study_ref"),
                 "trial_ref": observation.get("trial_ref"),
+                "source_episode_sha256": observation.get("source_episode_sha256"),
                 "source_hash_status": observation.get("source_hash_status"),
                 "source_verification_receipt_link_status": observation.get("source_verification_receipt_link_status"),
                 "source_verification_receipt_content_status": observation.get("source_verification_receipt_content_status"),
