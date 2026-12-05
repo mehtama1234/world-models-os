@@ -11,7 +11,7 @@ This Compose bundle runs the API against PostgreSQL, scrapes authenticated metri
 - Prometheus and Alertmanager communicate only over the internal monitoring network. Alertmanager alone joins the separately managed alert-egress network; restrict it to the configured notification receivers. The operator-supplied Alertmanager config is mounted as a file-backed secret and is never stored in the repository.
 - API and Prometheus containers drop Linux capabilities, run read-only root filesystems, and enable `no-new-privileges`. The API image runs as UID/GID `10001:10001`.
 
-The database volume is local Docker storage. Configure encrypted off-host backup, retention, monitoring storage, TLS, identity, host firewall, image-digest pinning, and secret rotation under the deployment's own controls before production use. The Prometheus UI has no host port in this stack; inspect it through an approved private network if needed.
+The database volume is local Docker storage. Configure encrypted off-host backup, retention, monitoring storage, TLS, identity, host firewall, and secret rotation under the deployment's own controls before production use. The Prometheus UI has no host port in this stack; inspect it through an approved private network if needed.
 
 ## Prepare secrets and images
 
@@ -19,7 +19,7 @@ Use a secret manager or a host directory restricted to the deployment account (m
 
 Build the reviewed API image, or set `WORLDOS_API_IMAGE` to its immutable reviewed image reference. The Compose file requires `WORLDOS_API_IMAGE`. Set `WORLDOS_API_TOKEN_FILE`, `WORLDOS_METRICS_TOKEN_FILE`, `WORLDOS_POSTGRES_PASSWORD_FILE`, `WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE`, `WORLDOS_ALERTMANAGER_CONFIG_FILE`, `WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE`, and `WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE` to absolute paths for the mounted secret files. Start from [`alertmanager.yml.example`](alertmanager.yml.example) and customize its grouping and timing policy; keep the destination URL and bearer token in their separate files. Alertmanager's custom integration credentials should be mounted as additional Compose secrets when needed. Set `WORLDOS_REVIEWER_OIDC_ISSUER`, `WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL`, `WORLDOS_REVIEWER_OIDC_CLIENT_ID`, and `WORLDOS_REVIEWER_OIDC_AUDIENCE` for the deployment's provider. Optionally set `WORLDOS_REVIEWER_OIDC_REQUIRED_ROLE`, `WORLDOS_REVIEWER_OIDC_ROLE_CLAIM`, `WORLDOS_DATABASE_NAME`, `WORLDOS_DATABASE_USER`, `WORLDOS_API_PORT`, `WORLDOS_PROMETHEUS_PORT`, `WORLDOS_POSTGRES_IMAGE`, `WORLDOS_PROMETHEUS_IMAGE`, `WORLDOS_ALERTMANAGER_IMAGE`, `WORLDOS_METRICS_RETENTION`, `WORLDOS_EGRESS_NETWORK`, and `WORLDOS_ALERT_EGRESS_NETWORK`.
 
-Before a real deployment, pin PostgreSQL and Prometheus to reviewed immutable image digests. The version-tag defaults are for the deterministic acceptance environment, not a supply-chain decision.
+The repository defaults for PostgreSQL, Prometheus, and Alertmanager are immutable multi-platform manifest digests. Review and intentionally update those pins as part of dependency maintenance; do not replace them with floating tags.
 
 Before starting a production stack, set all four image variables (`WORLDOS_API_IMAGE`, `WORLDOS_POSTGRES_IMAGE`, `WORLDOS_PROMETHEUS_IMAGE`, and `WORLDOS_ALERTMANAGER_IMAGE`) to reviewed `repository@sha256:<64-hex>` references. Run the fail-closed syntax preflight and retain its new, mode-0600 JSON report with the deployment packet:
 

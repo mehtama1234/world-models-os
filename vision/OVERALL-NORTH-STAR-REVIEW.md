@@ -329,12 +329,12 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/scripts/verify_production_image.sh` | `d78b70fc56b6120b2723b9d937d2ea145a902c7e2644b40370a371401645e07a` | `selected_sections_read` |
 | `platform/backend/tests/test_api_auth.py` | `82303bfd493a389e5ec911a56395930faf7e575c45071904d04afaaa7e35ee3d` | `complete_source_read` |
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
-| `deploy/production/compose.yaml` | `a0b0a6e47d09dffe068c6c4d7a0bacbaa83e66f3e39f4dde9e499d1ed6b87ec9` | `complete_source_read` |
+| `deploy/production/compose.yaml` | `5aaa435e0bdf23785cc41e9e7007be2f6634c659d67679549fdefc69fed80673` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `19ee5e320ab3f0a0271919dbecce23e0623a19fa6ed83d64b702394520451253` | `complete_source_read` |
-| `deploy/production/README.md` | `68e1c0563df2a2922bb0850c0375954b6a5bd7a753dbb128bb1d048311b10913` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `64dd4eccc0d439aafd4f4489c295a7758dabe5df84f536be4af82848fd723d4d` | `complete_source_read` |
+| `deploy/production/README.md` | `4a61e97fcdd4d7361bd92746ac7a727b5798b678e5868ee519095038d2693f3c` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `c9627d6cf74e96abb5111dd5e20694ded484f535e7297016456c633ba08d2b63` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `4edf6ebdeacd36c0e9d03d971c696aec69aa8404025d49c7621024b5c949200a` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `23b37292428e02bd1509c48b0a4383407223f319e4243a0ad7e1387ad1bbb3f4` | `complete_source_read` |

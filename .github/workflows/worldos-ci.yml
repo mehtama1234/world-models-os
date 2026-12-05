@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_DB: worldos_source
           POSTGRES_USER: worldos
@@ -200,13 +200,13 @@ jobs:
             --volume "$GITHUB_WORKSPACE/deploy/observability:/etc/prometheus:ro" \
             --volume "$token_file:/run/secrets/worldos-api-token:ro" \
             --entrypoint /bin/promtool \
-            prom/prometheus:v3.5.0 \
+            prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 \
             check config /etc/prometheus/prometheus.yml.example
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE/deploy/observability:/etc/prometheus:ro" \
             --entrypoint /bin/promtool \
-            prom/prometheus:v3.5.0 \
+            prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 \
             test rules /etc/prometheus/worldos-alerts.test.yml
 
   pinned-checkpoint-parity:

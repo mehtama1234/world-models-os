@@ -11,9 +11,9 @@ network="worldos-egress-test-$stack_suffix"
 alert_network="worldos-alert-egress-test-$stack_suffix"
 secret_dir="$(mktemp -d)"
 export WORLDOS_API_IMAGE="worldos-api:production-stack-$stack_suffix"
-export WORLDOS_POSTGRES_IMAGE="${WORLDOS_POSTGRES_IMAGE:-postgres:16}"
-export WORLDOS_PROMETHEUS_IMAGE="${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}"
-export WORLDOS_ALERTMANAGER_IMAGE="${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1}"
+export WORLDOS_POSTGRES_IMAGE="${WORLDOS_POSTGRES_IMAGE:-postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a}"
+export WORLDOS_PROMETHEUS_IMAGE="${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996}"
+export WORLDOS_ALERTMANAGER_IMAGE="${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba}"
 export WORLDOS_EGRESS_NETWORK="$network"
 export WORLDOS_ALERT_EGRESS_NETWORK="$alert_network"
 export WORLDOS_API_TOKEN_FILE="$secret_dir/api-token"
@@ -98,7 +98,7 @@ docker run --detach --name "$receiver_container" --network "$alert_network" --ne
   --env PYTHONDONTWRITEBYTECODE=1 \
   --env "WORLDOS_ALERTMANAGER_TEST_TOKEN=$WORLDOS_ALERTMANAGER_TEST_TOKEN" \
   --volume "$secret_dir/receiver.py:/receiver.py:ro" \
-  python:3.12-alpine python /receiver.py >/dev/null
+  python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 python /receiver.py >/dev/null
 python3 platform/backend/scripts/verify_prod_lock.py
 
 docker_build=(

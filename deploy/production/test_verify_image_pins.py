@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,21 @@ class ImagePinTests(unittest.TestCase):
             result = self.run_check(env, Path(directory) / "other.json")
             self.assertEqual(result.returncode, 2)
             self.assertIn("WORLDOS_ALERTMANAGER_IMAGE", result.stderr)
+
+    def test_repository_owned_container_images_are_digest_pinned(self):
+        root = SCRIPT.parents[2]
+        paths = (
+            root / ".github/workflows/worldos-ci.yml",
+            root / "deploy/production/compose.yaml",
+            root / "deploy/production/test_stack.sh",
+        )
+        tag_only = re.compile(
+            r"(?:postgres:16|prom/prometheus:v3\.5\.0|"
+            r"prom/alertmanager:v0\.28\.1|python:3\.12-alpine)"
+            r"(?!@sha256:[0-9a-f]{64})"
+        )
+        for path in paths:
+            self.assertIsNone(tag_only.search(path.read_text(encoding="utf-8")), str(path))
 
 
 if __name__ == "__main__":
