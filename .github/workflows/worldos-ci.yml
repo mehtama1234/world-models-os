@@ -148,6 +148,9 @@ jobs:
       - name: Verify local North Star source pins
         run: python3 vision/verify_north_star_sources.py
 
+      - name: Test protected PostgreSQL backup bundles
+        run: python3 -m unittest discover -s deploy/database -p 'test_*.py'
+
       - name: Validate release acceptance record gate
         run: |
           python3 -m unittest discover -s deploy/releases -p 'test_*.py'

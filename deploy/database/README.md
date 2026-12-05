@@ -1,6 +1,37 @@
 # Production database backup and restore acceptance
 
-This procedure is for a deployment owner to prove that the WorldOS PostgreSQL state can be recovered on the intended topology. It is an acceptance plan, not evidence that backups, encryption, retention, or a production restore are configured. The repository helper creates an unencrypted `pg_dump` custom archive and unsigned SHA-256 sidecar; it does not copy data off host or enforce retention.
+This procedure is for a deployment owner to prove that the WorldOS PostgreSQL state can be recovered on the intended topology. It is an acceptance plan, not evidence that backups, encryption, retention, or a production restore are configured. The base repository helper creates an unencrypted `pg_dump` custom archive and unsigned SHA-256 sidecar. The protected-bundle wrapper can encrypt that archive for a deployment recipient, but neither tool copies data off host or enforces retention.
+
+## Prepare an encrypted backup bundle
+
+The repository can package the custom dump and its checksum sidecar into an `age`-encrypted archive. Create and validate the dump using the existing helper, then encrypt to the approved public recipient:
+
+```bash
+cd platform/backend
+python -m app.postgres_backup backup \
+  --database-url-env WORLDOS_DATABASE_URL \
+  --destination /secure/backup-staging/worldos.dump
+cd ../..
+python3 deploy/database/protected_backup.py encrypt \
+  --backup /secure/backup-staging/worldos.dump \
+  --destination /secure/backup-staging/worldos.dump.tar.age \
+  --recipient "$WORLDOS_AGE_RECIPIENT"
+python3 deploy/database/protected_backup.py verify \
+  --encrypted /secure/backup-staging/worldos.dump.tar.age \
+  --identity-file /secure/backup-keys/recovery-identity.txt
+```
+
+Set `WORLDOS_AGE_RECIPIENT` to the approved public recipient; it is not a secret. The encrypted output refuses replacement and is created with mode `0600`. The private age identity must be a regular non-symlink file with mode `0600` or stricter. Verification decrypts into a private temporary directory, rejects unsafe or unexpected archive members, and checks the dump against its checksum before cleaning up. Restore can decrypt and pass the verified dump to the existing empty-target, single-transaction restore path:
+
+```bash
+# Ensure WORLDOS_RESTORE_URL is supplied by the approved secret manager.
+python3 deploy/database/protected_backup.py restore \
+  --encrypted /secure/backup-staging/worldos.dump.tar.age \
+  --identity-file /secure/backup-keys/recovery-identity.txt \
+  --target-url-env WORLDOS_RESTORE_URL
+```
+
+Age encryption protects confidentiality and authenticates ciphertext integrity to recipients. It does not prove who produced the backup; use a separately governed signature or provider audit trail when origin authentication is required. Copy, off-host storage, immutable object versions, retention/lock policy, key custody, RPO/RTO measurement, and independent review remain deployment-owned. Do not mark the recovery record `PASS` from these local commands alone.
 
 ## Entry conditions
 
