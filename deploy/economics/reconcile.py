@@ -69,7 +69,7 @@ def reconcile(record: Any) -> dict[str, Any]:
     if not isinstance(measurement.get("source_commit"), str) or not COMMIT.fullmatch(measurement["source_commit"]):
         errors.append("measurement.source_commit must be a full lowercase 40-character Git SHA")
     evidence_mode = record.get("evidence_mode")
-    if evidence_mode not in {"SYNTHETIC_FIXTURE", "OPERATOR_EVIDENCE"}:
+    if not isinstance(evidence_mode, str) or evidence_mode not in {"SYNTHETIC_FIXTURE", "OPERATOR_EVIDENCE"}:
         errors.append("evidence_mode must be SYNTHETIC_FIXTURE or OPERATOR_EVIDENCE")
     costs = record.get("cost_records")
     if not isinstance(costs, list):
@@ -85,8 +85,9 @@ def reconcile(record: Any) -> dict[str, Any]:
         ref, digest = row.get("source_ref"), row.get("source_sha256")
         if not _nonempty(ref): errors.append(f"{prefix}.source_ref must be non-empty")
         if not isinstance(digest, str) or not SHA256.fullmatch(digest): errors.append(f"{prefix}.source_sha256 must be lowercase SHA-256")
-        if ref in cost_refs: errors.append(f"{prefix}.source_ref is duplicated")
-        if _nonempty(ref): cost_refs.add(ref)
+        if _nonempty(ref):
+            if ref in cost_refs: errors.append(f"{prefix}.source_ref is duplicated")
+            cost_refs.add(ref)
         if row.get("currency") != "USD": errors.append(f"{prefix}.currency must be USD after documented conversion")
         if not _nonempty(row.get("source_currency")): errors.append(f"{prefix}.source_currency must identify the billed currency")
         if not _nonempty(row.get("tax_discount_treatment")): errors.append(f"{prefix}.tax_discount_treatment must be documented")
@@ -130,7 +131,7 @@ def reconcile(record: Any) -> dict[str, Any]:
         if not _nonempty(aid): errors.append(f"attempts[{i}].attempt_id must be non-empty")
         elif aid in attempt_ids: errors.append(f"attempts[{i}].attempt_id is duplicated")
         else: attempt_ids.add(aid)
-        if outcome not in STATUSES: errors.append(f"attempts[{i}].outcome must be one of {', '.join(sorted(STATUSES))}")
+        if not isinstance(outcome, str) or outcome not in STATUSES: errors.append(f"attempts[{i}].outcome must be one of {', '.join(sorted(STATUSES))}")
         else: outcomes[outcome] = outcomes.get(outcome, 0) + 1
     if record.get("attempts_complete") is not True: missing.append("complete attempt/retry/failure/hold/not-run inventory")
 
@@ -150,7 +151,7 @@ def reconcile(record: Any) -> dict[str, Any]:
         if not _nonempty(rid): errors.append(f"{p}.artifact_id must be non-empty"); continue
         if rid in ids: errors.append(f"{p}.artifact_id is duplicated"); continue
         ids.add(rid)
-        if status not in STATUSES: errors.append(f"{p}.status is invalid"); continue
+        if not isinstance(status, str) or status not in STATUSES: errors.append(f"{p}.status is invalid"); continue
         reasons = []
         if status != "ISSUED": reasons.append(f"status is {status}")
         if receipt.get("eligible_scope_verified") is not True: reasons.append("site/task/policy/setup/evidence chain not independently verified")

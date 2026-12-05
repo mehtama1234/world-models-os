@@ -55,6 +55,14 @@ class EconomicsReconcileTests(unittest.TestCase):
         self.assertEqual(report["status"], "INVALID")
         self.assertTrue(any("contained in the measurement window" in error for error in report["errors"]))
 
+    def test_malformed_unhashable_fields_return_invalid_instead_of_crashing(self):
+        record = self.fixture()
+        record["cost_records"][0]["source_ref"] = ["bad"]
+        record["attempts"][0]["outcome"] = ["ISSUED"]
+        record["receipts"][0]["status"] = ["ISSUED"]
+        report = reconcile_module.reconcile(record)
+        self.assertEqual(report["status"], "INVALID")
+
     def test_report_is_reproducible(self):
         record = self.fixture()
         first = reconcile_module.reconcile(record)
