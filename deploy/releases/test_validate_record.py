@@ -4,12 +4,13 @@ import io
 import tempfile
 import unittest
 from contextlib import redirect_stderr
+from unittest.mock import patch
 from pathlib import Path
 
 from pin_evidence import pin_file
 from verify_evidence import verify_pin
 from validate_record import (_unique_object, main as validate_record_main, validate_record,
-                             verify_pass_ci, verify_runtime_report)
+                             verify_pass_ci, verify_runtime_report, verify_pass_provenance)
 from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
@@ -232,6 +233,43 @@ class ReleaseRecordTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256 of the live verification report"):
                 verify_pass_ci(self.record, report_path, opener=opener)
             self.assertTrue(report_path.is_file())
+
+    def test_pass_provenance_verifies_sbom_and_requires_pinned_report(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": []}
+        with tempfile.TemporaryDirectory() as directory:
+            sbom_path = Path(directory) / "sbom.json"
+            sbom_path.write_text(json.dumps(sbom), encoding="utf-8")
+            report = {
+                "schema_version": 1, "repository": self.record["build_provenance"]["repository"],
+                "workflow": self.record["build_provenance"]["workflow"],
+                "run_id": self.record["build_provenance"]["run_id"],
+                "source_commit": self.record["source_commit"],
+                "image_ref": self.record["build_provenance"]["image_ref"],
+                "image_digest": self.record["image_digest"],
+                "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                "verified": True,
+            }
+            self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
+            raw_report = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+            digest = hashlib.sha256(raw_report).hexdigest()
+            self.record["checks"]["signed_build_provenance"]["evidence"].append(
+                {"ref": "evidence://release/provenance-verification", "sha256": digest}
+            )
+            with patch("validate_record.verify_build_provenance", return_value=report):
+                output = Path(directory) / "provenance-verification.json"
+                self.assertEqual(verify_pass_provenance(self.record, sbom_path, output), digest)
+                self.assertEqual(output.read_bytes(), raw_report)
+
+    def test_pass_provenance_rejects_changed_sbom_and_unpinned_report(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            sbom_path = Path(directory) / "sbom.json"
+            sbom_path.write_text('{"bomFormat":"CycloneDX"}', encoding="utf-8")
+            report = {"image_digest": self.record["image_digest"], "sbom_sha256": "0" * 64}
+            with patch("validate_record.verify_build_provenance", return_value=report):
+                with self.assertRaisesRegex(ValueError, "SBOM bytes do not match"):
+                    verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json")
 
     def test_pass_cli_requires_live_ci_report_output(self):
         self.test_pass_requires_all_checks_and_evidence()

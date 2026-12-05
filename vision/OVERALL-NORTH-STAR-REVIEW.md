@@ -301,10 +301,10 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/src/lib/schema.ts` | `e1feace26b092899ed2e7fed7d073ab2fe39d4d6be42b24478b4f047b992e61b` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `4cbd35d065732521cc374bea0cc6b21cb24567f796a0d5b6f4fb974fd795f47f` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `37b49205d54494fce0a43b21f8c5acd6c263f52231286eddf80eb8c454cf24f4` | `complete_source_read` |
+| `deploy/releases/README.md` | `8bf9e37f384448572de81c74d52ab51fde09c1599f2b138b74e2b19a0674b1f3` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `5911511c803f517b1dc92b9c2a279c6e22d116ebdf6d2e463981e24843b10450` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `564dc75435804028c45f091d87aa577a88fd16f92ad386260fa33bf414382766` | `complete_source_read` |
-| `deploy/releases/test_validate_record.py` | `fafc750449d1cb137401efb003250b065f49d0f4ba62e6f208afdb7d5a4d428e` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `7fde17d71ddf833b1845d2678226e0f7f849ce0caa5ea372693e4fcfc63cf8de` | `complete_source_read` |
+| `deploy/releases/test_validate_record.py` | `cc61a8b5224a57daf241c9ee0f0b69d800891a362b27f062db561bb79ba06d96` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `c81757acdc23cc485d53a570eeaa5f645945a491f624b88e8f2c92d4bd8a4a19` | `complete_source_read` |

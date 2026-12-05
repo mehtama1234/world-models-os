@@ -21,6 +21,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from verify_ci import serialize_report, verify_run
+from verify_build_provenance import verify_build_provenance
 
 
 REQUIRED_CHECKS = {
@@ -282,6 +283,30 @@ def verify_runtime_report(record: dict[str, Any], report_path: Path) -> str:
     return actual_digest
 
 
+def verify_pass_provenance(record: dict[str, Any], sbom_path: Path, report_path: Path) -> str:
+    """Verify signed registry attestations and pin the deterministic binding report."""
+    provenance = record["build_provenance"]
+    report = verify_build_provenance(
+        repository=provenance["repository"], workflow=provenance["workflow"],
+        run_id=str(provenance["run_id"]), source_commit=record["source_commit"],
+        image_ref=provenance["image_ref"], sbom_path=sbom_path,
+    )
+    if report["image_digest"] != record["image_digest"]:
+        raise ValueError("verified provenance image digest does not match image_digest")
+    if report["sbom_sha256"] != provenance["sbom_digest"].removeprefix("sha256:"):
+        raise ValueError("supplied SBOM bytes do not match build_provenance.sbom_digest")
+    report_bytes = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+    report_path.write_bytes(report_bytes)
+    digest = hashlib.sha256(report_bytes).hexdigest()
+    evidence = record["checks"]["signed_build_provenance"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError(
+            "signed_build_provenance evidence must pin the live verification report "
+            f"({digest})"
+        )
+    return digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
@@ -291,6 +316,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--runtime-report", type=Path,
                         help="verify exact bytes of the local Docker runtime identity report for a PASS")
+    parser.add_argument("--sbom", type=Path,
+                        help="exact CycloneDX SBOM bytes for signed provenance verification on a PASS")
+    parser.add_argument("--provenance-report-out", type=Path,
+                        help="write the deterministic live signed provenance verification report")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -309,15 +338,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.runtime_report is None:
             print("ERROR: --runtime-report is required for a PASS decision", file=sys.stderr)
             return 1
+        if args.sbom is None:
+            print("ERROR: --sbom is required for a PASS decision", file=sys.stderr)
+            return 1
+        if args.provenance_report_out is None:
+            print("ERROR: --provenance-report-out is required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
+            verify_pass_provenance(record, args.sbom, args.provenance_report_out)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-            print(f"ERROR: hosted CI verification failed: {exc}", file=sys.stderr)
+            print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
             return 1
     print(f"OK: release record is internally consistent; decision={record['decision']}")
     if record["decision"] == "PASS":
-        print("NOTE: hosted CI metadata is verified; other evidence and deployment readiness still require review")
+        print("NOTE: hosted CI and signed build provenance are verified; other evidence and deployment readiness still require review")
     return 0
 
 
