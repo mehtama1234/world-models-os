@@ -125,11 +125,57 @@ dispositions = Table(
     Column("physical_run_ref", String(180)),
     UniqueConstraint("cell", "physical_run_ref"),
 )
+physical_run_claims = Table(
+    "picking_physical_run_claims",
+    db.meta,
+    Column("cell", String(180), primary_key=True),
+    Column("physical_run_ref", String(180), primary_key=True),
+    Column("study", String(80), nullable=False),
+    Column("trial", String(64), nullable=False),
+)
 
 
 def insert_once(conn, table, **values):
     dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
     conn.execute(dialect.insert(table).values(**values).on_conflict_do_nothing())
+
+
+def claim_physical_run(conn, *, cell, physical_run_ref, study_id, trial_id):
+    """Atomically reserve a cell/run pair across observations and dispositions."""
+    if physical_run_ref is None:
+        return
+    # Preserve conflicts with rows written before the shared claim table existed.
+    legacy = conn.scalar(
+        select(pairs.c.trial).where(
+            pairs.c.cell == cell, pairs.c.physical_run_ref == physical_run_ref
+        )
+    ) or conn.scalar(
+        select(dispositions.c.trial).where(
+            dispositions.c.cell == cell,
+            dispositions.c.physical_run_ref == physical_run_ref,
+        )
+    )
+    if legacy is not None and legacy != trial_id:
+        raise HTTPException(409, "Physical run already used in this cell")
+    dialect = sqlite if conn.dialect.name == "sqlite" else postgresql
+    conn.execute(
+        dialect.insert(physical_run_claims)
+        .values(
+            cell=cell,
+            physical_run_ref=physical_run_ref,
+            study=study_id,
+            trial=trial_id,
+        )
+        .on_conflict_do_nothing(index_elements=["cell", "physical_run_ref"])
+    )
+    owner = conn.execute(
+        select(physical_run_claims.c.study, physical_run_claims.c.trial).where(
+            physical_run_claims.c.cell == cell,
+            physical_run_claims.c.physical_run_ref == physical_run_ref,
+        )
+    ).one()
+    if owner.study != study_id or owner.trial != trial_id:
+        raise HTTPException(409, "Physical run already used in this cell")
 
 
 def read_board(conn, study_id):
@@ -372,14 +418,13 @@ def record(study_id: str, trial_id: str, req: Measurement):
             study_ref=study_id,
             trial_ref=trial_id,
         )
-        prior_disposition = conn.scalar(
-            select(dispositions.c.trial).where(
-                dispositions.c.cell == board["study"]["cell"],
-                dispositions.c.physical_run_ref == req.physical_run_ref,
-            )
+        claim_physical_run(
+            conn,
+            cell=board["study"]["cell"],
+            physical_run_ref=req.physical_run_ref,
+            study_id=study_id,
+            trial_id=trial_id,
         )
-        if prior_disposition is not None:
-            raise HTTPException(409, "Physical run already used in this cell")
         obs = db.save(
             conn,
             "pick_obs",
@@ -460,21 +505,13 @@ def record_disposition(study_id: str, trial_id: str, req: TrialDisposition):
                 return board
             raise HTTPException(409, "Trial already has a different terminal disposition")
 
-        if req.physical_run_ref is not None:
-            prior_pair = conn.scalar(
-                select(pairs.c.trial).where(
-                    pairs.c.cell == board["study"]["cell"],
-                    pairs.c.physical_run_ref == req.physical_run_ref,
-                )
-            )
-            prior_disposition = conn.scalar(
-                select(dispositions.c.trial).where(
-                    dispositions.c.cell == board["study"]["cell"],
-                    dispositions.c.physical_run_ref == req.physical_run_ref,
-                )
-            )
-            if prior_pair is not None or prior_disposition is not None:
-                raise HTTPException(409, "Physical run already used in this cell")
+        claim_physical_run(
+            conn,
+            cell=board["study"]["cell"],
+            physical_run_ref=req.physical_run_ref,
+            study_id=study_id,
+            trial_id=trial_id,
+        )
 
         insert_once(
             conn,

@@ -1,5 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from fastapi import HTTPException
+from app import db
+
 
 def study():
     return {
@@ -110,6 +114,63 @@ def test_terminal_trial_dispositions_are_persisted_and_immutable(api):
     assert api.post(path + "/observation", json=measurement("late-run")).status_code == 409
     assert api.post(path + "/disposition", json=body).json() == saved
     assert api.post(path + "/disposition", json={**body, "status": "EXCLUDED"}).status_code == 409
+
+
+def test_physical_run_claim_is_shared_across_trial_writers(api):
+    from app.routers.picking import claim_physical_run
+
+    # The first writer commits its claim; another study in the same cell must
+    # not be able to reserve the same physical run for a different trial.
+    with db.engine.begin() as conn:
+        claim_physical_run(
+            conn, cell="claim-cell", physical_run_ref="shared-run",
+            study_id="study-a", trial_id="trial-a",
+        )
+    with db.engine.begin() as conn:
+        with pytest.raises(HTTPException) as conflict:
+            claim_physical_run(
+                conn, cell="claim-cell", physical_run_ref="shared-run",
+                study_id="study-b", trial_id="trial-b",
+            )
+        assert conflict.value.status_code == 409
+    with db.engine.begin() as conn:
+        claim_physical_run(
+            conn, cell="claim-cell", physical_run_ref="shared-run",
+            study_id="study-a", trial_id="trial-a",
+        )
+
+
+def test_disposition_run_cannot_be_reused_by_a_later_observation(api):
+    s = {**study(), "site": "site-a", "task_family": "bin-picking"}
+    board = api.post("picking/studies", json=s).raise_for_status().json()
+    study_id = board["study"]["study_id"]
+    trial = board["next_trial"]
+    run_ref = "shared-disposition-run"
+    episode = {
+        "site": s["site"], "task_family": s["task_family"],
+        "episode_id": "episode-shared-run", "source_episode_sha256": "a" * 64,
+        "physical_run_ref": run_ref, "policy_revision": trial["revision"],
+        "setup_id": trial["setup"], "sampling_frame_ref": "frame-test",
+        "recorded_at": datetime.now(UTC).isoformat(),
+        "consent_record_ref": "consent-test", "privacy_review_ref": "privacy-test",
+        "retention_policy_ref": "retention-test", "study_ref": study_id,
+        "trial_ref": trial["trial_id"],
+    }
+    manifest = api.post("episodes", json=episode).raise_for_status().json()
+    disposition_path = f"picking/studies/{study_id}/trials/{trial['trial_id']}/disposition"
+    result = api.post(disposition_path, json={
+        "status": "FAILED", "reason": "Physical fault recorded",
+        "operator": "test fixture", "recorded_at": datetime.now(UTC).isoformat(),
+        "physical_run_ref": run_ref, "episode_manifest_id": manifest["episode_manifest_id"],
+    })
+    assert result.status_code == 200, result.text
+
+    other_trial = next(item for item in result.json()["trials"]
+                       if item["trial_id"] != trial["trial_id"])
+    observation_path = f"picking/studies/{study_id}/trials/{other_trial['trial_id']}/observation"
+    conflict = api.post(observation_path, json=measurement(run_ref))
+    assert conflict.status_code == 409
+    assert "already used" in conflict.json()["detail"]
 
 
 def test_failed_disposition_requires_physical_evidence_reference(api):

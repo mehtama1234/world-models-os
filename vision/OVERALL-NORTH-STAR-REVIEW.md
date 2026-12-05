@@ -149,6 +149,10 @@ Episode manifests optionally store study_ref and trial_ref as a complete pair. W
 
 The picking board now records immutable `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED` dispositions for assigned trials that lack a complete measurement. A failed disposition must link a physical run and an episode manifest whose study, trial, revision, and setup match the frozen assignment. A recorded measurement maps to `COMPLETED` even when its measured outcome is a physical failure; this keeps lifecycle completion separate from the measured result. The local `export_picking_trial_ledger.py` maps saved board observations and dispositions into a ledger bound to the exact assignment bytes. It omits unresolved trials so reconciliation reports them as unaccounted rather than guessing a reason. Full local acceptance passed (258 backend tests, 6 skipped; generated OpenAPI types aligned; production build; 38 desktop/mobile checks); all 64 field-evidence tests passed, including frame-to-assignment-to-ledger-to-reconciliation coverage. Hosted run `47461698728` passed all three required jobs on `562c765c411757375f18d16a37b8d5f5efe37a5a`; API-image and Python-lock SBOM artifacts are retained through 2027-03-05 with digests `sha256:6419df33dc09e61b6232fdfb4cd6132c24237d055ef2806677db35368a7341c1` and `sha256:83e8c06b0e536ed24a3f0d422e4592e967d887efa1dc8a32ff377b454db48ca6`. The saved API response and disposition remain operator supplied and unsigned; the feature does not establish source authenticity, outcome validity, consent/privacy/retention, safety approval, or representativeness. Claims remain draft-only.
 
+### 6.15 Reserve physical run references across all picking outcomes
+
+The observation and terminal-disposition endpoints now use one database table with a unique `(cell, physical_run_ref)` key. Each writer reserves the run in its existing transaction before saving its outcome, so two requests cannot claim the same run in different outcome tables. Repeated writes for the same study and trial can reuse their reservation, while a different trial receives HTTP 409. Before creating a reservation, the API also checks legacy observation and disposition rows so pre-existing references remain protected. Focused coverage verifies same-trial idempotency, conflicting trial ownership, and the end-to-end case where a failed disposition's physical run cannot later be recorded as another trial's measurement. Full local acceptance passed (260 backend tests, 6 skipped; generated OpenAPI types aligned; production build; 38 desktop/mobile checks), and all 64 field-evidence tests passed. Hosted validation is pending. This is repository-level reference uniqueness, not run authentication or evidence of a valid physical outcome; claims remain draft-only.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -247,13 +251,13 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `3abe029203ba0792429b2721ddb4879d043694c9c4e9e4b891e7f294b5dd5351` | `selected_sections_read` |
-| `platform/backend/app/routers/picking.py` | `e67b70c8eb10af9408cc34df1d567d8f13feb399aa2f52f7693325429b43c9da` | `selected_sections_read` |
+| `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `14743111b36ba651158d4484db7084077271bc47efc40ccb1d1eaae7458056ec` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `cf2e95c915e8730e9119eef5106f49bd22872b8418e93553edf45a70b6626e12` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `e14b6eb5cc6a5c61ffa26d59dcb46365636f7125902b9d56fdcd3494d78f1cd7` | `selected_sections_read` |
-| `platform/backend/tests/test_picking.py` | `0fb7e736894de5b2ade7f137149d833f49f5616901a5952fea5f66ded981ffbc` | `selected_sections_read` |
+| `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
 | `platform/frontend/src/lib/schema.ts` | `0fc2197572ebdb0ee14a8bbdcbb52a077d091129e6c276575096d9fafc58e383` | `selected_sections_read` |
