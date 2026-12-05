@@ -377,7 +377,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
-| `platform/backend/app/engines/adapters.py` | `7e948896ce0aad8f7f4e5f397aec4ec0a8d62d08746e0af4646a05ce0a6b4d86` | `selected_sections_read` |
+| `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |
 | `platform/backend/tests/test_http_worker.py` | `4c4b6b55fee727b62b00e1e0ec42b26ffff1f243fdaec8e5be554bd7e3944cf9` | `selected_sections_read` |
 | `platform/backend/tests/test_worker_mtls.py` | `d400123913ef0a19315cbb6d9df7d66276bf80a488139cc75b655fdc0ea71b78` | `complete_source_read` |
 | `platform/backend/tests/test_control_contracts.py` | `ab9aaccd5320943d83b0207bf91abc8d62fab8a7998d3ae962d434a9a292ba96` | `selected_sections_read` |

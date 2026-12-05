@@ -117,6 +117,11 @@ class HTTPAdapter:
             else None
         )
         headers = {**(headers or {}), "Accept-Encoding": "identity"}
+        tls_options = (
+            {"verify": self.tls_verify}
+            if isinstance(self.tls_verify, ssl.SSLContext)
+            else {}
+        )
         with httpx.stream(
             "POST",
             self.url,
@@ -129,7 +134,7 @@ class HTTPAdapter:
             },
             headers=headers,
             timeout=timeout_seconds,
-            verify=self.tls_verify,
+            **tls_options,
         ) as response:
             enforce_deadline()
             response.raise_for_status()
