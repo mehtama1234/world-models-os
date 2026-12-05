@@ -295,7 +295,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/src/lib/schema.ts` | `e1feace26b092899ed2e7fed7d073ab2fe39d4d6be42b24478b4f047b992e61b` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `4cbd35d065732521cc374bea0cc6b21cb24567f796a0d5b6f4fb974fd795f47f` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `226e09305b76d122174f76a6a7cd84e397b1b988dc5ba3a36db77d18b250394b` | `complete_source_read` |
+| `deploy/releases/README.md` | `37b49205d54494fce0a43b21f8c5acd6c263f52231286eddf80eb8c454cf24f4` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `5911511c803f517b1dc92b9c2a279c6e22d116ebdf6d2e463981e24843b10450` | `complete_source_read` |
 | `deploy/releases/validate_record.py` | `564dc75435804028c45f091d87aa577a88fd16f92ad386260fa33bf414382766` | `complete_source_read` |
 | `deploy/releases/test_validate_record.py` | `fafc750449d1cb137401efb003250b065f49d0f4ba62e6f208afdb7d5a4d428e` | `complete_source_read` |
@@ -307,6 +307,9 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/scripts/verify_postgres_backup.sh` | `11e0b149e49fe156b74835583d089fdf98587f4d67e639310fda69ae0cfd2396` | `complete_source_read` |
 | `deploy/releases/verify_build_provenance.py` | `204f62d0f99e0a5f7c5e625dfdf74351d25394299d8d5dfc1220c398eefb17cc` | `complete_source_read` |
 | `deploy/releases/test_verify_build_provenance.py` | `720a54976b65434c6d2383f6ea72bb1790c537397bc368776bffc35747a2d15a` | `complete_source_read` |
+| `deploy/releases/test_release_publication_workflow.py` | `d1fddb4da0c3e204ac0c111c99b99a512775df34b6c93275be0b00b6ddc1f86b` | `complete_source_read` |
+| `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
+| `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `bb174af6e1a2ac392428c8f61609ffb652bade16f4fcb5747c927a2311e388b2` | `selected_sections_read` |
 | `platform/backend/Dockerfile` | `bf97334a7c7264038fd11f1516e784bd59d897a440f015ed8740292c2ddb43ba` | `selected_sections_read` |
 | `platform/backend/scripts/production_entrypoint.py` | `7f4be971c0f25d89698c033e878190edb5bf87a3611ac488da041ac36bdc2065` | `complete_source_read` |
@@ -317,7 +320,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/prometheus.yml` | `20c605056fb18a77b3d2807eb88e03546bb3d4da92fad8f814fa713be76c2949` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `15a4c0c6bbec558814f1df0b5c04eb663d3008553ce8e5a3be1b933d27264923` | `complete_source_read` |
 | `deploy/production/README.md` | `29d94631e5319aad6d9938f7677af1e7ed5a2a399f2d501ac7d86efd47223593` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `f5cc587d7b1f929a071c423b0314beb1197d1173b86fbc381ba903e41b5601a6` | `selected_sections_read` |
+| `.github/workflows/worldos-ci.yml` | `7124087dec34e8d48ce10069b58fd9de9a98502bcf835fe1a1537af0d43ae9bd` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `23b37292428e02bd1509c48b0a4383407223f319e4243a0ad7e1387ad1bbb3f4` | `complete_source_read` |

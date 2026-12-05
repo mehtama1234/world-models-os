@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      publish_release_image:
+        description: "Publish this fully validated main commit to GHCR and attach signed SLSA and CycloneDX attestations"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -306,3 +311,134 @@ jobs:
 
       - name: Run full WorldOS platform acceptance suite
         run: bash vision/verify_platform.sh
+
+  publish-release-image:
+    name: Publish and Sign Release Image
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.publish_release_image &&
+      github.ref == 'refs/heads/main'
+    needs:
+      - postgres-backup-integration
+      - zero-gpu-labs
+      - platform-acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/worldos-api
+      SBOM_PATH: ${{ runner.temp }}/worldos-release-image-sbom.cdx.json
+      PREDICATE_PATH: ${{ runner.temp }}/worldos-release-image-provenance.json
+    steps:
+      - name: Check out the exact main commit
+        uses: actions/checkout@v5
+
+      - name: Verify release dispatch scope
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and publish commit-and-run-specific image tag
+        id: publish
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: platform/backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          build-args: |
+            SOURCE_COMMIT=${{ github.sha }}
+
+      - name: Install pinned Syft scanner
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          syft-version: v1.57.2
+
+      - name: Install pinned cosign release
+        uses: sigstore/cosign-installer@v3.8.1
+        with:
+          cosign-release: v2.4.3
+
+      - name: Generate and reconcile immutable image SBOM
+        env:
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
+          "$SYFT_CMD" "$image_ref" -o "cyclonedx-json=$SBOM_PATH"
+          python3 deploy/releases/reconcile_image_dependencies.py \
+            --create "$RUNNER_TEMP/worldos-release-image-dependencies.json" \
+            --lock platform/backend/requirements-prod.lock \
+            --sbom "$SBOM_PATH"
+          python3 deploy/releases/reconcile_image_dependencies.py \
+            --verify "$RUNNER_TEMP/worldos-release-image-dependencies.json" \
+            --lock platform/backend/requirements-prod.lock \
+            --sbom "$SBOM_PATH"
+
+      - name: Create source-bound SLSA predicate
+        run: |
+          python3 deploy/releases/create_slsa_predicate.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --workflow-path .github/workflows/worldos-ci.yml \
+            --ref refs/heads/main \
+            --output "$PREDICATE_PATH"
+
+      - name: Sign image provenance and CycloneDX SBOM with GitHub OIDC
+        env:
+          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
+          cosign attest --yes --type slsaprovenance \
+            --predicate "$PREDICATE_PATH" "$image_ref"
+          cosign attest --yes --type cyclonedx \
+            --predicate "$SBOM_PATH" "$image_ref"
+
+      - name: Verify signatures and source/image/SBOM bindings
+        env:
+          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
+          python3 deploy/releases/verify_build_provenance.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/worldos-ci.yml \
+            --run-id "$GITHUB_RUN_ID" \
+            --source-commit "$GITHUB_SHA" \
+            --image-ref "$image_ref" \
+            --sbom "$SBOM_PATH" \
+            --provenance-response-out "$RUNNER_TEMP/worldos-release-provenance-verified.json" \
+            --sbom-response-out "$RUNNER_TEMP/worldos-release-sbom-attestation-verified.json"
+          printf '%s\n' "$image_ref" > "$RUNNER_TEMP/worldos-release-image-ref.txt"
+
+      - name: Preserve signed release evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldos-signed-release-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/worldos-release-image-sbom.cdx.json
+            ${{ runner.temp }}/worldos-release-image-provenance.json
+            ${{ runner.temp }}/worldos-release-image-dependencies.json
+            ${{ runner.temp }}/worldos-release-provenance-verified.json
+            ${{ runner.temp }}/worldos-release-sbom-attestation-verified.json
+            ${{ runner.temp }}/worldos-release-image-ref.txt
+          if-no-files-found: error
+          retention-days: 90

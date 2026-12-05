@@ -4,6 +4,12 @@ This is an operator acceptance procedure, not evidence that WorldOS is deployed 
 
 For a local PostgreSQL-backed API and private Prometheus reference topology, use the [production Compose stack](../production/README.md). Its end-to-end acceptance proves container wiring only; it does not satisfy any production release check by itself.
 
+## Manual signed image publication
+
+The `WorldOS CI Gate` workflow exposes a `workflow_dispatch` input named `publish_release_image`, defaulting to `false`. Dispatch it on `main` with that input enabled only when an operator intends to publish the reviewed source. The publication job waits for platform acceptance, PostgreSQL backup/restore integration, and zero-GPU labs/governance/source-pin gates. It pushes an immutable run-specific GHCR tag, creates SLSA provenance and a CycloneDX image SBOM, signs both with GitHub Actions OIDC through cosign, verifies the resulting attestations against the exact source/run/image, and retains the SBOM, predicate, verification envelopes, and image reference as a 90-day workflow artifact.
+
+This repository change provides the gated path; it does not publish an image by itself. Until an operator dispatches it and verifies the completed hosted run, signed registry provenance and deployment image identity remain `NOT_RUN`. The workflow artifact is a transport receipt, not governed off-host retention or production deployment evidence.
+
 ## Machine-checkable acceptance record
 
 Start with [`record.template.json`](record.template.json), fill it from the governed deployment evidence system, and validate it before recording a decision:
@@ -54,7 +60,7 @@ python3 deploy/releases/verify_build_provenance.py \
   > /secure/evidence/verified-build-provenance.json
 ```
 
-The verifier asks cosign to verify both SLSA provenance and CycloneDX attestations with the GitHub Actions OIDC issuer and exact `refs/heads/main` workflow identity. It checks both subjects against the immutable image digest, then checks the SLSA source repository, workflow path, commit, and run ID. The signed SBOM predicate must match the supplied CycloneDX object; its raw-file SHA-256 is included in the machine-readable report. A cosign failure, absent attestation, unsupported predicate, wrong identity, mutable tag, duplicate JSON keys, or any binding mismatch fails closed. The two response files preserve cosign's exact verified envelopes, and output paths must be new files. Preserve the verifier report, response files, and exact image/SBOM bytes in the governed evidence store. This is a verifier for deployment-owned signed attestations; the current CI still builds a CI-local image and does not publish or sign it. The verifier does not establish that a deployment runs that image, authenticate human operators, or replace independent release review.
+The verifier asks cosign to verify both SLSA provenance and CycloneDX attestations with the GitHub Actions OIDC issuer and exact `refs/heads/main` workflow identity. It checks both subjects against the immutable image digest, then checks the SLSA source repository, workflow path, commit, and run ID. The signed SBOM predicate must match the supplied CycloneDX object; its raw-file SHA-256 is included in the machine-readable report. A cosign failure, absent attestation, unsupported predicate, wrong identity, mutable tag, duplicate JSON keys, or any binding mismatch fails closed. The two response files preserve cosign's exact verified envelopes, and output paths must be new files. Preserve the verifier report, response files, and exact image/SBOM bytes in the governed evidence store. This verifier can validate attestations from the gated manual CI publication job or another trusted build. The verifier does not establish that a deployment runs that image, authenticate human operators, or replace independent release review.
 
 For the Docker Compose reference deployment, verify the running container against the same immutable image and source revision after rollout:
 
@@ -107,7 +113,7 @@ If any required owner, site authority, identity control, alert route, telemetry 
 ## Before rollout
 
 1. Confirm the source commit and image digest match the reviewed release record. Verify the hosted CI result against that exact commit; a green run on another revision does not qualify it. After rollout, verify and preserve the running image identity report for the actual API container.
-   The CI workflow builds and smoke-tests the candidate API container and reports its local image ID. The current workflow does not publish or sign the image. Before release, the operator must still bind the deployed registry digest to the reviewed source through the deployment's governed provenance evidence; a source label or successful CI image build is not proof of deployed image identity.
+   The workflow can publish and sign an immutable candidate image when an operator manually dispatches `WorldOS CI Gate` on `main` with `publish_release_image=true`; the default remains false and required acceptance jobs must pass first. Unless that dispatch has completed and its exact attestations and deployed digest have been independently checked, the operator must keep provenance and runtime identity `NOT_RUN`. A source label or successful CI image build is not proof of deployed image identity.
 2. Verify the kernel evidence chain and passport for the candidate revision. A locked shadow deployment may be used to collect non-actuating telemetry when the passport is not issued; it must remain locked and cannot be promoted to actuation.
 3. Verify the current fleet event chain and confirm the incumbent revision is available at each site. Confirm the physical site's independent stop mechanism and rollback owner are reachable.
 4. Call `GET /api/v1/ready` through the deployed API path. Require HTTP 200 and record its non-secret status; HTTP 503 is a hold. Production readiness also requires a reachable PostgreSQL backend; SQLite is development-only. This does not replace the separate worker, device, telemetry, alert, safety, or evidence checks below.
