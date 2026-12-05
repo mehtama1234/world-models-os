@@ -91,7 +91,7 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
             )
             _wait_healthy(worker["port"], name)
 
-            registered = api.post("workers/register", json={
+            registered = api.post("workers/register", json={"protocol_version": 2,
                 "worker_id": worker["id"],
                 "adapter": "Docker_Mesh_Probe",
                 "revision": "docker-mesh-r1",

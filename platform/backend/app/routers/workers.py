@@ -40,7 +40,7 @@ RemoteOperation = Literal["rollout", "probe"]
 
 class RegisterWorker(BaseModel):
     worker_id: str = Field(min_length=1, max_length=120)
-    protocol_version: Literal[2] = 2
+    protocol_version: Literal[2]
     adapter: str = Field(min_length=1, max_length=120)
     revision: str = Field(min_length=1, max_length=160)
     endpoint: str = Field(min_length=1, max_length=500)

@@ -92,7 +92,7 @@ def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
         ("cost-unknown", None, 5.0, {"max_cost_usd": 0.1}),
     ]
     for worker_id, cost, latency, budget in cases:
-        registered = api.post("workers/register", json={
+        registered = api.post("workers/register", json={"protocol_version": 2,
             "worker_id": worker_id,
             "adapter": worker_id,
             "revision": "r1",
@@ -153,7 +153,7 @@ def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
 
 
 def test_worker_heartbeat_freshness_and_revision_pinning(api):
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "edge-a", "adapter": "Cosmo_Small_WAM",
         "revision": "r42", "endpoint": "http://127.0.0.1:1",
         "hardware": "edge_gpu", "operations": ["probe"],
@@ -173,7 +173,7 @@ def test_legacy_worker_registration_without_protocol_is_not_routable(api):
     from app import db
     from app.routers import workers as worker_router
 
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "legacy-worker", "adapter": "Legacy_Probe",
         "revision": "r1", "endpoint": "http://127.0.0.1:1",
         "hardware": "edge", "operations": ["probe"],
@@ -211,6 +211,11 @@ def test_worker_registration_rejects_remote_action_and_action_routes_stay_local(
         "endpoint": "http://127.0.0.1:1", "operations": ["probe"],
     })
     assert incompatible.status_code == 422
+    missing_protocol = api.post("workers/register", json={
+        "worker_id": "unspecified-protocol", "adapter": "Cosmo_Small_WAM",
+        "revision": "r1", "endpoint": "http://127.0.0.1:1", "operations": ["probe"],
+    })
+    assert missing_protocol.status_code == 422
 
     class LocalActionAdapter:
         revision = "local-r1"
@@ -224,7 +229,7 @@ def test_worker_registration_rejects_remote_action_and_action_routes_stay_local(
     monkeypatch.setattr(
         worker_router, "local_registry", lambda: {"Cosmo_Small_WAM": LocalActionAdapter()}
     )
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "remote-action", "adapter": "Cosmo_Small_WAM",
         "revision": "remote-r2", "endpoint": "http://127.0.0.1:1",
         "hardware": "edge_gpu", "operations": ["action"],
@@ -268,7 +273,7 @@ def test_remote_worker_circuit_opens_and_uses_compatible_local_fallback(api, mon
 
     monkeypatch.setattr(worker_router.HTTPAdapter, "invoke",
                         lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")))
-    api.post("workers/register", json={"worker_id": "0-edge", "adapter": "World_On_Rails_Sim",
+    api.post("workers/register", json={"protocol_version": 2, "worker_id": "0-edge", "adapter": "World_On_Rails_Sim",
         "revision": "remote-r1", "endpoint": "http://127.0.0.1:1", "hardware": "edge_gpu",
         "operations": ["probe"], "cost_usd_per_call": 0})
     api.post("workers/0-edge/heartbeat", json={"ready": True, "latency_ms": 4})
@@ -299,7 +304,7 @@ def test_remote_worker_failure_does_not_bypass_explicit_route_constraints(
         "invoke",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")),
     )
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "bounded-fallback-edge",
         "adapter": "World_On_Rails_Sim",
         "revision": "remote-r1",
@@ -350,7 +355,7 @@ def test_malformed_remote_response_is_persisted_as_worker_failure(api, monkeypat
         yield MalformedResponse()
 
     monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "malformed-response-edge",
         "adapter": "World_On_Rails_Sim",
         "revision": "remote-r1",
@@ -397,7 +402,7 @@ def test_worker_route_bounds_same_request_remote_attempts(api, monkeypatch):
 
     monkeypatch.setattr(worker_router.HTTPAdapter, "invoke", fail_remote)
     for worker_id, port in (("route-a", 8011), ("route-b", 8012), ("route-c", 8013)):
-        registered = api.post("workers/register", json={
+        registered = api.post("workers/register", json={"protocol_version": 2,
             "worker_id": worker_id,
             "adapter": "World_On_Rails_Sim",
             "revision": "remote-r1",
@@ -441,7 +446,7 @@ def test_route_latency_metrics_use_gateway_observation_not_worker_report(api, mo
         return {"latency_ms": 12345.0, "result": {"ok": True}}
 
     monkeypatch.setattr(worker_router.HTTPAdapter, "invoke", report_inflated_latency)
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "reported-latency-edge",
         "adapter": "Uninstalled_Model",
         "revision": "remote-r1",
@@ -490,7 +495,7 @@ def test_worker_route_cost_is_unknown_when_any_fallback_attempt_lacks_estimate(a
         ("known-cost-primary", 8031, 0.01),
         ("unknown-cost-backup", 8032, None),
     ):
-        registered = api.post("workers/register", json={
+        registered = api.post("workers/register", json={"protocol_version": 2,
             "worker_id": worker_id,
             "adapter": "Uninstalled_Model",
             "revision": "remote-r1",
@@ -531,7 +536,7 @@ def test_worker_route_releases_database_transaction_during_remote_inference(api,
         return {"latency_ms": 1.0, "result": {"ok": True}}
 
     monkeypatch.setattr(worker_router.HTTPAdapter, "invoke", slow_remote)
-    registered = api.post("workers/register", json={
+    registered = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "transaction-free-edge",
         "adapter": "Uninstalled_Model",
         "revision": "remote-r1",
@@ -583,7 +588,7 @@ def test_failed_remote_route_without_local_fallback_is_persisted(api, monkeypatc
         "invoke",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")),
     )
-    api.post("workers/register", json={
+    api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "remote-only", "adapter": "Uninstalled_Model", "revision": "r1",
         "endpoint": "http://127.0.0.1:1", "hardware": "edge_gpu", "operations": ["probe"],
     })
@@ -1173,7 +1178,7 @@ def test_optional_pytorch_request_rejects_malformed_or_lossy_rgb_pixels(pixel):
 
 def test_worker_registry_rejects_remote_targets_without_an_operator_allowlist(api, monkeypatch):
     monkeypatch.delenv("WORLDOS_WORKER_ALLOWED_HOSTS", raising=False)
-    response = api.post("workers/register", json={
+    response = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "untrusted", "adapter": "World_On_Rails_Sim", "revision": "r1",
         "endpoint": "http://169.254.169.254/latest/meta-data", "hardware": "edge",
         "operations": ["probe"],
@@ -1184,20 +1189,20 @@ def test_worker_registry_rejects_remote_targets_without_an_operator_allowlist(ap
 
 def test_worker_allowlist_is_exact_and_rejects_url_credentials(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
-    valid = api.post("workers/register", json={
+    valid = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "allowed", "adapter": "World_On_Rails_Sim", "revision": "r1",
         "endpoint": "https://worker.example.org:8443/api/", "hardware": "edge",
         "operations": ["probe"],
     })
     assert valid.status_code == 200, valid.text
     assert valid.json()["endpoint"] == "https://worker.example.org:8443/api"
-    subdomain = api.post("workers/register", json={
+    subdomain = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "suffix", "adapter": "World_On_Rails_Sim", "revision": "r1",
         "endpoint": "https://other.worker.example.org", "hardware": "edge",
         "operations": ["probe"],
     })
     assert subdomain.status_code == 422
-    credentials = api.post("workers/register", json={
+    credentials = api.post("workers/register", json={"protocol_version": 2,
         "worker_id": "creds", "adapter": "World_On_Rails_Sim", "revision": "r1",
         "endpoint": "https://user:secret@worker.example.org", "hardware": "edge",
         "operations": ["probe"],
@@ -1215,14 +1220,14 @@ def test_production_worker_policy_requires_tls_and_deployment_token(api, monkeyp
         "hardware": "edge", "operations": ["probe"],
     }
     insecure = api.post(
-        "workers/register", json={**base, "endpoint": "http://worker.example.org"}
+        "workers/register", json={"protocol_version": 2, **base, "endpoint": "http://worker.example.org"}
     )
     assert insecure.status_code == 422
     assert "HTTPS" in insecure.text
 
     missing_token = api.post(
         "workers/register",
-        json={**base, "endpoint": "https://worker.example.org"},
+        json={"protocol_version": 2, **base, "endpoint": "https://worker.example.org"},
         headers={"Authorization": "Bearer operator-admin-secret"},
     )
     assert missing_token.status_code == 422
@@ -1234,7 +1239,7 @@ def test_production_worker_policy_requires_tls_and_deployment_token(api, monkeyp
     )
     secure = api.post(
         "workers/register",
-        json={**base, "endpoint": "https://worker.example.org"},
+        json={"protocol_version": 2, **base, "endpoint": "https://worker.example.org"},
         headers={"Authorization": "Bearer operator-admin-secret"},
     )
     assert secure.status_code == 200, secure.text
@@ -1263,7 +1268,7 @@ def test_worker_registration_requires_operator_token_when_auth_is_required(api, 
     monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-admin-secret")
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", '{"secured":"worker-token"}')
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
-    request = {
+    request = {"protocol_version": 2,
         "worker_id": "secured", "adapter": "World_On_Rails_Sim", "revision": "r1",
         "endpoint": "https://worker.example.org", "hardware": "edge", "operations": ["probe"],
     }
@@ -1286,7 +1291,7 @@ def test_worker_registration_rejects_duplicate_auth_token_json_keys(api, monkeyp
     monkeypatch.setenv("WORLDOS_WORKER_ADMIN_TOKEN", "operator-admin-secret")
     monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", tokens)
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
-    request = {
+    request = {"protocol_version": 2,
         "worker_id": "dup", "adapter": "World_On_Rails_Sim", "revision": "r1",
         "endpoint": "https://worker.example.org", "hardware": "edge", "operations": ["probe"],
     }
@@ -1312,7 +1317,7 @@ def test_production_worker_registry_enforces_auth_and_fails_closed_on_old_entrie
     )
     monkeypatch.setenv("WORLDOS_WORKER_ALLOWED_HOSTS", "worker.example.org")
 
-    request = {
+    request = {"protocol_version": 2,
         "worker_id": "prod-edge",
         "adapter": "external-edge",
         "revision": "r1",
@@ -1325,7 +1330,7 @@ def test_production_worker_registry_enforces_auth_and_fails_closed_on_old_entrie
     assert missing_admin.status_code == 401
     insecure = api.post(
         "workers/register",
-        json={**request, "endpoint": "http://worker.example.org"},
+        json={"protocol_version": 2, **request, "endpoint": "http://worker.example.org"},
         headers={
             **api_headers,
             "X-WorldOS-Worker-Admin-Token": f"Bearer {admin_token}",
@@ -1445,7 +1450,7 @@ def test_existing_http_worker_is_quarantined_when_auth_policy_is_enabled(api, mo
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
     register = api.post(
         "workers/register",
-        json={
+        json={"protocol_version": 2,
             "worker_id": "legacy-edge",
             "adapter": "external-only",
             "revision": "r1",
@@ -1476,7 +1481,7 @@ def test_worker_tls_policy_accepts_loopback_for_local_development(api, monkeypat
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_TLS", "true")
     response = api.post(
         "workers/register",
-        json={
+        json={"protocol_version": 2,
             "worker_id": "local-dev",
             "adapter": "World_On_Rails_Sim",
             "revision": "r1",
@@ -1494,7 +1499,7 @@ def test_tls_policy_can_be_required_without_auth_policy(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_REQUIRE_WORKER_AUTH", "false")
     response = api.post(
         "workers/register",
-        json={
+        json={"protocol_version": 2,
             "worker_id": "tls-edge",
             "adapter": "World_On_Rails_Sim",
             "revision": "r1",

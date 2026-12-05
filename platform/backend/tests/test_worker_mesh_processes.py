@@ -88,7 +88,7 @@ def test_route_fails_over_across_worker_processes(api):
             ("process-primary", primary_port, 0.01),
             ("process-backup", backup_port, 0.02),
         ):
-            registration = api.post("workers/register", json={
+            registration = api.post("workers/register", json={"protocol_version": 2,
                 "worker_id": worker_id,
                 "adapter": "Process_Check",
                 "revision": "process-r1",

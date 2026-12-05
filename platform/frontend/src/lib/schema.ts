@@ -1834,7 +1834,6 @@ export interface components {
             worker_id: string;
             /**
              * Protocol Version
-             * @default 2
              * @constant
              */
             protocol_version: 2;

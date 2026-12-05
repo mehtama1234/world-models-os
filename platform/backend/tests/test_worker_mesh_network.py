@@ -69,7 +69,7 @@ def test_authenticated_loopback_mesh_fails_over_immediately_and_recovers(api, mo
         for worker_id, worker in workers.items():
             registered = api.post(
                 "workers/register",
-                json={
+                json={"protocol_version": 2,
                     "worker_id": worker_id,
                     "adapter": primary_adapter.name,
                     "revision": primary_adapter.revision,
@@ -210,7 +210,7 @@ def test_production_gateway_separates_api_admin_and_worker_credentials(api, monk
     try:
         registration = api.post(
             "workers/register",
-            json={
+            json={"protocol_version": 2,
                 "worker_id": worker_id,
                 "adapter": adapter.name,
                 "revision": adapter.revision,
