@@ -46,3 +46,32 @@ def test_worker_route_counters_survive_metrics_registry_restart(api):
     assert 'worldos_worker_route_attempts_total{result="error"} 1' in metrics
     assert 'worldos_worker_route_attempts_total{result="success"} 1' in metrics
     assert "worldos_worker_route_metrics_storage_available 1" in metrics
+
+
+def test_worker_route_counter_write_failures_are_visible_and_scrape_flushes_pending(api, monkeypatch):
+    from app import db
+    from app.worker_route_metrics import WorkerRouteMetrics
+
+    metrics = WorkerRouteMetrics()
+    increment = db.increment_worker_route_counters
+
+    def fail_write(conn, increments):
+        raise RuntimeError("database write unavailable")
+
+    monkeypatch.setattr(db, "increment_worker_route_counters", fail_write)
+    metrics.observe_route("fallback", ["error", "success"])
+    unavailable = metrics.render(db.engine)
+
+    assert 'worldos_worker_routes_total{outcome="fallback"} 1' in unavailable
+    assert 'worldos_worker_route_attempts_total{result="error"} 1' in unavailable
+    assert "worldos_worker_route_metrics_storage_available 0" in unavailable
+
+    monkeypatch.setattr(db, "increment_worker_route_counters", increment)
+    recovered = metrics.render(db.engine)
+    repeated = metrics.render(db.engine)
+
+    assert 'worldos_worker_routes_total{outcome="fallback"} 1' in recovered
+    assert 'worldos_worker_route_attempts_total{result="error"} 1' in recovered
+    assert "worldos_worker_route_metrics_storage_available 1" in recovered
+    assert 'worldos_worker_routes_total{outcome="fallback"} 1' in repeated
+    assert 'worldos_worker_route_attempts_total{result="error"} 1' in repeated

@@ -62,4 +62,4 @@ groups:
           severity: ticket
         annotations:
           summary: WorldOS durable worker route metrics are unavailable
-          description: The API cannot read persisted worker route counters; exported totals may be absent or stale. Check database connectivity and worker-route metrics logs.
+          description: The API cannot read persisted worker route counters or has buffered route observations that are not yet durable. Check database connectivity and worker-route metrics logs.
