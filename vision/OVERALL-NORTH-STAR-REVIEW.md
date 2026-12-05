@@ -325,6 +325,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/app/worker_route_metrics.py` | `3dd7429e5257ef30f2de2e4a02eb143e5702135bd2cdf9f6fab2a6952ea7c310` | `complete_source_read` |
 | `platform/backend/app/db.py` | `37a60334017966344613600ab245fd2746c504fbb2b48279963f50440f31c2a7` | `complete_source_read` |
 | `platform/backend/Dockerfile` | `bf97334a7c7264038fd11f1516e784bd59d897a440f015ed8740292c2ddb43ba` | `selected_sections_read` |
+| `platform/backend/app/engines/Dockerfile.sandbox` | `c1b68a5f5639003d6f515c23b7a02f583e6b520c7c0fb1b3ab4f03c83be01338` | `complete_source_read` |
 | `platform/backend/scripts/production_entrypoint.py` | `7f4be971c0f25d89698c033e878190edb5bf87a3611ac488da041ac36bdc2065` | `complete_source_read` |
 | `platform/backend/scripts/verify_production_image.sh` | `d78b70fc56b6120b2723b9d937d2ea145a902c7e2644b40370a371401645e07a` | `selected_sections_read` |
 | `platform/backend/tests/test_api_auth.py` | `82303bfd493a389e5ec911a56395930faf7e575c45071904d04afaaa7e35ee3d` | `complete_source_read` |

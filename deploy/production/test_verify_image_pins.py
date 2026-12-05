@@ -60,6 +60,23 @@ class ImagePinTests(unittest.TestCase):
         for path in paths:
             self.assertIsNone(tag_only.search(path.read_text(encoding="utf-8")), str(path))
 
+    def test_every_dockerfile_base_image_is_digest_pinned(self):
+        root = SCRIPT.parents[2]
+        dockerfiles = tuple(root.rglob("Dockerfile")) + tuple(root.rglob("Dockerfile.*"))
+        self.assertGreaterEqual(len(dockerfiles), 3)
+        for path in dockerfiles:
+            for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                fields = line.strip().split()
+                if not fields or fields[0].upper() != "FROM":
+                    continue
+                if len(fields) > 1 and fields[1].startswith("--platform="):
+                    fields.pop(1)
+                self.assertGreaterEqual(len(fields), 2, f"{path}:{line_number}: malformed FROM")
+                self.assertRegex(
+                    fields[1], r"^[^\s@]+@sha256:[0-9a-f]{64}$",
+                    f"{path}:{line_number}: mutable Docker base image {fields[1]}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
