@@ -283,13 +283,17 @@ def verify_runtime_report(record: dict[str, Any], report_path: Path) -> str:
     return actual_digest
 
 
-def verify_pass_provenance(record: dict[str, Any], sbom_path: Path, report_path: Path) -> str:
+def verify_pass_provenance(
+    record: dict[str, Any], sbom_path: Path, report_path: Path,
+    provenance_response_path: Path, sbom_response_path: Path,
+) -> str:
     """Verify signed registry attestations and pin the deterministic binding report."""
     provenance = record["build_provenance"]
     report = verify_build_provenance(
         repository=provenance["repository"], workflow=provenance["workflow"],
         run_id=str(provenance["run_id"]), source_commit=record["source_commit"],
         image_ref=provenance["image_ref"], sbom_path=sbom_path,
+        response_paths=(provenance_response_path, sbom_response_path),
     )
     if report["image_digest"] != record["image_digest"]:
         raise ValueError("verified provenance image digest does not match image_digest")
@@ -329,6 +333,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="exact CycloneDX SBOM bytes for signed provenance verification on a PASS")
     parser.add_argument("--provenance-report-out", type=Path,
                         help="write the deterministic live signed provenance verification report")
+    parser.add_argument("--provenance-response-out", type=Path,
+                        help="preserve cosign's exact verified SLSA response envelope")
+    parser.add_argument("--sbom-response-out", type=Path,
+                        help="preserve cosign's exact verified CycloneDX response envelope")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -353,10 +361,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.provenance_report_out is None:
             print("ERROR: --provenance-report-out is required for a PASS decision", file=sys.stderr)
             return 1
+        if args.provenance_response_out is None:
+            print("ERROR: --provenance-response-out is required for a PASS decision", file=sys.stderr)
+            return 1
+        if args.sbom_response_out is None:
+            print("ERROR: --sbom-response-out is required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
-            verify_pass_provenance(record, args.sbom, args.provenance_report_out)
+            verify_pass_provenance(
+                record, args.sbom, args.provenance_report_out,
+                args.provenance_response_out, args.sbom_response_out,
+            )
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
             return 1

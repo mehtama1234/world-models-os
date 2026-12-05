@@ -248,19 +248,33 @@ class ReleaseRecordTests(unittest.TestCase):
                 "image_ref": self.record["build_provenance"]["image_ref"],
                 "image_digest": self.record["image_digest"],
                 "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
-                "provenance_attestation_response_sha256": "e" * 64,
+                "provenance_attestation_response_sha256": hashlib.sha256(b"provenance envelope").hexdigest(),
+                "sbom_attestation_response_sha256": hashlib.sha256(b"sbom envelope").hexdigest(),
                 "verified": True,
             }
+            self.record["build_provenance"]["attestation_sha256"] = report["provenance_attestation_response_sha256"]
             self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
             raw_report = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
             digest = hashlib.sha256(raw_report).hexdigest()
             self.record["checks"]["signed_build_provenance"]["evidence"].append(
                 {"ref": "evidence://release/provenance-verification", "sha256": digest}
             )
-            with patch("validate_record.verify_build_provenance", return_value=report):
+            def fake_verify(**kwargs):
+                provenance_out, sbom_out = kwargs["response_paths"]
+                provenance_out.write_bytes(b"provenance envelope")
+                sbom_out.write_bytes(b"sbom envelope")
+                return report
+
+            with patch("validate_record.verify_build_provenance", side_effect=fake_verify):
                 output = Path(directory) / "provenance-verification.json"
-                self.assertEqual(verify_pass_provenance(self.record, sbom_path, output), digest)
+                provenance_out = Path(directory) / "verified-provenance-envelope.json"
+                sbom_out = Path(directory) / "verified-sbom-envelope.json"
+                self.assertEqual(
+                    verify_pass_provenance(self.record, sbom_path, output, provenance_out, sbom_out), digest
+                )
                 self.assertEqual(output.read_bytes(), raw_report)
+                self.assertEqual(provenance_out.read_bytes(), b"provenance envelope")
+                self.assertEqual(sbom_out.read_bytes(), b"sbom envelope")
 
     def test_pass_provenance_rejects_a_different_attestation_envelope(self):
         self.test_pass_requires_all_checks_and_evidence()
@@ -275,7 +289,7 @@ class ReleaseRecordTests(unittest.TestCase):
             self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
             with patch("validate_record.verify_build_provenance", return_value=report):
                 with self.assertRaisesRegex(ValueError, "response digest does not match"):
-                    verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json")
+                    verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json", Path(directory) / "provenance.json", Path(directory) / "sbom-response.json")
 
     def test_pass_provenance_report_refuses_to_overwrite(self):
         self.test_pass_requires_all_checks_and_evidence()
@@ -297,7 +311,7 @@ class ReleaseRecordTests(unittest.TestCase):
             output.write_bytes(b"preserve me")
             with patch("validate_record.verify_build_provenance", return_value=report):
                 with self.assertRaisesRegex(ValueError, "must not overwrite"):
-                    verify_pass_provenance(self.record, sbom_path, output)
+                    verify_pass_provenance(self.record, sbom_path, output, Path(directory) / "provenance.json", Path(directory) / "sbom-response.json")
             self.assertEqual(output.read_bytes(), b"preserve me")
 
     def test_pass_provenance_rejects_changed_sbom_and_unpinned_report(self):
@@ -308,7 +322,7 @@ class ReleaseRecordTests(unittest.TestCase):
             report = {"image_digest": self.record["image_digest"], "sbom_sha256": "0" * 64}
             with patch("validate_record.verify_build_provenance", return_value=report):
                 with self.assertRaisesRegex(ValueError, "SBOM bytes do not match"):
-                    verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json")
+                    verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json", Path(directory) / "provenance.json", Path(directory) / "sbom-response.json")
 
     def test_pass_cli_requires_live_ci_report_output(self):
         self.test_pass_requires_all_checks_and_evidence()
@@ -356,6 +370,24 @@ class ReleaseRecordTests(unittest.TestCase):
             self.record["runtime_image"]["report_sha256"] = hashlib.sha256(report.read_bytes()).hexdigest()
             with self.assertRaisesRegex(ValueError, "does not match image_digest"):
                 verify_runtime_report(self.record, report)
+
+    def test_pass_cli_requires_verified_attestation_envelope_outputs(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            record_path = Path(directory) / "record.json"
+            record_path.write_text(json.dumps(self.record), encoding="utf-8")
+            args = [str(record_path)]
+            for flag, filename in (
+                ("--ci-report-out", "ci.json"), ("--runtime-report", "runtime.json"),
+                ("--sbom", "sbom.json"), ("--provenance-report-out", "provenance-report.json"),
+                ("--sbom-response-out", "sbom-envelope.json"),
+            ):
+                args.extend([flag, str(Path(directory) / filename)])
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main(args)
+        self.assertEqual(result, 1)
+        self.assertIn("--provenance-response-out is required", error.getvalue())
 
     def test_pass_cli_requires_runtime_report(self):
         self.test_pass_requires_all_checks_and_evidence()
