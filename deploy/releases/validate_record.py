@@ -26,6 +26,7 @@ from verify_ci import serialize_report, verify_run
 REQUIRED_CHECKS = {
     "exact_commit_ci",
     "signed_build_provenance",
+    "running_image_identity",
     "passport_and_evidence_chain",
     "named_owners_and_authority",
     "frozen_slos_and_safety_limits",
@@ -40,6 +41,7 @@ REQUIRED_CHECKS = {
 STATUSES = {"PASS", "FAIL", "HOLD", "UNKNOWN", "NOT_RUN"}
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 IMAGE_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+IMAGE_REF_RE = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 EVIDENCE_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
 
@@ -71,8 +73,8 @@ def validate_record(record: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(record, dict):
         return ["record must be a JSON object"]
-    if record.get("schema_version") != 4:
-        errors.append("schema_version must equal 4")
+    if record.get("schema_version") != 5:
+        errors.append("schema_version must equal 5")
     decision = record.get("decision")
     if not isinstance(decision, str) or decision not in {"PASS", "HOLD", "NOT_RUN"}:
         errors.append("decision must be PASS, HOLD, or NOT_RUN")
@@ -129,6 +131,31 @@ def validate_record(record: Any) -> list[str]:
             errors.append("source_commit must be a full 40-character lowercase Git SHA for a PASS decision")
         if not isinstance(record.get("image_digest"), str) or not IMAGE_RE.fullmatch(record["image_digest"]):
             errors.append("image_digest must be sha256:<64 lowercase hex> for a PASS decision")
+        runtime = record.get("runtime_image")
+        if not isinstance(runtime, dict):
+            errors.append("runtime_image must be an object for a PASS decision")
+        else:
+            for field in ("container_id", "report_ref"):
+                if not isinstance(runtime.get(field), str) or not runtime[field].strip():
+                    errors.append(f"runtime_image.{field} is required for a PASS decision")
+            if runtime.get("source_commit") != record.get("source_commit"):
+                errors.append("runtime_image.source_commit must match source_commit")
+            provenance_for_runtime = record.get("build_provenance")
+            provenance_image_ref = provenance_for_runtime.get("image_ref") if isinstance(provenance_for_runtime, dict) else None
+            if runtime.get("image_ref") != provenance_image_ref:
+                errors.append("runtime_image.image_ref must match build_provenance.image_ref")
+            if not isinstance(runtime.get("image_config_id"), str) or not IMAGE_RE.fullmatch(runtime["image_config_id"]):
+                errors.append("runtime_image.image_config_id must be sha256:<64 lowercase hex>")
+            if not isinstance(runtime.get("report_sha256"), str) or not EVIDENCE_SHA_RE.fullmatch(runtime["report_sha256"]):
+                errors.append("runtime_image.report_sha256 must be a 64-character lowercase SHA-256 digest")
+            runtime_check = checks.get("running_image_identity")
+            runtime_evidence = runtime_check.get("evidence", []) if isinstance(runtime_check, dict) else []
+            if isinstance(runtime_evidence, list) and not any(
+                isinstance(item, dict) and item.get("ref") == runtime.get("report_ref")
+                and item.get("sha256") == runtime.get("report_sha256")
+                for item in runtime_evidence
+            ):
+                errors.append("running_image_identity evidence must pin the recorded runtime report")
         provenance = record.get("build_provenance")
         if not isinstance(provenance, dict):
             errors.append("build_provenance must be an object for a PASS decision")
@@ -137,13 +164,16 @@ def validate_record(record: Any) -> list[str]:
             ci_repository = ci_object.get("repository") if isinstance(ci_object, dict) else None
             if provenance.get("repository") != ci_repository:
                 errors.append("build_provenance.repository must match ci.repository")
-            for field in ("workflow", "run_id", "attestation_ref"):
+            for field in ("workflow", "run_id", "attestation_ref", "image_ref"):
                 if not isinstance(provenance.get(field), (str, int)) or not str(provenance[field]).strip():
                     errors.append(f"build_provenance.{field} is required for a PASS decision")
             if provenance.get("source_commit") != record.get("source_commit"):
                 errors.append("build_provenance.source_commit must match source_commit")
             if provenance.get("image_digest") != record.get("image_digest"):
                 errors.append("build_provenance.image_digest must match image_digest")
+            image_ref = provenance.get("image_ref")
+            if not isinstance(image_ref, str) or not IMAGE_REF_RE.fullmatch(image_ref) or not image_ref.endswith("@" + str(record.get("image_digest"))):
+                errors.append("build_provenance.image_ref must end with the recorded immutable image_digest")
             if not isinstance(provenance.get("sbom_digest"), str) or not IMAGE_RE.fullmatch(provenance["sbom_digest"]):
                 errors.append("build_provenance.sbom_digest must be sha256:<64 lowercase hex>")
             if not isinstance(provenance.get("attestation_sha256"), str) or not EVIDENCE_SHA_RE.fullmatch(provenance["attestation_sha256"]):

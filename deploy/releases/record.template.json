@@ -1,5 +1,5 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "release_id": null,
   "source_commit": null,
   "image_digest": null,
@@ -8,10 +8,19 @@
     "workflow": null,
     "run_id": null,
     "source_commit": null,
+    "image_ref": null,
     "image_digest": null,
     "sbom_digest": null,
     "attestation_ref": null,
     "attestation_sha256": null
+  },
+  "runtime_image": {
+    "container_id": null,
+    "image_config_id": null,
+    "image_ref": null,
+    "source_commit": null,
+    "report_ref": null,
+    "report_sha256": null
   },
   "window_start_utc": null,
   "window_end_utc": null,
@@ -36,6 +45,7 @@
   "checks": {
     "exact_commit_ci": {"status": "NOT_RUN", "evidence": []},
     "signed_build_provenance": {"status": "NOT_RUN", "evidence": []},
+    "running_image_identity": {"status": "NOT_RUN", "evidence": []},
     "passport_and_evidence_chain": {"status": "NOT_RUN", "evidence": []},
     "named_owners_and_authority": {"status": "NOT_RUN", "evidence": []},
     "frozen_slos_and_safety_limits": {"status": "NOT_RUN", "evidence": []},

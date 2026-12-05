@@ -21,7 +21,7 @@ class ReleaseRecordTests(unittest.TestCase):
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
-        self.assertEqual(self.record["schema_version"], 4)
+        self.assertEqual(self.record["schema_version"], 5)
         self.assertEqual(self.record["decision"], "NOT_RUN")
 
     def test_pass_requires_all_checks_and_evidence(self):
@@ -43,16 +43,28 @@ class ReleaseRecordTests(unittest.TestCase):
                 "workflow": ".github/workflows/worldos-ci.yml",
                 "run_id": 124,
                 "source_commit": "a" * 40,
+                "image_ref": "ghcr.io/example/worldos@sha256:" + "b" * 64,
                 "image_digest": "sha256:" + "b" * 64,
                 "sbom_digest": "sha256:" + "d" * 64,
                 "attestation_ref": "evidence://release/provenance",
                 "attestation_sha256": "e" * 64,
+            },
+            "runtime_image": {
+                "container_id": "container-123",
+                "image_config_id": "sha256:" + "c" * 64,
+                "image_ref": "ghcr.io/example/worldos@sha256:" + "b" * 64,
+                "source_commit": "a" * 40,
+                "report_ref": "evidence://release/running-image",
+                "report_sha256": "f" * 64,
             },
         })
         for check in self.record["checks"].values():
             check.update(status="PASS", evidence=[{"ref": "evidence://release/item", "sha256": "c" * 64}])
         self.record["checks"]["signed_build_provenance"]["evidence"] = [
             {"ref": "evidence://release/provenance", "sha256": "e" * 64}
+        ]
+        self.record["checks"]["running_image_identity"]["evidence"] = [
+            {"ref": "evidence://release/running-image", "sha256": "f" * 64}
         ]
         self.assertEqual(validate_record(self.record), [])
 
@@ -71,6 +83,23 @@ class ReleaseRecordTests(unittest.TestCase):
         ]
         errors = validate_record(self.record)
         self.assertTrue(any("must pin the recorded attestation" in error for error in errors))
+
+    def test_pass_rejects_mutable_build_image_reference(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        self.record["build_provenance"]["image_ref"] = "ghcr.io/example/worldos:latest"
+        self.record["runtime_image"]["image_ref"] = "ghcr.io/example/worldos:latest"
+        errors = validate_record(self.record)
+        self.assertTrue(any("build_provenance.image_ref must end" in error for error in errors))
+
+    def test_pass_requires_runtime_report_pinned_to_reviewed_image(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        self.record["runtime_image"]["image_ref"] = "ghcr.io/example/worldos@sha256:" + "d" * 64
+        self.record["checks"]["running_image_identity"]["evidence"] = [
+            {"ref": "evidence://release/other-runtime-report", "sha256": "f" * 64}
+        ]
+        errors = validate_record(self.record)
+        self.assertTrue(any("runtime_image.image_ref must match" in error for error in errors))
+        self.assertTrue(any("must pin the recorded runtime report" in error for error in errors))
 
     def test_pass_with_unresolved_check_is_rejected(self):
         self.record["decision"] = "PASS"
