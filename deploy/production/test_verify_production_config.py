@@ -73,6 +73,21 @@ class ProductionConfigTests(unittest.TestCase):
         }
         for service in services:
             services[service]["image"] = self.env[f"WORLDOS_{service.upper()}_IMAGE"]
+        production_dir = Path(__file__).resolve().parent
+        services["api"]["tmpfs"] = ["/tmp:size=64m,noexec,nosuid,nodev"]
+        services["postgres"]["volumes"] = [
+            {"type": "volume", "source": "worldos_postgres_data", "target": "/var/lib/postgresql/data"}
+        ]
+        services["prometheus"]["volumes"] = [
+            {"type": "bind", "source": str(production_dir / "prometheus.yml"),
+             "target": "/etc/prometheus/prometheus.yml", "read_only": True},
+            {"type": "bind", "source": str(production_dir.parent / "observability" / "worldos-alerts.yml"),
+             "target": "/etc/prometheus/worldos-alerts.yml", "read_only": True},
+            {"type": "volume", "source": "worldos_prometheus_data", "target": "/prometheus"},
+        ]
+        services["alertmanager"]["volumes"] = [
+            {"type": "volume", "source": "worldos_alertmanager_data", "target": "/alertmanager"}
+        ]
         secret_names = {
             "worldos_api_token": "WORLDOS_API_TOKEN_FILE",
             "worldos_metrics_token": "WORLDOS_METRICS_TOKEN_FILE",
@@ -210,6 +225,24 @@ class ProductionConfigTests(unittest.TestCase):
         result = _inspect_compose(self.env, images)
         self.assertEqual(result["sha256"], hashlib.sha256(raw.encode()).hexdigest())
         self.assertTrue(result["security_topology_checked"])
+
+        model = self.valid_compose_model()
+        model["services"]["prometheus"]["volumes"][1]["source"] = "/tmp/unreviewed-alerts.yml"
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "mount at /etc/prometheus/worldos-alerts.yml"):
+            _inspect_compose(self.env, images)
+
+        model = self.valid_compose_model()
+        model["services"]["postgres"]["volumes"] = []
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "mount targets"):
+            _inspect_compose(self.env, images)
+
+        model = self.valid_compose_model()
+        model["services"]["api"]["tmpfs"] = ["/tmp:size=64m"]
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "bounded noexec/nosuid/nodev"):
+            _inspect_compose(self.env, images)
 
         model["services"]["api"]["image"] = "registry.example/other@sha256:" + "e" * 64
         run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))

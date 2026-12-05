@@ -128,7 +128,8 @@ def _inspect_network(name: str) -> dict[str, Any]:
 
 def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, Any]:
     repo_root = Path(__file__).resolve().parents[2]
-    compose_file = repo_root / "deploy" / "production" / "compose.yaml"
+    compose_dir = repo_root / "deploy" / "production"
+    compose_file = compose_dir / "compose.yaml"
     result = subprocess.run(
         ["docker", "compose", "--file", str(compose_file), "config", "--format", "json"],
         capture_output=True,
@@ -220,6 +221,41 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         configured = services[service]
         if configured.get("read_only") is not True or "ALL" not in (configured.get("cap_drop") or []):
             raise ValueError(f"resolved Compose {service} must use a read-only root and drop all capabilities")
+    expected_mounts = {
+        "api": {},
+        "postgres": {"/var/lib/postgresql/data": ("volume", None, False)},
+        "prometheus": {
+            "/etc/prometheus/prometheus.yml": (
+                "bind", str((compose_dir / (env.get("WORLDOS_PROMETHEUS_CONFIG_FILE") or "./prometheus.yml")).resolve()), True,
+            ),
+            "/etc/prometheus/worldos-alerts.yml": (
+                "bind", str((compose_dir / (env.get("WORLDOS_ALERT_RULES_FILE") or "../observability/worldos-alerts.yml")).resolve()), True,
+            ),
+            "/prometheus": ("volume", None, False),
+        },
+        "alertmanager": {"/alertmanager": ("volume", None, False)},
+    }
+    for service, expected in expected_mounts.items():
+        mounts = services[service].get("volumes") or []
+        if not isinstance(mounts, list):
+            raise ValueError(f"resolved Compose {service} mounts must be a list")
+        actual: dict[str, dict[str, Any]] = {}
+        for mount in mounts:
+            if not isinstance(mount, dict) or not isinstance(mount.get("target"), str):
+                raise ValueError(f"resolved Compose {service} contains an invalid mount")
+            if mount["target"] in actual:
+                raise ValueError(f"resolved Compose {service} contains duplicate mount targets")
+            actual[mount["target"]] = mount
+        if set(actual) != set(expected):
+            raise ValueError(f"resolved Compose {service} mount targets do not match the reviewed production topology")
+        for target, (kind, source, read_only) in expected.items():
+            mount = actual[target]
+            if (mount.get("type") != kind or (source is not None and mount.get("source") != source)
+                    or mount.get("read_only", False) is not read_only
+                    or (kind == "volume" and (not isinstance(mount.get("source"), str) or not mount["source"]))):
+                raise ValueError(f"resolved Compose {service} mount at {target} violates the reviewed storage policy")
+    if services["api"].get("tmpfs") != ["/tmp:size=64m,noexec,nosuid,nodev"]:
+        raise ValueError("resolved API must use the bounded noexec/nosuid/nodev temporary filesystem")
     api_ports = services["api"].get("ports") or []
     if len(api_ports) != 1 or api_ports[0].get("host_ip") != "127.0.0.1" or api_ports[0].get("target") != 8000:
         raise ValueError("resolved API ingress must be bound only to loopback port 8000")
