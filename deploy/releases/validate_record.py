@@ -307,6 +307,15 @@ def verify_pass_provenance(
     report_bytes = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(report_bytes).hexdigest()
     evidence = record["checks"]["signed_build_provenance"]["evidence"]
+    if not any(
+        isinstance(item, dict)
+        and item.get("sha256") == report["sbom_attestation_response_sha256"]
+        for item in evidence
+    ):
+        raise ValueError(
+            "signed_build_provenance evidence must pin the verified SBOM envelope "
+            f"({report['sbom_attestation_response_sha256']})"
+        )
     if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
         raise ValueError(
             "signed_build_provenance evidence must pin the live verification report "

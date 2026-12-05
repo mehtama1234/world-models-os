@@ -256,9 +256,10 @@ class ReleaseRecordTests(unittest.TestCase):
             self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
             raw_report = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
             digest = hashlib.sha256(raw_report).hexdigest()
-            self.record["checks"]["signed_build_provenance"]["evidence"].append(
-                {"ref": "evidence://release/provenance-verification", "sha256": digest}
-            )
+            self.record["checks"]["signed_build_provenance"]["evidence"].extend([
+                {"ref": "evidence://release/verified-sbom-envelope", "sha256": report["sbom_attestation_response_sha256"]},
+                {"ref": "evidence://release/provenance-verification", "sha256": digest},
+            ])
             def fake_verify(**kwargs):
                 provenance_out, sbom_out = kwargs["response_paths"]
                 provenance_out.write_bytes(b"provenance envelope")
@@ -291,6 +292,25 @@ class ReleaseRecordTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "response digest does not match"):
                     verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json", Path(directory) / "provenance.json", Path(directory) / "sbom-response.json")
 
+    def test_pass_provenance_requires_a_governed_sbom_envelope_pin(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            sbom_path = Path(directory) / "sbom.json"
+            sbom_path.write_text('{"bomFormat":"CycloneDX"}', encoding="utf-8")
+            report = {
+                "image_digest": self.record["image_digest"],
+                "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                "provenance_attestation_response_sha256": "e" * 64,
+                "sbom_attestation_response_sha256": "d" * 64,
+            }
+            self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
+            with patch("validate_record.verify_build_provenance", return_value=report):
+                with self.assertRaisesRegex(ValueError, "must pin the verified SBOM envelope"):
+                    verify_pass_provenance(
+                        self.record, sbom_path, Path(directory) / "out.json",
+                        Path(directory) / "provenance.json", Path(directory) / "sbom-response.json",
+                    )
+
     def test_pass_provenance_report_refuses_to_overwrite(self):
         self.test_pass_requires_all_checks_and_evidence()
         with tempfile.TemporaryDirectory() as directory:
@@ -300,8 +320,12 @@ class ReleaseRecordTests(unittest.TestCase):
                 "image_digest": self.record["image_digest"],
                 "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
                 "provenance_attestation_response_sha256": "e" * 64,
+                "sbom_attestation_response_sha256": "d" * 64,
             }
             self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
+            self.record["checks"]["signed_build_provenance"]["evidence"].append(
+                {"ref": "evidence://release/sbom-envelope", "sha256": "d" * 64}
+            )
             raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
             digest = hashlib.sha256(raw).hexdigest()
             self.record["checks"]["signed_build_provenance"]["evidence"].append(
