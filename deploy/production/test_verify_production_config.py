@@ -138,6 +138,7 @@ class ProductionConfigTests(unittest.TestCase):
         overlay.write_text("services: {}\n", encoding="utf-8")
         env = dict(self.env)
         env["WORLDOS_WORKER_MTLS_OVERLAY_FILE"] = str(overlay)
+        env["WORLDOS_WORKER_ALLOWED_HOSTS"] = "worker.example.invalid,backup.example.invalid"
         env["WORLDOS_REQUIRE_WORKER_TLS"] = "true"
         for secret_name, (source_var, _, _) in WORKER_MTLS_SECRETS.items():
             source = self.secret_dir / secret_name
@@ -150,6 +151,18 @@ class ProductionConfigTests(unittest.TestCase):
 
         env.pop("WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE")
         with self.assertRaisesRegex(ValueError, "WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE is required"):
+            _validate_worker_mtls(env)
+
+    def test_worker_mtls_requires_exact_nonduplicate_host_allowlist(self):
+        overlay = self.root / "compose.worker-mtls.yaml"
+        overlay.write_text("services: {}\n", encoding="utf-8")
+        env = dict(self.env)
+        env["WORLDOS_WORKER_MTLS_OVERLAY_FILE"] = str(overlay)
+        env["WORLDOS_WORKER_ALLOWED_HOSTS"] = "*.example.invalid"
+        with self.assertRaisesRegex(ValueError, "without wildcards"):
+            _validate_worker_mtls(env)
+        env["WORLDOS_WORKER_ALLOWED_HOSTS"] = "worker.example.invalid,WORKER.example.invalid."
+        with self.assertRaisesRegex(ValueError, "duplicate hostnames"):
             _validate_worker_mtls(env)
 
     def test_worker_tls_file_settings_require_the_compose_overlay(self):
@@ -169,6 +182,9 @@ class ProductionConfigTests(unittest.TestCase):
         api = combined["services"]["api"]
         api["environment"].update({
             "WORLDOS_REQUIRE_WORKER_TLS": "true",
+            "WORLDOS_WORKER_ALLOWED_HOSTS": "worker.example.invalid",
+            "NO_PROXY": "api,postgres,prometheus,alertmanager,localhost,127.0.0.1,worker.example.invalid",
+            "no_proxy": "api,postgres,prometheus,alertmanager,localhost,127.0.0.1,worker.example.invalid",
             "WORLDOS_WORKER_TLS_CA_FILE": "/run/secrets/worldos_worker_tls_ca",
             "WORLDOS_WORKER_TLS_CLIENT_CERT_FILE": "/run/secrets/worldos_worker_tls_client_cert",
             "WORLDOS_WORKER_TLS_CLIENT_KEY_FILE": "/run/secrets/worldos_worker_tls_client_key",
@@ -176,11 +192,17 @@ class ProductionConfigTests(unittest.TestCase):
         api["secrets"].extend({"source": name} for name in WORKER_MTLS_SECRETS)
         combined["secrets"].update({name: {"file": "/secure/" + name} for name in WORKER_MTLS_SECRETS})
 
-        _assert_worker_mtls_overlay_only_changes_tls(base, combined)
+        allowed_hosts_env = {"WORLDOS_WORKER_ALLOWED_HOSTS": "worker.example.invalid"}
+        _assert_worker_mtls_overlay_only_changes_tls(base, combined, allowed_hosts_env)
+
+        with self.assertRaisesRegex(ValueError, "does not match the validated setting"):
+            _assert_worker_mtls_overlay_only_changes_tls(
+                base, combined, {"WORLDOS_WORKER_ALLOWED_HOSTS": "other.example.invalid"},
+            )
 
         combined["services"]["api"]["image"] = "attacker@sha256:bad"
-        with self.assertRaisesRegex(ValueError, "may only add its TLS"):
-            _assert_worker_mtls_overlay_only_changes_tls(base, combined)
+        with self.assertRaisesRegex(ValueError, "may only add worker TLS"):
+            _assert_worker_mtls_overlay_only_changes_tls(base, combined, allowed_hosts_env)
 
     def test_rejects_weak_duplicate_or_insecure_bearer_credentials(self):
         api_path = Path(self.env["WORLDOS_API_TOKEN_FILE"])

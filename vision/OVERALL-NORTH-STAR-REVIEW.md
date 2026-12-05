@@ -207,13 +207,17 @@ The hosted restore-mechanics job now writes a mode-0600, no-overwrite JSON repor
 
 The acceptance workflow validates the generated report before artifact upload. The verifier rejects duplicate or unexpected fields, mutable image references, mismatched source commit/repository/run metadata, producer-script digest drift, incorrect fixture results, and any report that upgrades provider authentication or production restore claims. Its deterministic result identifies the report and archive digests while keeping assertions unauthenticated. This verifies internal report consistency and exact workflow input bindings only; it does not authenticate GitHub metadata, a publisher, provider storage, or production recovery.
 
-### 6.30 Make worker mTLS operator-configurable in production Compose
-
-An optional, reviewed Compose overlay mounts a deployment-managed CA bundle and gateway client certificate/key into the API container and sets the runtime to require worker TLS. Production preflight validates all three protected host files and the TLS material, resolves the base stack and overlay, checks the exact TLS environment and secret targets, and rejects any overlay delta outside those three secrets and API settings. `start.sh` validates and starts with the same overlay. This closes the repository-owned wiring gap between the gateway transport and the reference deployment. It does not issue or rotate certificates, validate remote worker ingress, establish secret custody, or prove independent workers or production deployment; those outcomes remain `NOT_RUN`/deployment-owned.
-
 ### 6.29 Support mutual TLS from the federated worker gateway
 
 `HTTPAdapter` can now use a deployment-mounted CA bundle and present a gateway client certificate to HTTPS workers. Certificate and key must be supplied as a pair, and TLS identity files are rejected for HTTP endpoints. The focused acceptance test creates short-lived test certificates, exercises a real TLS handshake where the worker requires the client certificate, and confirms a gateway without that identity is rejected. This makes mutual TLS available as a transport control; certificate issuance, secure mounts, server-side TLS termination, rotation, host independence, and partner-operated acceptance remain deployment-owned.
+
+### 6.30 Make worker mTLS operator-configurable in production Compose
+
+An optional, reviewed Compose overlay mounts a deployment-managed CA bundle and gateway client certificate/key into the API container and sets the runtime to require worker TLS. Operators provide exact worker hostnames; preflight rejects wildcards, malformed values, and duplicates. The overlay binds only that allowlist, the three TLS secrets, the required API settings, and matching `NO_PROXY`/`no_proxy` entries, with unrelated Compose deltas rejected. `start.sh` validates and starts with the same overlay. This closes the repository-owned wiring gap between the gateway transport and the reference deployment. It does not issue or rotate certificates, validate remote worker ingress, establish secret custody, or prove independent workers or production deployment; those outcomes remain `NOT_RUN`/deployment-owned.
+
+### 6.31 Exercise worker mTLS through the production API container
+
+The production Compose smoke generates a short-lived test CA and gateway identity, mounts them through the optional overlay, and starts a disposable HTTPS worker on the worker-egress network. The worker requires a CA-signed client certificate and returns a correlated v2 probe result that records whether the client certificate was present. The real production API container invokes it through `HTTPAdapter`; the integration passed after adding exact allowlisted hosts to both proxy bypass variables so the request reaches the approved worker directly. This is same-host synthetic integration evidence only. It does not establish independently operated workers, production certificates or custody, hostname ownership, egress policy, or field behavior.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -281,7 +285,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -368,16 +372,17 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `c4b553f8b53b00c82f430528ed384bd1f7f294efa2ad99300a04579d9e0b8c5e` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `ccd6d234cb7eba7a5b7e9e0e7d583a8f4815269123f2e481035d87dc14522b1d` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `f78a9f49bddd3a83c34a63b959f60de68ce1eede6c729daeae5e74a6bf67d38f` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `80d8a6180cdfa3728663eb60d872078ec544aac212ff3d8a545b00d5385b0400` | `complete_source_read` |
-| `deploy/production/test_verify_production_config.py` | `1c50d03b33363797ba53695b7d99498fabfb57931b878bdac25a0154425a57c7` | `complete_source_read` |
+| `deploy/production/README.md` | `2204683f3e458725cb556398be687298589661d01749e8c83aba26e6f314b518` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `d3caa0e87e92b2f425c37ae3322e6fdebab932bc5bdcdf5975a83bd0a69d1250` | `complete_source_read` |
+| `deploy/production/test_verify_production_config.py` | `d77d74a4c90297cc9a5b3ad3d9191d90f652202f56be02f44d27332431650883` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
-| `deploy/production/compose.worker-mtls.yaml.example` | `2821ac4de13df4ce2cef44f1b1b626c826e1e4cee77e7142ce3e5e397cb8f0a1` | `complete_source_read` |
+| `deploy/production/test_mtls_worker.py` | `fa84a3253a575010e60caca7e11d4facf6056ed6bde3561f0a7130c386bfe5fb` | `complete_source_read` |
+| `deploy/production/compose.worker-mtls.yaml.example` | `ecde987208643f3c4f5e01ab2945527ea585982ae88e0337694237d49b374e13` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |

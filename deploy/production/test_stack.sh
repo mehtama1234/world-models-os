@@ -39,15 +39,28 @@ export WORLDOS_COMPOSE_PROJECT="$project"
 export WORLDOS_COMPOSE_FILE="$compose_file"
 export WORLDOS_ALERTMANAGER_TEST_TOKEN="worldos-acceptance-alert-token-0123456789"
 receiver_container="worldos-alert-receiver-$stack_suffix"
+mtls_worker_container="worldos-mtls-worker-$stack_suffix"
+worker_mtls_overlay="$repo_root/deploy/production/compose.worker-mtls.yaml.example"
+worker_tls_dir="$secret_dir/worker-tls"
+export WORLDOS_WORKER_MTLS_OVERLAY_FILE="$worker_mtls_overlay"
+export WORLDOS_COMPOSE_OVERLAY_FILE="$worker_mtls_overlay"
+export WORLDOS_WORKER_TLS_CA_SOURCE="$worker_tls_dir/ca.crt"
+export WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE="$worker_tls_dir/client.crt"
+export WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE="$worker_tls_dir/client.key"
+export WORLDOS_WORKER_ALLOWED_HOSTS="worldos-mtls-worker"
+compose_files=(--file "$compose_file" --file "$worker_mtls_overlay")
 export WORLDOS_TEST_RECEIVER="$receiver_container"
 
 cleanup() {
   result=$?
   if [[ "$result" != "0" ]]; then
-    docker compose --project-name "$project" --file "$compose_file" logs --no-color >&2 || true
+    docker compose --project-name "$project" "${compose_files[@]}" logs --no-color >&2 || true
+    docker logs "$mtls_worker_container" >&2 || true
+    docker network inspect "$network" >&2 || true
   fi
   docker rm --force "$receiver_container" >/dev/null 2>&1 || true
-  docker compose --project-name "$project" --file "$compose_file" down --volumes --remove-orphans >/dev/null 2>&1 || true
+  docker rm --force "$mtls_worker_container" >/dev/null 2>&1 || true
+  docker compose --project-name "$project" "${compose_files[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   docker network rm "$alert_network" >/dev/null 2>&1 || true
   docker image rm "$WORLDOS_API_IMAGE" >/dev/null 2>&1 || true
@@ -69,6 +82,36 @@ cp deploy/observability/worldos-alerts.yml "$WORLDOS_ALERT_RULES_FILE"
 cp deploy/production/prometheus.yml "$WORLDOS_PROMETHEUS_CONFIG_FILE"
 chmod 0644 "$WORLDOS_API_TOKEN_FILE" "$WORLDOS_METRICS_TOKEN_FILE" "$WORLDOS_POSTGRES_PASSWORD_FILE" "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE" "$WORLDOS_ALERTMANAGER_CONFIG_FILE" "$WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE" "$WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE" "$WORLDOS_PROMETHEUS_CONFIG_FILE"
 chmod 0644 "$WORLDOS_ALERT_RULES_FILE"
+mkdir -m 0700 "$worker_tls_dir"
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+  -keyout "$worker_tls_dir/ca.key" -out "$WORLDOS_WORKER_TLS_CA_SOURCE" \
+  -subj '/CN=WorldOS acceptance worker CA' -addext 'basicConstraints=critical,CA:TRUE' >/dev/null 2>&1
+openssl req -newkey rsa:2048 -nodes -keyout "$worker_tls_dir/server.key" \
+  -out "$worker_tls_dir/server.csr" -subj '/CN=worldos-mtls-worker' >/dev/null 2>&1
+printf '%s\n' 'subjectAltName=DNS:worldos-mtls-worker' 'extendedKeyUsage=serverAuth' \
+  'keyUsage=digitalSignature,keyEncipherment' 'basicConstraints=CA:FALSE' > "$worker_tls_dir/server.ext"
+openssl x509 -req -in "$worker_tls_dir/server.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
+  -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$worker_tls_dir/server.crt" \
+  -days 1 -sha256 -extfile "$worker_tls_dir/server.ext" >/dev/null 2>&1
+openssl req -newkey rsa:2048 -nodes -keyout "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE" \
+  -out "$worker_tls_dir/client.csr" -subj '/CN=WorldOS acceptance gateway' >/dev/null 2>&1
+printf '%s\n' 'extendedKeyUsage=clientAuth' 'keyUsage=digitalSignature,keyEncipherment' \
+  'basicConstraints=CA:FALSE' > "$worker_tls_dir/client.ext"
+openssl x509 -req -in "$worker_tls_dir/client.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
+  -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
+  -days 1 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
+chmod 0644 "$WORLDOS_WORKER_TLS_CA_SOURCE" "$worker_tls_dir/server.crt" \
+  "$worker_tls_dir/server.key" "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
+  "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE"
+cp deploy/production/test_mtls_worker.py "$worker_tls_dir/test_mtls_worker.py"
+chmod 0644 "$worker_tls_dir/test_mtls_worker.py"
+PYTHONPATH=deploy/production python3 -c '
+import os
+from pathlib import Path
+from verify_production_config import _validate_worker_mtls
+assert _validate_worker_mtls(os.environ) == Path(os.environ["WORLDOS_WORKER_MTLS_OVERLAY_FILE"])
+print("PASS worker TLS material preflight")
+'
 docker network create "$network" >/dev/null
 docker network create "$alert_network" >/dev/null
 cat > "$secret_dir/receiver.py" <<'PY'
@@ -100,6 +143,15 @@ docker run --detach --name "$receiver_container" --network "$alert_network" --ne
   --env "WORLDOS_ALERTMANAGER_TEST_TOKEN=$WORLDOS_ALERTMANAGER_TEST_TOKEN" \
   --volume "$secret_dir/receiver.py:/receiver.py:ro" \
   python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 python /receiver.py >/dev/null
+docker run --detach --name "$mtls_worker_container" --network "$network" \
+  --network-alias worldos-mtls-worker --read-only --cap-drop ALL \
+  --security-opt no-new-privileges:true --tmpfs /tmp:size=8m,noexec,nosuid,nodev \
+  --volume "$worker_tls_dir/ca.crt:/tmp/ca.crt:ro" \
+  --volume "$worker_tls_dir/server.crt:/tmp/server.crt:ro" \
+  --volume "$worker_tls_dir/server.key:/tmp/server.key:ro" \
+  --volume "$worker_tls_dir/test_mtls_worker.py:/tmp/test_mtls_worker.py:ro" \
+  python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 \
+  python /tmp/test_mtls_worker.py >/dev/null
 python3 platform/backend/scripts/verify_prod_lock.py
 
 docker_build=(
@@ -116,7 +168,7 @@ fi
 docker_build+=("$repo_root")
 "${docker_build[@]}"
 
-docker compose --project-name "$project" --file "$compose_file" up --detach --wait --wait-timeout 90
+docker compose --project-name "$project" "${compose_files[@]}" up --detach --wait --wait-timeout 90
 prometheus_container="$(docker compose --project-name "$project" --file "$compose_file" ps --quiet prometheus)"
 test -n "$prometheus_container"
 docker inspect --format '{{json .}}' "$prometheus_container" | python3 -c '
@@ -133,6 +185,29 @@ assert mounts[0].get("Name"), "Prometheus TSDB volume must have a stable Docker 
 '
 api_url="http://127.0.0.1:$WORLDOS_API_PORT"
 
+mtls_probe="$(cat <<'PY'
+import time
+from app.engines.adapters import HTTPAdapter
+
+worker = HTTPAdapter(
+    "production-compose-mtls-acceptance", "acceptance-revision", ("probe",),
+    "https://worldos-mtls-worker:8443/invoke",
+)
+deadline = time.monotonic() + 30
+while True:
+    try:
+        result = worker.invoke("probe", {"acceptance": "synthetic"})
+        break
+    except Exception:
+        if time.monotonic() >= deadline:
+            raise
+        time.sleep(1)
+assert result == {"status": "probe_ok", "client_certificate_present": True}, result
+print("PASS worker mTLS through production API container")
+PY
+)"
+docker compose --project-name "$project" "${compose_files[@]}" exec -T api python -c "$mtls_probe"
+
 python3 - "$api_url" <<'PY'
 import json
 import os
@@ -145,6 +220,11 @@ import urllib.request
 api = sys.argv[1]
 api_token = os.environ["WORLDOS_API_TOKEN"]
 metrics_token = os.environ["WORLDOS_METRICS_TOKEN"]
+compose_command = [
+    "docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
+    "--file", os.environ["WORLDOS_COMPOSE_FILE"],
+    "--file", os.environ["WORLDOS_COMPOSE_OVERLAY_FILE"],
+]
 
 def request(url, token=None, data=None):
     headers = {}
@@ -180,8 +260,7 @@ query = (
 )
 for _ in range(45):
     result = subprocess.run(
-        ["docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
-         "--file", os.environ["WORLDOS_COMPOSE_FILE"], "exec", "-T", "api", "python", "-c", query],
+        [*compose_command, "exec", "-T", "api", "python", "-c", query],
         capture_output=True, text=True, check=False,
     )
     if result.returncode == 0 and result.stdout.strip() == "UP":
@@ -206,8 +285,7 @@ alertmanagers = (
     "print('UP' if any('alertmanager:9093' in a.get('url', '') for a in active) else 'WAIT')"
 )
 connected = subprocess.run(
-    ["docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
-     "--file", os.environ["WORLDOS_COMPOSE_FILE"], "exec", "-T", "api", "python", "-c", alertmanagers],
+    [*compose_command, "exec", "-T", "api", "python", "-c", alertmanagers],
     capture_output=True, text=True, check=False,
 )
 assert connected.returncode == 0 and connected.stdout.strip() == "UP", connected.stderr[-500:]
@@ -228,8 +306,7 @@ fire_alert = (
     "urllib.request.urlopen(request, timeout=4).read()"
 )
 sent = subprocess.run(
-    ["docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
-     "--file", os.environ["WORLDOS_COMPOSE_FILE"], "exec", "-T", "api", "python", "-c", fire_alert],
+    [*compose_command, "exec", "-T", "api", "python", "-c", fire_alert],
     capture_output=True, text=True, check=False,
 )
 assert sent.returncode == 0, sent.stderr[-500:]
@@ -247,5 +324,5 @@ else:
     )
     raise AssertionError("Alertmanager did not deliver the smoke alert to the webhook receiver: " + logs.stdout[-1500:])
 
-print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; Prometheus scrape and Alertmanager webhook delivery healthy")
+print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; mTLS worker probe, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY

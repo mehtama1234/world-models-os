@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import copy
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -50,7 +51,8 @@ WORKER_TLS_CONTAINER_VARS = {
 }
 WORKER_TLS_ENV_VARS = tuple(
     variable for _, variable, _ in WORKER_MTLS_SECRETS.values()
-) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values())
+) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values()) + ("WORLDOS_WORKER_ALLOWED_HOSTS",)
+WORKER_ALLOWED_HOSTS_ENV = "WORLDOS_WORKER_ALLOWED_HOSTS"
 
 
 def _validate_metrics_retention(env: dict[str, str]) -> str:
@@ -126,6 +128,7 @@ def _validate_worker_mtls(env: dict[str, str]) -> Path | None:
         raise ValueError(f"{WORKER_MTLS_OVERLAY_ENV} must point to an existing regular file") from exc
     if not stat.S_ISREG(overlay_stat.st_mode) or stat.S_ISLNK(overlay_stat.st_mode):
         raise ValueError(f"{WORKER_MTLS_OVERLAY_ENV} must point to a regular non-symlink file")
+    _validate_worker_allowed_hosts(env.get(WORKER_ALLOWED_HOSTS_ENV, ""))
     sources: dict[str, Path] = {}
     for secret_name, (source_var, _, _) in WORKER_MTLS_SECRETS.items():
         source, file_report = _inspect_secret(env, secret_name, source_var)
@@ -138,6 +141,29 @@ def _validate_worker_mtls(env: dict[str, str]) -> Path | None:
         sources["worldos_worker_tls_client_key"],
     )
     return overlay
+
+
+def _validate_worker_allowed_hosts(raw: str) -> None:
+    hosts = [item.strip() for item in raw.split(",")]
+    if not raw.strip() or any(not item for item in hosts):
+        raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} must list one or more exact worker hostnames")
+    normalized: set[str] = set()
+    for host in hosts:
+        candidate = host.rstrip(".").lower()
+        if not candidate or any(char.isspace() for char in candidate) or "*" in candidate:
+            raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} must contain exact hostnames without wildcards")
+        try:
+            ipaddress.ip_address(candidate)
+        except ValueError:
+            labels = candidate.split(".")
+            if (len(candidate) > 253 or any(
+                not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in labels
+            )):
+                raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} contains an invalid worker hostname")
+        if candidate in normalized:
+            raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} must not contain duplicate hostnames")
+        normalized.add(candidate)
 
 
 def _validate_worker_tls_material(ca_file: Path, cert_file: Path, key_file: Path) -> None:
@@ -220,13 +246,27 @@ def _compose_model(compose_files: list[Path], env: dict[str, str], repo_root: Pa
     return model, result.stdout
 
 
-def _assert_worker_mtls_overlay_only_changes_tls(base: dict[str, Any], combined: dict[str, Any]) -> None:
-    """Reject an overlay that changes anything beyond the three TLS secrets/settings."""
+def _assert_worker_mtls_overlay_only_changes_tls(
+    base: dict[str, Any], combined: dict[str, Any], env: dict[str, str],
+) -> None:
+    """Reject an overlay delta beyond TLS secrets/settings and its host allowlist."""
     normalized = copy.deepcopy(combined)
     try:
         api = normalized["services"]["api"]
         for variable in WORKER_TLS_CONTAINER_VARS:
             api.get("environment", {}).pop(variable, None)
+        allowed_hosts = env.get(WORKER_ALLOWED_HOSTS_ENV, "")
+        api_environment = api.get("environment", {})
+        configured_hosts = api_environment.pop(WORKER_ALLOWED_HOSTS_ENV, None)
+        if configured_hosts != allowed_hosts:
+            raise ValueError("worker mTLS overlay host allowlist does not match the validated setting")
+        expected_no_proxy = f"api,postgres,prometheus,alertmanager,localhost,127.0.0.1,{allowed_hosts}"
+        base_api_environment = base["services"]["api"].get("environment", {})
+        for variable in ("NO_PROXY", "no_proxy"):
+            if api_environment.pop(variable, None) != expected_no_proxy:
+                raise ValueError(f"worker mTLS overlay {variable} does not match the exact worker bypass list")
+            if variable in base_api_environment:
+                api_environment[variable] = base_api_environment[variable]
         api["secrets"] = [
             item for item in api.get("secrets", [])
             if item.get("source") not in WORKER_MTLS_SECRETS
@@ -236,7 +276,7 @@ def _assert_worker_mtls_overlay_only_changes_tls(base: dict[str, Any], combined:
     except (KeyError, AttributeError, TypeError) as exc:
         raise ValueError("worker mTLS overlay produced an invalid Compose model") from exc
     if normalized != base:
-        raise ValueError("worker mTLS overlay may only add its TLS environment and three TLS secrets")
+        raise ValueError("worker mTLS overlay may only add worker TLS settings, its validated host allowlist, and three TLS secrets")
 
 
 def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, Any]:
@@ -248,7 +288,7 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         overlay = Path(overlay_raw)
         base_model, _ = _compose_model([compose_file], env, repo_root)
         model, rendered = _compose_model([compose_file, overlay], env, repo_root)
-        _assert_worker_mtls_overlay_only_changes_tls(base_model, model)
+        _assert_worker_mtls_overlay_only_changes_tls(base_model, model, env)
     else:
         model, rendered = _compose_model([compose_file], env, repo_root)
     retention = _validate_metrics_retention(env)
@@ -323,6 +363,8 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         for variable, expected_value in WORKER_TLS_CONTAINER_VARS.items():
             if api_environment.get(variable) != expected_value:
                 raise ValueError(f"resolved Compose API setting {variable} does not match the reviewed worker mTLS overlay")
+        if api_environment.get(WORKER_ALLOWED_HOSTS_ENV) != env.get(WORKER_ALLOWED_HOSTS_ENV):
+            raise ValueError("resolved Compose worker host allowlist does not match its validated setting")
 
     for name in ("backend", "monitoring"):
         network = networks.get(name)
