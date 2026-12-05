@@ -103,8 +103,8 @@ openssl x509 -req -in "$worker_tls_dir/client.csr" -CA "$WORLDOS_WORKER_TLS_CA_S
 chmod 0644 "$WORLDOS_WORKER_TLS_CA_SOURCE" "$worker_tls_dir/server.crt" \
   "$worker_tls_dir/server.key" "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
   "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE"
-cp deploy/production/test_mtls_worker.py "$worker_tls_dir/test_mtls_worker.py"
-chmod 0644 "$worker_tls_dir/test_mtls_worker.py"
+cp deploy/production/mtls_worker_server.py "$worker_tls_dir/worker.py"
+chmod 0644 "$worker_tls_dir/worker.py"
 PYTHONPATH=deploy/production python3 -c '
 import os
 from pathlib import Path
@@ -149,9 +149,9 @@ docker run --detach --name "$mtls_worker_container" --network "$network" \
   --volume "$worker_tls_dir/ca.crt:/tmp/ca.crt:ro" \
   --volume "$worker_tls_dir/server.crt:/tmp/server.crt:ro" \
   --volume "$worker_tls_dir/server.key:/tmp/server.key:ro" \
-  --volume "$worker_tls_dir/test_mtls_worker.py:/tmp/test_mtls_worker.py:ro" \
+  --volume "$worker_tls_dir/worker.py:/tmp/worker.py:ro" \
   python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 \
-  python /tmp/test_mtls_worker.py >/dev/null
+  python /tmp/worker.py >/dev/null
 python3 platform/backend/scripts/verify_prod_lock.py
 
 docker_build=(

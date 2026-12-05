@@ -372,7 +372,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `ccd6d234cb7eba7a5b7e9e0e7d583a8f4815269123f2e481035d87dc14522b1d` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `e7bddb3b2603bc0829669e27481a662e1f9e226afc4fe8d5da6216f4dacf7636` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
@@ -381,7 +381,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/verify_production_config.py` | `d3caa0e87e92b2f425c37ae3322e6fdebab932bc5bdcdf5975a83bd0a69d1250` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `d77d74a4c90297cc9a5b3ad3d9191d90f652202f56be02f44d27332431650883` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
-| `deploy/production/test_mtls_worker.py` | `fa84a3253a575010e60caca7e11d4facf6056ed6bde3561f0a7130c386bfe5fb` | `complete_source_read` |
+| `deploy/production/mtls_worker_server.py` | `fa84a3253a575010e60caca7e11d4facf6056ed6bde3561f0a7130c386bfe5fb` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `ecde987208643f3c4f5e01ab2945527ea585982ae88e0337694237d49b374e13` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `923a6044f96decfbfbe6399c2167b075ada894bb09be73f1a28bb93976208f3c` | `complete_source_read` |
