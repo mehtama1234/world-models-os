@@ -208,6 +208,26 @@ PY
 )"
 docker compose --project-name "$project" "${compose_files[@]}" exec -T api python -c "$mtls_probe"
 
+untrusted_worker_probe="$(cat <<'PY'
+import httpx
+from app.engines.adapters import HTTPAdapter
+
+worker = HTTPAdapter(
+    "untrusted-server-acceptance", "acceptance-revision", ("probe",),
+    "https://worldos-mtls-worker:8443/invoke",
+)
+try:
+    worker.invoke("probe", {"acceptance": "untrusted-server"})
+except httpx.TransportError:
+    print("PASS worker mTLS rejects an untrusted server certificate")
+else:
+    raise AssertionError("worker accepted a server certificate outside the configured CA")
+PY
+)"
+docker compose --project-name "$project" "${compose_files[@]}" exec -T \
+  -e WORLDOS_WORKER_TLS_CA_FILE=/run/secrets/worldos_worker_tls_client_cert \
+  api python -c "$untrusted_worker_probe"
+
 python3 - "$api_url" <<'PY'
 import json
 import os
@@ -324,5 +344,5 @@ else:
     )
     raise AssertionError("Alertmanager did not deliver the smoke alert to the webhook receiver: " + logs.stdout[-1500:])
 
-print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; mTLS worker probe, Prometheus scrape, and Alertmanager webhook delivery healthy")
+print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted and untrusted mTLS worker probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY
