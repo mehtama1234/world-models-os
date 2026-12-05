@@ -28,10 +28,36 @@ Set `WORLDOS_AGE_RECIPIENT` to the approved public recipient; it is not a secret
 python3 deploy/database/protected_backup.py restore \
   --encrypted /secure/backup-staging/worldos.dump.tar.age \
   --identity-file /secure/backup-keys/recovery-identity.txt \
+  --manifest /secure/backup-staging/worldos.dump.tar.age.manifest.json \
+  --signature /secure/backup-staging/worldos.dump.tar.age.manifest.json.sig \
+  --allowed-signers /secure/backup-keys/allowed_signers \
+  --principal worldos-production-backup \
   --target-url-env WORLDOS_RESTORE_URL
 ```
 
-Age encryption protects confidentiality and authenticates ciphertext integrity to recipients. It does not prove who produced the backup; use a separately governed signature or provider audit trail when origin authentication is required. Copy, off-host storage, immutable object versions, retention/lock policy, key custody, RPO/RTO measurement, and independent review remain deployment-owned. Do not mark the recovery record `PASS` from these local commands alone.
+Age encryption protects confidentiality and authenticates ciphertext integrity to recipients. It does not prove who produced the backup. When an origin-signature policy is configured, the restore command verifies the supplied signature policy before decrypting or restoring. Copy, off-host storage, immutable object versions, retention/lock policy, key custody, RPO/RTO measurement, and independent review remain deployment-owned. Do not mark the recovery record `PASS` from these local commands alone.
+
+### Authenticate the backup signer
+
+For deployments that require producer authentication, sign the ciphertext-bound manifest with a separately governed OpenSSH signing key. The public key must appear in an `allowed_signers` file under the exact principal configured for the backup role:
+
+```bash
+python3 deploy/database/protected_backup.py sign \
+  --encrypted /secure/backup-staging/worldos.dump.tar.age \
+  --manifest /secure/backup-staging/worldos.dump.tar.age.manifest.json \
+  --signature /secure/backup-staging/worldos.dump.tar.age.manifest.json.sig \
+  --signing-key /secure/backup-keys/backup-signing-key \
+  --principal worldos-production-backup
+
+python3 deploy/database/protected_backup.py verify-signature \
+  --encrypted /secure/backup-staging/worldos.dump.tar.age \
+  --manifest /secure/backup-staging/worldos.dump.tar.age.manifest.json \
+  --signature /secure/backup-staging/worldos.dump.tar.age.manifest.json.sig \
+  --allowed-signers /secure/backup-keys/allowed_signers \
+  --principal worldos-production-backup
+```
+
+The signed manifest binds the exact encrypted file's SHA-256 and size to the named principal. Signature verification must pass before decryption or restore. The restore command enforces this when all four signature-policy options are supplied together. Keep the signing private key in a deployment secret manager or hardware-backed service; the repository does not provision, rotate, or attest that key or principal. The disposable CI test generates its own temporary key and allowed-signers file, so it demonstrates signature interoperability only.
 
 ## Entry conditions
 

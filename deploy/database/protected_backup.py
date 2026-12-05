@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -27,6 +29,9 @@ from app.postgres_backup import inspect_backup, restore_backup  # noqa: E402
 
 
 MEMBERS = ("worldos.dump", "worldos.dump.sha256")
+SIGNATURE_NAMESPACE = "worldos-postgres-backup-v1"
+PRINCIPAL_RE = re.compile(r"^[A-Za-z0-9._@+-]{1,128}$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _sha256(path: Path) -> str:
@@ -44,6 +49,142 @@ def _age(command: list[str], runner: Callable[..., Any]) -> None:
         raise RuntimeError(f"age operation could not complete: {type(exc).__name__}") from exc
     if result.returncode != 0:
         raise RuntimeError(f"age operation failed with exit code {result.returncode}.")
+
+
+def _ssh_signature_command(
+    command: list[str], runner: Callable[..., Any], *, input_bytes: bytes | None = None,
+) -> None:
+    try:
+        result = runner(command, check=False, capture_output=True, timeout=60, input=input_bytes)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"OpenSSH signature operation could not complete: {type(exc).__name__}") from exc
+    if result.returncode != 0:
+        raise RuntimeError(f"OpenSSH signature operation failed with exit code {result.returncode}.")
+
+
+def _regular_non_symlink(path: Path, label: str) -> Path:
+    if path.is_symlink():
+        raise ValueError(f"{label} must not be a symlink")
+    resolved = path.resolve()
+    if not resolved.is_file():
+        raise ValueError(f"{label} must be a regular file")
+    return resolved
+
+
+def sign_encrypted_backup(
+    encrypted: str | Path,
+    manifest: str | Path,
+    signature: str | Path,
+    *,
+    signing_key: str | Path,
+    principal: str,
+    ssh_keygen: str = "ssh-keygen",
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """Sign a canonical manifest that binds one ciphertext to an allowlisted principal."""
+    if not PRINCIPAL_RE.fullmatch(principal):
+        raise ValueError("principal must be a simple allowlist identity")
+    bundle = _regular_non_symlink(Path(encrypted), "encrypted backup")
+    if bundle.stat().st_size == 0:
+        raise ValueError("encrypted backup must not be empty")
+    key = _regular_non_symlink(Path(signing_key), "signing key")
+    if key.stat().st_mode & 0o077:
+        raise ValueError("signing key permissions must exclude group and other access")
+    manifest_path = Path(manifest).absolute()
+    signature_path = Path(signature).absolute()
+    if manifest_path == signature_path or manifest_path.is_symlink() or signature_path.is_symlink():
+        raise ValueError("manifest and signature destinations must be distinct non-symlinks")
+    if manifest_path.parent.resolve() != signature_path.parent.resolve():
+        raise ValueError("manifest and signature must share one destination directory")
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    document = {
+        "schema_version": 1,
+        "format": "worldos_age_tar_v1",
+        "ciphertext_sha256": _sha256(bundle),
+        "ciphertext_size_bytes": bundle.stat().st_size,
+        "principal": principal,
+    }
+    raw = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    created_manifest = False
+    try:
+        with tempfile.TemporaryDirectory(prefix=".worldos-sign-", dir=manifest_path.parent) as directory:
+            temporary_manifest = Path(directory) / "backup.manifest.json"
+            temporary_manifest.write_bytes(raw)
+            temporary_manifest.chmod(0o600)
+            _ssh_signature_command(
+                [ssh_keygen, "-Y", "sign", "-f", str(key), "-n", SIGNATURE_NAMESPACE,
+                 "-O", "hashalg=sha512", str(temporary_manifest)], runner,
+            )
+            temporary_signature = Path(f"{temporary_manifest}.sig")
+            if not temporary_signature.is_file() or temporary_signature.is_symlink():
+                raise RuntimeError("OpenSSH did not create a regular signature file")
+            os.link(temporary_manifest, manifest_path)
+            created_manifest = True
+            os.link(temporary_signature, signature_path)
+    except BaseException:
+        if created_manifest:
+            manifest_path.unlink(missing_ok=True)
+        raise
+    return {**document, "manifest_sha256": hashlib.sha256(raw).hexdigest(), "signature_created": True}
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    output: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in output:
+            raise ValueError(f"duplicate JSON key: {key}")
+        output[key] = value
+    return output
+
+
+def verify_encrypted_backup_signature(
+    encrypted: str | Path,
+    manifest: str | Path,
+    signature: str | Path,
+    allowed_signers: str | Path,
+    *,
+    principal: str,
+    ssh_keygen: str = "ssh-keygen",
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """Verify the allowlisted principal's signature and exact ciphertext binding."""
+    if not PRINCIPAL_RE.fullmatch(principal):
+        raise ValueError("principal must be a simple allowlist identity")
+    bundle = _regular_non_symlink(Path(encrypted), "encrypted backup")
+    if bundle.stat().st_size == 0:
+        raise ValueError("encrypted backup must not be empty")
+    manifest_path = _regular_non_symlink(Path(manifest), "backup manifest")
+    signature_path = _regular_non_symlink(Path(signature), "backup signature")
+    signers_path = _regular_non_symlink(Path(allowed_signers), "allowed signers file")
+    try:
+        raw = manifest_path.read_bytes()
+        document = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"backup manifest is invalid: {exc}") from exc
+    expected_keys = {"schema_version", "format", "ciphertext_sha256", "ciphertext_size_bytes", "principal"}
+    if not isinstance(document, dict) or set(document) != expected_keys:
+        raise ValueError("backup manifest fields do not match the supported schema")
+    if (document["schema_version"] != 1 or document["format"] != "worldos_age_tar_v1"
+            or document["principal"] != principal
+            or not isinstance(document["ciphertext_sha256"], str)
+            or not SHA256_RE.fullmatch(document["ciphertext_sha256"])
+            or not isinstance(document["ciphertext_size_bytes"], int)
+            or isinstance(document["ciphertext_size_bytes"], bool)
+            or document["ciphertext_size_bytes"] <= 0):
+        raise ValueError("backup manifest contains invalid or unexpected values")
+    if document["ciphertext_sha256"] != _sha256(bundle) or document["ciphertext_size_bytes"] != bundle.stat().st_size:
+        raise ValueError("backup manifest does not bind the exact encrypted backup bytes")
+    _ssh_signature_command(
+        [ssh_keygen, "-Y", "verify", "-f", str(signers_path), "-I", principal,
+         "-n", SIGNATURE_NAMESPACE, "-s", str(signature_path)],
+        runner, input_bytes=raw,
+    )
+    return {
+        **document,
+        "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+        "signature_verified": True,
+        "verification_scope": "signature verified against supplied allowed-signers policy and principal; signing key custody and operator identity are deployment-owned",
+    }
 
 
 def _add_file(archive: tarfile.TarFile, source: Path, name: str) -> None:
@@ -187,15 +328,29 @@ def restore_encrypted_backup(
     identity_file: str | Path,
     age: str = "age",
     runner: Callable[..., Any] = subprocess.run,
+    manifest: str | Path | None = None,
+    signature: str | Path | None = None,
+    allowed_signers: str | Path | None = None,
+    principal: str | None = None,
+    ssh_keygen: str = "ssh-keygen",
 ) -> dict[str, Any]:
     encrypted_input = Path(encrypted)
     if encrypted_input.is_symlink():
         raise ValueError("encrypted backup must not be a symlink")
     bundle = encrypted_input.resolve()
+    signature_inputs = (manifest, signature, allowed_signers, principal)
+    if any(value is not None for value in signature_inputs):
+        if any(value is None for value in signature_inputs):
+            raise ValueError("manifest, signature, allowed signers, and principal must be provided together")
+        verify_encrypted_backup_signature(
+            bundle, manifest, signature, allowed_signers, principal=principal,
+            ssh_keygen=ssh_keygen,
+        )
     with tempfile.TemporaryDirectory(prefix="worldos-restore-") as temp_dir:
         dump = _decrypt_bundle(bundle, Path(temp_dir), identity_file=identity_file, age=age, runner=runner)
         report = restore_backup(dump, target_url_env)
-    return {"format": "worldos_age_tar_v1", "encrypted_sha256": _sha256(bundle), **report}
+    return {"format": "worldos_age_tar_v1", "encrypted_sha256": _sha256(bundle),
+            "signature_verified": bool(any(value is not None for value in signature_inputs)), **report}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -215,15 +370,46 @@ def main(argv: list[str] | None = None) -> int:
     restore.add_argument("--identity-file", type=Path, required=True)
     restore.add_argument("--target-url-env", required=True)
     restore.add_argument("--age", default="age")
+    restore.add_argument("--manifest", type=Path)
+    restore.add_argument("--signature", type=Path)
+    restore.add_argument("--allowed-signers", type=Path)
+    restore.add_argument("--principal")
+    restore.add_argument("--ssh-keygen", default="ssh-keygen")
+    sign = subparsers.add_parser("sign")
+    sign.add_argument("--encrypted", type=Path, required=True)
+    sign.add_argument("--manifest", type=Path, required=True)
+    sign.add_argument("--signature", type=Path, required=True)
+    sign.add_argument("--signing-key", type=Path, required=True)
+    sign.add_argument("--principal", required=True)
+    sign.add_argument("--ssh-keygen", default="ssh-keygen")
+    verify_signature = subparsers.add_parser("verify-signature")
+    verify_signature.add_argument("--encrypted", type=Path, required=True)
+    verify_signature.add_argument("--manifest", type=Path, required=True)
+    verify_signature.add_argument("--signature", type=Path, required=True)
+    verify_signature.add_argument("--allowed-signers", type=Path, required=True)
+    verify_signature.add_argument("--principal", required=True)
+    verify_signature.add_argument("--ssh-keygen", default="ssh-keygen")
     args = parser.parse_args(argv)
     try:
         if args.operation == "encrypt":
             result = encrypt_backup(args.backup, args.destination, recipient=args.recipient, age=args.age)
         elif args.operation == "verify":
             result = verify_encrypted_backup(args.encrypted, identity_file=args.identity_file, age=args.age)
-        else:
+        elif args.operation == "restore":
             result = restore_encrypted_backup(args.encrypted, args.target_url_env,
-                                              identity_file=args.identity_file, age=args.age)
+                                              identity_file=args.identity_file, age=args.age,
+                                              manifest=args.manifest, signature=args.signature,
+                                              allowed_signers=args.allowed_signers,
+                                              principal=args.principal, ssh_keygen=args.ssh_keygen)
+        elif args.operation == "sign":
+            result = sign_encrypted_backup(args.encrypted, args.manifest, args.signature,
+                                           signing_key=args.signing_key, principal=args.principal,
+                                           ssh_keygen=args.ssh_keygen)
+        else:
+            result = verify_encrypted_backup_signature(
+                args.encrypted, args.manifest, args.signature, args.allowed_signers,
+                principal=args.principal, ssh_keygen=args.ssh_keygen,
+            )
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"ERROR: protected PostgreSQL backup operation failed: {exc}", file=sys.stderr)
         return 1

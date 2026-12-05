@@ -1,5 +1,6 @@
 import hashlib
 import io
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -28,6 +29,17 @@ class FakeAge:
         return subprocess.CompletedProcess(command, 0, b"", b"")
 
 
+class FakeSSHKeygen:
+    def __init__(self):
+        self.commands = []
+
+    def __call__(self, command, *, check, capture_output, timeout, input=None):
+        self.commands.append((command, input))
+        if command[2] == "sign":
+            Path(f"{command[-1]}.sig").write_bytes(b"SSH-SIGNATURE")
+        return subprocess.CompletedProcess(command, 0, b"Good signature", b"")
+
+
 def _write_tar(path: Path, members: dict[str, bytes]):
     with tarfile.open(path, "w") as archive:
         for name, data in members.items():
@@ -48,6 +60,7 @@ class ProtectedBackupTests(unittest.TestCase):
         self.identity.write_text("AGE-SECRET-IDENTITY-MOCK")
         self.identity.chmod(0o600)
         self.age = FakeAge()
+        self.ssh_keygen = FakeSSHKeygen()
         self.inspect_patcher = patch.object(protected, "inspect_backup", side_effect=self.inspect)
         self.inspect_patcher.start()
         self.addCleanup(self.inspect_patcher.stop)
@@ -170,6 +183,140 @@ class ProtectedBackupTests(unittest.TestCase):
         self.assertEqual(captured["checksum"], hashlib.sha256(self.dump.read_bytes()).hexdigest())
         self.assertFalse(captured["dump"].exists())
         self.assertEqual(result["restored_to_database"], "worldos_restore")
+
+    def test_signs_ciphertext_manifest_and_verifies_allowlisted_principal(self):
+        encrypted, _ = self.encrypt()
+        signing_key = self.root / "backup-signing-key"
+        signing_key.write_text("mock private key")
+        signing_key.chmod(0o600)
+        allowed_signers = self.root / "allowed_signers"
+        allowed_signers.write_text("worldos-backup ssh-ed25519 AAAA-mock\n")
+        manifest = self.root / "backup.manifest.json"
+        signature = self.root / "backup.manifest.json.sig"
+
+        report = protected.sign_encrypted_backup(
+            encrypted, manifest, signature, signing_key=signing_key,
+            principal="worldos-backup", runner=self.ssh_keygen,
+        )
+        verified = protected.verify_encrypted_backup_signature(
+            encrypted, manifest, signature, allowed_signers,
+            principal="worldos-backup", runner=self.ssh_keygen,
+        )
+
+        self.assertTrue(report["signature_created"])
+        self.assertTrue(verified["signature_verified"])
+        self.assertEqual(verified["ciphertext_sha256"], hashlib.sha256(encrypted.read_bytes()).hexdigest())
+        self.assertEqual(self.ssh_keygen.commands[-1][1], manifest.read_bytes())
+        self.assertIn("key custody and operator identity are deployment-owned",
+                      verified["verification_scope"])
+
+    def test_signature_verification_rejects_changed_ciphertext_before_public_key_check(self):
+        encrypted, _ = self.encrypt()
+        signing_key = self.root / "backup-signing-key"
+        signing_key.write_text("mock private key")
+        signing_key.chmod(0o600)
+        allowed_signers = self.root / "allowed_signers"
+        allowed_signers.write_text("worldos-backup ssh-ed25519 AAAA-mock\n")
+        manifest = self.root / "backup.manifest.json"
+        signature = self.root / "backup.manifest.json.sig"
+        protected.sign_encrypted_backup(encrypted, manifest, signature,
+                                        signing_key=signing_key, principal="worldos-backup",
+                                        runner=self.ssh_keygen)
+        encrypted.write_bytes(b"changed ciphertext")
+        calls_before = len(self.ssh_keygen.commands)
+        with self.assertRaisesRegex(ValueError, "does not bind the exact encrypted"):
+            protected.verify_encrypted_backup_signature(
+                encrypted, manifest, signature, allowed_signers,
+                principal="worldos-backup", runner=self.ssh_keygen,
+            )
+        self.assertEqual(len(self.ssh_keygen.commands), calls_before)
+
+    def test_signature_verification_rejects_wrong_principal_and_duplicate_manifest_keys(self):
+        encrypted, _ = self.encrypt()
+        signing_key = self.root / "backup-signing-key"
+        signing_key.write_text("mock private key")
+        signing_key.chmod(0o600)
+        allowed_signers = self.root / "allowed_signers"
+        allowed_signers.write_text("worldos-backup ssh-ed25519 AAAA-mock\n")
+        manifest = self.root / "backup.manifest.json"
+        signature = self.root / "backup.manifest.json.sig"
+        protected.sign_encrypted_backup(encrypted, manifest, signature,
+                                        signing_key=signing_key, principal="worldos-backup",
+                                        runner=self.ssh_keygen)
+        with self.assertRaisesRegex(ValueError, "invalid or unexpected values"):
+            protected.verify_encrypted_backup_signature(
+                encrypted, manifest, signature, allowed_signers,
+                principal="other-principal", runner=self.ssh_keygen,
+            )
+        manifest.write_text('{"schema_version":1,"schema_version":1}')
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            protected.verify_encrypted_backup_signature(
+                encrypted, manifest, signature, allowed_signers,
+                principal="worldos-backup", runner=self.ssh_keygen,
+            )
+
+    def test_sign_refuses_weak_key_permissions_and_never_overwrites_outputs(self):
+        encrypted, _ = self.encrypt()
+        signing_key = self.root / "backup-signing-key"
+        signing_key.write_text("mock private key")
+        signing_key.chmod(0o644)
+        manifest = self.root / "backup.manifest.json"
+        signature = self.root / "backup.manifest.json.sig"
+        with self.assertRaisesRegex(ValueError, "permissions must exclude"):
+            protected.sign_encrypted_backup(encrypted, manifest, signature,
+                                            signing_key=signing_key, principal="worldos-backup",
+                                            runner=self.ssh_keygen)
+        signing_key.chmod(0o600)
+        manifest.write_text("keep")
+        with self.assertRaises(FileExistsError):
+            protected.sign_encrypted_backup(encrypted, manifest, signature,
+                                            signing_key=signing_key, principal="worldos-backup",
+                                            runner=self.ssh_keygen)
+        self.assertEqual(manifest.read_text(), "keep")
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
+    def test_real_openssh_key_signs_and_verifies_exact_ciphertext_manifest(self):
+        encrypted, _ = self.encrypt()
+        signing_key = self.root / "backup-signing-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(signing_key)],
+                       check=True, capture_output=True, timeout=30)
+        allowed_signers = self.root / "allowed_signers"
+        key_type, key_data, *_ = Path(f"{signing_key}.pub").read_text().split()
+        allowed_signers.write_text(f"worldos-backup {key_type} {key_data}\n")
+        manifest = self.root / "backup.manifest.json"
+        signature = self.root / "backup.manifest.json.sig"
+
+        protected.sign_encrypted_backup(encrypted, manifest, signature,
+                                        signing_key=signing_key, principal="worldos-backup")
+        verified = protected.verify_encrypted_backup_signature(
+            encrypted, manifest, signature, allowed_signers, principal="worldos-backup",
+        )
+        self.assertTrue(verified["signature_verified"])
+        encrypted.write_bytes(b"tampered")
+        with self.assertRaisesRegex(ValueError, "does not bind the exact encrypted"):
+            protected.verify_encrypted_backup_signature(
+                encrypted, manifest, signature, allowed_signers, principal="worldos-backup",
+            )
+
+    def test_signed_restore_requires_a_complete_signature_policy_and_verifies_before_restore(self):
+        encrypted, _ = self.encrypt()
+        with self.assertRaisesRegex(ValueError, "must be provided together"):
+            protected.restore_encrypted_backup(
+                encrypted, "WORLDOS_RESTORE_URL", identity_file=self.identity,
+                manifest=self.root / "manifest.json",
+            )
+        with patch.object(protected, "verify_encrypted_backup_signature",
+                          side_effect=ValueError("signature rejected")) as verify_signature, \
+                patch.object(protected, "restore_backup") as restore:
+            with self.assertRaisesRegex(ValueError, "signature rejected"):
+                protected.restore_encrypted_backup(
+                    encrypted, "WORLDOS_RESTORE_URL", identity_file=self.identity,
+                    manifest=self.root / "manifest.json", signature=self.root / "manifest.sig",
+                    allowed_signers=self.root / "allowed_signers", principal="worldos-backup",
+                    runner=self.age,
+                )
+        verify_signature.assert_called_once()
+        restore.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -43,16 +43,35 @@ trap 'rm -rf "$backup_directory"' EXIT
   umask 077
   age-keygen -o "$backup_directory/age-identity.txt" 2>"$backup_directory/age-keygen.log"
   export WORLDOS_AGE_RECIPIENT="$(age-keygen -y "$backup_directory/age-identity.txt")"
+  ssh-keygen -q -t ed25519 -N '' -f "$backup_directory/backup-signing-key"
+  awk '{print "worldos-ci " $1 " " $2}' \
+    "$backup_directory/backup-signing-key.pub" >"$backup_directory/allowed_signers"
   python "$repository_root/deploy/database/protected_backup.py" encrypt \
     --backup=--clean \
     --destination="$backup_directory/worldos.dump.tar.age" \
     --recipient "$WORLDOS_AGE_RECIPIENT"
+  python "$repository_root/deploy/database/protected_backup.py" sign \
+    --encrypted "$backup_directory/worldos.dump.tar.age" \
+    --manifest "$backup_directory/worldos.dump.tar.age.manifest.json" \
+    --signature "$backup_directory/worldos.dump.tar.age.manifest.json.sig" \
+    --signing-key "$backup_directory/backup-signing-key" \
+    --principal worldos-ci
+  python "$repository_root/deploy/database/protected_backup.py" verify-signature \
+    --encrypted "$backup_directory/worldos.dump.tar.age" \
+    --manifest "$backup_directory/worldos.dump.tar.age.manifest.json" \
+    --signature "$backup_directory/worldos.dump.tar.age.manifest.json.sig" \
+    --allowed-signers "$backup_directory/allowed_signers" \
+    --principal worldos-ci
   python "$repository_root/deploy/database/protected_backup.py" verify \
     --encrypted "$backup_directory/worldos.dump.tar.age" \
     --identity-file "$backup_directory/age-identity.txt"
   python "$repository_root/deploy/database/protected_backup.py" restore \
     --encrypted "$backup_directory/worldos.dump.tar.age" \
     --identity-file "$backup_directory/age-identity.txt" \
+    --manifest "$backup_directory/worldos.dump.tar.age.manifest.json" \
+    --signature "$backup_directory/worldos.dump.tar.age.manifest.json.sig" \
+    --allowed-signers "$backup_directory/allowed_signers" \
+    --principal worldos-ci \
     --target-url-env WORLDOS_ENCRYPTED_TARGET_URL
 )
 
