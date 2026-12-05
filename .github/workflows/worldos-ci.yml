@@ -158,7 +158,16 @@ jobs:
           python3 -m unittest discover -s deploy/workers -p 'test_*.py'
           python3 deploy/workers/verify_acceptance_record.py \
             deploy/workers/acceptance-record.template.json \
-            --evidence-root "$RUNNER_TEMP"
+            --evidence-root "$RUNNER_TEMP" \
+            --report-out "$RUNNER_TEMP/worldos-worker-acceptance-template-report.json"
+
+      - name: Preserve worker acceptance template report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: worldos-worker-acceptance-template-${{ github.sha }}
+          path: ${{ runner.temp }}/worldos-worker-acceptance-template-report.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Test protected PostgreSQL backup bundles
         run: |

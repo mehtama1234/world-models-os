@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import stat
 import re
 import subprocess
 import sys
@@ -326,6 +328,34 @@ def _read_bounded_regular_file(path: Path, label: str, limit: int) -> bytes:
     return path.read_bytes()
 
 
+def _write_report_exclusive(report: dict[str, Any], output_path: Path) -> str:
+    """Write deterministic report bytes with restrictive mode and no replacement."""
+    encoded = (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=output_path.parent, prefix=".worker-acceptance-report-", delete=False,
+        ) as stream:
+            temp_name = Path(stream.name)
+            os.fchmod(stream.fileno(), stat.S_IRUSR | stat.S_IWUSR)
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temp_name, output_path, follow_symlinks=False)
+        except FileExistsError as exc:
+            raise ValueError("report output already exists; refusing overwrite") from exc
+        directory_fd = os.open(output_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if temp_name is not None:
+            temp_name.unlink(missing_ok=True)
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _read_record(path: Path) -> dict[str, Any]:
     if path.stat().st_size > MAX_RECORD_BYTES:
         raise ValueError("acceptance record exceeds the 5 MiB limit")
@@ -336,6 +366,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path)
     parser.add_argument("--evidence-root", type=Path, required=True)
+    parser.add_argument("--report-out", type=Path)
     parser.add_argument("--review-assertion", type=Path)
     parser.add_argument("--review-signature", type=Path)
     parser.add_argument("--allowed-signers", type=Path)
@@ -373,10 +404,14 @@ def main() -> int:
             report.update(assertion_report)
         else:
             report.update({"review_signature_verified": False, "acceptance_decision_issued": False})
+        report_sha256 = _write_report_exclusive(report, args.report_out) if args.report_out else None
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(json.dumps({"decision": "HOLD", "error": str(exc)}, sort_keys=True), file=sys.stderr)
         return 2
-    print(json.dumps(report, sort_keys=True, separators=(",", ":")))
+    if args.report_out:
+        print(json.dumps({"report_written": True, "report_sha256": report_sha256}, sort_keys=True))
+    else:
+        print(json.dumps(report, sort_keys=True, separators=(",", ":")))
     return 0
 
 

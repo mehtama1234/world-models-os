@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -45,6 +46,34 @@ class AcceptanceRecordTests(unittest.TestCase):
             ],
         }
         return record
+
+    def test_cli_report_is_private_deterministic_and_never_overwritten(self):
+        template = Path(__file__).with_name("acceptance-record.template.json")
+        record_path = self.root / "template.json"
+        record = json.loads(template.read_text())
+        record["record_id"] = "mesh-template-001"
+        record_path.write_text(json.dumps(record), encoding="utf-8")
+        verifier = Path(__file__).with_name("verify_acceptance_record.py")
+        outputs = [self.root / "report-one.json", self.root / "report-two.json"]
+        result_hashes = []
+        for output in outputs:
+            result = subprocess.run(
+                [sys.executable, str(verifier), str(record_path), "--evidence-root", str(self.root),
+                 "--report-out", str(output)],
+                check=True, capture_output=True, text=True, timeout=30,
+            )
+            result_hashes.append(json.loads(result.stdout)["report_sha256"])
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+        self.assertEqual(result_hashes[0], result_hashes[1])
+        original = outputs[0].read_bytes()
+        refused = subprocess.run(
+            [sys.executable, str(verifier), str(record_path), "--evidence-root", str(self.root),
+             "--report-out", str(outputs[0])],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("refusing overwrite", refused.stderr)
+        self.assertEqual(outputs[0].read_bytes(), original)
 
     def test_template_is_not_run_and_preserves_unverified_boundary(self):
         template = json.loads(Path(__file__).with_name("acceptance-record.template.json").read_text())

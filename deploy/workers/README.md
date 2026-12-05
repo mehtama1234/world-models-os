@@ -42,10 +42,12 @@ The gateway currently accepts at most four in-flight routes per API process and 
 Use [`acceptance-record.template.json`](acceptance-record.template.json) as a local packet template. Preserve evidence files beneath a separate evidence root, then run:
 
 ```sh
-python3 deploy/workers/verify_acceptance_record.py path/to/acceptance-record.json --evidence-root path/to/evidence
+python3 deploy/workers/verify_acceptance_record.py path/to/acceptance-record.json \
+  --evidence-root path/to/evidence \
+  --report-out path/to/worker-acceptance-report.json
 ```
 
-The checker rejects duplicate JSON keys, path traversal and symlinks; recomputes the pinned evidence-file digests; bounds record/evidence sizes; and derives `NOT_RUN`, `HOLD`, or `READY_FOR_INDEPENDENT_REVIEW`. It never emits a technical acceptance `PASS`: `READY_FOR_INDEPENDENT_REVIEW` means all seven operator-reported criteria have complete, byte-matching evidence files and the packet is ready for a human to inspect. The report sets `assertions_authenticated=false` and `operator_facts_status=OPERATOR_REPORTED_UNVERIFIED`. It does not authenticate the evidence source, principals, host ownership, identity, production conditions, or reviewer qualification. Keep the governed record and raw telemetry under deployment retention and access controls; do not treat a local report as a release or field certificate.
+With `--report-out`, the checker writes deterministic report bytes with mode `0600` using exclusive creation, refuses overwrite, and prints the report SHA-256. The checker rejects duplicate JSON keys, path traversal and symlinks; recomputes the pinned evidence-file digests; bounds record/evidence sizes; and derives `NOT_RUN`, `HOLD`, or `READY_FOR_INDEPENDENT_REVIEW`. It never emits a technical acceptance `PASS`: `READY_FOR_INDEPENDENT_REVIEW` means all seven operator-reported criteria have complete, byte-matching evidence files and the packet is ready for a human to inspect. The report sets `assertions_authenticated=false` and `operator_facts_status=OPERATOR_REPORTED_UNVERIFIED`. It does not authenticate the evidence source, principals, host ownership, identity, production conditions, or reviewer qualification. Keep the governed record and raw telemetry under deployment retention and access controls; do not treat a local report as a release or field certificate.
 
 An independent reviewer may create a separate JSON assertion containing exactly `schema_version`, `packet_sha256` (SHA-256 of the exact acceptance-record bytes), `reviewer_principal`, `reviewed_utc` (UTC timestamp ending in `Z`), and `outcome` (`ACCEPT` or `HOLD`). Compute the digest from the final, immutable record bytes and place it in the assertion. Sign those exact bytes in the dedicated namespace, then verify them with the deployment's pinned `allowed_signers` file:
 
