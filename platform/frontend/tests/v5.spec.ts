@@ -40,6 +40,7 @@ test("worker cockpit registers only the operations supported by HTTP workers", a
   const registration = page.waitForRequest(request => request.url().endsWith("/workers/register") && request.method() === "POST");
   await page.getByRole("button", { name: "Register and heartbeat" }).click();
   const body = (await registration).postDataJSON();
+  expect(body.protocol_version).toBe(2);
   expect(body.operations).toEqual(["rollout", "probe"]);
   await expect(page.getByRole("row", { name: new RegExp(`${workerId} HEALTHY`) })).toBeVisible();
 });
@@ -52,6 +53,7 @@ test("failed worker route shows summed attempt estimates and the first attempted
   const backend = "http://127.0.0.1:8099/api/v1";
   for (const [id, port, cost] of [[workerId, 1, 0.015], [backupWorkerId, 2, 0.03]] as const) {
     const registered = await page.request.post(`${backend}/workers/register`, { data: {
+      protocol_version: 2,
       worker_id: id,
       adapter,
       revision: "r1",
@@ -91,9 +93,20 @@ test("successful failover shows the selected rate and total attempted estimate",
   const backupWorkerId = `ui-failover-backup-${suffix}`;
   const adapter = `ui-failover-adapter-${suffix}`;
   const backend = "http://127.0.0.1:8099/api/v1";
-  const worker = createServer((_request, response) => {
-    response.writeHead(200, { "Content-Type": "application/json" });
-    response.end(JSON.stringify({ revision: "r1", result: { accepted: true } }));
+  const worker = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", chunk => { body += chunk; });
+    request.on("end", () => {
+      const envelope = JSON.parse(body);
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({
+        version: 2,
+        request_id: envelope.request_id,
+        revision: envelope.revision,
+        result: { accepted: true },
+      }));
+    });
   });
   await new Promise<void>(resolve => worker.listen(0, "127.0.0.1", resolve));
   const address = worker.address();
@@ -105,6 +118,7 @@ test("successful failover shows the selected rate and total attempted estimate",
       [backupWorkerId, `http://127.0.0.1:${address.port}`, 0.03],
     ] as const) {
       const registered = await page.request.post(`${backend}/workers/register`, { data: {
+        protocol_version: 2,
         worker_id: id,
         adapter,
         revision: "r1",
@@ -154,9 +168,20 @@ test("successful fallback keeps route and selected cost UNKNOWN when backup has 
   const backupWorkerId = `ui-unknown-cost-backup-${suffix}`;
   const adapter = `ui-unknown-cost-adapter-${suffix}`;
   const backend = "http://127.0.0.1:8099/api/v1";
-  const worker = createServer((_request, response) => {
-    response.writeHead(200, { "Content-Type": "application/json" });
-    response.end(JSON.stringify({ revision: "r1", result: { accepted: true } }));
+  const worker = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", chunk => { body += chunk; });
+    request.on("end", () => {
+      const envelope = JSON.parse(body);
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({
+        version: 2,
+        request_id: envelope.request_id,
+        revision: envelope.revision,
+        result: { accepted: true },
+      }));
+    });
   });
   await new Promise<void>(resolve => worker.listen(0, "127.0.0.1", resolve));
   const address = worker.address();
@@ -168,6 +193,7 @@ test("successful fallback keeps route and selected cost UNKNOWN when backup has 
       { id: backupWorkerId, endpoint: `http://127.0.0.1:${address.port}`, cost: undefined },
     ]) {
       const registered = await page.request.post(`${backend}/workers/register`, { data: {
+        protocol_version: 2,
         worker_id: registration.id,
         adapter,
         revision: "r1",
