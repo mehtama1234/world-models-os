@@ -47,6 +47,7 @@ IMAGE_REF_RE = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 EVIDENCE_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
 RUNTIME_REPORT_SCOPE = "local Docker inspection; operator supplied and not remotely authenticated"
+PRODUCTION_CONFIG_SCOPE = "local secret and endpoint configuration, Docker network existence, and resolved Compose topology; does not verify image signatures, Docker host identity, OIDC provider behavior, or destination allowlists"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -372,6 +373,83 @@ def verify_pass_recovery(record: dict[str, Any], recovery_record: Path,
     return digest
 
 
+def verify_production_config_report(record: dict[str, Any], report_path: Path, output_path: Path) -> str:
+    """Validate the exact redacted production preflight report and pin a summary."""
+    if report_path.is_symlink() or not report_path.is_file() or report_path.stat().st_size > 1024 * 1024:
+        raise ValueError("production config report must be a regular file no larger than 1 MiB")
+    raw = report_path.read_bytes()
+    try:
+        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("production config report is not unambiguous JSON") from exc
+    if not isinstance(report, dict) or set(report) != {
+        "schema_version", "decision", "checked_at", "scope", "images", "secret_files",
+        "reviewer_oidc", "browser_origin_count", "egress_networks", "resolved_compose_model",
+        "destination_allowlists",
+    }:
+        raise ValueError("production config report fields do not match schema version 1")
+    if report["schema_version"] != 1 or report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
+        raise ValueError("production config report must be a supported PASS report")
+    checked = report["checked_at"]
+    if not isinstance(checked, str) or not checked.endswith("Z"):
+        raise ValueError("production config report checked_at must be UTC")
+    try:
+        datetime.fromisoformat(checked[:-1] + "+00:00")
+    except ValueError as exc:
+        raise ValueError("production config report checked_at must be UTC") from exc
+    images = report["images"]
+    if (not isinstance(images, dict) or set(images) != {"api", "postgres", "prometheus", "alertmanager"}
+            or any(not isinstance(item, dict) or set(item) != {"reference", "digest_pinned"}
+                   or item["digest_pinned"] is not True or not isinstance(item["reference"], str)
+                   or not IMAGE_REF_RE.fullmatch(item["reference"]) for item in images.values())):
+        raise ValueError("production config report must confirm digest-pinned images for every service")
+    secrets = report["secret_files"]
+    secret_ids = {"api_token", "metrics_token", "postgres_password", "reviewer_oidc_client_secret",
+                  "alertmanager_config", "alertmanager_webhook_url", "alertmanager_webhook_token"}
+    if (not isinstance(secrets, dict) or set(secrets) != secret_ids
+            or any(not isinstance(item, dict) or item.get("permission_check") != "PASS"
+                   or not isinstance(item.get("file_mode"), str)
+                   or not re.fullmatch(r"0[0-7]{3}", item["file_mode"])
+                   or (int(item["file_mode"], 8) & 0o022)
+                   or not (int(item["file_mode"], 8) & 0o004) for item in secrets.values())):
+        raise ValueError("production config report must confirm all protected secret files")
+    if report["reviewer_oidc"] != {"issuer_https": True, "introspection_https": True}:
+        raise ValueError("production config report must confirm HTTPS reviewer OIDC endpoints")
+    if (not isinstance(report["browser_origin_count"], int) or isinstance(report["browser_origin_count"], bool)
+            or report["browser_origin_count"] < 1):
+        raise ValueError("production config report must confirm at least one HTTPS browser origin")
+    networks = report["egress_networks"]
+    if (not isinstance(networks, list) or len(networks) != 2
+            or any(item != {"exists": True, "internal": False} for item in networks)):
+        raise ValueError("production config report must confirm both external egress networks")
+    compose = report["resolved_compose_model"]
+    if (not isinstance(compose, dict) or set(compose) != {"sha256", "security_topology_checked"}
+            or not EVIDENCE_SHA_RE.fullmatch(compose.get("sha256", ""))
+            or compose.get("security_topology_checked") is not True):
+        raise ValueError("production config report must confirm the resolved Compose security topology")
+    if report["destination_allowlists"] != "UNKNOWN":
+        raise ValueError("production config report must preserve destination allowlists as UNKNOWN")
+    summary = {
+        "schema_version": 1, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
+        "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, and destination allowlists are not authenticated",
+        "destination_allowlists": "UNKNOWN", "digest_pinned_images": len(images),
+        "protected_secret_files": len(secrets), "https_browser_origins": report["browser_origin_count"],
+        "external_egress_networks": len(networks), "resolved_compose_model_sha256": compose["sha256"],
+    }
+    summary_bytes = (json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()
+    digest = hashlib.sha256(summary_bytes).hexdigest()
+    evidence = record["checks"]["production_identity_and_worker_security"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("production_identity_and_worker_security evidence must pin the live config verification report " + digest)
+    try:
+        with output_path.open("xb") as output:
+            output.write(summary_bytes)
+    except FileExistsError as exc:
+        raise ValueError("production config verification output must not overwrite an existing file") from exc
+    return digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
@@ -395,6 +473,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recovery-signature", type=Path, help="OpenSSH signature over the exact recovery record bytes")
     parser.add_argument("--recovery-allowed-signers", type=Path, help="deployment allowlist for recovery record signatures")
     parser.add_argument("--recovery-principal", help="principal expected in the recovery record signature")
+    parser.add_argument("--production-config-report", type=Path, help="exact redacted production preflight report")
+    parser.add_argument("--production-config-report-out", type=Path, help="write the deterministic production config verification report")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -430,6 +510,9 @@ def main(argv: list[str] | None = None) -> int:
                                            args.recovery_allowed_signers, args.recovery_principal)):
             print("ERROR: recovery record, evidence root, report output, signature, allowed signers, and principal are required for a PASS decision", file=sys.stderr)
             return 1
+        if args.production_config_report is None or args.production_config_report_out is None:
+            print("ERROR: --production-config-report and --production-config-report-out are required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -440,6 +523,8 @@ def main(argv: list[str] | None = None) -> int:
             verify_pass_recovery(record, args.recovery_record, args.recovery_evidence_root,
                                  args.recovery_report_out, args.recovery_signature,
                                  args.recovery_allowed_signers, args.recovery_principal)
+            verify_production_config_report(record, args.production_config_report,
+                                            args.production_config_report_out)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
             return 1

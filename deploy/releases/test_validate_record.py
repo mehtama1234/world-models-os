@@ -11,7 +11,7 @@ from pin_evidence import pin_file
 from verify_evidence import verify_pin
 from validate_record import (_unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
-                             verify_pass_recovery)
+                             verify_pass_recovery, verify_production_config_report)
 from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
@@ -412,6 +412,8 @@ class ReleaseRecordTests(unittest.TestCase):
                 ("--recovery-signature", "recovery.json.sig"),
                 ("--recovery-allowed-signers", "allowed_signers"),
                 ("--recovery-principal", "recovery-operator"),
+                ("--production-config-report", "production-config.json"),
+                ("--production-config-report-out", "production-config-verification.json"),
             ):
                 args.extend([flag, str(Path(directory) / filename)])
             error = io.StringIO()
@@ -457,6 +459,49 @@ class ReleaseRecordTests(unittest.TestCase):
             with patch("validate_record.subprocess.run", return_value=fake), self.assertRaisesRegex(ValueError, "must not overwrite"):
                 verify_pass_recovery(self.record, recovery, evidence_root, output,
                                      signature, allowed_signers, "recovery-operator")
+
+    def test_production_config_report_is_validated_and_digest_pinned(self):
+        image_names = ("api", "postgres", "prometheus", "alertmanager")
+        secret_names = ("api_token", "metrics_token", "postgres_password", "reviewer_oidc_client_secret",
+                        "alertmanager_config", "alertmanager_webhook_url", "alertmanager_webhook_token")
+        report = {
+            "schema_version": 1, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
+            "scope": "local secret and endpoint configuration, Docker network existence, and resolved Compose topology; does not verify image signatures, Docker host identity, OIDC provider behavior, or destination allowlists",
+            "images": {name: {"reference": f"registry.example/{name}@sha256:{'a' * 64}", "digest_pinned": True} for name in image_names},
+            "secret_files": {name: {"permission_check": "PASS", "file_mode": "0644"} for name in secret_names},
+            "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
+            "browser_origin_count": 1, "egress_networks": [{"exists": True, "internal": False} for _ in range(2)],
+            "resolved_compose_model": {"sha256": "b" * 64, "security_topology_checked": True},
+            "destination_allowlists": "UNKNOWN",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report_path = root / "production-config.json"
+            output_path = root / "verification.json"
+            raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+            report_path.write_bytes(raw)
+            summary = {
+                "schema_version": 1, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
+                "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, and destination allowlists are not authenticated",
+                "destination_allowlists": "UNKNOWN", "digest_pinned_images": 4,
+                "protected_secret_files": 7, "https_browser_origins": 1, "external_egress_networks": 2,
+                "resolved_compose_model_sha256": "b" * 64,
+            }
+            digest = hashlib.sha256((json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
+            self.record["checks"]["production_identity_and_worker_security"]["evidence"] = [
+                {"ref": "evidence://release/production-config-verification", "sha256": digest}
+            ]
+            self.assertEqual(verify_production_config_report(self.record, report_path, output_path), digest)
+            self.assertEqual(json.loads(output_path.read_text()), summary)
+            report["destination_allowlists"] = "PASS"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "preserve destination allowlists"):
+                verify_production_config_report(self.record, report_path, root / "invalid-summary.json")
+            report["destination_allowlists"] = "UNKNOWN"
+            report["secret_files"]["api_token"]["file_mode"] = "0666"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "protected secret files"):
+                verify_production_config_report(self.record, report_path, root / "invalid-mode-summary.json")
 
     def test_pass_cli_requires_runtime_report(self):
         self.test_pass_requires_all_checks_and_evidence()
