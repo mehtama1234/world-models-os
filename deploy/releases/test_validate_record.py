@@ -248,6 +248,7 @@ class ReleaseRecordTests(unittest.TestCase):
                 "image_ref": self.record["build_provenance"]["image_ref"],
                 "image_digest": self.record["image_digest"],
                 "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                "provenance_attestation_response_sha256": "e" * 64,
                 "verified": True,
             }
             self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
@@ -260,6 +261,44 @@ class ReleaseRecordTests(unittest.TestCase):
                 output = Path(directory) / "provenance-verification.json"
                 self.assertEqual(verify_pass_provenance(self.record, sbom_path, output), digest)
                 self.assertEqual(output.read_bytes(), raw_report)
+
+    def test_pass_provenance_rejects_a_different_attestation_envelope(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            sbom_path = Path(directory) / "sbom.json"
+            sbom_path.write_text('{"bomFormat":"CycloneDX"}', encoding="utf-8")
+            report = {
+                "image_digest": self.record["image_digest"],
+                "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                "provenance_attestation_response_sha256": "0" * 64,
+            }
+            self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
+            with patch("validate_record.verify_build_provenance", return_value=report):
+                with self.assertRaisesRegex(ValueError, "response digest does not match"):
+                    verify_pass_provenance(self.record, sbom_path, Path(directory) / "out.json")
+
+    def test_pass_provenance_report_refuses_to_overwrite(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            sbom_path = Path(directory) / "sbom.json"
+            sbom_path.write_text('{"bomFormat":"CycloneDX"}', encoding="utf-8")
+            report = {
+                "image_digest": self.record["image_digest"],
+                "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                "provenance_attestation_response_sha256": "e" * 64,
+            }
+            self.record["build_provenance"]["sbom_digest"] = "sha256:" + report["sbom_sha256"]
+            raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+            digest = hashlib.sha256(raw).hexdigest()
+            self.record["checks"]["signed_build_provenance"]["evidence"].append(
+                {"ref": "evidence://release/provenance-verification", "sha256": digest}
+            )
+            output = Path(directory) / "out.json"
+            output.write_bytes(b"preserve me")
+            with patch("validate_record.verify_build_provenance", return_value=report):
+                with self.assertRaisesRegex(ValueError, "must not overwrite"):
+                    verify_pass_provenance(self.record, sbom_path, output)
+            self.assertEqual(output.read_bytes(), b"preserve me")
 
     def test_pass_provenance_rejects_changed_sbom_and_unpinned_report(self):
         self.test_pass_requires_all_checks_and_evidence()

@@ -295,8 +295,12 @@ def verify_pass_provenance(record: dict[str, Any], sbom_path: Path, report_path:
         raise ValueError("verified provenance image digest does not match image_digest")
     if report["sbom_sha256"] != provenance["sbom_digest"].removeprefix("sha256:"):
         raise ValueError("supplied SBOM bytes do not match build_provenance.sbom_digest")
+    if report["provenance_attestation_response_sha256"] != provenance["attestation_sha256"]:
+        raise ValueError(
+            "verified provenance attestation response digest does not match "
+            "build_provenance.attestation_sha256"
+        )
     report_bytes = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
-    report_path.write_bytes(report_bytes)
     digest = hashlib.sha256(report_bytes).hexdigest()
     evidence = record["checks"]["signed_build_provenance"]["evidence"]
     if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
@@ -304,6 +308,11 @@ def verify_pass_provenance(record: dict[str, Any], sbom_path: Path, report_path:
             "signed_build_provenance evidence must pin the live verification report "
             f"({digest})"
         )
+    try:
+        with report_path.open("xb") as output:
+            output.write(report_bytes)
+    except FileExistsError as exc:
+        raise ValueError("provenance report output must not overwrite an existing file") from exc
     return digest
 
 
