@@ -42,8 +42,8 @@ services:
       WORLDOS_REVIEWER_OIDC_ROLE_CLAIM: ${WORLDOS_REVIEWER_OIDC_ROLE_CLAIM:-roles}
       WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE: /run/secrets/worldos_reviewer_oidc_client_secret
       WORLDOS_ORIGINS: ${WORLDOS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
-      NO_PROXY: "${NO_PROXY:-},api,postgres,prometheus,localhost,127.0.0.1"
-      no_proxy: "${no_proxy:-},api,postgres,prometheus,localhost,127.0.0.1"
+      NO_PROXY: "${NO_PROXY:-},api,postgres,prometheus,alertmanager,localhost,127.0.0.1"
+      no_proxy: "${no_proxy:-},api,postgres,prometheus,alertmanager,localhost,127.0.0.1"
     secrets:
       - worldos_api_token
       - worldos_metrics_token
@@ -90,14 +90,38 @@ services:
     depends_on:
       api:
         condition: service_healthy
+      alertmanager:
+        condition: service_started
     secrets:
       - worldos_metrics_token
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ../observability/worldos-alerts.yml:/etc/prometheus/worldos-alerts.yml:ro
+      - ${WORLDOS_ALERT_RULES_FILE:-../observability/worldos-alerts.yml}:/etc/prometheus/worldos-alerts.yml:ro
       - prometheus_data:/prometheus
     networks:
       - monitoring
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  alertmanager:
+    image: ${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1}
+    command:
+      - --config.file=/run/secrets/worldos_alertmanager_config
+      - --storage.path=/alertmanager
+      - --web.listen-address=0.0.0.0:9093
+    secrets:
+      - worldos_alertmanager_config
+    volumes:
+      - alertmanager_data:/alertmanager
+    networks:
+      - monitoring
+      - alert_egress
     read_only: true
     tmpfs:
       - /tmp:size=32m,noexec,nosuid,nodev
@@ -116,16 +140,22 @@ secrets:
     file: ${WORLDOS_POSTGRES_PASSWORD_FILE:?Set WORLDOS_POSTGRES_PASSWORD_FILE to a protected secret file}
   worldos_reviewer_oidc_client_secret:
     file: ${WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE:?Set WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE to a protected secret file}
+  worldos_alertmanager_config:
+    file: ${WORLDOS_ALERTMANAGER_CONFIG_FILE:?Set WORLDOS_ALERTMANAGER_CONFIG_FILE to an operator-managed Alertmanager config file}
 
 volumes:
   postgres_data:
   prometheus_data:
+  alertmanager_data:
 
 networks:
   backend:
     internal: true
   monitoring:
     internal: true
+  alert_egress:
+    name: ${WORLDOS_ALERT_EGRESS_NETWORK:-worldos-alert-egress}
+    external: true
   worker_egress:
     name: ${WORLDOS_EGRESS_NETWORK:-worldos-worker-egress}
     external: true

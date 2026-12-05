@@ -8,15 +8,20 @@ source_commit="${GITHUB_SHA:-$(git -C "$repo_root" rev-parse HEAD)}"
 stack_suffix="$(python3 -c 'import secrets; print(secrets.token_hex(5))')"
 project="worldos-acceptance-$stack_suffix"
 network="worldos-egress-test-$stack_suffix"
+alert_network="worldos-alert-egress-test-$stack_suffix"
 secret_dir="$(mktemp -d)"
 export WORLDOS_API_IMAGE="worldos-api:production-stack-$stack_suffix"
 export WORLDOS_POSTGRES_IMAGE="${WORLDOS_POSTGRES_IMAGE:-postgres:16}"
 export WORLDOS_PROMETHEUS_IMAGE="${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}"
+export WORLDOS_ALERTMANAGER_IMAGE="${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1}"
 export WORLDOS_EGRESS_NETWORK="$network"
+export WORLDOS_ALERT_EGRESS_NETWORK="$alert_network"
 export WORLDOS_API_TOKEN_FILE="$secret_dir/api-token"
 export WORLDOS_METRICS_TOKEN_FILE="$secret_dir/metrics-token"
 export WORLDOS_POSTGRES_PASSWORD_FILE="$secret_dir/postgres-password"
 export WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE="$secret_dir/reviewer-oidc-secret"
+export WORLDOS_ALERTMANAGER_CONFIG_FILE="$secret_dir/alertmanager.yml"
+export WORLDOS_ALERT_RULES_FILE="$secret_dir/worldos-alerts.yml"
 export WORLDOS_REVIEWER_OIDC_ISSUER="https://identity.example.invalid/"
 export WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL="https://identity.example.invalid/introspect"
 export WORLDOS_REVIEWER_OIDC_CLIENT_ID="worldos-acceptance"
@@ -28,14 +33,18 @@ export WORLDOS_API_TOKEN="worldos-acceptance-api-token-0123456789abcdef"
 export WORLDOS_METRICS_TOKEN="worldos-acceptance-metrics-token-0123456789abcdef"
 export WORLDOS_COMPOSE_PROJECT="$project"
 export WORLDOS_COMPOSE_FILE="$compose_file"
+receiver_container="worldos-alert-receiver-$stack_suffix"
+export WORLDOS_TEST_RECEIVER="$receiver_container"
 
 cleanup() {
   result=$?
   if [[ "$result" != "0" ]]; then
     docker compose --project-name "$project" --file "$compose_file" logs --no-color >&2 || true
   fi
+  docker rm --force "$receiver_container" >/dev/null 2>&1 || true
   docker compose --project-name "$project" --file "$compose_file" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
+  docker network rm "$alert_network" >/dev/null 2>&1 || true
   docker image rm "$WORLDOS_API_IMAGE" >/dev/null 2>&1 || true
   rm -rf "$secret_dir"
   return "$result"
@@ -47,8 +56,47 @@ printf '%s\n' "$WORLDOS_API_TOKEN" > "$WORLDOS_API_TOKEN_FILE"
 printf '%s\n' "$WORLDOS_METRICS_TOKEN" > "$WORLDOS_METRICS_TOKEN_FILE"
 printf '%s\n' 'worldos-acceptance-postgres-password-0123456789' > "$WORLDOS_POSTGRES_PASSWORD_FILE"
 printf '%s\n' 'worldos-acceptance-oidc-secret-0123456789' > "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE"
-chmod 0644 "$WORLDOS_API_TOKEN_FILE" "$WORLDOS_METRICS_TOKEN_FILE" "$WORLDOS_POSTGRES_PASSWORD_FILE" "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE"
+cat > "$WORLDOS_ALERTMANAGER_CONFIG_FILE" <<'YAML'
+global:
+  resolve_timeout: 1m
+route:
+  receiver: worldos-test-webhook
+  group_wait: 1s
+  group_interval: 1s
+  repeat_interval: 1m
+receivers:
+  - name: worldos-test-webhook
+    webhook_configs:
+      - url: http://alert-receiver:8080/
+        send_resolved: true
+YAML
+cp deploy/observability/worldos-alerts.yml "$WORLDOS_ALERT_RULES_FILE"
+chmod 0644 "$WORLDOS_API_TOKEN_FILE" "$WORLDOS_METRICS_TOKEN_FILE" "$WORLDOS_POSTGRES_PASSWORD_FILE" "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE" "$WORLDOS_ALERTMANAGER_CONFIG_FILE"
+chmod 0644 "$WORLDOS_ALERT_RULES_FILE"
 docker network create "$network" >/dev/null
+docker network create "$alert_network" >/dev/null
+cat > "$secret_dir/receiver.py" <<'PY'
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        print("WORLDOS_ALERT_WEBHOOK_RECEIVED " + body.decode("utf-8", errors="replace"), flush=True)
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *args):
+        pass
+
+HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+PY
+chmod 0644 "$secret_dir/receiver.py"
+docker run --detach --name "$receiver_container" --network "$alert_network" --network-alias alert-receiver \
+  --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+  --env PYTHONDONTWRITEBYTECODE=1 \
+  --volume "$secret_dir/receiver.py:/receiver.py:ro" \
+  python:3.12-alpine python /receiver.py >/dev/null
 python3 platform/backend/scripts/verify_prod_lock.py
 
 docker_build=(
@@ -125,5 +173,48 @@ for _ in range(45):
 else:
     raise AssertionError("Prometheus did not scrape the authenticated WorldOS API target: " + result.stderr[-500:])
 
-print("PASS production reference stack: PostgreSQL ready; API and metrics credentials separated; writes protected; Prometheus scrape healthy")
+alertmanagers = (
+    "import json, urllib.request; "
+    "data=json.load(urllib.request.urlopen('http://prometheus:9090/api/v1/alertmanagers', timeout=3)); "
+    "active=data.get('data', {}).get('activeAlertmanagers', []); "
+    "print('UP' if any('alertmanager:9093' in a.get('url', '') for a in active) else 'WAIT')"
+)
+connected = subprocess.run(
+    ["docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
+     "--file", os.environ["WORLDOS_COMPOSE_FILE"], "exec", "-T", "api", "python", "-c", alertmanagers],
+    capture_output=True, text=True, check=False,
+)
+assert connected.returncode == 0 and connected.stdout.strip() == "UP", connected.stderr[-500:]
+
+now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+ends = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 60))
+test_alert = [{
+    "labels": {"alertname": "WorldOSAcceptanceNotification", "severity": "ticket"},
+    "annotations": {"summary": "WorldOS production notification smoke test"},
+    "startsAt": now,
+    "endsAt": ends,
+}]
+fire_alert = (
+    "import json, urllib.request; "
+    f"payload=json.loads({json.dumps(test_alert)!r}); "
+    "request=urllib.request.Request('http://alertmanager:9093/api/v2/alerts', "
+    "data=json.dumps(payload).encode(), headers={'Content-Type':'application/json'}, method='POST'); "
+    "urllib.request.urlopen(request, timeout=4).read()"
+)
+sent = subprocess.run(
+    ["docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
+     "--file", os.environ["WORLDOS_COMPOSE_FILE"], "exec", "-T", "api", "python", "-c", fire_alert],
+    capture_output=True, text=True, check=False,
+)
+assert sent.returncode == 0, sent.stderr[-500:]
+for _ in range(30):
+    logs = subprocess.run(["docker", "logs", os.environ["WORLDOS_TEST_RECEIVER"]],
+                          capture_output=True, text=True, check=False)
+    if "WORLDOS_ALERT_WEBHOOK_RECEIVED" in logs.stdout:
+        break
+    time.sleep(1)
+else:
+    raise AssertionError("Alertmanager did not deliver the smoke alert to the webhook receiver")
+
+print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; Prometheus scrape and Alertmanager webhook delivery healthy")
 PY
