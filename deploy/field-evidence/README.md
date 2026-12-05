@@ -92,24 +92,16 @@ python3 deploy/field-evidence/reconcile_trial_frame.py \
   --ledger /secure/governed/study/trial-status-ledger.json
 ```
 
-To bind every `COMPLETED` or `FAILED` trial to a local episode receipt audit, create an index containing the exact trial-ledger digest, episode manifest ID returned in the saved response, relative audit-report path, and audit-report byte digest:
+To bind every `COMPLETED` or `FAILED` trial to a local episode receipt audit, build the index from the exact ledger bytes and saved local audit reports. The builder discovers JSON reports under the audit root, derives trial and episode IDs from each report, sorts bindings, and records each report's exact byte digest. It rejects missing or duplicate evaluable-trial audits, audits for unknown trials, malformed JSON, symlinks, and output overwrites:
 
-```json
-{
-  "schema": "worldos-field-evidence-trial-episode-audit-index/v1",
-  "ledger_sha256": "<sha256 of the exact trial-status-ledger.json bytes>",
-  "audits": [
-    {
-      "trial_ref": "opaque-trial-001",
-      "episode_manifest_id": "episode_manifest_<returned-id>",
-      "audit_report_path": "episode-audits/trial-001.json",
-      "audit_report_sha256": "<sha256 of the exact local audit report bytes>"
-    }
-  ]
-}
+```bash
+python3 deploy/field-evidence/build_trial_episode_audit_index.py \
+  --ledger /secure/governed/study/trial-status-ledger.json \
+  --audit-root /secure/governed/reports/episode-audits \
+  --output /secure/governed/study/episode-audit-index.json
 ```
 
-Pass the index and a trusted local audit-report root to the reconciler. Its report fails if any evaluable trial lacks exactly one passing audit, if an episode manifest is reused across trials, if the audit digest or episode ID differs, or if an audit file path traverses or follows a symlink:
+Pass the generated index and the same trusted local audit-report root to the reconciler. Its report fails if an evaluable trial lacks exactly one passing audit, if an episode manifest is reused across trials, if the audit digest or episode ID differs, or if an audit file path traverses or follows a symlink:
 
 ```bash
 python3 deploy/field-evidence/reconcile_trial_frame.py \
