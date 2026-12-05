@@ -92,57 +92,6 @@ def test_concurrent_meaning_reviews_append_one_verified_chain(postgres_worker_en
         conn.execute(delete(db.review_chain_lock))
 
 
-def test_concurrent_picking_claims_assign_one_physical_run(postgres_worker_engine):
-    db.meta.create_all(postgres_worker_engine)
-    cell = f"claim-cell-{uuid4().hex}"
-    run_ref = f"claim-run-{uuid4().hex}"
-    count = 8
-    barrier = Barrier(count)
-
-    def claim(index):
-        barrier.wait(timeout=10)
-        try:
-            with postgres_worker_engine.begin() as conn:
-                picking_router.claim_physical_run(
-                    conn,
-                    cell=cell,
-                    physical_run_ref=run_ref,
-                    study_id=f"study-{index}",
-                    trial_id=f"trial-{index}",
-                )
-            return index
-        except HTTPException as exc:
-            assert exc.status_code == 409
-            return None
-
-    try:
-        with ThreadPoolExecutor(max_workers=count) as pool:
-            futures = [pool.submit(claim, index) for index in range(count)]
-            winners = [future.result(timeout=20) for future in futures]
-
-        assert sum(winner is not None for winner in winners) == 1
-        with postgres_worker_engine.connect() as conn:
-            owner = conn.execute(
-                select(
-                    picking_router.physical_run_claims.c.study,
-                    picking_router.physical_run_claims.c.trial,
-                ).where(
-                    picking_router.physical_run_claims.c.cell == cell,
-                    picking_router.physical_run_claims.c.physical_run_ref == run_ref,
-                )
-            ).one()
-        winner = next(value for value in winners if value is not None)
-        assert owner.study == f"study-{winner}"
-        assert owner.trial == f"trial-{winner}"
-    finally:
-        with postgres_worker_engine.begin() as conn:
-            conn.execute(
-                delete(picking_router.physical_run_claims).where(
-                    picking_router.physical_run_claims.c.cell == cell,
-                    picking_router.physical_run_claims.c.physical_run_ref == run_ref,
-                )
-            )
-
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
     monkeypatch.setenv("WORLDOS_REQUIRE_REVIEWER_AUTH", "false")
     finding = json.loads((ROOT / "papers/findings-ledger.json").read_text())["papers"][0]
@@ -194,3 +143,55 @@ def test_concurrent_picking_claims_assign_one_physical_run(postgres_worker_engin
     with postgres_worker_engine.begin() as conn:
         conn.execute(delete(db.records).where(db.records.c.kind == "meaning_review"))
         conn.execute(delete(db.review_chain_lock))
+
+
+def test_concurrent_picking_claims_assign_one_physical_run(postgres_worker_engine):
+    db.meta.create_all(postgres_worker_engine)
+    cell = f"claim-cell-{uuid4().hex}"
+    run_ref = f"claim-run-{uuid4().hex}"
+    count = 8
+    barrier = Barrier(count)
+
+    def claim(index):
+        barrier.wait(timeout=10)
+        try:
+            with postgres_worker_engine.begin() as conn:
+                picking_router.claim_physical_run(
+                    conn,
+                    cell=cell,
+                    physical_run_ref=run_ref,
+                    study_id=f"study-{index}",
+                    trial_id=f"trial-{index}",
+                )
+            return index
+        except HTTPException as exc:
+            assert exc.status_code == 409
+            return None
+
+    try:
+        with ThreadPoolExecutor(max_workers=count) as pool:
+            futures = [pool.submit(claim, index) for index in range(count)]
+            winners = [future.result(timeout=20) for future in futures]
+
+        assert sum(winner is not None for winner in winners) == 1
+        with postgres_worker_engine.connect() as conn:
+            owner = conn.execute(
+                select(
+                    picking_router.physical_run_claims.c.study,
+                    picking_router.physical_run_claims.c.trial,
+                ).where(
+                    picking_router.physical_run_claims.c.cell == cell,
+                    picking_router.physical_run_claims.c.physical_run_ref == run_ref,
+                )
+            ).one()
+        winner = next(value for value in winners if value is not None)
+        assert owner.study == f"study-{winner}"
+        assert owner.trial == f"trial-{winner}"
+    finally:
+        with postgres_worker_engine.begin() as conn:
+            conn.execute(
+                delete(picking_router.physical_run_claims).where(
+                    picking_router.physical_run_claims.c.cell == cell,
+                    picking_router.physical_run_claims.c.physical_run_ref == run_ref,
+                )
+            )
