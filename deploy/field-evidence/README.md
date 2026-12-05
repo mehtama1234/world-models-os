@@ -117,6 +117,32 @@ python3 deploy/field-evidence/verify_pilot_evidence_bundle.py \
 
 This recomputes the ledger from the exact receipt bytes, rebuilds the index from the ledger and current audit files, and requires the saved ledger and index to match byte-for-byte. It returns `PASS` only when every sampled opportunity has a local audit; a coherent bundle with missing outcomes or unlinked observations produces `INCOMPLETE` and exit code 2. Any digest, input, or audit mismatch fails verification. The report proves internal consistency only, not authenticity or field validity.
 
+Optionally seal the exact receipt, derived ledger, audit index, and each matched audit-report digest with a partner-managed OpenSSH key. Keep the key and `allowed_signers` policy inside the partner's governed boundary. The signature records configured-key possession and exact-byte binding; it does not prove WorldOS authorship, reviewer qualification, source origin, physical outcomes, consent, privacy, retention, or representative sampling. An `INCOMPLETE` bundle may be signed and remains `INCOMPLETE` when verified.
+
+```bash
+python3 deploy/field-evidence/verify_pilot_evidence_bundle.py \
+  --receipt /secure/governed/pilot/pilot-report-receipt.json \
+  --ledger /secure/governed/pilot/pilot-field-ledger.json \
+  --index /secure/governed/pilot/pilot-episode-audit-index.json \
+  --audit-root /secure/governed/pilot/episode-audits \
+  --principal partner-evidence \
+  --signing-key /secure/governed/keys/partner-ed25519 \
+  --seal-manifest-out /secure/governed/pilot/pilot-bundle-seal.json \
+  --signature-out /secure/governed/pilot/pilot-bundle-seal.json.sig
+
+python3 deploy/field-evidence/verify_pilot_evidence_bundle.py \
+  --receipt /secure/governed/pilot/pilot-report-receipt.json \
+  --ledger /secure/governed/pilot/pilot-field-ledger.json \
+  --index /secure/governed/pilot/pilot-episode-audit-index.json \
+  --audit-root /secure/governed/pilot/episode-audits \
+  --principal partner-evidence \
+  --seal-manifest /secure/governed/pilot/pilot-bundle-seal.json \
+  --signature /secure/governed/pilot/pilot-bundle-seal.json.sig \
+  --allowed-signers /secure/governed/keys/allowed_signers
+```
+
+The verifier recomputes all internal derivatives and the canonical seal manifest before checking the signature under the exact configured principal and `worldos-pilot-evidence-bundle-v1` namespace. Preserve the verification report and governed signer/key policy references alongside the partner-held packet. A verified signature does not change the receipt's unverified status or enable WorldOS claims.
+
 The picking board can also record an immutable terminal disposition for an assigned trial that will not receive a complete measurement: `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED`. A `FAILED` disposition requires a physical run reference and an episode manifest bound to that exact study, trial, policy revision, and setup. ABORTED, MISSING, and EXCLUDED dispositions require an operator, reason, and time; physical references may be supplied together when available. A recorded measurement is `COMPLETED` even when its physical outcome is a failure, because the measurement exists and records that outcome. A trial with neither observation nor disposition remains unaccounted.
 
 After saving the latest study response and frozen assignments, export the status ledger without retyping trial IDs or statuses:

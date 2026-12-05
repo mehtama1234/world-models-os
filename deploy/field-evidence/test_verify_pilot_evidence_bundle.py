@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,7 +12,14 @@ from export_pilot_field_ledger import _serialize as serialize_ledger
 from export_pilot_field_ledger import export
 from reconcile_trial_frame import _serialize as serialize_index
 from test_export_pilot_field_ledger import receipt
-from verify_pilot_evidence_bundle import main, verify_bundle
+from verify_pilot_evidence_bundle import (
+    _serialize,
+    create_seal_manifest,
+    main,
+    sign_bundle,
+    verify_bundle,
+    verify_bundle_signature,
+)
 
 
 def digest(value):
@@ -89,6 +97,61 @@ class PilotEvidenceBundleTests(unittest.TestCase):
             audit_path.write_text(audit_path.read_text().replace("a" * 64, "9" * 64))
             with self.assertRaisesRegex(ValueError, "different manifest|manifest digest|source digest"):
                 verify_bundle(*paths)
+
+    def test_signs_and_verifies_exact_bundle_manifest_with_openssh(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = make_bundle(root)
+            report = verify_bundle(*paths)
+            index = json.loads(paths[2].read_text())
+            manifest_bytes = _serialize(create_seal_manifest(report, index, "partner-evidence"))
+            key = root / "signing-key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            key.chmod(0o600)
+            manifest, signature = root / "seal.json", root / "seal.json.sig"
+            sign_bundle(manifest_bytes, manifest, signature, key, "partner-evidence")
+            public = key.with_suffix(".pub").read_text().split()
+            allowed = root / "allowed_signers"
+            allowed.write_text(f"partner-evidence {public[0]} {public[1]}\n")
+            verify_bundle_signature(manifest_bytes, manifest, signature, allowed, "partner-evidence")
+            with self.assertRaisesRegex(ValueError, "exact current bundle bytes"):
+                verify_bundle_signature(manifest_bytes + b" ", manifest, signature, allowed, "partner-evidence")
+            with self.assertRaises(ValueError):
+                verify_bundle_signature(manifest_bytes, manifest, signature, allowed, "different-principal")
+            with self.assertRaisesRegex(ValueError, "must be new"):
+                sign_bundle(manifest_bytes, manifest, signature, key, "partner-evidence")
+
+    def test_cli_seals_bundle_and_verifies_without_upgrading_internal_pass(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = make_bundle(root)
+            key = root / "key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            key.chmod(0o600)
+            public = key.with_suffix(".pub").read_text().split()
+            allowed = root / "allowed_signers"
+            allowed.write_text(f"partner-evidence {public[0]} {public[1]}\n")
+            manifest, signature = root / "seal.json", root / "seal.json.sig"
+            common = ["--receipt", str(paths[0]), "--ledger", str(paths[1]), "--index", str(paths[2]),
+                      "--audit-root", str(paths[3])]
+            self.assertEqual(main(common + ["--principal", "partner-evidence", "--signing-key", str(key),
+                                           "--seal-manifest-out", str(manifest), "--signature-out", str(signature)]), 0)
+            self.assertEqual(main(common + ["--principal", "partner-evidence", "--seal-manifest", str(manifest),
+                                           "--signature", str(signature), "--allowed-signers", str(allowed)]), 0)
+
+    def test_signature_preserves_incomplete_bundle_decision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = make_bundle(root, linked=False)
+            report = verify_bundle(*paths)
+            index = json.loads(paths[2].read_text())
+            manifest_bytes = _serialize(create_seal_manifest(report, index, "partner-evidence"))
+            key = root / "signing-key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            key.chmod(0o600)
+            manifest, signature = root / "seal.json", root / "seal.json.sig"
+            sign_bundle(manifest_bytes, manifest, signature, key, "partner-evidence")
+            self.assertEqual(verify_bundle(*paths)["decision"], "INCOMPLETE")
 
 
 if __name__ == "__main__":

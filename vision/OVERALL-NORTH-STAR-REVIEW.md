@@ -173,6 +173,10 @@ Pilot creation now reserves every frozen field-frame reference in the same `phys
 
 `verify_pilot_evidence_bundle.py` recomputes the sample ledger from the exact saved pilot receipt, rebuilds the episode/source index from the ledger and current local audit files, and requires both saved derivatives to match their deterministic encodings exactly. It reports `PASS` only when every sample has a matching local source audit; a coherent bundle with a missing outcome or unlinked observation is `INCOMPLETE`, and tampered inputs or stale derivatives fail closed. Three focused regressions cover a complete receipt-to-audit chain, unresolved outcomes, ledger tampering, and audit/index drift; the full field-evidence suite passes 76 tests. Full local acceptance passed (261 backend tests, 7 skipped; generated OpenAPI aligned; production frontend build; 38 browser checks), all eight labs passed, and source pins plus draft-only claims gates passed. Hosted run `47469945054` passed PostgreSQL, platform acceptance, and governance/source-pin gates on `00ec642d3e094a4fa543be74cec0cf4780c72e1c`; API-image and Python-lock SBOM artifacts are retained through 2027-03-05 with digests `sha256:8b60890202c758a75670f374a4ac89d8344f95980a004f6d06c7e8dfdecc0270` and `sha256:ae25eb5c41f97fe215028f5fcf60d69bfb7a060dd25542a1e2230b67b607270c`. This is internal consistency verification of unsigned partner-held files, not authentication, physical outcome validation, or representative sampling. Claims remain draft-only.
 
+### 6.21 Seal partner-held pilot evidence bundle bytes
+
+`verify_pilot_evidence_bundle.py` can produce a canonical seal manifest binding the exact receipt, derived ledger, audit index, and each linked audit-report digest, then sign it with a partner-managed OpenSSH key. Verification recomputes the chain and manifest before checking the exact signer principal against an explicit `allowed_signers` policy. The signature proves possession of the configured key and binds those bytes; it does not establish WorldOS authorship, source origin, physical outcomes, consent/privacy/retention, reviewer qualifications, or representative sampling. An incomplete bundle remains `INCOMPLETE` after signing. The local field-evidence suite passes all 79 tests, including real OpenSSH round-trip and tamper checks; the eight Zero-GPU labs and claims/source-pin gates also pass. Hosted acceptance is pending this milestone commit. Keep all raw evidence and signing policy partner-held; claims remain draft-only.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -265,8 +269,8 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `187cfe63bdd3017105772793646639e29253d6b72fadd985b9f014679674708c` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `3a60ca41b7dcf747a49fdb9e6949deb5abe7ac6507d3692e10f4f5bcff167e4b` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `02564522e3782dc058760604b6ed916427233ccffb3e5c53472ab66fb2d48a22` | `complete_source_read` |
-| `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `914e44f292956edcfed4adc8eba4beeddf523bfd56c1fd1666051433e4ffd877` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `b413d64f7d68319e4ef996c8f2e6538d83ae26bfb38e1db7d39c41482f03c333` | `complete_source_read` |
+| `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `8ddf303e2dfc54fd4dedf168f4651551f73379a46fb32de35bb406c2990152f7` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `25739e285f3af591588f03e76413a9a46899aeca172a4ec5b24a8fa70e1bc3c1` | `complete_source_read` |
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `acce92204db3354f09427341e84f67bc9608a8ad072e48e9d30d0a736d85c610` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `62c7990db6c0fe8c614ccb55ee48ee9e2639a4b848af89a648072d560461fcd6` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
@@ -276,7 +280,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `8c522c122ee2458a5a9dae16211e54e6655287cb24e2f5ba9ccc87964ed17644` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `d078af79f46018933e85c6a347b25d7ce193cce618e2c13937b050687814495e` | `selected_sections_read` |
+| `deploy/field-evidence/README.md` | `aeb4c582dd203aeef7b98eabb9d471ff84910d47b77910dde1d2a1f9ab22c8ec` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
