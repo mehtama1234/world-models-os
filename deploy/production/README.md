@@ -29,6 +29,14 @@ python3 deploy/production/verify_image_pins.py --report /secure/worldos/deployme
 
 The report confirms reference syntax and the exact configured values. It does not query a registry, verify signatures or provenance, or prove which images are running; use the release evidence verifier and runtime identity check for those separate gates. The preflight refuses missing/tag-only images and will not overwrite an existing report.
 
+After configuring the secret files, HTTPS reviewer OIDC endpoints, and both externally managed egress networks, run the full local configuration preflight:
+
+```bash
+python3 deploy/production/verify_production_config.py --report /secure/worldos/deployment/production-config-preflight.json
+```
+
+It checks all required secret files, private parent-directory permissions, distinct bearer credentials, HTTPS identity/notification endpoints, digest-pinned images, and existence of both non-internal Docker networks. Its mode-0600 report contains no secret values, hashes, paths, or network names. Destination allowlists remain `UNKNOWN`: the preflight cannot establish which external destinations the network permits. Run it on the Docker host with the final deployment environment, then retain the report with the operator packet.
+
 ## Start and inspect
 
 Create both operator-managed egress networks before starting the stack. Allow the worker network only to approved worker destinations and the alert network only to the configured notification receivers. Then run:
