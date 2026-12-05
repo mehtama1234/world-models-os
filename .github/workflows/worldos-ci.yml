@@ -81,12 +81,25 @@ jobs:
         run: bash deploy/production/test_stack.sh
 
       - name: Test telemetry restore report permissions and overwrite protection
-        run: python3 -m unittest discover -s deploy/production -p 'test_telemetry_restore_report.py'
+        run: |
+          python3 -m unittest discover -s deploy/production -p 'test_telemetry_restore_report.py'
+          python3 -m unittest discover -s deploy/production -p 'test_verify_telemetry_restore_acceptance.py'
 
       - name: Exercise disposable Prometheus snapshot archive and restore
         env:
           WORLDOS_TELEMETRY_RESTORE_REPORT: ${{ runner.temp }}/worldos-telemetry-restore-acceptance.json
         run: python3 deploy/production/test_telemetry_snapshot_restore.py
+
+      - name: Verify synthetic telemetry restore report bindings
+        run: |
+          python3 deploy/production/verify_telemetry_restore_acceptance.py \
+            --report "$RUNNER_TEMP/worldos-telemetry-restore-acceptance.json" \
+            --test-script deploy/production/test_telemetry_snapshot_restore.py \
+            --source-commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --server-url "$GITHUB_SERVER_URL"
 
       - name: Preserve synthetic telemetry restore acceptance report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
