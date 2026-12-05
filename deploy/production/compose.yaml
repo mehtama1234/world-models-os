@@ -95,7 +95,7 @@ services:
     secrets:
       - worldos_metrics_token
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${WORLDOS_PROMETHEUS_CONFIG_FILE:-./prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - ${WORLDOS_ALERT_RULES_FILE:-../observability/worldos-alerts.yml}:/etc/prometheus/worldos-alerts.yml:ro
       - prometheus_data:/prometheus
     networks:
@@ -117,6 +117,8 @@ services:
       - --web.listen-address=0.0.0.0:9093
     secrets:
       - worldos_alertmanager_config
+      - worldos_alertmanager_webhook_url
+      - worldos_alertmanager_webhook_token
     volumes:
       - alertmanager_data:/alertmanager
     networks:
@@ -142,6 +144,10 @@ secrets:
     file: ${WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE:?Set WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE to a protected secret file}
   worldos_alertmanager_config:
     file: ${WORLDOS_ALERTMANAGER_CONFIG_FILE:?Set WORLDOS_ALERTMANAGER_CONFIG_FILE to an operator-managed Alertmanager config file}
+  worldos_alertmanager_webhook_url:
+    file: ${WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE:?Set WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE to a protected webhook URL file}
+  worldos_alertmanager_webhook_token:
+    file: ${WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE:?Set WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE to a protected webhook token file}
 
 volumes:
   postgres_data:
