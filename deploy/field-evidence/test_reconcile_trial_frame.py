@@ -7,6 +7,7 @@ import io
 import unittest
 
 from reconcile_trial_frame import _serialize, main, reconcile
+from build_trial_episode_audit_index import build_index
 
 
 class ReconcileTrialFrameTests(unittest.TestCase):
@@ -176,6 +177,18 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         self.assertEqual(links["study_ref"], "opaque-study-001")
         self.assertEqual([item["trial_ref"] for item in links["bindings"]], ["trial-001", "trial-002", "trial-004"])
         self.assertNotIn(str(self.audit_root), json.dumps(report))
+
+    def test_generated_audit_index_reconciles_end_to_end(self):
+        self.prepare_episode_audit_links()
+        generated = build_index(self.ledger, self.audit_root)
+        self.audit_index = self.base / "generated-episode-audit-index.json"
+        self.audit_index.write_bytes(_serialize(generated))
+        report = reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+        self.assertEqual(report["episode_audit_links"]["linked_evaluable_trial_count"], 3)
+        self.assertEqual(
+            [entry["trial_ref"] for entry in report["episode_audit_links"]["bindings"]],
+            ["trial-001", "trial-002", "trial-004"],
+        )
 
     def test_requires_audit_binding_for_every_evaluable_trial(self):
         self.prepare_episode_audit_links(include_second=False)
