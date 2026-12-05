@@ -223,6 +223,10 @@ The production Compose smoke generates a short-lived test CA and gateway identit
 
 The Docker smoke first succeeds against the disposable worker with the mounted CA, then repeats the v2 probe with the mounted client leaf certificate used as the API trust bundle. The server still requires the correct gateway identity, but its CA-signed server certificate is no longer trusted; `HTTPAdapter` raises a transport error and the acceptance passes only on that rejection. This covers both sides of the TLS relationship inside the production API container. It is synthetic same-host mechanics evidence and does not establish real certificate ownership, production trust distribution, independent hosts, or remote ingress policy.
 
+### 6.33 Reject a trusted worker certificate with the wrong hostname
+
+The production Docker acceptance resolves a second allowlisted DNS alias to the same disposable worker. The CA and gateway client identity remain valid, but the server certificate SAN names only `worldos-mtls-worker`; a probe to `wrong-name-mtls-worker` must fail with a transport error. The trusted-name success, untrusted-CA rejection, and hostname mismatch rejection exercise the three core TLS peer checks through the production API container. CI fixtures are synthetic and same-host: they do not establish DNS ownership, certificate issuance policy, production trust distribution, or independent worker operation.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -376,7 +380,7 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `158556da648ce4c71abfb3920892bf0e04457dcf2184e71dd764d4bd869daa88` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `59389675e0804ad6d74af876ec345cc1bae2afa1a44e8918edcfb692f6ddda7c` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |

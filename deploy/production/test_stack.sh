@@ -47,7 +47,7 @@ export WORLDOS_COMPOSE_OVERLAY_FILE="$worker_mtls_overlay"
 export WORLDOS_WORKER_TLS_CA_SOURCE="$worker_tls_dir/ca.crt"
 export WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE="$worker_tls_dir/client.crt"
 export WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE="$worker_tls_dir/client.key"
-export WORLDOS_WORKER_ALLOWED_HOSTS="worldos-mtls-worker"
+export WORLDOS_WORKER_ALLOWED_HOSTS="worldos-mtls-worker,wrong-name-mtls-worker"
 compose_files=(--file "$compose_file" --file "$worker_mtls_overlay")
 export WORLDOS_TEST_RECEIVER="$receiver_container"
 
@@ -144,6 +144,7 @@ docker run --detach --name "$receiver_container" --network "$alert_network" --ne
   --volume "$secret_dir/receiver.py:/receiver.py:ro" \
   python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 python /receiver.py >/dev/null
 docker run --detach --name "$mtls_worker_container" --network "$network" \
+  --network-alias wrong-name-mtls-worker \
   --network-alias worldos-mtls-worker --read-only --cap-drop ALL \
   --security-opt no-new-privileges:true --tmpfs /tmp:size=8m,noexec,nosuid,nodev \
   --volume "$worker_tls_dir/ca.crt:/tmp/ca.crt:ro" \
@@ -227,6 +228,25 @@ PY
 docker compose --project-name "$project" "${compose_files[@]}" exec -T \
   -e WORLDOS_WORKER_TLS_CA_FILE=/run/secrets/worldos_worker_tls_client_cert \
   api python -c "$untrusted_worker_probe"
+
+wrong_hostname_probe="$(cat <<'PY'
+import httpx
+from app.engines.adapters import HTTPAdapter
+
+worker = HTTPAdapter(
+    "wrong-hostname-acceptance", "acceptance-revision", ("probe",),
+    "https://wrong-name-mtls-worker:8443/invoke",
+)
+try:
+    worker.invoke("probe", {"acceptance": "wrong-hostname"})
+except httpx.TransportError:
+    print("PASS worker mTLS rejects a trusted certificate for the wrong hostname")
+else:
+    raise AssertionError("worker certificate was accepted for a hostname outside its SAN")
+PY
+)"
+docker compose --project-name "$project" "${compose_files[@]}" exec -T \
+  api python -c "$wrong_hostname_probe"
 
 python3 - "$api_url" <<'PY'
 import json
@@ -344,5 +364,5 @@ else:
     )
     raise AssertionError("Alertmanager did not deliver the smoke alert to the webhook receiver: " + logs.stdout[-1500:])
 
-print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted and untrusted mTLS worker probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
+print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, and wrong-hostname mTLS worker probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY
