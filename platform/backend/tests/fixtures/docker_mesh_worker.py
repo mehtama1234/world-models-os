@@ -5,11 +5,20 @@ import json
 import os
 import re
 import socket
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 WORKER_ID = os.environ["WORLDOS_MESH_WORKER_ID"]
 TOKEN = os.environ["COSMO_WORKER_TOKEN"]
+PREVIOUS_TOKEN = os.getenv("COSMO_WORKER_PREVIOUS_TOKEN")
+PREVIOUS_TOKEN_EXPIRES_AT = os.getenv("COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT")
+if (PREVIOUS_TOKEN is None) != (PREVIOUS_TOKEN_EXPIRES_AT is None):
+    raise ValueError("previous token and expiry must be configured together")
+PREVIOUS_EXPIRY = (
+    datetime.fromisoformat(PREVIOUS_TOKEN_EXPIRES_AT.replace("Z", "+00:00"))
+    if PREVIOUS_TOKEN_EXPIRES_AT else None
+)
 REVISION = "docker-mesh-r1"
 
 
@@ -38,7 +47,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/invoke":
             self._send(404, {"detail": "not found"})
             return
-        if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {TOKEN}"):
+        supplied = self.headers.get("Authorization", "")
+        matches = hmac.compare_digest(supplied, f"Bearer {TOKEN}")
+        if PREVIOUS_TOKEN and PREVIOUS_EXPIRY and datetime.now(timezone.utc) < PREVIOUS_EXPIRY:
+            matches = hmac.compare_digest(supplied, f"Bearer {PREVIOUS_TOKEN}") | matches
+        if not matches:
             self._send(401, {"detail": "Worker authentication required"})
             return
         try:

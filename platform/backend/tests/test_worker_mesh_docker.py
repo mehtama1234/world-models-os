@@ -1,4 +1,4 @@
-"""Docker-network partition, fail-closed, and recovery acceptance for remote HTTP workers.
+"""Docker-network worker failover, credential rotation, and recovery acceptance.
 
 This simulates separate network namespaces on one Docker host. It is not
 independent-host, organizational, production-security, or field evidence.
@@ -10,6 +10,7 @@ import socket
 import subprocess
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -56,6 +57,24 @@ def _counter(metrics_text, name, label):
     return int(line[len(prefix):])
 
 
+def _start_worker(network, name, worker, previous_token=None, previous_expires_at=None):
+    args = [
+        "run", "--detach", "--name", name, "--network", network,
+        "--publish", f"127.0.0.1:{worker['port']}:8000",
+        "--env", "WORLDOS_ENVIRONMENT=test",
+        "--env", "WORLDOS_REQUIRE_WORKER_AUTH=true",
+        "--env", f"COSMO_WORKER_TOKEN={worker['token']}",
+        "--env", f"WORLDOS_MESH_WORKER_ID={worker['id']}",
+    ]
+    if previous_token is not None:
+        args += [
+            "--env", f"COSMO_WORKER_PREVIOUS_TOKEN={previous_token}",
+            "--env", f"COSMO_WORKER_PREVIOUS_TOKEN_EXPIRES_AT={previous_expires_at}",
+        ]
+    _docker(*args, IMAGE)
+    _wait_healthy(worker["port"], name)
+
+
 def test_authenticated_workers_fail_over_during_container_network_partition_and_recover(
     api, monkeypatch,
 ):
@@ -80,16 +99,7 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
     try:
         for worker in workers:
             name = names[worker["id"]]
-            _docker(
-                "run", "--detach", "--name", name, "--network", network,
-                "--publish", f"127.0.0.1:{worker['port']}:8000",
-                "--env", "WORLDOS_ENVIRONMENT=test",
-                "--env", "WORLDOS_REQUIRE_WORKER_AUTH=true",
-                "--env", f"COSMO_WORKER_TOKEN={worker['token']}",
-                "--env", f"WORLDOS_MESH_WORKER_ID={worker['id']}",
-                IMAGE,
-            )
-            _wait_healthy(worker["port"], name)
+            _start_worker(network, name, worker)
 
             registered = api.post("workers/register", json={"protocol_version": 2,
                 "worker_id": worker["id"],
@@ -119,6 +129,64 @@ def test_authenticated_workers_fail_over_during_container_network_partition_and_
         assert routed.status_code == 200, routed.text
         assert routed.json()["selected_worker"] == workers[0]["id"]
         assert routed.json()["result"]["container_hostname"]
+
+        # Stage the new worker key while the old key remains accepted. The gateway
+        # still sends its old current key until its own credential config changes.
+        old_token = workers[0]["token"]
+        new_token = f"worker-primary-rotated-{suffix}"
+        overlap_expiry = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        primary_name = names[workers[0]["id"]]
+        _docker("rm", "--force", primary_name)
+        workers[0]["token"] = new_token
+        _start_worker(network, primary_name, workers[0], old_token, overlap_expiry)
+        staged = api.post("workers/route", json=request)
+        assert staged.status_code == 200, staged.text
+        assert staged.json()["selected_worker"] == workers[0]["id"]
+
+        # Switch the gateway's outbound current key while retaining the bounded
+        # old-key overlap for in-flight/old worker heartbeat traffic.
+        credentials = json.loads(os.environ["WORLDOS_WORKER_AUTH_TOKENS"])
+        credentials[workers[0]["id"]] = {
+            "current": new_token,
+            "previous": {"token": old_token, "expires_at": overlap_expiry},
+        }
+        monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps(credentials))
+        old_heartbeat = api.post(
+            f"workers/{workers[0]['id']}/heartbeat", json={"ready": True},
+            headers={"Authorization": f"Bearer {old_token}"},
+        )
+        assert old_heartbeat.status_code == 200, old_heartbeat.text
+        new_heartbeat = api.post(
+            f"workers/{workers[0]['id']}/heartbeat", json={"ready": True},
+            headers={"Authorization": f"Bearer {new_token}"},
+        )
+        assert new_heartbeat.status_code == 200, new_heartbeat.text
+        rotated = api.post("workers/route", json=request)
+        assert rotated.status_code == 200, rotated.text
+        assert rotated.json()["selected_worker"] == workers[0]["id"]
+
+        # Expire the same overlap on both peers without waiting in wall-clock time.
+        expired_at = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        credentials[workers[0]["id"]]["previous"]["expires_at"] = expired_at
+        monkeypatch.setenv("WORLDOS_WORKER_AUTH_TOKENS", json.dumps(credentials))
+        _docker("rm", "--force", primary_name)
+        _start_worker(network, primary_name, workers[0], old_token, expired_at)
+        expired_heartbeat = api.post(
+            f"workers/{workers[0]['id']}/heartbeat", json={"ready": True},
+            headers={"Authorization": f"Bearer {old_token}"},
+        )
+        assert expired_heartbeat.status_code == 401
+        old_invoke = httpx.post(
+            f"http://127.0.0.1:{workers[0]['port']}/invoke",
+            headers={"Authorization": f"Bearer {old_token}"},
+            json={"version": 2, "request_id": "a" * 32, "revision": "docker-mesh-r1",
+                  "operation": "probe", "payload": {}},
+            timeout=2,
+        )
+        assert old_invoke.status_code == 401
+        after_expiry = api.post("workers/route", json=request)
+        assert after_expiry.status_code == 200, after_expiry.text
+        assert after_expiry.json()["selected_worker"] == workers[0]["id"]
 
         before_fallback_scrape = api.get("metrics")
         assert before_fallback_scrape.status_code == 200
