@@ -288,26 +288,27 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
-| `deploy/reviews/README.md` | `8ff00a1da4bedc74acdf5562a0b17b49610a3ab1bc5521653b7f48d0ad9ddf97` | `complete_source_read` |
-| `platform/backend/tests/test_v5_governance.py` | `d0f95b0e1bb29925801a69f217fde6bbf18675d7bbb8486fb0f25fa6d5bdad83` | `selected_sections_read` |
-| `platform/frontend/src/app/review/page.tsx` | `744986a6d913349b6a9ec2a7c886a4089e30c9b631a56e01c2002eeaa2f479fc` | `complete_source_read` |
+| `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
+| `platform/backend/tests/test_v5_governance.py` | `d9db5df1aae3fff1144f6dce8ce814447dac31f9a11ae33775c108365f257bdd` | `selected_sections_read` |
+| `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
+| `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `e1feace26b092899ed2e7fed7d073ab2fe39d4d6be42b24478b4f047b992e61b` | `selected_sections_read` |
-| `platform/frontend/tests/v5.spec.ts` | `b618bb6d0f25874607e562a7fccdc082d9ca06d64dce014b7f3a73d7a771a54b` | `selected_sections_read` |
+| `platform/frontend/tests/v5.spec.ts` | `4cbd35d065732521cc374bea0cc6b21cb24567f796a0d5b6f4fb974fd795f47f` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/verify_build_provenance.py` | `204f62d0f99e0a5f7c5e625dfdf74351d25394299d8d5dfc1220c398eefb17cc` | `complete_source_read` |
 | `deploy/releases/test_verify_build_provenance.py` | `720a54976b65434c6d2383f6ea72bb1790c537397bc368776bffc35747a2d15a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `bb174af6e1a2ac392428c8f61609ffb652bade16f4fcb5747c927a2311e388b2` | `selected_sections_read` |
 | `platform/backend/Dockerfile` | `bf97334a7c7264038fd11f1516e784bd59d897a440f015ed8740292c2ddb43ba` | `selected_sections_read` |
-| `platform/backend/scripts/production_entrypoint.py` | `674e7c2d2e08fc7b0a0dd55b7bfb772317ca11919b37191ac1edf3f5ef73e2f3` | `complete_source_read` |
+| `platform/backend/scripts/production_entrypoint.py` | `7f4be971c0f25d89698c033e878190edb5bf87a3611ac488da041ac36bdc2065` | `complete_source_read` |
 | `platform/backend/scripts/verify_production_image.sh` | `d78b70fc56b6120b2723b9d937d2ea145a902c7e2644b40370a371401645e07a` | `selected_sections_read` |
 | `platform/backend/tests/test_api_auth.py` | `82303bfd493a389e5ec911a56395930faf7e575c45071904d04afaaa7e35ee3d` | `complete_source_read` |
-| `platform/backend/tests/test_production_entrypoint.py` | `86b106cf382c7c9c33c35bdf844e8ff32a15b77d730e84758e87e5e74fd8affb` | `complete_source_read` |
-| `deploy/production/compose.yaml` | `b9592a5b4c20e90f7c07a511c921e3474a82ee26ea4ffb9e7f15891606695f96` | `complete_source_read` |
+| `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
+| `deploy/production/compose.yaml` | `43a641e3e669cb08e50227abbc0893a1bb1a7ffe3a5868bc36d68e1bc47fa75c` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `20c605056fb18a77b3d2807eb88e03546bb3d4da92fad8f814fa713be76c2949` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `fc2ce2b8eacda61204cce3775a68e94375440f0e84fa1c68cca82dbd5a775a22` | `complete_source_read` |
-| `deploy/production/README.md` | `c3a81337a6d0b99783e6e51fc76fad5723c3c9351b122e7f14bd366c50dc3eaf` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `15a4c0c6bbec558814f1df0b5c04eb663d3008553ce8e5a3be1b933d27264923` | `complete_source_read` |
+| `deploy/production/README.md` | `29d94631e5319aad6d9938f7677af1e7ed5a2a399f2d501ac7d86efd47223593` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `c771bdd7fb3f42295d9c8fe1a915f661e00ed98b9d576cb9039d0241e60df4a0` | `selected_sections_read` |
-| `platform/backend/app/routers/reviews.py` | `81145c8987c70e185861047233c7f1fc89e873361ad48cb3b4894b55bc1b7a6d` | `complete_source_read` |
+| `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

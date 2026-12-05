@@ -29,6 +29,7 @@ export default function ReviewPage() {
   const [eligibilityRef,setEligibilityRef]=useState(""),[eligibilitySha,setEligibilitySha]=useState("");
   const [conflictRef,setConflictRef]=useState(""),[conflictSha,setConflictSha]=useState("");
   const [conflictStatus,setConflictStatus]=useState("unknown");
+  const [reviewerToken,setReviewerToken]=useState("");
   const [chainStatus,setChainStatus]=useState<ChainStatus>("checking");
   const [error,setError]=useState(""); const action=useAction();
   const finding=papers.find(p=>p.paper_id===selected);
@@ -56,6 +57,7 @@ export default function ReviewPage() {
     <section className="panel"><h2>Review a pinned research finding</h2>
       <div className="controls"><label>Finding<select value={selected} onChange={e=>setSelected(e.target.value)}>{papers.map(p=><option key={p.paper_id} value={p.paper_id}>{p.title}</option>)}</select></label>
       <label>Reviewer identity<input value={reviewer} onChange={e=>setReviewer(e.target.value)} placeholder="Name or organization identity"/></label>
+      <label>Reviewer identity-provider access token<input type="password" autoComplete="off" value={reviewerToken} onChange={e=>setReviewerToken(e.target.value)} placeholder="Used for this submission only"/></label>
       <label>Decision<select value={decision} onChange={e=>setDecision(e.target.value)}><option>Accept</option><option>Revise</option><option>Reject</option></select></label></div>
       <div className="controls"><label>Qualification policy reference<input value={qualificationPolicy} onChange={e=>setQualificationPolicy(e.target.value)} placeholder="evidence://review/policy"/></label>
       <label>Qualification policy SHA-256<input value={qualificationPolicySha} onChange={e=>setQualificationPolicySha(e.target.value)} placeholder="64 lowercase hex characters"/></label>
@@ -67,7 +69,7 @@ export default function ReviewPage() {
       <p>Qualification and conflict references are operator supplied. WorldOS does not verify the evidence, reviewer qualifications, independence, or identity-provider role.</p>
       <label>Rationale<textarea value={rationale} onChange={e=>setRationale(e.target.value)} rows={4}/></label>
       <p>Content SHA-256: <code>{finding ? "Computed at submission from the selected ledger entry" : "Loading"}</code></p>
-      <button disabled={action.busy||!finding||!reviewer||!rationale} onClick={()=>void action.run(async()=>{const content_sha256=await digest(finding);await api("/reviews",{target_type:"finding",target_id:finding!.paper_id,content_sha256,decision,reviewer_identity:reviewer,rationale,qualification_policy_ref:qualificationPolicy.trim()||null,qualification_policy_sha256:qualificationPolicySha.trim()||null,eligibility_evidence_ref:eligibilityRef.trim()||null,eligibility_evidence_sha256:eligibilitySha.trim()||null,conflict_check_ref:conflictRef.trim()||null,conflict_check_sha256:conflictSha.trim()||null,conflict_status:conflictStatus||null});await refresh();})}>Save review receipt</button>
+      <button disabled={action.busy||!finding||!reviewer||!reviewerToken||!rationale} onClick={()=>void action.run(async()=>{const content_sha256=await digest(finding);await api("/reviews",{target_type:"finding",target_id:finding!.paper_id,content_sha256,decision,reviewer_identity:reviewer,rationale,qualification_policy_ref:qualificationPolicy.trim()||null,qualification_policy_sha256:qualificationPolicySha.trim()||null,eligibility_evidence_ref:eligibilityRef.trim()||null,eligibility_evidence_sha256:eligibilitySha.trim()||null,conflict_check_ref:conflictRef.trim()||null,conflict_check_sha256:conflictSha.trim()||null,conflict_status:conflictStatus||null},undefined,{"X-WorldOS-Reviewer-Token":`Bearer ${reviewerToken}`});setReviewerToken("");await refresh();})}>Save review receipt</button>
     </section>
     <section className="panel"><h2>Append-only review receipts</h2>
       <p role={chainStatus === "failed" || chainStatus === "unavailable" ? "alert" : "status"} aria-live="polite">

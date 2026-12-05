@@ -37,6 +37,21 @@ def configure_environment(environ: dict[str, str] | None = None) -> None:
             raise RuntimeError(f"{env_key} must contain at least 32 ASCII characters")
         env[env_key] = secret
 
+    reviewer_secret_file = env.get("WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE")
+    if reviewer_secret_file:
+        if env.get("WORLDOS_REVIEWER_OIDC_CLIENT_SECRET"):
+            raise RuntimeError("Set only WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE")
+        env["WORLDOS_REVIEWER_OIDC_CLIENT_SECRET"] = _secret(
+            reviewer_secret_file, "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET")
+    required_reviewer = ("WORLDOS_REVIEWER_OIDC_ISSUER", "WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL",
+                         "WORLDOS_REVIEWER_OIDC_CLIENT_ID", "WORLDOS_REVIEWER_OIDC_AUDIENCE",
+                         "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET")
+    if any(not env.get(key) for key in required_reviewer):
+        raise RuntimeError("Production reviewer OIDC settings and client secret file are required")
+    if not env["WORLDOS_REVIEWER_OIDC_ISSUER"].startswith("https://") or not env[
+            "WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL"].startswith("https://"):
+        raise RuntimeError("Reviewer OIDC issuer and introspection URL must use HTTPS")
+
     if env["WORLDOS_API_TOKEN"] == env["WORLDOS_METRICS_TOKEN"]:
         raise RuntimeError("API write and metrics scrape tokens must be distinct")
 

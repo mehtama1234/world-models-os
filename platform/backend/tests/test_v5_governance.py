@@ -672,10 +672,25 @@ def test_concurrent_meaning_reviews_are_serialized_into_one_chain(api, monkeypat
 def test_production_meaning_review_requires_identity_bound_reviewer_token(api, monkeypatch):
     api_token = "a" * 40
     reviewer_token = "r" * 40
+    import time
+    from types import SimpleNamespace
+    import app.routers.reviews as reviews
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
     monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
-    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", json.dumps({"reviewer@example.org": reviewer_token}))
+    monkeypatch.setenv("WORLDOS_REVIEWER_OIDC_ISSUER", "https://identity.example.org")
+    monkeypatch.setenv("WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL", "https://identity.example.org/introspect")
+    monkeypatch.setenv("WORLDOS_REVIEWER_OIDC_CLIENT_ID", "worldos")
+    monkeypatch.setenv("WORLDOS_REVIEWER_OIDC_CLIENT_SECRET", "client-secret")
+    monkeypatch.setenv("WORLDOS_REVIEWER_OIDC_AUDIENCE", "worldos-review")
+    claims = {"active": True, "iss": "https://identity.example.org", "sub": "reviewer@example.org",
+              "aud": ["worldos-review"], "exp": time.time() + 600, "roles": ["worldos-meaning-reviewer"]}
+    calls = []
+    def introspect(*args, **kwargs):
+        calls.append((args, kwargs))
+        result = {**claims, "active": kwargs["data"]["token"] == reviewer_token}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: result)
+    monkeypatch.setattr(reviews.httpx, "post", introspect)
 
     ledger = api.get("papers", headers={"Authorization": f"Bearer {api_token}"}).json()
     entry = ledger["papers"][0]
@@ -705,6 +720,8 @@ def test_production_meaning_review_requires_identity_bound_reviewer_token(api, m
         **api_headers, "X-WorldOS-Reviewer-Token": f"Bearer {reviewer_token}",
     })
     assert accepted.status_code == 200, accepted.text
+    assert calls[-1][1]["data"] == {"token": reviewer_token}
+    assert calls[-1][1]["follow_redirects"] is False
     receipt = accepted.json()
     assert receipt["review_status"] == "draft_awaiting_meaning_review"
     assert receipt["claims_allowed"] is False
@@ -714,13 +731,47 @@ def test_production_meaning_review_requires_identity_bound_reviewer_token(api, m
     assert api.get("reviews/verify-chain", headers=api_headers).json()["chain_valid"] is True
 
 
+def test_reviewer_oidc_rejects_missing_role_and_identity_mismatch(api, monkeypatch):
+    import time
+    from types import SimpleNamespace
+    import app.routers.reviews as reviews
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    for key, value in {"WORLDOS_REVIEWER_OIDC_ISSUER": "https://identity.example.org",
+        "WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL": "https://identity.example.org/introspect",
+        "WORLDOS_REVIEWER_OIDC_CLIENT_ID": "worldos", "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET": "secret",
+        "WORLDOS_REVIEWER_OIDC_AUDIENCE": "worldos-review"}.items():
+        monkeypatch.setenv(key, value)
+    claims = {"active": True, "iss": "https://identity.example.org", "sub": "different@example.org",
+              "aud": "worldos-review", "exp": time.time() + 600, "roles": []}
+    monkeypatch.setattr(reviews.httpx, "post", lambda *a, **k:
+        SimpleNamespace(raise_for_status=lambda: None, json=lambda: claims))
+    api_token = "a" * 40
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    response = api.post("reviews", json={"target_type":"vision", "target_id":"vision/README.md",
+        "content_sha256":"0"*64, "decision":"Accept", "reviewer_identity":"reviewer@example.org",
+        "rationale":"Review"}, headers={"Authorization":f"Bearer {api_token}",
+        "X-WorldOS-Reviewer-Token":"Bearer opaque-token"})
+    assert response.status_code == 403
+
+
 def test_production_meaning_review_requires_pinned_qualification_and_clear_conflict_evidence(api, monkeypatch):
     api_token = "a" * 40
-    reviewer_token = "r" * 40
+    import time
+    from types import SimpleNamespace
+    import app.routers.reviews as reviews
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
     monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
-    monkeypatch.setenv("WORLDOS_REVIEWER_AUTH_TOKENS", json.dumps({"reviewer@example.org": reviewer_token}))
+    for key, value in {"WORLDOS_REVIEWER_OIDC_ISSUER":"https://identity.example.org",
+        "WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL":"https://identity.example.org/introspect",
+        "WORLDOS_REVIEWER_OIDC_CLIENT_ID":"worldos", "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET":"secret",
+        "WORLDOS_REVIEWER_OIDC_AUDIENCE":"worldos-review"}.items():
+        monkeypatch.setenv(key, value)
+    claims = {"active":True, "iss":"https://identity.example.org", "sub":"reviewer@example.org",
+        "aud":"worldos-review", "exp":time.time()+600, "roles":["worldos-meaning-reviewer"]}
+    monkeypatch.setattr(reviews.httpx, "post", lambda *a, **k:
+        SimpleNamespace(raise_for_status=lambda:None, json=lambda:claims))
 
     entry = api.get("papers", headers={"Authorization": f"Bearer {api_token}"}).json()["papers"][0]
     content_hash = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(",", ":"),
@@ -728,7 +779,7 @@ def test_production_meaning_review_requires_pinned_qualification_and_clear_confl
     request = {"target_type": "finding", "target_id": entry["paper_id"],
         "content_sha256": content_hash, "decision": "Accept", "reviewer_identity": "reviewer@example.org",
         "rationale": "Reviewed the pinned source and wording."}
-    headers = {"Authorization": f"Bearer {api_token}", "X-WorldOS-Reviewer-Token": f"Bearer {reviewer_token}"}
+    headers = {"Authorization": f"Bearer {api_token}", "X-WorldOS-Reviewer-Token": "Bearer provider-token"}
     missing = api.post("reviews", json=request, headers=headers)
     assert missing.status_code == 422
     assert "pinned qualification and conflict-check references" in missing.json()["detail"]

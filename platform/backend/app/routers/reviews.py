@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException
+import httpx
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
@@ -102,6 +103,9 @@ def _reviewer_auth_tokens() -> dict[str, str]:
 
 
 def _authenticate_reviewer(identity: str, authorization: str | None) -> None:
+    if _review_environment() == "production":
+        _authenticate_reviewer_oidc(identity, authorization)
+        return
     try:
         tokens = _reviewer_auth_tokens()
     except RuntimeError as exc:
@@ -118,6 +122,46 @@ def _authenticate_reviewer(identity: str, authorization: str | None) -> None:
             "Valid reviewer authentication is required",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+def _authenticate_reviewer_oidc(identity: str, authorization: str | None) -> None:
+    """Validate a provider-issued access token through RFC 7662 introspection."""
+    issuer = os.getenv("WORLDOS_REVIEWER_OIDC_ISSUER", "")
+    endpoint = os.getenv("WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL", "")
+    client_id = os.getenv("WORLDOS_REVIEWER_OIDC_CLIENT_ID", "")
+    client_secret = os.getenv("WORLDOS_REVIEWER_OIDC_CLIENT_SECRET", "")
+    audience = os.getenv("WORLDOS_REVIEWER_OIDC_AUDIENCE", "")
+    required_role = os.getenv("WORLDOS_REVIEWER_OIDC_REQUIRED_ROLE", "worldos-meaning-reviewer")
+    role_claim = os.getenv("WORLDOS_REVIEWER_OIDC_ROLE_CLAIM", "roles")
+    if (not issuer.startswith("https://") or not endpoint.startswith("https://")
+            or not client_id or not client_secret or not audience or not required_role or not role_claim):
+        raise HTTPException(503, "Reviewer identity provider is not configured correctly")
+    token = (authorization or "").removeprefix("Bearer ")
+    if not token or token == authorization or not token.isascii():
+        raise HTTPException(401, "Valid reviewer authentication is required",
+                            headers={"WWW-Authenticate": "Bearer"})
+    try:
+        response = httpx.post(endpoint, auth=(client_id, client_secret), data={"token": token},
+                              timeout=5.0, follow_redirects=False)
+        response.raise_for_status()
+        claims = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(503, "Reviewer identity provider could not validate the token") from exc
+    if not isinstance(claims, dict):
+        raise HTTPException(503, "Reviewer identity provider returned an invalid response")
+    if claims.get("active") is not True:
+        raise HTTPException(401, "Reviewer token is inactive or expired",
+                            headers={"WWW-Authenticate": "Bearer"})
+    import time
+    if (claims.get("iss") != issuer or claims.get("sub") != identity
+            or not isinstance(claims.get("exp"), (int, float)) or claims["exp"] <= time.time()):
+        raise HTTPException(403, "Reviewer token identity, issuer, or expiry does not match")
+    aud = claims.get("aud")
+    if audience not in (aud if isinstance(aud, list) else [aud]):
+        raise HTTPException(403, "Reviewer token audience does not match")
+    roles = claims.get(role_claim)
+    if required_role not in (roles if isinstance(roles, list) else [roles]):
+        raise HTTPException(403, "Reviewer token does not have the required role")
 
 
 def _require_review_intake(req: ReviewInput) -> None:

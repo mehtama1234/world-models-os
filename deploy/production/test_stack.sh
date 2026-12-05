@@ -16,6 +16,11 @@ export WORLDOS_EGRESS_NETWORK="$network"
 export WORLDOS_API_TOKEN_FILE="$secret_dir/api-token"
 export WORLDOS_METRICS_TOKEN_FILE="$secret_dir/metrics-token"
 export WORLDOS_POSTGRES_PASSWORD_FILE="$secret_dir/postgres-password"
+export WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE="$secret_dir/reviewer-oidc-secret"
+export WORLDOS_REVIEWER_OIDC_ISSUER="https://identity.example.invalid/"
+export WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL="https://identity.example.invalid/introspect"
+export WORLDOS_REVIEWER_OIDC_CLIENT_ID="worldos-acceptance"
+export WORLDOS_REVIEWER_OIDC_AUDIENCE="worldos-review"
 export WORLDOS_API_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
 export WORLDOS_DATABASE_NAME="worldos_acceptance"
 export WORLDOS_DATABASE_USER="worldos_acceptance"
@@ -41,7 +46,8 @@ umask 077
 printf '%s\n' "$WORLDOS_API_TOKEN" > "$WORLDOS_API_TOKEN_FILE"
 printf '%s\n' "$WORLDOS_METRICS_TOKEN" > "$WORLDOS_METRICS_TOKEN_FILE"
 printf '%s\n' 'worldos-acceptance-postgres-password-0123456789' > "$WORLDOS_POSTGRES_PASSWORD_FILE"
-chmod 0644 "$WORLDOS_API_TOKEN_FILE" "$WORLDOS_METRICS_TOKEN_FILE" "$WORLDOS_POSTGRES_PASSWORD_FILE"
+printf '%s\n' 'worldos-acceptance-oidc-secret-0123456789' > "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE"
+chmod 0644 "$WORLDOS_API_TOKEN_FILE" "$WORLDOS_METRICS_TOKEN_FILE" "$WORLDOS_POSTGRES_PASSWORD_FILE" "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE"
 docker network create "$network" >/dev/null
 python3 platform/backend/scripts/verify_prod_lock.py
 

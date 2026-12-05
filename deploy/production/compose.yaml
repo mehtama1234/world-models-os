@@ -33,6 +33,14 @@ services:
       WORLDOS_DATABASE_PORT: "5432"
       WORLDOS_DATABASE_NAME: ${WORLDOS_DATABASE_NAME:-worldos}
       WORLDOS_DATABASE_USER: ${WORLDOS_DATABASE_USER:-worldos}
+      WORLDOS_REVIEWER_AUTH_MODE: oidc_introspection
+      WORLDOS_REVIEWER_OIDC_ISSUER: ${WORLDOS_REVIEWER_OIDC_ISSUER:?Set the trusted reviewer OIDC issuer}
+      WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL: ${WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL:?Set the HTTPS reviewer token introspection URL}
+      WORLDOS_REVIEWER_OIDC_CLIENT_ID: ${WORLDOS_REVIEWER_OIDC_CLIENT_ID:?Set the reviewer introspection client ID}
+      WORLDOS_REVIEWER_OIDC_AUDIENCE: ${WORLDOS_REVIEWER_OIDC_AUDIENCE:?Set the reviewer token audience}
+      WORLDOS_REVIEWER_OIDC_REQUIRED_ROLE: ${WORLDOS_REVIEWER_OIDC_REQUIRED_ROLE:-worldos-meaning-reviewer}
+      WORLDOS_REVIEWER_OIDC_ROLE_CLAIM: ${WORLDOS_REVIEWER_OIDC_ROLE_CLAIM:-roles}
+      WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE: /run/secrets/worldos_reviewer_oidc_client_secret
       WORLDOS_ORIGINS: ${WORLDOS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       NO_PROXY: "${NO_PROXY:-},api,postgres,prometheus,localhost,127.0.0.1"
       no_proxy: "${no_proxy:-},api,postgres,prometheus,localhost,127.0.0.1"
@@ -40,6 +48,7 @@ services:
       - worldos_api_token
       - worldos_metrics_token
       - worldos_postgres_password
+      - worldos_reviewer_oidc_client_secret
     depends_on:
       postgres:
         condition: service_healthy
@@ -105,6 +114,8 @@ secrets:
     file: ${WORLDOS_METRICS_TOKEN_FILE:?Set WORLDOS_METRICS_TOKEN_FILE to a protected secret file}
   worldos_postgres_password:
     file: ${WORLDOS_POSTGRES_PASSWORD_FILE:?Set WORLDOS_POSTGRES_PASSWORD_FILE to a protected secret file}
+  worldos_reviewer_oidc_client_secret:
+    file: ${WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE:?Set WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE to a protected secret file}
 
 volumes:
   postgres_data:

@@ -237,6 +237,7 @@ test("Meaning Review warns when receipt chain verification fails", async ({ page
 test("Meaning Review records qualification and conflict references as unverified", async ({ page }) => {
   const finding = { paper_id: "finding-review-1", title: "Pinned finding", summary: "Synthetic-only scope" };
   let submission: Record<string, unknown> | undefined;
+  let reviewerHeader: string | undefined;
   await page.route("**/api/v1/**", async route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/reviews/verify-chain")) {
@@ -247,6 +248,7 @@ test("Meaning Review records qualification and conflict references as unverified
     }
     if (url.pathname.endsWith("/reviews") && route.request().method() === "POST") {
       submission = route.request().postDataJSON();
+      reviewerHeader = route.request().headers()["x-worldos-reviewer-token"];
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
         review_id: "meaning_review_test", review_status: "draft_awaiting_meaning_review", claims_allowed: false,
         qualification_evidence_status: "OPERATOR_SUPPLIED_UNVERIFIED",
@@ -259,7 +261,8 @@ test("Meaning Review records qualification and conflict references as unverified
     return route.continue();
   });
   await page.goto("/review");
-  await page.getByLabel("Reviewer identity").fill("reviewer@example.org");
+  await page.getByLabel("Reviewer identity", { exact: true }).fill("reviewer@example.org");
+  await page.getByLabel("Reviewer identity-provider access token").fill("provider-issued-secret-token");
   await page.getByLabel("Qualification policy reference").fill("evidence://review/policy-v1");
   await page.getByLabel("Qualification policy SHA-256").fill("3".repeat(64));
   await page.getByLabel("Eligibility evidence reference").fill("evidence://review/eligibility");
@@ -277,6 +280,8 @@ test("Meaning Review records qualification and conflict references as unverified
     conflict_check_sha256: "2".repeat(64),
     conflict_status: "clear",
   });
+  await expect.poll(() => reviewerHeader).toBe("Bearer provider-issued-secret-token");
+  await expect(page.getByLabel("Reviewer identity-provider access token")).toHaveValue("");
   await expect(page.getByText("Qualification and conflict references are operator supplied.")).toBeVisible();
   await expect(page.getByText("All drafts remain")).toContainText("claims_allowed: false");
 });

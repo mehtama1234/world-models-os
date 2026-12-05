@@ -7,17 +7,14 @@ export async function api<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  headers?: Record<string, string>,
 ): Promise<T> {
   const res = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
     signal,
     cache: "no-store",
-    ...(body === undefined
-      ? {}
-      : {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
   });
   if (!res.ok) {
     let message = res.statusText;

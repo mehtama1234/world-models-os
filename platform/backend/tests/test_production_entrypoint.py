@@ -25,6 +25,12 @@ def base_environment(tmp_path):
         "WORLDOS_DATABASE_PORT": "5432",
         "WORLDOS_DATABASE_NAME": "worldos db",
         "WORLDOS_DATABASE_USER": "robot+ops",
+        "WORLDOS_REVIEWER_OIDC_ISSUER": "https://identity.example.org",
+        "WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL": "https://identity.example.org/introspect",
+        "WORLDOS_REVIEWER_OIDC_CLIENT_ID": "worldos-review",
+        "WORLDOS_REVIEWER_OIDC_AUDIENCE": "worldos-review",
+        "WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE": write_secret(
+            tmp_path / "reviewer-oidc-secret", "reviewer-oidc-secret-value"),
     }
 
 
@@ -36,6 +42,7 @@ def test_entrypoint_loads_distinct_secret_files_and_encodes_database_url(tmp_pat
     assert env["WORLDOS_REQUIRE_API_AUTH"] == "true"
     assert env["WORLDOS_API_TOKEN"] == "a" * 40
     assert env["WORLDOS_METRICS_TOKEN"] == "m" * 40
+    assert env["WORLDOS_REVIEWER_OIDC_CLIENT_SECRET"] == "reviewer-oidc-secret-value"
     assert env["DATABASE_URL"] == (
         "postgresql+psycopg://robot%2Bops:p%40ss%3A%2Fword-p%40ss%3A%2Fword-p%40ss%3A%2Fword-p%40ss%3A%2Fword-@postgres:5432/worldos+db"
     )
