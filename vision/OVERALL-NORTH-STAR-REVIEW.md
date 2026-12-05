@@ -332,9 +332,9 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/compose.yaml` | `a0b0a6e47d09dffe068c6c4d7a0bacbaa83e66f3e39f4dde9e499d1ed6b87ec9` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `19ee5e320ab3f0a0271919dbecce23e0623a19fa6ed83d64b702394520451253` | `complete_source_read` |
-| `deploy/production/README.md` | `075c9ff85cf5dd9c3e39dde81ca544c989c5f213a24afc5c6de097408d11cdf2` | `complete_source_read` |
+| `deploy/production/README.md` | `68e1c0563df2a2922bb0850c0375954b6a5bd7a753dbb128bb1d048311b10913` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `35b348d3847101e6b042822bedeed2dd26a87db4c9006a0c04021f33fdfc001e` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `c9627d6cf74e96abb5111dd5e20694ded484f535e7297016456c633ba08d2b63` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `23b37292428e02bd1509c48b0a4383407223f319e4243a0ad7e1387ad1bbb3f4` | `complete_source_read` |

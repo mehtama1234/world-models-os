@@ -21,6 +21,14 @@ Build the reviewed API image, or set `WORLDOS_API_IMAGE` to its immutable review
 
 Before a real deployment, pin PostgreSQL and Prometheus to reviewed immutable image digests. The version-tag defaults are for the deterministic acceptance environment, not a supply-chain decision.
 
+Before starting a production stack, set all four image variables (`WORLDOS_API_IMAGE`, `WORLDOS_POSTGRES_IMAGE`, `WORLDOS_PROMETHEUS_IMAGE`, and `WORLDOS_ALERTMANAGER_IMAGE`) to reviewed `repository@sha256:<64-hex>` references. Run the fail-closed syntax preflight and retain its new, mode-0600 JSON report with the deployment packet:
+
+```bash
+python3 deploy/production/verify_image_pins.py --report /secure/worldos/deployment/image-pin-preflight.json
+```
+
+The report confirms reference syntax and the exact configured values. It does not query a registry, verify signatures or provenance, or prove which images are running; use the release evidence verifier and runtime identity check for those separate gates. The preflight refuses missing/tag-only images and will not overwrite an existing report.
+
 ## Start and inspect
 
 Create both operator-managed egress networks before starting the stack. Allow the worker network only to approved worker destinations and the alert network only to the configured notification receivers. Then run:

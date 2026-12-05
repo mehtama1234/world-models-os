@@ -165,6 +165,9 @@ jobs:
           python3 -m unittest discover -s deploy/releases -p 'test_*.py'
           python3 deploy/releases/validate_record.py deploy/releases/record.template.json
 
+      - name: Test production immutable image preflight
+        run: python3 -m unittest discover -s deploy/production -p 'test_*.py'
+
       - name: Test partner-held source-byte verifier
         run: python3 -m unittest discover -s deploy/field-evidence -p 'test_*.py'
 
