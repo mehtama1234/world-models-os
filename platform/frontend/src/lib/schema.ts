@@ -418,6 +418,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/picking/studies/{study_id}/trials/{trial_id}/disposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Disposition */
+        post: operations["record_disposition_api_v1_picking_studies__study_id__trials__trial_id__disposition_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/picking/reference": {
         parameters: {
             query?: never;
@@ -2393,6 +2410,27 @@ export interface components {
             /** Diff */
             diff: components["schemas"]["Change"][];
         };
+        /** TrialDisposition */
+        TrialDisposition: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "FAILED" | "ABORTED" | "MISSING" | "EXCLUDED";
+            /** Reason */
+            reason: string;
+            /** Operator */
+            operator: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Physical Run Ref */
+            physical_run_ref?: string | null;
+            /** Episode Manifest Id */
+            episode_manifest_id?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3312,6 +3350,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Measurement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_disposition_api_v1_picking_studies__study_id__trials__trial_id__disposition_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                study_id: string;
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialDisposition"];
             };
         };
         responses: {

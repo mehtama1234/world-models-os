@@ -76,6 +76,19 @@ python3 deploy/field-evidence/export_picking_trial_frame.py \
 
 The exporter fails rather than overwriting outputs. Its summary is unsigned and the saved API response can be forged; retain it within the partner's governed boundary. Setup strata only reconcile the finite frozen checklist; they do not define representative site/task sampling or support population claims.
 
+The picking board can also record an immutable terminal disposition for an assigned trial that will not receive a complete measurement: `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED`. A `FAILED` disposition requires a physical run reference and an episode manifest bound to that exact study, trial, policy revision, and setup. ABORTED, MISSING, and EXCLUDED dispositions require an operator, reason, and time; physical references may be supplied together when available. A recorded measurement is `COMPLETED` even when its physical outcome is a failure, because the measurement exists and records that outcome. A trial with neither observation nor disposition remains unaccounted.
+
+After saving the latest study response and frozen assignments, export the status ledger without retyping trial IDs or statuses:
+
+```bash
+python3 deploy/field-evidence/export_picking_trial_ledger.py \
+  --study-response /secure/governed/study/picking-study-response.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-status-ledger.json
+```
+
+The exporter binds the ledger to the exact assignment bytes. It omits trials that still lack both an observation and an explicit disposition, so reconciliation continues to report an incomplete ledger instead of inferring why a trial is absent. The saved API response is unsigned and operator supplied; the exporter does not authenticate it or establish that a disposition is valid. Keep the response, ledger, and source evidence in the partner's governed boundary.
+
 Create and later recheck a deterministic local reconciliation report:
 
 ```bash

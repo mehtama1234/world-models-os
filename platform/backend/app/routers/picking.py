@@ -81,6 +81,23 @@ class Measurement(Contract):
     intervened: bool
 
 
+class TrialDisposition(Contract):
+    status: Literal["FAILED", "ABORTED", "MISSING", "EXCLUDED"]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    operator: Label
+    recorded_at: AwareDatetime
+    physical_run_ref: Label | None = None
+    episode_manifest_id: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def evidence_pair(self):
+        if (self.physical_run_ref is None) != (self.episode_manifest_id is None):
+            raise ValueError("physical_run_ref and episode_manifest_id must be supplied together")
+        if self.status == "FAILED" and self.physical_run_ref is None:
+            raise ValueError("FAILED dispositions require a physical run and episode manifest")
+        return self
+
+
 studies = Table(
     "picking_studies",
     db.meta,
@@ -90,6 +107,16 @@ studies = Table(
 )
 pairs = Table(
     "picking_pairs",
+    db.meta,
+    Column("trial", String(64), primary_key=True),
+    Column("study", String(80), index=True),
+    Column("artifact", String(80), nullable=False),
+    Column("cell", String(180)),
+    Column("physical_run_ref", String(180)),
+    UniqueConstraint("cell", "physical_run_ref"),
+)
+dispositions = Table(
+    "picking_trial_dispositions",
     db.meta,
     Column("trial", String(64), primary_key=True),
     Column("study", String(80), index=True),
@@ -115,6 +142,11 @@ def read_board(conn, study_id):
             select(pairs.c.trial, pairs.c.artifact).where(pairs.c.study == study_id)
         ).all()
     )
+    terminal = dict(
+        conn.execute(
+            select(dispositions.c.trial, dispositions.c.artifact).where(dispositions.c.study == study_id)
+        ).all()
+    )
     trials = []
     choices = []
     for i, c in enumerate(study["conditions"]):
@@ -126,6 +158,11 @@ def read_board(conn, study_id):
                 if key in observations
                 else None
             )
+            disposition = (
+                db.get(conn, terminal[key], "pick_disposition")
+                if key in terminal
+                else None
+            )
             trial = {
                 "trial_id": key,
                 "setup": c["setup"],
@@ -133,10 +170,11 @@ def read_board(conn, study_id):
                 "role": role,
                 "probability": c[role + "_probability"],
                 "observation": observation,
+                "disposition": disposition,
             }
             group.append(trial)
         trials.extend(group)
-        remaining = [t for t in group if t["observation"] is None]
+        remaining = [t for t in group if t["observation"] is None and t["disposition"] is None]
         if remaining:
             partial = len(remaining) == 1
             score = (
@@ -183,8 +221,11 @@ def read_board(conn, study_id):
         next_trial = None
         if decision["plan"]:
             setup = decision["plan"]["case_ids"][0]
-            next_trial = next(choice[-1] for choice in choices if choice[-1]["setup"] == setup)
-            next_trial["reason"] = "First trial on the shortest estimated path to a checklist decision"
+            next_trial = next((choice[-1] for choice in choices if choice[-1]["setup"] == setup), None)
+            if next_trial:
+                next_trial["reason"] = "First trial on the shortest estimated path to a checklist decision"
+            else:
+                decision["plan"] = None
         arm = study.get("pilot_arm")
         if arm:
             seconds = sum(obs["cycle_seconds"] + obs["reset_seconds"] for obs in measurements)
@@ -195,17 +236,17 @@ def read_board(conn, study_id):
             elif any(c[0] for c in choices):
                 next_trial = next(c[-1].copy() for c in choices if c[0])
                 next_trial["reason"] = "Complete the matched pair"
-            elif arm["strategy"] == "Checklist":
+            elif arm["strategy"] == "Checklist" and choices:
                 next_trial = choices[0][-1].copy()
                 next_trial["reason"] = "Next pair in the frozen operator checklist"
-            elif arm["strategy"] == "Frozen gap":
+            elif arm["strategy"] == "Frozen gap" and gap_choice:
                 next_trial = gap_choice.copy()
                 next_trial["reason"] = "Complete the pair or test the largest frozen gap per minute"
             if (not next_trial or arm["strategy"] != "WorldOS" or
-                    decision["plan"]["case_ids"][0] != next_trial["setup"]):
+                    not decision["plan"] or decision["plan"]["case_ids"][0] != next_trial["setup"]):
                 decision["plan"] = None
             decision["pilot_action"] = (
-                "HOLD" if capped and decision["state"] == "PENDING" else decision["state"]
+                "HOLD" if (capped or not next_trial) and decision["state"] == "PENDING" else decision["state"]
             )
     return {
         "release_decision": decision,
@@ -288,6 +329,8 @@ def record(study_id: str, trial_id: str, req: Measurement):
         trial = next((t for t in board["trials"] if t["trial_id"] == trial_id), None)
         if trial is None:
             raise HTTPException(404, "Unknown frozen trial")
+        if trial["disposition"] is not None:
+            raise HTTPException(409, "Trial already has a terminal disposition")
         pilot = board["study"].get("pilot_arm")
         promotion = (board["study"].get("release_rule") or {}).get("allowed_regressed_pairs") is not None
         if (pilot or promotion) and trial["observation"] is None:
@@ -329,6 +372,14 @@ def record(study_id: str, trial_id: str, req: Measurement):
             study_ref=study_id,
             trial_ref=trial_id,
         )
+        prior_disposition = conn.scalar(
+            select(dispositions.c.trial).where(
+                dispositions.c.cell == board["study"]["cell"],
+                dispositions.c.physical_run_ref == req.physical_run_ref,
+            )
+        )
+        if prior_disposition is not None:
+            raise HTTPException(409, "Physical run already used in this cell")
         obs = db.save(
             conn,
             "pick_obs",
@@ -360,6 +411,82 @@ def record(study_id: str, trial_id: str, req: Measurement):
             raise HTTPException(
                 409, "Trial already observed or physical run already used"
             )
+        return read_board(conn, study_id)
+
+
+@router.post("/studies/{study_id}/trials/{trial_id}/disposition")
+def record_disposition(study_id: str, trial_id: str, req: TrialDisposition):
+    with db.engine.begin() as conn:
+        conn.execute(update(studies).where(studies.c.artifact == study_id).values(artifact=studies.c.artifact))
+        board = read_board(conn, study_id)
+        trial = next((t for t in board["trials"] if t["trial_id"] == trial_id), None)
+        if trial is None:
+            raise HTTPException(404, "Unknown frozen trial")
+        if trial["observation"] is not None:
+            raise HTTPException(409, "Trial already has a physical measurement")
+        if req.recorded_at < datetime.fromisoformat(board["frozen_at"]) - timedelta(milliseconds=250):
+            raise HTTPException(422, "Disposition must be recorded after the study freeze")
+        if req.recorded_at > datetime.now(UTC) + timedelta(milliseconds=250):
+            raise HTTPException(422, "Disposition time must be before submission")
+
+        pilot = board["study"].get("pilot_arm")
+        promotion = (board["study"].get("release_rule") or {}).get("allowed_regressed_pairs") is not None
+        if (pilot or promotion) and (board["next_trial"] or {}).get("trial_id") != trial_id:
+            raise HTTPException(409, "This trial is outside the frozen experiment order or budget")
+
+        payload = req.model_dump(mode="json", exclude_none=True)
+        binding = {}
+        if req.episode_manifest_id is not None:
+            binding = manifest_binding(
+                conn,
+                manifest_id=req.episode_manifest_id,
+                physical_run_ref=req.physical_run_ref,
+                site=board["study"].get("site"),
+                task_family=board["study"].get("task_family"),
+                policy_revision=trial["revision"],
+                setup_id=trial["setup"],
+                study_ref=study_id,
+                trial_ref=trial_id,
+            )
+        result = db.save(
+            conn,
+            "pick_disposition",
+            "disposition_id",
+            {"trial_id": trial_id, **payload},
+            {**payload, "study_id": study_id, "trial_id": trial_id, **binding},
+        )
+        if trial["disposition"] is not None:
+            if trial["disposition"]["disposition_id"] == result["disposition_id"]:
+                return board
+            raise HTTPException(409, "Trial already has a different terminal disposition")
+
+        if req.physical_run_ref is not None:
+            prior_pair = conn.scalar(
+                select(pairs.c.trial).where(
+                    pairs.c.cell == board["study"]["cell"],
+                    pairs.c.physical_run_ref == req.physical_run_ref,
+                )
+            )
+            prior_disposition = conn.scalar(
+                select(dispositions.c.trial).where(
+                    dispositions.c.cell == board["study"]["cell"],
+                    dispositions.c.physical_run_ref == req.physical_run_ref,
+                )
+            )
+            if prior_pair is not None or prior_disposition is not None:
+                raise HTTPException(409, "Physical run already used in this cell")
+
+        insert_once(
+            conn,
+            dispositions,
+            trial=trial_id,
+            study=study_id,
+            artifact=result["disposition_id"],
+            cell=board["study"]["cell"],
+            physical_run_ref=req.physical_run_ref,
+        )
+        if conn.scalar(select(dispositions.c.artifact).where(dispositions.c.trial == trial_id)) != result["disposition_id"]:
+            raise HTTPException(409, "Trial already has a different terminal disposition")
         return read_board(conn, study_id)
 
 

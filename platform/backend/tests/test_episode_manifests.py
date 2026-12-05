@@ -253,6 +253,27 @@ def test_production_physical_observation_requires_matching_episode_manifest(api,
     assert observation["study_ref"] == board.json()["study"]["study_id"]
     assert observation["trial_ref"] == trial["trial_id"]
     assert observation["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
+
+    remaining = recorded.json()["next_trial"]
+    failed_run = "run-manifest-bound-failed"
+    failed_evidence = api.post("episodes", json=manifest(
+        episode_id="failed-trial-manifest", source_episode_sha256="e" * 64,
+        physical_run_ref=failed_run, policy_revision=remaining["revision"], setup_id=remaining["setup"],
+        study_ref=board.json()["study"]["study_id"], trial_ref=remaining["trial_id"],
+    ), headers=headers)
+    assert failed_evidence.status_code == 200, failed_evidence.text
+    failed = api.post(
+        f"picking/studies/{board.json()['study']['study_id']}/trials/{remaining['trial_id']}/disposition",
+        json={
+            "status": "FAILED", "reason": "Recorded hardware fault", "operator": "test operator",
+            "recorded_at": datetime.now(UTC).isoformat(), "physical_run_ref": failed_run,
+            "episode_manifest_id": failed_evidence.json()["episode_manifest_id"],
+        }, headers=headers,
+    )
+    assert failed.status_code == 200, failed.text
+    failed_row = next(t for t in failed.json()["trials"] if t["trial_id"] == remaining["trial_id"])
+    assert failed_row["disposition"]["status"] == "FAILED"
+    assert failed_row["disposition"]["trial_ref"] == remaining["trial_id"]
     assert observation["source_hash_status"] == "OPERATOR_SUPPLIED_UNVERIFIED"
     assert observation["source_verification_receipt_ref"] == "governed-receipt-episode-1"
     assert observation["source_verification_receipt_sha256"] == "c" * 64

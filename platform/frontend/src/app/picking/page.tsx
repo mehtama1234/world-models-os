@@ -11,6 +11,7 @@ type Trial = {
   role: string;
   setup: string;
   probability: number;
+  disposition: null | {status: string; reason: string; operator: string; recorded_at: string};
   observation: null | {
     double_pick: boolean;
     cycle_seconds: number;
@@ -166,6 +167,21 @@ export default function Picking() {
         }),
       ),
     );
+  }
+  function dispose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!board?.next_trial) return;
+    const f = new FormData(event.currentTarget);
+    const path = "/picking/studies/" + board.study.study_id + "/trials/" +
+      board.next_trial.trial_id + "/disposition";
+    void action.run(async () => setBoard(await api<Board>(path, {
+      status: f.get("status"),
+      reason: f.get("reason"),
+      operator: f.get("operator"),
+      recorded_at: new Date(String(f.get("recorded_at"))).toISOString(),
+      ...(f.get("physical_run_ref") ? {physical_run_ref: f.get("physical_run_ref")} : {}),
+      ...(f.get("episode_manifest_id") ? {episode_manifest_id: f.get("episode_manifest_id")} : {}),
+    })));
   }
   return (
     <>
@@ -397,10 +413,29 @@ export default function Picking() {
                 )}
                 <button disabled={action.busy}>Pair observation</button>
               </form>
+              <details>
+                <summary>Record a terminal disposition</summary>
+                <p>Use this when the assigned trial will not receive a complete measurement. FAILED requires a physical run reference and matching episode manifest. A disposition is immutable.</p>
+                <form onSubmit={dispose}>
+                  <label>Status<select required name="status" defaultValue="">
+                    <option value="">Choose status</option>
+                    <option value="FAILED">Failed</option>
+                    <option value="ABORTED">Aborted</option>
+                    <option value="MISSING">Missing</option>
+                    <option value="EXCLUDED">Excluded</option>
+                  </select></label>
+                  {field("Disposition reason", "reason")}
+                  {field("Disposition operator", "operator")}
+                  {field("Disposition time (local)", "recorded_at", "datetime-local", undefined, undefined, "any")}
+                  <label>Physical run reference (required for FAILED)<input name="physical_run_ref" maxLength={180}/></label>
+                  <label>Episode manifest ID (required for FAILED)<input name="episode_manifest_id" maxLength={100}/></label>
+                  <button disabled={action.busy}>Save terminal disposition</button>
+                </form>
+              </details>
             </section>
           ) : (
             <p className="readout">
-              {board.study.pilot_arm && board.release_decision?.state === "PENDING" ? "Test budget reached. The pilot records a hold." : board.release_decision ? "The frozen checklist has a conclusive decision." : "Matched trials complete. Review the evidence before planning independent repetitions."}
+              {board.study.pilot_arm && board.release_decision?.state === "PENDING" ? "Test budget reached. The pilot records a hold." : board.release_decision?.state !== "PENDING" && board.release_decision ? "The frozen checklist has a conclusive decision." : board.trials.some(t => t.disposition) ? "No eligible trials remain. Recorded dispositions and unaccounted assignments stay visible; this is not a release decision." : "Matched trials complete. Review the evidence before planning independent repetitions."}
             </p>
           )}
           <section className="section">
@@ -433,7 +468,9 @@ export default function Picking() {
                       <td>
                         {t.observation
                           ? `${board.study.metric === "pick_success" ? (t.observation.pick_succeeded ? "Success · " : "Failure · ") : ""}${t.observation.items_lifted} lifted · ${t.observation.cycle_seconds}s · ${t.observation.intervened ? "intervened" : "unassisted"}`
-                          : "Awaiting measurement"}
+                          : t.disposition
+                            ? `${t.disposition.status} · ${t.disposition.reason}`
+                            : "Awaiting measurement"}
                       </td>
                       <td>
                         {t.observation && (

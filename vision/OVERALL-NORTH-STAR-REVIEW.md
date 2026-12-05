@@ -145,6 +145,10 @@ Episode manifests optionally store study_ref and trial_ref as a complete pair. W
 
 `build_trial_episode_audit_index.py` removes manual transcription of trial references, episode manifest IDs, report paths, and report digests. It scans a trusted partner-held audit directory, derives the index entries from deterministic local audit reports, binds the index to the exact trial-ledger bytes, and requires exactly one report for each `COMPLETED` or `FAILED` trial. It rejects unknown or duplicate trial links, missing reports, duplicate JSON keys, symlinks, and output overwrite. The existing reconciler remains the final check of study/trial binding, report contents, unsigned/unverified status, and exact report bytes. All 57 field-evidence tests pass, including a generated-index-to-reconciler integration regression; full platform acceptance also passed (255 backend tests, 6 skipped; generated OpenAPI types aligned; production build; 36 desktop/mobile checks). Hosted run `47457786764` validated commit `0696630e396f600b519b94f6f92c10d22e65db1a` with all three required jobs and the 57-test field-evidence suite. The API-image and Python-lock SBOM artifacts are retained through 2027-03-05 with digests `sha256:2dec4e392369eca29461aae6de4f371687a5ccd81424b50cad82ba2fb90494a7` and `sha256:bd9ede041c349d5b4da58ac5fc799a9710f65c024fba94a9fc3b10454b75a0a8`. CI fixtures are synthetic. The generated index is caller-supplied metadata: it cannot authenticate the WorldOS response, audit author, source origin, consent/privacy/retention, safety approval, or representativeness; claims remain draft-only.
 
+### 6.14 Preserve terminal trial dispositions in the field-evidence ledger
+
+The picking board now records immutable `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED` dispositions for assigned trials that lack a complete measurement. A failed disposition must link a physical run and an episode manifest whose study, trial, revision, and setup match the frozen assignment. A recorded measurement maps to `COMPLETED` even when its measured outcome is a physical failure; this keeps lifecycle completion separate from the measured result. The local `export_picking_trial_ledger.py` maps saved board observations and dispositions into a ledger bound to the exact assignment bytes. It omits unresolved trials so reconciliation reports them as unaccounted rather than guessing a reason. Full local acceptance passed (258 backend tests, 6 skipped; generated OpenAPI types aligned; production build; 38 desktop/mobile checks); all 64 field-evidence tests passed, including frame-to-assignment-to-ledger-to-reconciliation coverage. Hosted validation is pending. The saved API response and disposition remain operator supplied and unsigned; the feature does not establish source authenticity, outcome validity, consent/privacy/retention, safety approval, or representativeness. Claims remain draft-only.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -210,7 +214,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-04, six stale local-source digests were revalidated, and source pins were added for the partner-byte verifier, episode-receipt link, local receipt-link audit, frozen trial-frame reconciliation, episode-to-trial binding, and picking-frame exporter. `complete_source_read` applies to each listed local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, and field-evidence instructions. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -231,6 +235,8 @@ These files were read directly from the repository. On 2026-12-04, six stale loc
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
 | `deploy/field-evidence/reconcile_trial_frame.py` | `1a510f58bf5accd851c30d4316eca7234340d3a8c64e8fbfb7f79080d00753b6` | `complete_source_read` |
+| `deploy/field-evidence/export_picking_trial_ledger.py` | `f5e316420b4e3691ea581bfecaa7f9b02030e60f2839f1fe1c0df156a9c3f635` | `complete_source_read` |
+| `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `acce92204db3354f09427341e84f67bc9608a8ad072e48e9d30d0a736d85c610` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `62c7990db6c0fe8c614ccb55ee48ee9e2639a4b848af89a648072d560461fcd6` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
@@ -240,16 +246,19 @@ These files were read directly from the repository. On 2026-12-04, six stale loc
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `8c522c122ee2458a5a9dae16211e54e6655287cb24e2f5ba9ccc87964ed17644` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `db03d6ff5ca5924dcea156d145171660c8f91e9a0974457fc038f8c34cd5f805` | `complete_source_read` |
-| `platform/backend/app/routers/picking.py` | `ced98c6b81be2ebb1853f574e590ba04a1ba0cc69e8aa9d17b9049630bbddbcf` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `3abe029203ba0792429b2721ddb4879d043694c9c4e9e4b891e7f294b5dd5351` | `selected_sections_read` |
+| `platform/backend/app/routers/picking.py` | `e67b70c8eb10af9408cc34df1d567d8f13feb399aa2f52f7693325429b43c9da` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `14743111b36ba651158d4484db7084077271bc47efc40ccb1d1eaae7458056ec` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `cf2e95c915e8730e9119eef5106f49bd22872b8418e93553edf45a70b6626e12` | `complete_source_read` |
-| `platform/backend/tests/test_episode_manifests.py` | `95170f8f67e4d547d592ead978ce555ce381f8f2b2f0d5938a8c19f61c94ba06` | `complete_source_read` |
+| `platform/backend/tests/test_episode_manifests.py` | `e14b6eb5cc6a5c61ffa26d59dcb46365636f7125902b9d56fdcd3494d78f1cd7` | `selected_sections_read` |
+| `platform/backend/tests/test_picking.py` | `0fb7e736894de5b2ade7f137149d833f49f5616901a5952fea5f66ded981ffbc` | `selected_sections_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
-| `platform/frontend/src/lib/schema.ts` | `22d79d127e77fcb33d248175e81e99bc11a0a1c237014aa992407cb48a3d8f80` | `complete_source_read` |
+| `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
+| `platform/frontend/src/lib/schema.ts` | `0fc2197572ebdb0ee14a8bbdcbb52a077d091129e6c276575096d9fafc58e383` | `selected_sections_read` |
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
+| `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `platform/backend/app/main.py` | `6f577468184301ac6e40be72e7977daeb60f99c7fa033aa9fd4c391816a5d9ba` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `79b2197edecc5f393a5f6349369d35a84a59b5cbe8acfea9d4be3cf4ddcae5b0` | `complete_source_read` |

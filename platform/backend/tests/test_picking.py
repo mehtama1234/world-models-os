@@ -89,6 +89,58 @@ def test_invalid_protocol(api):
         assert api.post("picking/studies", json={**s, **patch}).status_code == 422
 
 
+def test_terminal_trial_dispositions_are_persisted_and_immutable(api):
+    board = api.post("picking/studies", json=study()).raise_for_status().json()
+    study_id = board["study"]["study_id"]
+    trial = board["next_trial"]
+    path = f"picking/studies/{study_id}/trials/{trial['trial_id']}"
+    body = {
+        "status": "ABORTED",
+        "reason": "Safety stop before a complete measurement",
+        "operator": "test fixture",
+        "recorded_at": datetime.now(UTC).isoformat(),
+    }
+    saved = api.post(path + "/disposition", json=body).raise_for_status().json()
+    row = next(item for item in saved["trials"] if item["trial_id"] == trial["trial_id"])
+    assert row["observation"] is None
+    assert row["disposition"]["status"] == "ABORTED"
+    assert row["disposition"]["reason"] == body["reason"]
+    assert saved["next_trial"]["trial_id"] != trial["trial_id"]
+    assert api.get(f"picking/studies/{study_id}").json() == saved
+    assert api.post(path + "/observation", json=measurement("late-run")).status_code == 409
+    assert api.post(path + "/disposition", json=body).json() == saved
+    assert api.post(path + "/disposition", json={**body, "status": "EXCLUDED"}).status_code == 409
+
+
+def test_failed_disposition_requires_physical_evidence_reference(api):
+    board = api.post("picking/studies", json=study()).raise_for_status().json()
+    trial = board["next_trial"]
+    path = f"picking/studies/{board['study']['study_id']}/trials/{trial['trial_id']}/disposition"
+    body = {
+        "status": "FAILED", "reason": "Recorded hardware fault", "operator": "test fixture",
+        "recorded_at": datetime.now(UTC).isoformat(),
+    }
+    assert api.post(path, json=body).status_code == 422
+
+
+def test_release_study_keeps_terminal_trials_out_of_the_next_action(api):
+    s = study()
+    s["release_rule"] = {"allowed_failed_pairs": 0}
+    board = api.post("picking/studies", json=s).raise_for_status().json()
+    study_id = board["study"]["study_id"]
+    for _ in range(2):
+        trial = board["next_trial"]
+        body = {
+            "status": "ABORTED", "reason": "Safety stop", "operator": "fixture",
+            "recorded_at": datetime.now(UTC).isoformat(),
+        }
+        path = f"picking/studies/{study_id}/trials/{trial['trial_id']}/disposition"
+        board = api.post(path, json=body).raise_for_status().json()
+        assert all(t["trial_id"] != trial["trial_id"] for t in [board["next_trial"]] if t)
+    assert board["release_decision"]["state"] == "PENDING"
+    assert board["release_decision"]["plan"] is None or board["next_trial"] is not None
+
+
 def test_published_pairs_and_prospective_replication(api):
     ref = api.get("picking/reference").raise_for_status().json()
     standing = ref["rows"][2]

@@ -79,6 +79,37 @@ test("freeze forecasts and pair an operator measurement", async ({
   expect(errors).toEqual([]);
 });
 
+test("record an explicit terminal disposition for an assigned trial", async ({page}, info) => {
+  await page.goto("/picking");
+  for (const [label, value] of Object.entries({
+    "Study key": "disposition-" + info.project.name + "-" + Date.now(),
+    "Cell identifier": "disposition test cell",
+    "Gripper and configuration": "test gripper",
+    "Forecast source and revision": "test fixture",
+    "Incumbent revision": "disposition-a",
+    "Candidate revision": "disposition-b",
+    "Objects, pose and reset instructions": "one carton",
+    "Incumbent double-pick probability": ".2",
+    "Candidate double-pick probability": ".1",
+    "Estimated trial minutes including reset": "1",
+  })) await page.getByLabel(label, {exact: true}).fill(value);
+  await submit(page, "Freeze predictions", "/picking/studies");
+  await page.getByText("Record a terminal disposition", {exact: true}).click();
+  await page.getByRole("combobox", {name: "Status"}).selectOption("ABORTED");
+  await page.getByLabel("Disposition reason", {exact: true}).fill("Safety stop before complete measurement");
+  await page.getByLabel("Disposition operator", {exact: true}).fill("test fixture");
+  const time = await page.evaluate(() => {
+    const d = new Date();
+    const input = document.createElement("input");
+    input.type = "datetime-local";
+    input.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+    return input.value;
+  });
+  await page.getByLabel("Disposition time (local)", {exact: true}).fill(time);
+  await submit(page, "Save terminal disposition", "/disposition");
+  await expect(page.getByRole("cell", {name: /ABORTED · Safety stop/})).toBeVisible();
+});
+
 test("replay a published physical failure in TruthBench", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
