@@ -2,6 +2,8 @@
 
 This is an operator acceptance procedure, not evidence that WorldOS is deployed or that a production rollback has been exercised. Deterministic fleet and recovery tests run in CI; they do not establish target-site safety, private observability, identity, on-call readiness, or rollback performance on a deployment topology.
 
+For a local PostgreSQL-backed API and private Prometheus reference topology, use the [production Compose stack](../production/README.md). Its end-to-end acceptance proves container wiring only; it does not satisfy any production release check by itself.
+
 ## Machine-checkable acceptance record
 
 Start with [`record.template.json`](record.template.json), fill it from the governed deployment evidence system, and validate it before recording a decision:

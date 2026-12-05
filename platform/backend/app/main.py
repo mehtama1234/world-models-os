@@ -84,6 +84,23 @@ def _api_auth_configuration():
     return expected, auth_required, invalid
 
 
+def _metrics_auth_configuration():
+    api_token, api_required, api_invalid = _api_auth_configuration()
+    metrics_token = os.getenv("WORLDOS_METRICS_TOKEN")
+    environment = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower()
+    invalid = api_invalid or (
+        metrics_token is not None
+        and (len(metrics_token) < 32 or not metrics_token.isascii())
+    )
+    production_metrics_invalid = environment == "production" and (
+        not metrics_token or metrics_token == api_token
+    )
+    if production_metrics_invalid:
+        invalid = True
+    expected = metrics_token or api_token
+    return expected, bool(metrics_token) or api_required or environment == "production", invalid
+
+
 @app.middleware("http")
 async def authorize_api_writes(request, call_next):
     """Protect every API write when a deployment supplies or requires a gateway token."""
@@ -136,7 +153,7 @@ async def collect_http_metrics(request, call_next):
 
 @app.get("/api/v1/metrics", include_in_schema=False)
 def prometheus_metrics(request: Request):
-    expected, auth_required, invalid = _api_auth_configuration()
+    expected, auth_required, invalid = _metrics_auth_configuration()
     if invalid:
         return JSONResponse(
             status_code=503,
@@ -163,11 +180,15 @@ def prometheus_metrics(request: Request):
 
 @app.get("/api/v1/ready", include_in_schema=False)
 def readiness():
-    """Report application DB, production persistence, and write-auth readiness."""
+    """Report application DB, production persistence, and API-auth readiness."""
     _, _, auth_invalid = _api_auth_configuration()
+    _, metrics_auth_required, metrics_auth_invalid = _metrics_auth_configuration()
     production = os.getenv("WORLDOS_ENVIRONMENT", "development").strip().lower() == "production"
     auth_state = "misconfigured" if auth_invalid else (
         "configured" if os.getenv("WORLDOS_API_TOKEN") else "not_required"
+    )
+    metrics_auth_state = "misconfigured" if metrics_auth_invalid else (
+        "configured" if metrics_auth_required else "not_required"
     )
     database_state = "ready"
     database_backend = getattr(getattr(db.engine, "dialect", None), "name", "unknown")
@@ -188,10 +209,12 @@ def readiness():
         "database": database_state,
         "production_persistence": persistence_state,
         "api_write_authorization": auth_state,
+        "metrics_scrape_authorization": metrics_auth_state,
     }
     ready = (
         database_state == "ready"
         and not auth_invalid
+        and not metrics_auth_invalid
         and (not production or persistence_state == "ready")
     )
     return JSONResponse(
@@ -199,7 +222,7 @@ def readiness():
         content={
             "status": "ready" if ready else "not_ready",
             "checks": checks,
-            "scope": "application database connectivity, production PostgreSQL persistence, and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
+            "scope": "application database connectivity, production PostgreSQL persistence, API write and metrics scrape authorization only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
         },
     )
 

@@ -16,10 +16,11 @@ WORKDIR /opt/worldos
 
 COPY platform/backend/requirements-prod.lock /opt/worldos/platform/backend/requirements-prod.lock
 COPY platform/backend/app /opt/worldos/platform/backend/app
+COPY platform/backend/scripts/production_entrypoint.py /opt/worldos/platform/backend/scripts/production_entrypoint.py
 COPY vision /opt/worldos/vision
 COPY papers /opt/worldos/papers
 
-RUN chmod -R a+rX /opt/worldos/platform/backend/app /opt/worldos/vision /opt/worldos/papers
+RUN chmod -R a+rX /opt/worldos/platform/backend/app /opt/worldos/platform/backend/scripts /opt/worldos/vision /opt/worldos/papers
 
 RUN --mount=type=secret,id=pip_ca,required=false \
     if [ -f /run/secrets/pip_ca ]; then \

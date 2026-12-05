@@ -35,6 +35,7 @@ def test_production_readiness_accepts_reachable_postgresql(postgres_worker_engin
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
     monkeypatch.setenv("WORLDOS_API_TOKEN", "p" * 32)
+    monkeypatch.setenv("WORLDOS_METRICS_TOKEN", "m" * 32)
 
     response = readiness()
 
@@ -44,6 +45,7 @@ def test_production_readiness_accepts_reachable_postgresql(postgres_worker_engin
         "database": "ready",
         "production_persistence": "ready",
         "api_write_authorization": "configured",
+        "metrics_scrape_authorization": "configured",
     }
 
 

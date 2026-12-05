@@ -221,7 +221,7 @@ Use the [consented, representative physical-evidence protocol](../deploy/field-e
 
 ### Stage 5 — make production trust roots verifiable
 
-The next step is to carry the same evidence discipline across the production boundary. A release must bind the exact source commit to a signed image digest and software bill of materials, then bind that digest to the bytes the deployment actually runs. Meaning Review must bind a qualified, conflict-checked reviewer identity from the deployment identity provider to the exact governed-source hash and a decision receipt; a possession-only static token is not reviewer qualification. Site and role authorization, secret rotation, provenance verification, deployment-digest capture, and rollback drills need explicit acceptance records. Until deployment owners provide identity, registry, hosting, and observability systems and run the required drills, those checks remain `NOT_RUN`; repository CI and local container tests cannot stand in for production evidence. Claims remain draft-only until the qualified human updates the governed source.
+A repo-owned Compose reference stack now wires the API to PostgreSQL and authenticated Prometheus scraping with distinct write and metrics secrets, internal backend/monitoring networks, loopback-only API ingress, a policy-controlled external worker-egress network, and hardened API/Prometheus containers. Its local acceptance test checks the real container path; hosted CI runs the same test. This is a repeatable topology, not production proof. The next code steps are signed build-provenance verification and explicit deployment identity/role integrations. A release still must bind the exact source commit to a signed image digest and SBOM, then bind that digest to running bytes. Meaning Review must bind a qualified, conflict-checked reviewer identity from the deployment identity provider to the exact governed-source hash and a decision receipt; a possession-only static token is not reviewer qualification. Registry trust, TLS, secret management, site/role authorization, private telemetry retention, off-host recovery, and physical rollback drills require deployment-owned systems and records. Those checks remain `NOT_RUN` until real configuration and evidence are supplied. Claims remain draft-only until the qualified human updates the governed source.
 
 ## 9. Disproof tests for this North Star
 
@@ -290,7 +290,17 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `platform/backend/app/main.py` | `6f577468184301ac6e40be72e7977daeb60f99c7fa033aa9fd4c391816a5d9ba` | `complete_source_read` |
+| `platform/backend/app/main.py` | `bb174af6e1a2ac392428c8f61609ffb652bade16f4fcb5747c927a2311e388b2` | `selected_sections_read` |
+| `platform/backend/Dockerfile` | `bf97334a7c7264038fd11f1516e784bd59d897a440f015ed8740292c2ddb43ba` | `selected_sections_read` |
+| `platform/backend/scripts/production_entrypoint.py` | `674e7c2d2e08fc7b0a0dd55b7bfb772317ca11919b37191ac1edf3f5ef73e2f3` | `complete_source_read` |
+| `platform/backend/scripts/verify_production_image.sh` | `d78b70fc56b6120b2723b9d937d2ea145a902c7e2644b40370a371401645e07a` | `selected_sections_read` |
+| `platform/backend/tests/test_api_auth.py` | `82303bfd493a389e5ec911a56395930faf7e575c45071904d04afaaa7e35ee3d` | `complete_source_read` |
+| `platform/backend/tests/test_production_entrypoint.py` | `86b106cf382c7c9c33c35bdf844e8ff32a15b77d730e84758e87e5e74fd8affb` | `complete_source_read` |
+| `deploy/production/compose.yaml` | `b9592a5b4c20e90f7c07a511c921e3474a82ee26ea4ffb9e7f15891606695f96` | `complete_source_read` |
+| `deploy/production/prometheus.yml` | `20c605056fb18a77b3d2807eb88e03546bb3d4da92fad8f814fa713be76c2949` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `fc2ce2b8eacda61204cce3775a68e94375440f0e84fa1c68cca82dbd5a775a22` | `complete_source_read` |
+| `deploy/production/README.md` | `c3a81337a6d0b99783e6e51fc76fad5723c3c9351b122e7f14bd366c50dc3eaf` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `c771bdd7fb3f42295d9c8fe1a915f661e00ed98b9d576cb9039d0241e60df4a0` | `selected_sections_read` |
 | `platform/backend/app/routers/reviews.py` | `79b2197edecc5f393a5f6349369d35a84a59b5cbe8acfea9d4be3cf4ddcae5b0` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `78b9a7ed506ea1cb7fee3ef513b45a768e1be68f1233cb31b95f5be8f71c31a7` | `complete_source_read` |
 

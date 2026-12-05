@@ -69,7 +69,11 @@ jobs:
         env:
           WORLDOS_DATABASE_URL: postgresql+psycopg://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source
           WORLDOS_API_TOKEN: worldos-ci-only-placeholder-token-0000000000000000
+          WORLDOS_METRICS_TOKEN: worldos-ci-only-metrics-token-0000000000000
         run: bash platform/backend/scripts/verify_production_image.sh
+
+      - name: Exercise production reference deployment stack
+        run: bash deploy/production/test_stack.sh
 
       - name: Install pinned Syft scanner
         id: syft

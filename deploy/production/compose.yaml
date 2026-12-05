@@ -1,0 +1,120 @@
+name: worldos
+
+services:
+  postgres:
+    image: ${WORLDOS_POSTGRES_IMAGE:-postgres:16}
+    environment:
+      POSTGRES_DB: ${WORLDOS_DATABASE_NAME:-worldos}
+      POSTGRES_USER: ${WORLDOS_DATABASE_USER:-worldos}
+      POSTGRES_PASSWORD_FILE: /run/secrets/worldos_postgres_password
+    secrets:
+      - worldos_postgres_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    image: ${WORLDOS_API_IMAGE:?Set WORLDOS_API_IMAGE to the reviewed API image}
+    entrypoint: ["python", "/opt/worldos/platform/backend/scripts/production_entrypoint.py"]
+    environment:
+      WORLDOS_API_TOKEN_FILE: /run/secrets/worldos_api_token
+      WORLDOS_METRICS_TOKEN_FILE: /run/secrets/worldos_metrics_token
+      WORLDOS_DATABASE_PASSWORD_FILE: /run/secrets/worldos_postgres_password
+      WORLDOS_DATABASE_HOST: postgres
+      WORLDOS_DATABASE_PORT: "5432"
+      WORLDOS_DATABASE_NAME: ${WORLDOS_DATABASE_NAME:-worldos}
+      WORLDOS_DATABASE_USER: ${WORLDOS_DATABASE_USER:-worldos}
+      WORLDOS_ORIGINS: ${WORLDOS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      NO_PROXY: "${NO_PROXY:-},api,postgres,prometheus,localhost,127.0.0.1"
+      no_proxy: "${no_proxy:-},api,postgres,prometheus,localhost,127.0.0.1"
+    secrets:
+      - worldos_api_token
+      - worldos_metrics_token
+      - worldos_postgres_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WORLDOS_API_PORT:-8099}:8000"
+    networks:
+      - backend
+      - monitoring
+      - worker_egress
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  prometheus:
+    image: ${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${WORLDOS_METRICS_RETENTION:-15d}
+      - --web.enable-lifecycle
+    environment:
+      NO_PROXY: "${NO_PROXY:-},api,postgres,prometheus,localhost,127.0.0.1"
+      no_proxy: "${no_proxy:-},api,postgres,prometheus,localhost,127.0.0.1"
+    depends_on:
+      api:
+        condition: service_healthy
+    secrets:
+      - worldos_metrics_token
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/worldos-alerts.yml:/etc/prometheus/worldos-alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - monitoring
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+secrets:
+  worldos_api_token:
+    file: ${WORLDOS_API_TOKEN_FILE:?Set WORLDOS_API_TOKEN_FILE to a protected secret file}
+  worldos_metrics_token:
+    file: ${WORLDOS_METRICS_TOKEN_FILE:?Set WORLDOS_METRICS_TOKEN_FILE to a protected secret file}
+  worldos_postgres_password:
+    file: ${WORLDOS_POSTGRES_PASSWORD_FILE:?Set WORLDOS_POSTGRES_PASSWORD_FILE to a protected secret file}
+
+volumes:
+  postgres_data:
+  prometheus_data:
+
+networks:
+  backend:
+    internal: true
+  monitoring:
+    internal: true
+  worker_egress:
+    name: ${WORLDOS_EGRESS_NETWORK:-worldos-worker-egress}
+    external: true

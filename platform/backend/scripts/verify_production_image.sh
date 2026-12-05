@@ -3,6 +3,7 @@ set -euo pipefail
 
 : "${WORLDOS_DATABASE_URL:?Set WORLDOS_DATABASE_URL to the isolated PostgreSQL acceptance database}"
 : "${WORLDOS_API_TOKEN:?Set WORLDOS_API_TOKEN to a CI-only token of at least 32 ASCII characters}"
+: "${WORLDOS_METRICS_TOKEN:?Set WORLDOS_METRICS_TOKEN to a distinct CI-only token of at least 32 ASCII characters}"
 
 source_commit="${GITHUB_SHA:-$(git rev-parse HEAD)}"
 image="worldos-api:acceptance"
@@ -46,6 +47,7 @@ fi
 container_id="$(docker run --detach --network host \
   --env WORLDOS_ENVIRONMENT=production \
   --env WORLDOS_API_TOKEN \
+  --env WORLDOS_METRICS_TOKEN \
   --env DATABASE_URL="$WORLDOS_DATABASE_URL" \
   "$image")"
 
@@ -75,6 +77,7 @@ if body.get("status") != "ready" or body.get("checks") != {
     "database": "ready",
     "production_persistence": "ready",
     "api_write_authorization": "configured",
+    "metrics_scrape_authorization": "configured",
 }:
     raise SystemExit("Production image returned an unexpected readiness response")
 PY

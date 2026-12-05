@@ -56,6 +56,8 @@ Before collecting partner outcomes, follow the [consented, representative physic
 
 For operational economics, follow the [measured cost per certified decision procedure](../deploy/economics/README.md). It counts unique issued passport artifacts, includes the costs of failed/held work in the numerator, and keeps the metric `UNKNOWN` without actual reconciled billing inputs.
 
+For a private PostgreSQL-backed API and Prometheus reference deployment, see the [production reference stack](../deploy/production/README.md). The acceptance script builds and starts the stack locally; actual TLS, image digest pins, identity, worker egress policy, and off-host backup still require deployment-owned configuration and evidence.
+
 ## State and deployment
 
 Before any production or physical-site rollout, use the [release, incident, and rollback procedure](../deploy/releases/README.md). It requires deployment-owned owners, SLOs, identity, observability, safety authority, and evidence references; the procedure itself is not deployment validation.

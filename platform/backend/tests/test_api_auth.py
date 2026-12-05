@@ -53,8 +53,9 @@ def test_readiness_reports_database_and_auth_without_exposing_secrets(api, monke
             "database": "ready",
             "production_persistence": "not_required",
             "api_write_authorization": "not_required",
+            "metrics_scrape_authorization": "not_required",
         },
-        "scope": "application database connectivity, production PostgreSQL persistence, and write-auth configuration only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
+        "scope": "application database connectivity, production PostgreSQL persistence, API write and metrics scrape authorization only; external workers, devices, partner evidence, billing, and physical readiness are not checked",
     }
 
 
@@ -71,6 +72,7 @@ def test_readiness_fails_closed_for_production_without_write_auth(api, monkeypat
         "database": "ready",
         "production_persistence": "development_only",
         "api_write_authorization": "misconfigured",
+        "metrics_scrape_authorization": "misconfigured",
     }
     assert "WORLDOS_API_TOKEN" not in response.text
 
@@ -79,6 +81,7 @@ def test_production_readiness_rejects_sqlite_even_with_write_auth(api, monkeypat
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
     monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+    monkeypatch.setenv("WORLDOS_METRICS_TOKEN", "m" * 40)
 
     response = api.get("ready")
 
@@ -101,12 +104,14 @@ def test_readiness_passes_production_with_postgresql_and_configured_write_auth(a
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")
     monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+    monkeypatch.setenv("WORLDOS_METRICS_TOKEN", "m" * 40)
 
     response = api.get("ready")
 
     assert response.status_code == 200
     assert response.json()["checks"]["production_persistence"] == "ready"
     assert response.json()["checks"]["api_write_authorization"] == "configured"
+    assert response.json()["checks"]["metrics_scrape_authorization"] == "configured"
     assert TOKEN not in response.text
 
 
@@ -130,6 +135,7 @@ def test_readiness_fails_when_database_is_unavailable(api, monkeypatch):
     monkeypatch.setattr(db, "engine", UnavailableEngine())
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_API_TOKEN", TOKEN)
+    monkeypatch.setenv("WORLDOS_METRICS_TOKEN", "m" * 40)
 
     response = api.get("ready")
 
@@ -138,6 +144,7 @@ def test_readiness_fails_when_database_is_unavailable(api, monkeypatch):
         "database": "unavailable",
         "production_persistence": "unavailable",
         "api_write_authorization": "configured",
+        "metrics_scrape_authorization": "configured",
     }
     assert "private database failure detail" not in response.text
 
@@ -207,3 +214,38 @@ def test_cors_allows_gateway_bearer_header(api):
 
     assert response.status_code == 200
     assert "authorization" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_metrics_uses_separate_production_scrape_token(api, monkeypatch):
+    api_token = "a" * 40
+    metrics_token = "m" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", api_token)
+    monkeypatch.setenv("WORLDOS_METRICS_TOKEN", metrics_token)
+
+    assert api.get("metrics", headers={"Authorization": f"Bearer {api_token}"}).status_code == 401
+    assert api.get("metrics", headers={"Authorization": f"Bearer {metrics_token}"}).status_code == 200
+
+
+def test_metrics_rejects_reused_production_write_token(api, monkeypatch):
+    token = "s" * 40
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", token)
+    monkeypatch.setenv("WORLDOS_METRICS_TOKEN", token)
+
+    assert api.get("metrics", headers={"Authorization": f"Bearer {token}"}).status_code == 503
+
+
+def test_production_requires_a_separate_metrics_token(api, monkeypatch):
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
+    monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "true")
+    monkeypatch.setenv("WORLDOS_API_TOKEN", "a" * 40)
+    monkeypatch.delenv("WORLDOS_METRICS_TOKEN", raising=False)
+
+    assert api.get("metrics", headers={"Authorization": f"Bearer {'a' * 40}"}).status_code == 503
+    readiness = api.get("ready")
+    assert readiness.status_code == 503
+    assert readiness.json()["checks"]["api_write_authorization"] == "configured"
+    assert readiness.json()["checks"]["metrics_scrape_authorization"] == "misconfigured"
