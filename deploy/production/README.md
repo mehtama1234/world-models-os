@@ -21,6 +21,8 @@ Build the reviewed API image, or set `WORLDOS_API_IMAGE` to its immutable review
 
 The repository defaults for PostgreSQL, Prometheus, and Alertmanager are immutable multi-platform manifest digests. Review and intentionally update those pins as part of dependency maintenance; do not replace them with floating tags.
 
+The required hosted acceptance job also runs [`test_telemetry_snapshot_restore.py`](test_telemetry_snapshot_restore.py). It starts the repository-pinned Prometheus image and a pinned synthetic exporter in an isolated disposable Docker network, enables the admin API only on that temporary Prometheus instance, snapshots a known metric, archives the snapshot, and restores it into a separate instance of the same image before querying it and running `promtool tsdb analyze`. This exercises the archive mechanics only. The fixture is synthetic, the provider facts are unauthenticated, and the test does not prove off-host retention, production restoration, or operator recovery readiness. The production Compose stack continues to keep the Prometheus admin API disabled.
+
 Before starting a production stack, set all four image variables (`WORLDOS_API_IMAGE`, `WORLDOS_POSTGRES_IMAGE`, `WORLDOS_PROMETHEUS_IMAGE`, and `WORLDOS_ALERTMANAGER_IMAGE`) to reviewed `repository@sha256:<64-hex>` references. Run the fail-closed syntax preflight and retain its new, mode-0600 JSON report with the deployment packet:
 
 ```bash

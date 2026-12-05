@@ -195,6 +195,10 @@ The release CLI now requires a signed telemetry retention packet for `PASS`. Its
 
 The telemetry retention packet now binds a restore decision to the exact remote archive digest and archived Prometheus version. It requires a distinct target deployment, measured UTC restore window, query-check reference, and SHA-256-verified staged restore artifacts. This makes an archive retention declaration insufficient for release `PASS` without a corresponding restore packet. Local fixtures only exercise the record contract; the verifier does not fetch the remote object or perform the restore. Provider facts, restored time-series contents, and reviewer qualification remain unverified until a deployment operator supplies exact artifacts for independent review.
 
+### 6.26 Exercise telemetry snapshot archive and restore mechanics
+
+Required hosted acceptance now runs a disposable snapshot/restore round trip against the source-pinned Prometheus image. It scrapes a synthetic metric from a pinned exporter, creates a TSDB snapshot with the admin API enabled only on the isolated test instance, archives it, restores into a distinct instance of the exact image, and checks the metric plus `promtool tsdb analyze`. This demonstrates repository-owned mechanics with synthetic data. It does not prove retrieval of a retained remote object, off-host retention, a production deployment restore, provider authenticity, or operator readiness; the release packet remains `NOT_RUN` until real deployment evidence is reviewed.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -349,12 +353,12 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `c4b553f8b53b00c82f430528ed384bd1f7f294efa2ad99300a04579d9e0b8c5e` | `complete_source_read` |
-| `deploy/production/README.md` | `6e421f603221f18108246867061829fe1219f2fc526e4db16202f60f9d471ba1` | `complete_source_read` |
+| `deploy/production/README.md` | `331c85bc6effef1e2fce99960a4a490b21d364c8e842a7f9e958377790161918` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `bbaaca0d33c69ed822c5687de32f5a1902ae26607881f12b52b59af79cb0e355` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `8ced0b588933e264055aecebc5b85ebd2c67ffc0389a069ce39cfa88cb4b4d34` | `complete_source_read` |
 | `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `f1afeac7c9e3e5ca83ad1ed70783041f41c2c1da0ffc0183dee33f2c50cd3ac3` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `86d0307c7f1aa533a78ec1b49ec14208a66b107f74cc7bfa03d4605fe91b4436` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `1922d400480f928390f14e925fa0fc7fefb1298139766dad6158717d89108009` | `selected_sections_read` |

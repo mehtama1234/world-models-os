@@ -80,6 +80,9 @@ jobs:
       - name: Exercise production reference deployment stack
         run: bash deploy/production/test_stack.sh
 
+      - name: Exercise disposable Prometheus snapshot archive and restore
+        run: python3 deploy/production/test_telemetry_snapshot_restore.py
+
       - name: Install pinned Syft scanner
         id: syft
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
