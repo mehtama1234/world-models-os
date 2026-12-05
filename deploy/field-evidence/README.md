@@ -76,6 +76,23 @@ python3 deploy/field-evidence/export_picking_trial_frame.py \
 
 The exporter fails rather than overwriting outputs. Its summary is unsigned and the saved API response can be forged; retain it within the partner's governed boundary. Setup strata only reconcile the finite frozen checklist; they do not define representative site/task sampling or support population claims.
 
+## Audit a frozen pilot field sample offline
+
+After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:
+
+```bash
+python3 deploy/field-evidence/export_pilot_field_ledger.py \
+  --create \
+  --receipt /secure/governed/pilot/pilot-report-receipt.json \
+  --output /secure/governed/pilot/pilot-field-ledger.json
+
+python3 deploy/field-evidence/export_pilot_field_ledger.py \
+  --verify /secure/governed/pilot/pilot-field-ledger.json \
+  --receipt /secure/governed/pilot/pilot-report-receipt.json
+```
+
+The ledger checks the report and receipt digests, matches each result job to its frozen protocol batch, and accounts for every drawn sample reference. For recorded observations it binds the canonical observation digest and carries episode-manifest and source-verification status fields forward without upgrading them. Keep the receipt and ledger with the partner's source audit reports. The saved API response is unsigned and operator supplied: this check does not authenticate its author, the run reference, source bytes, physical outcome, consent/privacy/retention, or sampling frame. Missing and unlinked evidence remain visible; CI uses synthetic fixtures only.
+
 The picking board can also record an immutable terminal disposition for an assigned trial that will not receive a complete measurement: `FAILED`, `ABORTED`, `MISSING`, or `EXCLUDED`. A `FAILED` disposition requires a physical run reference and an episode manifest bound to that exact study, trial, policy revision, and setup. ABORTED, MISSING, and EXCLUDED dispositions require an operator, reason, and time; physical references may be supplied together when available. A recorded measurement is `COMPLETED` even when its physical outcome is a failure, because the measurement exists and records that outcome. A trial with neither observation nor disposition remains unaccounted.
 
 After saving the latest study response and frozen assignments, export the status ledger without retyping trial IDs or statuses:

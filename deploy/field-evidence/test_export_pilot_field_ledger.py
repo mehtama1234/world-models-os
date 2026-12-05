@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from export_pilot_field_ledger import export
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                    ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
+    pilot_id = "pilot_fixture"
+    pilot = {"pilot_id": pilot_id, "protocol": {"sample_size": len(sample), "batches": [
+        {"template_id": "template-a", "field_frame": list(sample)}]},
+        "jobs": [{"job": "site-a", "template_id": "template-a", "sample": list(sample),
+                  "frame_size": len(sample)}]}
+    observations = {
+        ref: {"pilot_id": pilot_id, "physical_run_ref": ref, "episode_manifest_id": "episode_manifest_1",
+              "episode_manifest_sha256": "a" * 64, "study_ref": pilot_id, "trial_ref": ref,
+              "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED"}
+        for ref in observed
+    }
+    core = {"pilot": pilot, "jobs": [{"job": "site-a", "audit": {
+        "observations": observations, "received": len(observations)}}],
+        "collection_complete": False, "scores": {}, "hours_reduction": None,
+        "target_status": "INSUFFICIENT_EVIDENCE"}
+    report_sha = digest(core)
+    report = {**core, "sha256": report_sha}
+    artifact_sha = digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
+    result = {**report, "review_status": "draft_awaiting_meaning_review", "claims_allowed": False,
+              "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
+    raw = (json.dumps(result, sort_keys=True, indent=2) + "\n").encode()
+    return raw, result
+
+
+def reseal(saved):
+    keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction", "target_status")
+    core = {key: saved[key] for key in keys}
+    report_sha = digest(core)
+    report = {**core, "sha256": report_sha}
+    artifact_sha = digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
+    result = {**report, "review_status": "draft_awaiting_meaning_review", "claims_allowed": False,
+              "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
+    return (json.dumps(result, sort_keys=True, indent=2) + "\n").encode(), result
+
+
+class PilotFieldLedgerTests(unittest.TestCase):
+    def test_exports_frozen_sample_as_observed_or_missing(self):
+        raw, saved = receipt()
+        ledger = export(raw, saved)
+        self.assertEqual(ledger["schema"], "worldos-field-evidence-pilot-ledger/v1")
+        self.assertEqual([row["status"] for row in ledger["jobs"][0]["opportunities"]], ["COMPLETED", "MISSING"])
+        self.assertEqual(ledger["jobs"][0]["opportunities"][0]["episode_manifest_id"], "episode_manifest_1")
+        core = {key: value for key, value in ledger.items() if key != "ledger_sha256"}
+        self.assertEqual(ledger["ledger_sha256"], digest(core))
+        self.assertIn("does not authenticate", ledger["scope"])
+
+    def test_rejects_tampered_report_and_artifact_digest(self):
+        raw, saved = receipt()
+        saved["target_status"] = "MET_IN_PILOT"
+        with self.assertRaisesRegex(ValueError, "digest"):
+            export(raw, saved)
+        raw, saved = receipt()
+        saved["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "receipt ID or digest"):
+            export(raw, saved)
+
+    def test_rejects_observation_outside_sample_and_duplicate_sample(self):
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["jobs"][0]["audit"]["observations"]["other"] = {
+            "pilot_id": "pilot_fixture", "physical_run_ref": "other"}
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "outside its frozen sample"):
+            export(raw, saved)
+        raw, saved = receipt(sample=("run-a", "run-a"), observed=("run-a",))
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "invalid frozen sample"):
+            export(raw, saved)
+
+    def test_rejects_sample_outside_frame_and_wrong_episode_binding(self):
+        raw, saved = receipt()
+        saved["pilot"]["protocol"]["batches"][0]["field_frame"] = ["run-a"]
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "frozen field frame"):
+            export(raw, saved)
+        raw, saved = receipt()
+        saved["jobs"][0]["audit"]["observations"]["run-a"]["trial_ref"] = "other-run"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "episode manifest binding"):
+            export(raw, saved)
+
+    def test_cli_create_verify_and_no_overwrite(self):
+        from export_pilot_field_ledger import main
+
+        raw, _ = receipt()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt_path, ledger_path = root / "receipt.json", root / "ledger.json"
+            receipt_path.write_bytes(raw)
+            self.assertEqual(main(["--create", "--receipt", str(receipt_path), "--output", str(ledger_path)]), 0)
+            self.assertEqual(main(["--verify", str(ledger_path), "--receipt", str(receipt_path)]), 0)
+            self.assertEqual(main(["--create", "--receipt", str(receipt_path), "--output", str(ledger_path)]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
