@@ -8,7 +8,8 @@ from pathlib import Path
 
 from pin_evidence import pin_file
 from verify_evidence import verify_pin
-from validate_record import _unique_object, main as validate_record_main, validate_record, verify_pass_ci
+from validate_record import (_unique_object, main as validate_record_main, validate_record,
+                             verify_pass_ci, verify_runtime_report)
 from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
@@ -242,6 +243,53 @@ class ReleaseRecordTests(unittest.TestCase):
                 result = validate_record_main([str(record_path)])
         self.assertEqual(result, 1)
         self.assertIn("--ci-report-out is required", error.getvalue())
+
+    def runtime_report_bytes(self):
+        return json.dumps({
+            "schema_version": 1, "container_id": "container-123",
+            "container_name": "/worldos-api", "image_ref": self.record["build_provenance"]["image_ref"],
+            "image_digest": self.record["image_digest"],
+            "image_config_id": "sha256:" + "c" * 64,
+            "source_commit": self.record["source_commit"],
+            "observed_at_utc": "2026-12-05T00:00:00Z", "verified": True,
+            "verification_scope": "local Docker inspection; operator supplied and not remotely authenticated",
+        }, sort_keys=True, indent=2).encode() + b"\n"
+
+    def test_runtime_report_bytes_and_fields_are_verified(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        raw = self.runtime_report_bytes()
+        self.record["runtime_image"]["report_sha256"] = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "running-image.json"
+            report.write_bytes(raw)
+            self.assertEqual(verify_runtime_report(self.record, report), self.record["runtime_image"]["report_sha256"])
+
+    def test_runtime_report_rejects_changed_bytes_and_mismatched_binding(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        raw = self.runtime_report_bytes()
+        self.record["runtime_image"]["report_sha256"] = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "running-image.json"
+            report.write_bytes(raw + b" ")
+            with self.assertRaisesRegex(ValueError, "bytes do not match"):
+                verify_runtime_report(self.record, report)
+            data = json.loads(raw)
+            data["image_digest"] = "sha256:" + "d" * 64
+            report.write_text(json.dumps(data), encoding="utf-8")
+            self.record["runtime_image"]["report_sha256"] = hashlib.sha256(report.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "does not match image_digest"):
+                verify_runtime_report(self.record, report)
+
+    def test_pass_cli_requires_runtime_report(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            record_path = Path(directory) / "record.json"
+            record_path.write_text(json.dumps(self.record), encoding="utf-8")
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main([str(record_path), "--ci-report-out", str(Path(directory) / "ci.json")])
+        self.assertEqual(result, 1)
+        self.assertIn("--runtime-report is required", error.getvalue())
 
 
 if __name__ == "__main__":

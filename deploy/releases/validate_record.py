@@ -44,6 +44,7 @@ IMAGE_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 IMAGE_REF_RE = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 EVIDENCE_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
+RUNTIME_REPORT_SCOPE = "local Docker inspection; operator supplied and not remotely authenticated"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -256,6 +257,31 @@ def verify_pass_ci(
     return digest
 
 
+def verify_runtime_report(record: dict[str, Any], report_path: Path) -> str:
+    """Verify runtime report bytes and bind their fields to a PASS record."""
+    raw = report_path.read_bytes()
+    expected_digest = record["runtime_image"]["report_sha256"]
+    actual_digest = hashlib.sha256(raw).hexdigest()
+    if actual_digest != expected_digest:
+        raise ValueError("runtime image report bytes do not match runtime_image.report_sha256")
+    try:
+        report = json.loads(raw, object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("runtime image report is not unambiguous JSON") from exc
+    if not isinstance(report, dict) or report.get("schema_version") != 1 or report.get("verified") is not True:
+        raise ValueError("runtime image report must be a verified schema-v1 object")
+    runtime = record["runtime_image"]
+    fields = ("container_id", "image_config_id", "image_ref", "source_commit")
+    if any(report.get(field) != runtime.get(field) for field in fields):
+        raise ValueError("runtime image report fields do not match runtime_image in the record")
+    if report.get("image_digest") != record.get("image_digest"):
+        raise ValueError("runtime image report digest does not match image_digest in the record")
+    if report.get("verification_scope") != RUNTIME_REPORT_SCOPE:
+        raise ValueError("runtime image report verification scope is not the supported local Docker scope")
+    return actual_digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
@@ -263,6 +289,8 @@ def main(argv: list[str] | None = None) -> int:
         "--ci-report-out", type=Path,
         help="write the deterministic live GitHub verification report for a PASS record",
     )
+    parser.add_argument("--runtime-report", type=Path,
+                        help="verify exact bytes of the local Docker runtime identity report for a PASS")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -278,7 +306,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.ci_report_out is None:
             print("ERROR: --ci-report-out is required for a PASS decision", file=sys.stderr)
             return 1
+        if args.runtime_report is None:
+            print("ERROR: --runtime-report is required for a PASS decision", file=sys.stderr)
+            return 1
         try:
+            verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: hosted CI verification failed: {exc}", file=sys.stderr)
