@@ -331,12 +331,15 @@ def verify_pass_provenance(
 
 
 def verify_pass_recovery(record: dict[str, Any], recovery_record: Path,
-                         evidence_root: Path, report_path: Path) -> str:
-    """Validate the staged recovery packet and pin the deterministic verifier report."""
+                         evidence_root: Path, report_path: Path, signature: Path,
+                         allowed_signers: Path, principal: str) -> str:
+    """Validate and authenticate the staged recovery packet bytes, then pin the report."""
     verifier = Path(__file__).resolve().parents[1] / "database" / "verify_recovery_record.py"
     try:
         result = subprocess.run(
-            [sys.executable, str(verifier), str(recovery_record), "--evidence-root", str(evidence_root)],
+            [sys.executable, str(verifier), str(recovery_record), "--evidence-root", str(evidence_root),
+             "--signature", str(signature), "--allowed-signers", str(allowed_signers),
+             "--principal", principal],
             check=False, capture_output=True, text=True, timeout=120,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -347,8 +350,14 @@ def verify_pass_recovery(record: dict[str, Any], recovery_record: Path,
         report = json.loads(result.stdout, object_pairs_hook=_unique_object)
     except (json.JSONDecodeError, ValueError) as exc:
         raise ValueError("database recovery verifier returned invalid JSON") from exc
-    if not isinstance(report, dict) or report.get("decision") != "PASS" or report.get("checks_valid") is not True:
-        raise ValueError("database recovery packet must validate with decision PASS")
+    expected_record_digest = hashlib.sha256(recovery_record.read_bytes()).hexdigest()
+    if (not isinstance(report, dict) or report.get("decision") != "PASS"
+            or report.get("checks_valid") is not True
+            or report.get("record_sha256") != expected_record_digest
+            or report.get("signature_verified") is not True
+            or report.get("signer_principal") != principal
+            or report.get("assertions_authenticated") is not False):
+        raise ValueError("database recovery packet, exact bytes, signature principal, or trust boundary failed validation")
     report["verification_scope"] = "packet structure, staged evidence bytes, and declared thresholds only; deployment facts and reviewer qualification are not authenticated"
     raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(raw).hexdigest()
@@ -383,6 +392,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recovery-record", type=Path, help="staged PostgreSQL recovery record JSON")
     parser.add_argument("--recovery-evidence-root", type=Path, help="root containing the recovery record's staged evidence")
     parser.add_argument("--recovery-report-out", type=Path, help="write the deterministic live recovery verification report")
+    parser.add_argument("--recovery-signature", type=Path, help="OpenSSH signature over the exact recovery record bytes")
+    parser.add_argument("--recovery-allowed-signers", type=Path, help="deployment allowlist for recovery record signatures")
+    parser.add_argument("--recovery-principal", help="principal expected in the recovery record signature")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -413,8 +425,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.sbom_response_out is None:
             print("ERROR: --sbom-response-out is required for a PASS decision", file=sys.stderr)
             return 1
-        if args.recovery_record is None or args.recovery_evidence_root is None or args.recovery_report_out is None:
-            print("ERROR: --recovery-record, --recovery-evidence-root, and --recovery-report-out are required for a PASS decision", file=sys.stderr)
+        if any(value is None for value in (args.recovery_record, args.recovery_evidence_root,
+                                           args.recovery_report_out, args.recovery_signature,
+                                           args.recovery_allowed_signers, args.recovery_principal)):
+            print("ERROR: recovery record, evidence root, report output, signature, allowed signers, and principal are required for a PASS decision", file=sys.stderr)
             return 1
         try:
             verify_runtime_report(record, args.runtime_report)
@@ -423,7 +437,9 @@ def main(argv: list[str] | None = None) -> int:
                 record, args.sbom, args.provenance_report_out,
                 args.provenance_response_out, args.sbom_response_out,
             )
-            verify_pass_recovery(record, args.recovery_record, args.recovery_evidence_root, args.recovery_report_out)
+            verify_pass_recovery(record, args.recovery_record, args.recovery_evidence_root,
+                                 args.recovery_report_out, args.recovery_signature,
+                                 args.recovery_allowed_signers, args.recovery_principal)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
             return 1

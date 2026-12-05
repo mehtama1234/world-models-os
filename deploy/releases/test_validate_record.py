@@ -409,6 +409,9 @@ class ReleaseRecordTests(unittest.TestCase):
                 ("--recovery-record", "recovery.json"),
                 ("--recovery-evidence-root", "recovery-evidence"),
                 ("--recovery-report-out", "recovery-report.json"),
+                ("--recovery-signature", "recovery.json.sig"),
+                ("--recovery-allowed-signers", "allowed_signers"),
+                ("--recovery-principal", "recovery-operator"),
             ):
                 args.extend([flag, str(Path(directory) / filename)])
             error = io.StringIO()
@@ -424,28 +427,36 @@ class ReleaseRecordTests(unittest.TestCase):
             recovery = root / "recovery.json"
             evidence_root = root / "evidence"
             output = root / "recovery-report.json"
+            signature = root / "recovery.json.sig"
+            allowed_signers = root / "allowed_signers"
             recovery.write_text("{}", encoding="utf-8")
             evidence_root.mkdir()
+            signature.write_text("mock signature", encoding="utf-8")
+            allowed_signers.write_text("recovery-operator ssh-ed25519 AAAA\n", encoding="utf-8")
             verified = {"schema_version": 1, "record_id": "restore-001", "decision": "PASS",
                         "checks_valid": True, "evidence_files_verified": 8, "evidence_bytes_verified": 8,
                         "assertions_authenticated": False,
                         "scope": "record structure, staged evidence bytes, and declared thresholds only; deployment facts and reviewer qualification are not authenticated"}
             verified["record_sha256"] = hashlib.sha256(recovery.read_bytes()).hexdigest()
-            verified["signature_verified"] = False
+            verified["signature_verified"] = True
+            verified["signer_principal"] = "recovery-operator"
             fake = type("Result", (), {"returncode": 0, "stdout": json.dumps({
                 key: value for key, value in verified.items() if key != "verification_scope"
             }), "stderr": ""})()
             with patch("validate_record.subprocess.run", return_value=fake):
                 with self.assertRaisesRegex(ValueError, "must pin the live verification report") as caught:
-                    verify_pass_recovery(self.record, recovery, evidence_root, output)
+                    verify_pass_recovery(self.record, recovery, evidence_root, output,
+                                         signature, allowed_signers, "recovery-operator")
                 digest = caught.exception.args[0].rsplit(" ", 1)[-1]
                 self.record["checks"]["database_recovery"]["evidence"] = [{"ref": "evidence://recovery/verification", "sha256": digest}]
-                self.assertEqual(verify_pass_recovery(self.record, recovery, evidence_root, output), digest)
+                self.assertEqual(verify_pass_recovery(self.record, recovery, evidence_root, output,
+                                                      signature, allowed_signers, "recovery-operator"), digest)
             expected_report = json.loads(output.read_text())
             self.assertFalse(expected_report["assertions_authenticated"])
             self.assertIn("not authenticated", expected_report["verification_scope"])
             with patch("validate_record.subprocess.run", return_value=fake), self.assertRaisesRegex(ValueError, "must not overwrite"):
-                verify_pass_recovery(self.record, recovery, evidence_root, output)
+                verify_pass_recovery(self.record, recovery, evidence_root, output,
+                                     signature, allowed_signers, "recovery-operator")
 
     def test_pass_cli_requires_runtime_report(self):
         self.test_pass_requires_all_checks_and_evidence()
