@@ -29,13 +29,13 @@ python3 deploy/production/verify_image_pins.py --report /secure/worldos/deployme
 
 The report confirms reference syntax and the exact configured values. It does not query a registry, verify signatures or provenance, or prove which images are running; use the release evidence verifier and runtime identity check for those separate gates. The preflight refuses missing/tag-only images and will not overwrite an existing report.
 
-After configuring the secret files, HTTPS reviewer OIDC endpoints, and both externally managed egress networks, run the full local configuration preflight:
+After configuring the secret files, HTTPS reviewer OIDC endpoints, both externally managed egress networks, and all four pinned image references, start through the fail-closed deployment wrapper:
 
 ```bash
-python3 deploy/production/verify_production_config.py --report /secure/worldos/deployment/production-config-preflight.json
+bash deploy/production/start.sh /secure/worldos/deployment/production-config-preflight.json
 ```
 
-It checks all required secret files, private parent-directory permissions, distinct bearer credentials, HTTPS identity/notification endpoints, digest-pinned images, and existence of both non-internal Docker networks. Its mode-0600 report contains no secret values, hashes, paths, or network names. Destination allowlists remain `UNKNOWN`: the preflight cannot establish which external destinations the network permits. Run it on the Docker host with the final deployment environment, then retain the report with the operator packet.
+The wrapper performs the preflight before `docker compose up --detach --wait`, so configuration failures stop the launch. The preflight checks all required secret files, private parent-directory permissions, distinct bearer credentials, HTTPS identity/notification endpoints, digest-pinned images, and existence of both non-internal Docker networks. Its mode-0600 report contains no secret values, hashes, paths, or network names. Destination allowlists remain `UNKNOWN`: the preflight cannot establish which external destinations the network permits. Run the wrapper on the Docker host with the final deployment environment and retain the report with the operator packet. To produce a report without starting the stack, run `python3 deploy/production/verify_production_config.py --report /secure/worldos/deployment/production-config-preflight.json` directly.
 
 ## Start and inspect
 
@@ -50,7 +50,7 @@ export WORLDOS_EGRESS_NETWORK='worldos-worker-egress'
 docker network create "$WORLDOS_EGRESS_NETWORK"  # only if the approved network does not already exist
 export WORLDOS_ALERT_EGRESS_NETWORK='worldos-alert-egress'
 docker network create "$WORLDOS_ALERT_EGRESS_NETWORK"  # only if the approved network does not already exist
-docker compose --file deploy/production/compose.yaml up --detach --wait
+bash deploy/production/start.sh /secure/worldos/deployment/production-config-preflight.json
 curl --fail http://127.0.0.1:8099/api/v1/ready
 docker compose --file deploy/production/compose.yaml ps
 ```

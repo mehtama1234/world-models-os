@@ -333,8 +333,9 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `deploy/production/compose.yaml` | `5aaa435e0bdf23785cc41e9e7007be2f6634c659d67679549fdefc69fed80673` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/test_stack.sh` | `64dd4eccc0d439aafd4f4489c295a7758dabe5df84f536be4af82848fd723d4d` | `complete_source_read` |
-| `deploy/production/README.md` | `07312cbb63880a8442c55f0c6d166d3363e9930fc53182f314709fe70701908e` | `complete_source_read` |
+| `deploy/production/README.md` | `904a3d54b07c3144b76fe43f64e0defbd1d029729629ea96bdd2b4da6fefaf3e` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `22cb219efd7b6f437594c28b896e332b5f04efe413c8bfb78726ed5b72c797a6` | `complete_source_read` |
+| `deploy/production/start.sh` | `90382d290a6c53528abeeb58fbda5a8cbb97be137c4ef3a9b452b05c4c37f506` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `4edf6ebdeacd36c0e9d03d971c696aec69aa8404025d49c7621024b5c949200a` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
