@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -26,6 +27,9 @@ RECORD_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$")
 MAX_RECORD_BYTES = 5 * 1024 * 1024
 MAX_EVIDENCE_FILE_BYTES = 20 * 1024 * 1024
 MAX_EVIDENCE_TOTAL_BYTES = 100 * 1024 * 1024
+MAX_REVIEW_ASSERTION_BYTES = 1024 * 1024
+REVIEW_NAMESPACE = "worldos-worker-mesh-review-v1"
+PRINCIPAL_RE = re.compile(r"^[A-Za-z0-9._@+-]{1,128}$")
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -230,6 +234,80 @@ def validate_record(record: dict[str, Any], evidence_root: str | Path) -> dict[s
     }
 
 
+def verify_review_assertion(
+    packet_bytes: bytes,
+    assertion_bytes: bytes,
+    signature_path: str | Path,
+    allowed_signers: str | Path,
+    *,
+    ssh_keygen: str = "ssh-keygen",
+) -> dict[str, Any]:
+    """Verify key possession over a reviewer assertion bound to exact packet bytes."""
+    if len(assertion_bytes) > MAX_REVIEW_ASSERTION_BYTES:
+        raise ValueError("review assertion exceeds the 1 MiB limit")
+    assertion = json.loads(
+        assertion_bytes.decode("utf-8"), object_pairs_hook=_unique_object,
+        parse_constant=_reject_json_constant,
+    )
+    required = {"schema_version", "packet_sha256", "reviewer_principal", "reviewed_utc", "outcome"}
+    if not isinstance(assertion, dict) or set(assertion) != required:
+        raise ValueError("review assertion fields do not match schema version 1")
+    if isinstance(assertion["schema_version"], bool) or assertion["schema_version"] != 1:
+        raise ValueError("review assertion schema_version must equal integer 1")
+    packet_digest = hashlib.sha256(packet_bytes).hexdigest()
+    if assertion["packet_sha256"] != packet_digest:
+        raise ValueError("review assertion is not bound to these exact packet bytes")
+    principal = assertion["reviewer_principal"]
+    if not isinstance(principal, str) or not PRINCIPAL_RE.fullmatch(principal):
+        raise ValueError("reviewer_principal must be a simple allowlist identity")
+    if not _utc(assertion["reviewed_utc"]):
+        raise ValueError("reviewed_utc must be a UTC timestamp ending in Z")
+    if not isinstance(assertion["outcome"], str) or assertion["outcome"] not in {"ACCEPT", "HOLD"}:
+        raise ValueError("review assertion outcome must be ACCEPT or HOLD")
+
+    signature = Path(signature_path)
+    signers = Path(allowed_signers)
+    if signature.is_symlink() or not signature.is_file():
+        raise ValueError("review signature must be a regular non-symlink file")
+    if signers.is_symlink() or not signers.is_file():
+        raise ValueError("allowed signers must be a regular non-symlink file")
+    if signature.stat().st_size > MAX_REVIEW_ASSERTION_BYTES:
+        raise ValueError("review signature exceeds the 1 MiB limit")
+    if signers.stat().st_size > MAX_REVIEW_ASSERTION_BYTES:
+        raise ValueError("allowed signers file exceeds the 1 MiB limit")
+    try:
+        verified = subprocess.run(
+            [ssh_keygen, "-Y", "verify", "-f", str(signers.resolve()), "-I", principal,
+             "-n", REVIEW_NAMESPACE, "-s", str(signature.resolve())],
+            check=False, capture_output=True, timeout=60, input=assertion_bytes,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"OpenSSH review signature verification could not complete: {type(exc).__name__}") from exc
+    if verified.returncode != 0:
+        raise ValueError("OpenSSH review signature verification failed")
+    return {
+        "review_signature_verified": True,
+        "review_assertion_packet_sha256": packet_digest,
+        "signer_principal": principal,
+        "review_asserted_outcome": assertion["outcome"],
+        "reviewed_utc": assertion["reviewed_utc"],
+        "reviewer_identity_qualified": False,
+        "acceptance_decision_issued": False,
+    }
+
+
+def _reject_json_constant(value: str):
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _read_bounded_regular_file(path: Path, label: str, limit: int) -> bytes:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"{label} must be a regular non-symlink file")
+    if path.stat().st_size > limit:
+        raise ValueError(f"{label} exceeds the {limit} byte limit")
+    return path.read_bytes()
+
+
 def _read_record(path: Path) -> dict[str, Any]:
     if path.stat().st_size > MAX_RECORD_BYTES:
         raise ValueError("acceptance record exceeds the 5 MiB limit")
@@ -240,9 +318,35 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path)
     parser.add_argument("--evidence-root", type=Path, required=True)
+    parser.add_argument("--review-assertion", type=Path)
+    parser.add_argument("--review-signature", type=Path)
+    parser.add_argument("--allowed-signers", type=Path)
+    parser.add_argument("--ssh-keygen", default="ssh-keygen")
     args = parser.parse_args()
     try:
-        report = validate_record(_read_record(args.record), args.evidence_root)
+        packet_bytes = _read_bounded_regular_file(args.record, "acceptance record", MAX_RECORD_BYTES)
+        packet = json.loads(
+            packet_bytes.decode("utf-8"), object_pairs_hook=_unique_object,
+            parse_constant=_reject_json_constant,
+        )
+        report = validate_record(packet, args.evidence_root)
+        review_options = (args.review_assertion, args.review_signature, args.allowed_signers)
+        if any(review_options) and not all(review_options):
+            raise ValueError("review verification requires --review-assertion, --review-signature, and --allowed-signers")
+        if all(review_options):
+            assertion_bytes = _read_bounded_regular_file(
+                args.review_assertion, "review assertion", MAX_REVIEW_ASSERTION_BYTES,
+            )
+            assertion_report = verify_review_assertion(
+                packet_bytes, assertion_bytes, args.review_signature, args.allowed_signers,
+                ssh_keygen=args.ssh_keygen,
+            )
+            if (assertion_report["review_asserted_outcome"] == "ACCEPT"
+                    and report["decision"] != "READY_FOR_INDEPENDENT_REVIEW"):
+                raise ValueError("reviewer ACCEPT assertion requires a packet ready for independent review")
+            report.update(assertion_report)
+        else:
+            report.update({"review_signature_verified": False, "acceptance_decision_issued": False})
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(json.dumps({"decision": "HOLD", "error": str(exc)}, sort_keys=True), file=sys.stderr)
         return 2

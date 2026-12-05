@@ -1,5 +1,8 @@
 import hashlib
 import json
+import shutil
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -114,6 +117,85 @@ class AcceptanceRecordTests(unittest.TestCase):
         path.write_text('{"schema_version":1,"schema_version":1}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
             _read_record(path)
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
+    def test_cli_verifies_signed_review_assertion_bound_to_exact_packet(self):
+        record = self.record()
+        packet_bytes = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+        packet_path = self.root / "acceptance-record.json"
+        packet_path.write_bytes(packet_bytes)
+        signing_key = self.root / "review-key"
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(signing_key)],
+            check=True, capture_output=True, timeout=30,
+        )
+        key_type, key_data, *_ = Path(f"{signing_key}.pub").read_text().split()
+        principal = "mesh-independent-reviewer"
+        allowed_signers = self.root / "allowed_signers"
+        allowed_signers.write_text(
+            f'{principal} namespaces="worldos-worker-mesh-review-v1" {key_type} {key_data}\n',
+            encoding="utf-8",
+        )
+        assertion = {
+            "schema_version": 1,
+            "packet_sha256": hashlib.sha256(packet_bytes).hexdigest(),
+            "reviewer_principal": principal,
+            "reviewed_utc": "2026-01-01T02:00:00Z",
+            "outcome": "ACCEPT",
+        }
+        assertion_bytes = json.dumps(assertion, sort_keys=True, separators=(",", ":")).encode()
+        assertion_path = self.root / "review-assertion.json"
+        assertion_path.write_bytes(assertion_bytes)
+        subprocess.run(
+            ["ssh-keygen", "-Y", "sign", "-f", str(signing_key),
+             "-n", "worldos-worker-mesh-review-v1", str(assertion_path)],
+            check=True, capture_output=True, timeout=30,
+        )
+        verifier = Path(__file__).with_name("verify_acceptance_record.py")
+        result = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
+             "--review-assertion", str(assertion_path), "--review-signature",
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers)],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+        report = json.loads(result.stdout)
+        self.assertTrue(report["review_signature_verified"])
+        self.assertEqual(report["review_asserted_outcome"], "ACCEPT")
+        self.assertFalse(report["reviewer_identity_qualified"])
+        self.assertFalse(report["acceptance_decision_issued"])
+        self.assertFalse(report["assertions_authenticated"])
+
+        incomplete = json.loads(packet_bytes)
+        incomplete["decision"] = "NOT_RUN"
+        incomplete["checks"][CHECK_IDS[0]] = {"status": "UNKNOWN", "evidence": []}
+        incomplete_bytes = json.dumps(incomplete, sort_keys=True, separators=(",", ":")).encode()
+        packet_path.write_bytes(incomplete_bytes)
+        assertion["packet_sha256"] = hashlib.sha256(incomplete_bytes).hexdigest()
+        assertion_path.write_text(json.dumps(assertion, sort_keys=True, separators=(",", ":")))
+        Path(f"{assertion_path}.sig").unlink()
+        subprocess.run(
+            ["ssh-keygen", "-Y", "sign", "-f", str(signing_key),
+             "-n", "worldos-worker-mesh-review-v1", str(assertion_path)],
+            check=True, capture_output=True, timeout=30,
+        )
+        incomplete_accept = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
+             "--review-assertion", str(assertion_path), "--review-signature",
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers)],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(incomplete_accept.returncode, 2)
+        self.assertIn("requires a packet ready", incomplete_accept.stderr)
+
+        packet_path.write_bytes(packet_bytes + b" ")
+        tampered = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
+             "--review-assertion", str(assertion_path), "--review-signature",
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers)],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(tampered.returncode, 2)
+        self.assertIn("not bound to these exact packet bytes", tampered.stderr)
 
     def test_record_rejects_claimed_review_status_before_review(self):
         record = self.record()

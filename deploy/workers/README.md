@@ -47,6 +47,21 @@ python3 deploy/workers/verify_acceptance_record.py path/to/acceptance-record.jso
 
 The checker rejects duplicate JSON keys, path traversal and symlinks; recomputes the pinned evidence-file digests; bounds record/evidence sizes; and derives `NOT_RUN`, `HOLD`, or `READY_FOR_INDEPENDENT_REVIEW`. It never emits a technical acceptance `PASS`: `READY_FOR_INDEPENDENT_REVIEW` means all seven operator-reported criteria have complete, byte-matching evidence files and the packet is ready for a human to inspect. The report sets `assertions_authenticated=false` and `operator_facts_status=OPERATOR_REPORTED_UNVERIFIED`. It does not authenticate the evidence source, principals, host ownership, identity, production conditions, or reviewer qualification. Keep the governed record and raw telemetry under deployment retention and access controls; do not treat a local report as a release or field certificate.
 
+An independent reviewer may create a separate JSON assertion containing exactly `schema_version`, `packet_sha256` (SHA-256 of the exact acceptance-record bytes), `reviewer_principal`, `reviewed_utc` (UTC timestamp ending in `Z`), and `outcome` (`ACCEPT` or `HOLD`). Compute the digest from the final, immutable record bytes and place it in the assertion. Sign those exact bytes in the dedicated namespace, then verify them with the deployment's pinned `allowed_signers` file:
+
+```sh
+sha256sum path/to/acceptance-record.json
+# Put the printed digest in review-assertion.json, then:
+ssh-keygen -Y sign -f reviewer_key -n worldos-worker-mesh-review-v1 review-assertion.json
+python3 deploy/workers/verify_acceptance_record.py path/to/acceptance-record.json \
+  --evidence-root path/to/evidence \
+  --review-assertion review-assertion.json \
+  --review-signature review-assertion.json.sig \
+  --allowed-signers path/to/allowed_signers
+```
+
+The verifier requires the assertion's packet digest to match the exact reviewed record bytes and checks the signature against the asserted principal in the supplied allowlist. Its report exposes `review_signature_verified`, `signer_principal`, and `review_asserted_outcome`, but keeps `reviewer_identity_qualified=false`, `assertions_authenticated=false`, and `acceptance_decision_issued=false`. A valid OpenSSH signature establishes configured-key possession and byte binding only; it does not establish the principal's real identity, independence, qualification, or factual correctness.
+
 The template starts with every criterion `NOT_RUN`. Missing or inconclusive evidence must stay `NOT_RUN` or `UNKNOWN`; a failure derives `HOLD`.
 
 | Field | Record |
