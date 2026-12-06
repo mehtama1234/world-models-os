@@ -201,10 +201,13 @@ def audit_link(
     auditor_signing_key: Path,
     auditor_principal: str,
     auditor_allowed_signers_sha256: str,
+    auditor_allowed_signers: Path,
 ) -> dict[str, Any]:
     report = _audit_link_core(episode_path, receipt_path, manifest_path, evidence_root, signature_path,
                               allowed_signers_path, principal, allowed_signers_sha256)
-    return sign_report(report, auditor_signing_key, auditor_principal, auditor_allowed_signers_sha256)
+    signed = sign_report(report, auditor_signing_key, auditor_principal, auditor_allowed_signers_sha256)
+    verify_report(signed, auditor_allowed_signers, auditor_principal, auditor_allowed_signers_sha256)
+    return signed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -221,7 +224,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--principal", required=True, help="configured principal expected in the receipt signature")
     parser.add_argument("--allowed-signers-sha256", required=True, help="governed SHA-256 of the receipt signer allowlist")
     parser.add_argument("--auditor-signing-key", type=Path, help="private key required only when creating a report")
-    parser.add_argument("--auditor-allowed-signers", type=Path, help="pinned auditor public-key policy required only when verifying a saved report")
+    parser.add_argument("--auditor-allowed-signers", type=Path, required=True,
+                        help="pinned auditor public-key policy used to self-verify created and saved reports")
     parser.add_argument("--auditor-principal", required=True, help="configured auditor principal recorded in the report signature")
     parser.add_argument("--auditor-allowed-signers-sha256", required=True, help="pinned digest of the downstream auditor allowlist")
     args = parser.parse_args(argv)
@@ -232,12 +236,11 @@ def main(argv: list[str] | None = None) -> int:
             expected = _serialize(audit_link(args.episode, args.receipt, args.manifest, args.root,
                                              args.signature, args.allowed_signers, args.principal,
                                              args.allowed_signers_sha256, args.auditor_signing_key,
-                                             args.auditor_principal, args.auditor_allowed_signers_sha256))
+                                             args.auditor_principal, args.auditor_allowed_signers_sha256,
+                                             args.auditor_allowed_signers))
             _write_private_exclusive(args.create, expected)
             print(f"OK: wrote local episode/receipt audit to {args.create}")
         else:
-            if args.auditor_allowed_signers is None:
-                raise ValueError("--verify requires --auditor-allowed-signers")
             _, observed = _load_object(args.verify, MAX_AUDIT_BYTES, "saved episode audit")
             verify_report(observed, args.auditor_allowed_signers, args.auditor_principal,
                           args.auditor_allowed_signers_sha256)

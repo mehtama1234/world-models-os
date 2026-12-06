@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from audit_episode_receipt_link import audit_link, main, _serialize, _write_private_exclusive
-from episode_audit_attestation import verify_report
+from episode_audit_attestation import sign_report, verify_report
 from verify_source_files import verify_sources
 
 
@@ -80,7 +80,8 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
     def audit(self):
         return audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
                           self.allowed_signers, "partner-source-verifier", self.allowed_signers_sha256,
-                          self.signing_key, "partner-source-verifier", self.auditor_policy_sha256)
+                          self.signing_key, "partner-source-verifier", self.auditor_policy_sha256,
+                          self.allowed_signers)
 
     def test_valid_inputs_produce_bounded_path_free_report(self):
         report = self.audit()
@@ -111,11 +112,13 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signature verification failed"):
             audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
                        self.allowed_signers, "different-principal", self.allowed_signers_sha256,
-                       self.signing_key, "partner-source-verifier", self.auditor_policy_sha256)
+                       self.signing_key, "partner-source-verifier", self.auditor_policy_sha256,
+                       self.allowed_signers)
         with self.assertRaisesRegex(ValueError, "does not match its pinned digest"):
             audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
                        self.allowed_signers, "partner-source-verifier", "f" * 64,
-                       self.signing_key, "partner-source-verifier", self.auditor_policy_sha256)
+                       self.signing_key, "partner-source-verifier", self.auditor_policy_sha256,
+                       self.allowed_signers)
 
     def test_tampered_signature_fails_closed(self):
         self.signature.write_bytes(b"not a valid OpenSSH signature")
@@ -144,6 +147,29 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "configured pin"):
             verify_report(report, self.allowed_signers, "partner-source-verifier", "f" * 64)
 
+    def test_auditor_private_key_must_be_private_regular_and_not_a_symlink(self):
+        original_mode = stat.S_IMODE(self.signing_key.stat().st_mode)
+        self.signing_key.chmod(0o644)
+        try:
+            with self.assertRaisesRegex(ValueError, "owned regular file with private permissions"):
+                self.audit()
+        finally:
+            self.signing_key.chmod(original_mode)
+        key_link = self.base / "auditor-key-link"
+        key_link.symlink_to(self.signing_key)
+        with self.assertRaisesRegex(ValueError, "cannot safely read auditor signing key"):
+            sign_report({"schema": "test"}, key_link, "partner-source-verifier", self.auditor_policy_sha256)
+
+    def test_report_creation_rejects_key_outside_the_pinned_auditor_policy(self):
+        other_key = self.base / "unlisted-auditor-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(other_key)],
+                       check=True, capture_output=True)
+        with self.assertRaisesRegex(ValueError, "signature verification failed"):
+            audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
+                       self.allowed_signers, "partner-source-verifier", self.allowed_signers_sha256,
+                       other_key, "partner-source-verifier", self.auditor_policy_sha256,
+                       self.allowed_signers)
+
     def test_cli_verifies_saved_report_without_auditor_private_key(self):
         self.write_episode(source_verification_receipt_ref="partner-receipt-µ")
         output = self.base / "episode-audit.json"
@@ -152,7 +178,8 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
                   "--signature", str(self.signature), "--allowed-signers", str(self.allowed_signers),
                   "--principal", "partner-source-verifier", "--allowed-signers-sha256", self.allowed_signers_sha256,
                   "--auditor-principal", "partner-source-verifier",
-                  "--auditor-allowed-signers-sha256", self.auditor_policy_sha256]
+                  "--auditor-allowed-signers-sha256", self.auditor_policy_sha256,
+                  "--auditor-allowed-signers", str(self.allowed_signers)]
         self.assertEqual(main(["--create", str(output), *common,
                                "--auditor-signing-key", str(self.signing_key)]), 0)
         self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
@@ -161,8 +188,7 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
                                "--auditor-signing-key", str(self.signing_key)]), 1)
         self.assertEqual(output.read_bytes(), original)
         self.signing_key.unlink()
-        self.assertEqual(main(["--verify", str(output), *common,
-                               "--auditor-allowed-signers", str(self.allowed_signers)]), 0)
+        self.assertEqual(main(["--verify", str(output), *common]), 0)
 
     def test_create_rejects_symlink_output_and_non_private_directory(self):
         target = self.base / "target.json"

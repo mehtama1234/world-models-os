@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import stat
 import tempfile
@@ -14,6 +15,7 @@ from typing import Any
 
 NAMESPACE = "worldos-episode-audit-attestation-v1"
 FIELD = "auditor_attestation"
+MAX_PRIVATE_KEY_BYTES = 1024 * 1024
 
 
 def canonical_report(report: dict[str, Any]) -> bytes:
@@ -28,11 +30,27 @@ def sign_report(report: dict[str, Any], key: Path, principal: str, policy_sha256
         raise ValueError("auditor principal must be nonempty")
     if len(policy_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in policy_sha256):
         raise ValueError("auditor policy digest must be lowercase SHA-256")
+    try:
+        with os.fdopen(os.open(key, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as stream:
+            key_info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(key_info.st_mode) or key_info.st_size > MAX_PRIVATE_KEY_BYTES
+                    or stat.S_IMODE(key_info.st_mode) & 0o077 or key_info.st_uid != os.geteuid()):
+                raise ValueError("auditor signing key must be an owned regular file with private permissions")
+            key_bytes = stream.read(MAX_PRIVATE_KEY_BYTES + 1)
+        if len(key_bytes) > MAX_PRIVATE_KEY_BYTES:
+            raise ValueError("auditor signing key exceeds 1 MiB")
+    except ValueError:
+        raise
+    except OSError as exc:
+        raise ValueError("cannot safely read auditor signing key") from exc
     with tempfile.TemporaryDirectory(prefix="worldos-audit-sign-") as directory:
         payload = Path(directory) / "report.json"
+        temporary_key = Path(directory) / "auditor-key"
         payload.write_bytes(canonical_report(report))
+        temporary_key.write_bytes(key_bytes)
+        temporary_key.chmod(0o600)
         try:
-            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", NAMESPACE, str(payload)],
+            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(temporary_key), "-n", NAMESPACE, str(payload)],
                            check=True, capture_output=True, timeout=60)
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             raise ValueError(f"auditor report signing failed: {type(exc).__name__}") from exc
