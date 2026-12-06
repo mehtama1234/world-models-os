@@ -141,11 +141,23 @@ python3 deploy/economics/verify_retention_aws_s3_capture.py \
   --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
   --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
   --report-out /secure/worldos/economics/s3-retention-capture-review.json
+
+python3 deploy/economics/verify_retention_aws_s3_capture.py \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --capture-dir /secure/worldos/economics/s3-retention-capture \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
+  --recheck-profile worldos-independent-reviewer \
+  --recheck-output-dir /secure/worldos/economics/s3-independent-recheck \
+  --region us-east-1 \
+  --report-out /secure/worldos/economics/s3-independent-recheck-report.json
 ```
 
 The capture stops if the requested immutable version does not match, the returned bytes differ, server-side encryption or versioning is absent, Object Lock does not cover the requested window, public access controls are incomplete, or the bucket policy/object ACL is public. It writes a reviewable record patch and exact raw provider responses. The manifest's `provider_queried=true` means these AWS CLI requests returned successfully in the local capture process; it does not mean the offline retention verifier independently queried AWS. The verifier keeps `provider_queried=false`, `assertions_authenticated=false`, and `offhost_retention_verified=false` because its inputs and local AWS CLI configuration are still operator controlled. AWS CLI endpoint overrides, credential custody, account control, response authenticity, independent storage custody, and reviewer qualifications are not verified by this tool. Use a trusted host and inspect its AWS CLI configuration before relying on the capture.
 
 `verify_retention_aws_s3_capture.py` performs no provider calls. It revalidates the signed source bundle and recomputes the capture relationships across the raw provider/access/restore files, exact retrieved object bytes, capture manifest, record patch, and retention record. It rejects contradictory object versions, policy captures that no longer meet the safety checks, edited files, and mismatched record/patch sections. `--report-out` creates an optional deterministic mode-0600 report without overwriting an existing file; its parent directory must already exist with mode 0700. Its `READY_FOR_OFFLINE_RECORD_REVIEW` result is a byte-consistency result for local evidence only; it does not authenticate an AWS response or operator assertion.
+
+Supplying both `--recheck-profile` and `--recheck-output-dir` makes the command repeat the AWS queries and exact-version download using the named profile, preserve that second capture packet, and compare its protection, KMS, access-policy, version, and retrieved-byte data with the original packet. The caller ARN must differ between captures. Configure the profile through a separately controlled AWS identity and trusted CLI environment. A different ARN string and matching responses are still local claims; this does not independently authenticate the human, AWS account, CLI endpoint, or response path. The report says `READY_FOR_INDEPENDENT_PROVIDER_RECHECK` only for this bounded comparison.
 
 Complete the initialized `retention-record.json` only from the organization's retention process. Set `object.sha256` and `object.size_bytes` to the uploaded archive values, and record the immutable provider version. Set `protection.observed_utc` to the declared observation time and `retain_until_utc` to the provider-declared expiry; verification checks that the expiry covers `policy.minimum_retention_days` and has not elapsed. Save bounded raw captures at the paths listed in `evidence` and record their SHA-256 values. Include exactly one capture for each required kind: `provider_object_capture`, `access_policy_capture`, and `restore_capture`. Finally, place the object retrieved from that version at `--restored-bundle`, and record its digest and restore start/completion times. A locally consistent record remains an operator assertion and does not establish that the provider actually retained or returned those bytes.
 

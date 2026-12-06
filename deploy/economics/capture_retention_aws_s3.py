@@ -439,6 +439,88 @@ def verify_capture(*, bundle_path: Path, capture_dir: Path,
     }
 
 
+def recheck_capture(*, bundle_path: Path, capture_dir: Path, recheck_dir: Path,
+                    preparer_allowed_signers_sha256: str,
+                    reviewer_allowed_signers_sha256: str,
+                    aws_cli: str = "aws", profile: str | None = None,
+                    region: str | None = None) -> dict[str, Any]:
+    """Capture the same S3 version again under a second, separately configured caller."""
+    if not profile:
+        raise CaptureError("an explicit independent AWS CLI profile is required for provider recheck")
+    verify_capture(
+        bundle_path=bundle_path, capture_dir=capture_dir,
+        preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+    )
+
+    def load(directory: Path, name: str) -> dict[str, Any]:
+        try:
+            raw = retention._read_beneath(directory, name, name, MAX_PROVIDER_RESPONSE_BYTES)
+            value = json.loads(raw.decode("utf-8"), object_pairs_hook=retention._pairs)
+        except (OSError, UnicodeError, json.JSONDecodeError, retention.RetentionError) as exc:
+            raise CaptureError(f"cannot read bounded recheck capture {name}") from exc
+        if not isinstance(value, dict):
+            raise CaptureError(f"recheck capture {name} must be a JSON object")
+        return value
+
+    original_manifest = load(capture_dir, "capture-manifest.json")
+    original_provider = load(capture_dir, "provider-object.json")
+    original_access = load(capture_dir, "access-policy.json")
+    original_restore = load(capture_dir, "restore.json")
+    bucket, key, version_id = (original_provider.get("bucket"), original_provider.get("key"),
+                               original_provider.get("version_id"))
+    if not isinstance(bucket, str) or not isinstance(key, str) or not isinstance(version_id, str):
+        raise CaptureError("original capture does not name one exact S3 object version")
+    fresh_manifest = capture(
+        bundle_path=bundle_path, output_dir=recheck_dir, bucket=bucket, key=key,
+        version_id=version_id, minimum_retention_days=original_manifest["minimum_retention_days"],
+        preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+        aws_cli=aws_cli, profile=profile, region=region,
+    )
+    fresh_provider = load(recheck_dir, "provider-object.json")
+    fresh_access = load(recheck_dir, "access-policy.json")
+    fresh_restore = load(recheck_dir, "restore.json")
+    original_arn = original_provider.get("caller_identity", {}).get("Arn")
+    fresh_arn = fresh_provider.get("caller_identity", {}).get("Arn")
+    if not isinstance(original_arn, str) or not isinstance(fresh_arn, str) or original_arn == fresh_arn:
+        raise CaptureError("provider recheck must use a distinct caller ARN from the original capture")
+
+    def without_query_time(value: dict[str, Any], *, identity: bool = False) -> dict[str, Any]:
+        result = {name: item for name, item in value.items() if name != "queried_utc"}
+        if identity:
+            result.pop("caller_identity", None)
+        return result
+
+    if (without_query_time(original_provider, identity=True)
+            != without_query_time(fresh_provider, identity=True)):
+        raise CaptureError("independent provider recheck observed different object protection or KMS state")
+    if without_query_time(original_access) != without_query_time(fresh_access):
+        raise CaptureError("independent provider recheck observed different public-access policy")
+    if (original_restore.get("bucket") != fresh_restore.get("bucket")
+            or original_restore.get("key") != fresh_restore.get("key")
+            or original_restore.get("version_id") != fresh_restore.get("version_id")
+            or original_restore.get("retrieved_bundle_sha256") != fresh_restore.get("retrieved_bundle_sha256")
+            or original_restore.get("retrieved_bundle_size_bytes") != fresh_restore.get("retrieved_bundle_size_bytes")):
+        raise CaptureError("independent provider recheck restored different object bytes or version")
+    report = {
+        "schema_version": 1, "decision": "READY_FOR_INDEPENDENT_PROVIDER_RECHECK",
+        "provider": "aws-s3", "bucket": bucket, "key": key, "version_id": version_id,
+        "source_bundle_sha256": original_manifest["source_bundle_sha256"],
+        "original_caller_arn": original_arn, "recheck_caller_arn": fresh_arn,
+        "distinct_caller_principal_claimed": True, "object_protection_matches": True,
+        "public_access_policy_matches": True, "retrieved_bundle_matches": True,
+        "recheck_capture_manifest_sha256": hashlib.sha256(
+            retention._read_beneath(recheck_dir, "capture-manifest.json", "capture manifest",
+                                    MAX_PROVIDER_RESPONSE_BYTES)
+        ).hexdigest(),
+        "provider_rechecked": True, "provider_responses_authenticated": False,
+        "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
+        "scope": "second AWS CLI profile capture; distinct caller claim and response consistency only",
+    }
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)

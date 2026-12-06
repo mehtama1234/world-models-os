@@ -53,6 +53,8 @@ responses = {
   "get-object-acl": {"Owner":{"ID":"canonical-owner"},"Grants":[{"Grantee":{"Type":"CanonicalUser","ID":"canonical-owner"},"Permission":"FULL_CONTROL"}]},
   "get-object": {"AcceptRanges":"bytes","ContentLength":size,"VersionId":requested_version,"ServerSideEncryption":"aws:kms"},
 }
+if "--profile" in args and args[args.index("--profile") + 1] == "independent-reviewer":
+    responses["get-caller-identity"]["Arn"] = "arn:aws:sts::123456789012:assumed-role/worldos-independent-reviewer/session"
 if op == "get-object":
     shutil.copyfile(bundle, args[-1])
 if op == "get-bucket-policy-status" and os.environ.get("WORLDOS_FAKE_AWS_PUBLIC") == "1":
@@ -63,6 +65,9 @@ if op == "head-object" and os.environ.get("WORLDOS_FAKE_AWS_WRONG_VERSION") == "
     responses[op]["VersionId"] = "another-version"
 if op == "describe-key" and os.environ.get("WORLDOS_FAKE_AWS_KMS_DISABLED") == "1":
     responses[op]["KeyMetadata"]["KeyState"] = "Disabled"
+if op == "get-object-retention" and os.environ.get("WORLDOS_FAKE_AWS_RECHECK_RETENTION") == "1" and \
+        "--profile" in args and args[args.index("--profile") + 1] == "independent-reviewer":
+    responses[op]["Retention"]["RetainUntilDate"] = "2027-12-08T00:00:00Z"
 print(json.dumps(responses[op]))
 '''
 
@@ -86,6 +91,7 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION",
             "WORLDOS_FAKE_AWS_EXTERNAL_ACL",
             "WORLDOS_FAKE_AWS_KMS_DISABLED",
+            "WORLDOS_FAKE_AWS_RECHECK_RETENTION",
         )}
         os.environ["WORLDOS_FAKE_AWS_BUNDLE"] = str(self.case.bundle)
         os.environ["WORLDOS_FAKE_AWS_LOG"] = str(self.log_path)
@@ -93,6 +99,7 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
                      "WORLDOS_FAKE_AWS_EXTERNAL_ACL"):
             os.environ.pop(name, None)
         os.environ.pop("WORLDOS_FAKE_AWS_KMS_DISABLED", None)
+        os.environ.pop("WORLDOS_FAKE_AWS_RECHECK_RETENTION", None)
         self.addCleanup(self._restore_env)
 
     def _restore_env(self):
@@ -249,6 +256,47 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         with self.assertRaisesRegex(capture_module.CaptureError, "KMS key is mismatched, disabled"):
             self._capture(output)
         self.assertFalse(output.exists())
+
+    def test_independent_profile_rechecks_exact_version_and_policy(self):
+        original = self.parent / "original-capture"
+        recheck = self.parent / "independent-capture"
+        self._capture(original)
+        report = capture_module.recheck_capture(
+            bundle_path=self.case.bundle, capture_dir=original, recheck_dir=recheck,
+            preparer_allowed_signers_sha256=self.case.preparer_sha,
+            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+            aws_cli=str(self.aws), profile="independent-reviewer", region="us-east-1",
+        )
+        self.assertEqual(report["decision"], "READY_FOR_INDEPENDENT_PROVIDER_RECHECK")
+        self.assertTrue(report["distinct_caller_principal_claimed"])
+        self.assertNotEqual(report["original_caller_arn"], report["recheck_caller_arn"])
+        self.assertFalse(report["provider_responses_authenticated"])
+
+    def test_independent_recheck_rejects_same_caller(self):
+        original = self.parent / "same-caller-original"
+        recheck = self.parent / "same-caller-recheck"
+        self._capture(original)
+        with self.assertRaisesRegex(capture_module.CaptureError, "distinct caller ARN"):
+            capture_module.recheck_capture(
+                bundle_path=self.case.bundle, capture_dir=original, recheck_dir=recheck,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+                aws_cli=str(self.aws), profile="acceptance-fixture",
+            )
+        self.assertTrue(recheck.exists())
+
+    def test_independent_recheck_rejects_changed_retention_declaration(self):
+        original = self.parent / "retention-drift-original"
+        recheck = self.parent / "retention-drift-recheck"
+        self._capture(original)
+        os.environ["WORLDOS_FAKE_AWS_RECHECK_RETENTION"] = "1"
+        with self.assertRaisesRegex(capture_module.CaptureError, "different object protection"):
+            capture_module.recheck_capture(
+                bundle_path=self.case.bundle, capture_dir=original, recheck_dir=recheck,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+                aws_cli=str(self.aws), profile="independent-reviewer", region="us-east-1",
+            )
 
     def test_rejects_malformed_bucket_names_before_provider_calls(self):
         for bucket in ("worldos..retention", "worldos.-retention", "192.0.2.10"):
