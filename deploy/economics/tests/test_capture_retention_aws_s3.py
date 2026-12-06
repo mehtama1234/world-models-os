@@ -403,23 +403,25 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
 
         review_module = importlib.import_module("retention_review")
         reviewed_at = datetime.now(timezone.utc)
-        assertion = review_module.prepare_assertion(
-            original / "retention-record.json", operator_report_path,
-            reviewer_principal="retention-e2e-reviewer",
-            outcome="ACCEPT", review_note="Reviewed the independently rechecked capture.",
-            reviewed_utc=reviewed_at.isoformat().replace("+00:00", "Z"),
-            qualification_ref="credential:test-reviewer",
-            qualification_policy_sha256="f" * 64, conflict_check_ref="conflict-check:test",
-            provider_recheck_report_path=provider_report,
-        )
+        assertion_path = self.parent / "cli-retention-review.json"
+        review_cli = ROOT / "retention_review.py"
+        prepared = subprocess.run([
+            sys.executable, str(review_cli), "prepare",
+            "--record", str(original / "retention-record.json"), "--report", str(operator_report_path),
+            "--reviewer-principal", "retention-e2e-reviewer", "--outcome", "ACCEPT",
+            "--review-note", "Reviewed the independently rechecked capture.",
+            "--reviewed-utc", reviewed_at.isoformat().replace("+00:00", "Z"),
+            "--qualification-ref", "credential:test-reviewer",
+            "--qualification-policy-sha256", "f" * 64, "--conflict-check-ref", "conflict-check:test",
+            "--provider-recheck-report", str(provider_report), "--assertion-out", str(assertion_path),
+        ], text=True, capture_output=True)
+        self.assertEqual(prepared.returncode, 0, prepared.stderr)
+        assertion = assertion_path.read_bytes()
         assertion_data = json.loads(assertion)
         self.assertEqual(assertion_data["outcome"], "ACCEPT")
         self.assertEqual(assertion_data["provider_recheck_report_sha256"],
                          hashlib.sha256(provider_report.read_bytes()).hexdigest())
 
-        assertion_path = self.parent / "cli-retention-review.json"
-        assertion_path.write_bytes(assertion)
-        assertion_path.chmod(0o600)
         review_key, review_signers = self.case.packet_case._make_key("retention-e2e-reviewer")
         signature_path = self.case.packet_case._sign(
             assertion, review_key, review_module.NAMESPACE, "s3-integration-review",
@@ -432,16 +434,40 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
                 qualification_policy_sha256="f" * 64, reviewed_at=reviewed_at,
             ),
         }
-        verified = review_module.verify_signed_review(
-            self.case.bundle, original / "retrieved-economics-evidence.zip",
-            original / "retention-record.json", original, operator_report_path,
-            assertion_path, signature_path, review_signers,
-            preparer_allowed_signers_sha256=self.case.preparer_sha,
-            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
-            review_allowed_signers_sha256=hashlib.sha256(review_signers.read_bytes()).hexdigest(),
-            provider_recheck_report_path=provider_report, authorization=authorization,
-            now=reviewed_at,
-        )
+        verify_args = [
+            sys.executable, str(review_cli), "verify",
+            "--bundle", str(self.case.bundle), "--restored-bundle", str(original / "retrieved-economics-evidence.zip"),
+            "--record", str(original / "retention-record.json"), "--evidence-root", str(original),
+            "--report", str(operator_report_path), "--assertion", str(assertion_path),
+            "--signature", str(signature_path), "--allowed-signers", str(review_signers),
+            "--preparer-allowed-signers-sha256", self.case.preparer_sha,
+            "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
+            "--review-allowed-signers-sha256", hashlib.sha256(review_signers.read_bytes()).hexdigest(),
+            "--provider-recheck-report", str(provider_report), "--report-out", str(self.parent / "signed-review-report.json"),
+        ]
+        for arg_name, auth_key in (
+            ("reviewer-credential", "credential"),
+            ("reviewer-credential-signature", "credential_signature"),
+            ("qualification-authority-allowed-signers", "authority_allowed_signers"),
+            ("qualification-authority-principal", "authority_principal"),
+            ("qualification-authority-allowed-signers-sha256", "authority_allowed_signers_sha256"),
+            ("reviewer-status-checkpoint", "checkpoint"),
+            ("reviewer-status-checkpoint-sha256", "checkpoint_sha256"),
+            ("reviewer-status-checkpoint-signature", "checkpoint_signature"),
+            ("reviewer-status-checkpoint-allowed-signers", "checkpoint_allowed_signers"),
+            ("reviewer-status-checkpoint-principal", "checkpoint_principal"),
+            ("reviewer-status-checkpoint-allowed-signers-sha256", "checkpoint_allowed_signers_sha256"),
+            ("reviewer-status-checkpoint-history", "checkpoint_history"),
+            ("reviewer-status-checkpoint-history-sha256", "checkpoint_history_sha256"),
+            ("reviewer-status-history", "status_history"),
+            ("reviewer-status-history-sha256", "status_history_sha256"),
+            ("reviewer-status", "status"),
+            ("reviewer-status-signature", "status_signature"),
+        ):
+            verify_args.extend((f"--{arg_name}", str(authorization[auth_key])))
+        verified_run = subprocess.run(verify_args, text=True, capture_output=True)
+        self.assertEqual(verified_run.returncode, 0, verified_run.stderr)
+        verified = json.loads((self.parent / "signed-review-report.json").read_text())
         self.assertEqual(verified["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
         self.assertTrue(verified["provider_recheck_verified"])
         self.assertEqual(verified["provider_recheck_report_sha256"], assertion_data["provider_recheck_report_sha256"])
