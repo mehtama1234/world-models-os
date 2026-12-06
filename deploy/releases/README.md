@@ -49,6 +49,28 @@ python deploy/releases/verify_ci.py \
 
 The verifier accepts only the `WorldOS CI Gate` workflow from `.github/workflows/worldos-ci.yml`, requires a completed successful `push` or `workflow_dispatch` run on `main` from the requested repository (never a fork), checks the exact commit, and checks the platform acceptance, PostgreSQL backup/restore, and zero-GPU labs/governance/source-pin jobs individually. A public repository can be checked without credentials; set `GITHUB_TOKEN` when authenticated API access is needed. API failures, rate limits, missing jobs, and mismatches fail closed. Store the JSON output in the governed evidence system and set `ci.repository`, `ci.run_id`, `ci.source_commit`, and all three `ci.jobs` values from the verified report. Add its governed reference and SHA-256 to `checks.exact_commit_ci.evidence`.
 
+### Bind synthetic Alertmanager evidence without asserting production readiness
+
+The CI artifact `worldos-alert-lifecycle-COMMIT-run-RUN_ID` contains a mode-0600 report for the synthetic firing, retry, deduplication, recovery, and restart acceptance. Download that exact artifact, then prepare a separate release record with the report digest and an independently checked hosted run:
+
+```sh
+gh run download RUN_ID --repo OWNER/REPO \
+  --name worldos-alert-lifecycle-COMMIT-run-RUN_ID \
+  --dir /secure/evidence/alert-lifecycle
+chmod 600 /secure/evidence/alert-lifecycle/worldos-alert-lifecycle-COMMIT.json
+python3 deploy/releases/bind_alert_lifecycle_evidence.py \
+  --record deploy/releases/record.template.json \
+  --alert-report /secure/evidence/alert-lifecycle/worldos-alert-lifecycle-COMMIT.json \
+  --output /secure/evidence/release-record-with-alert-packet.json \
+  --source-commit FULL_40_CHARACTER_SHA \
+  --repository OWNER/REPO \
+  --workflow-run-id RUN_ID \
+  --evidence-ref evidence://release/RELEASE_ID/alert-lifecycle \
+  --ci-evidence-ref evidence://release/RELEASE_ID/exact-ci
+```
+
+The binder verifies the report's source digests, event counts, commit, repository, and run ID; it also queries GitHub to confirm the same successful main run and required jobs. It adds the report and deterministic CI-verification digest to the selected governed references and copies the verified CI metadata into the release record. Both `checks.private_telemetry_and_alerting.status` and `checks.exact_commit_ci.status` remain `NOT_RUN`, as does the overall decision. Synthetic same-host notification evidence does not establish production destination delivery or human response.
+
 The release-record CLI then repeats the live GitHub check for every `PASS` record, writes a fresh deterministic report, and requires that report's SHA-256 to match the recorded evidence pin:
 
 ```sh
