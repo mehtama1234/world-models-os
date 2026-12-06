@@ -1,8 +1,14 @@
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
+from inspect_private_artifact_temps import main
 from secure_file_paths import inspect_private_artifact_temps
 
 
@@ -62,6 +68,22 @@ class InspectPrivateArtifactTempsTests(unittest.TestCase):
         self.assertTrue(inventory["truncated"])
         with self.assertRaisesRegex(ValueError, "1 to 10000"):
             inspect_private_artifact_temps(self.directory, 0, max_entries=0)
+
+    def test_cli_emits_bounded_read_only_json_contract(self):
+        extra = self.directory / ".worldos-artifact-aaaaaaaaaaaaaaaaaaaaaaaa.tmp"
+        extra.write_bytes(b"second private artifact")
+        extra.chmod(0o600)
+        stdout = io.StringIO()
+        with patch.object(sys, "argv", ["inspect_private_artifact_temps.py", "--directory", str(self.directory),
+                                         "--minimum-age-seconds", "0", "--max-entries", "1"]):
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(main(), 0)
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(report["schema"], "worldos-private-artifact-temp-inventory/v1")
+        self.assertTrue(report["read_only"])
+        self.assertTrue(report["truncated"])
+        self.assertEqual(len(report["findings"]), 1)
+        self.assertNotIn(str(self.directory), stdout.getvalue())
 
 
 if __name__ == "__main__":

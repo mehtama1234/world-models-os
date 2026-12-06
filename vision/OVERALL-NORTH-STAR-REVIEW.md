@@ -509,7 +509,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `8749ced2ad69869c0b69812ce16030a19dd89a7c0886676baf251c01f2a82d8f` | `complete_source_read` |
 | `deploy/field-evidence/secure_file_paths.py` | `c9fdfc922132dfe8a8a97d75f2d235c046243da8275ef78aad6f7a11f0bb210a` | `complete_source_read` |
 | `deploy/field-evidence/inspect_private_artifact_temps.py` | `0c6e0c7c1de97786cf08d385e85a60409a2406d2ab756bbf98d376e06e44849f` | `complete_source_read` |
-| `deploy/field-evidence/test_inspect_private_artifact_temps.py` | `daf3d77da867d20913dd58df0c5bd457d4ee83a2644cfc9a39ddbec90ef056dc` | `complete_source_read` |
+| `deploy/field-evidence/test_inspect_private_artifact_temps.py` | `a4c141d98148a2aa291cc4cced6aced9716a037e3a91014241e32ff2a3ae9ffc` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `b044feb5b081b487ed4bde7becd37b9c8fc4e43f4912fcb4a373ceee333590fd` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
@@ -646,7 +646,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `cb3c29370a204d6e6e3ce0abb9d2bec3b5474ae09a4e69d5f6af26664748830d` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fe9d5a1f455800184bc9fcb084d9ce75324aae217864c7e3cd42d21204424818` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -746,3 +746,7 @@ Added a read-only CLI that scans only the recognized staging-file name pattern i
 ### 6.97 Bound private artifact staging inventories
 
 The staging-file inventory now limits findings to 1,000 by default, allows an explicit cap up to 10,000, and marks incomplete results with `truncated: true`; an entry that disappears during the scan is reported as `DISAPPEARED`. This bounds report size and makes partial output explicit. Focused regressions cover truncation and the configured cap; operator guidance says to check the flag before treating the report as complete. The full field-evidence suite passes 110 tests, source pins and the draft-only claims gate pass locally, and hosted validation is pending. The command remains read-only and does not claim that an old file is safe to remove.
+
+### 6.98 Verify the artifact inventory CLI contract
+
+Added command-level regression coverage for the inventory's versioned JSON output, the `read_only` declaration, entry cap, `truncated` signal, and omission of the private directory path. The full field-evidence suite passes 111 tests; hosted validation and refreshed source pins are pending. This verifies the operator-facing local report shape only; it does not establish that a staging file is abandoned or safe to delete.
