@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fc8c9333da292222e333b11195ee658cc29651d44dca20e73fcdf93df6b993dc` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1c84e16540271366dd427ce637ec5bddc8b5d8e361fbe848ee4fe509f10c4358` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
 | `deploy/economics/README.md` | `09abcc6907c43a54e7f54726a71c1b8c5d0f05aef1a29b3a67ef399ca090d6da` | `complete_source_read` |
@@ -664,8 +664,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `c6742b51947240ade362f1123c959f2514fe132a7c3c522e7240811b8d6fef0e` | `complete_source_read` |
-| `deploy/economics/capture_retention_aws_s3.py` | `c62dedf9aff8345dafa7c157d5e9903a835afa75d262192206ce847ee9b5d779` | `complete_source_read` |
+| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `c77a915aae7e0552b01cfbe3b3c7b9875222f7def830535e11e116f1f081e8c2` | `complete_source_read` |
+| `deploy/economics/capture_retention_aws_s3.py` | `3998c6bacd56d0b2e7c84abf9b761bb6b47366ce16e756ff2c66eb684bfe990c` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -918,3 +918,7 @@ For SSE-KMS and DSSE-KMS objects, the capture now queries `DescribeKey` on the e
 ### 6.136 Compare AWS retention captures across a second caller
 
 The verifier can make a fresh set of AWS queries and retrieve the exact object version with a required second AWS CLI profile, preserve that second capture packet, require a different caller ARN, and compare protection/KMS state, public-access policy, object version, and restored bytes. Fake-provider tests cover a valid distinct-caller recheck, same-caller rejection, and retention-policy drift. Fourteen focused S3 capture tests (plus three bucket-name subcases) and all 68 economics tests pass locally. Hosted validation is queued for the cumulative source including the recheck and updated ledger. The separate ARN and matching responses are claims from the configured CLI environment, not authenticated reviewer identity, AWS account control, endpoints, or provider responses.
+
+### 6.137 Bind second-profile recheck reports to both capture manifests
+
+The second-profile recheck now runs the offline verifier on the fresh capture packet and includes SHA-256 digests for both original and fresh capture manifests in its deterministic report. Acceptance checks require the fresh offline-ready result and both 64-character digest links. Fourteen focused S3 capture tests (plus three bucket-name subcases) and all 68 economics tests pass locally. Hosted validation is pending. The hashes establish byte linkage only, not AWS identity or response authenticity.

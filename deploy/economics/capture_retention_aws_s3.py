@@ -471,12 +471,17 @@ def recheck_capture(*, bundle_path: Path, capture_dir: Path, recheck_dir: Path,
                                original_provider.get("version_id"))
     if not isinstance(bucket, str) or not isinstance(key, str) or not isinstance(version_id, str):
         raise CaptureError("original capture does not name one exact S3 object version")
-    fresh_manifest = capture(
+    capture(
         bundle_path=bundle_path, output_dir=recheck_dir, bucket=bucket, key=key,
         version_id=version_id, minimum_retention_days=original_manifest["minimum_retention_days"],
         preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
         reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
         aws_cli=aws_cli, profile=profile, region=region,
+    )
+    fresh_offline_report = verify_capture(
+        bundle_path=bundle_path, capture_dir=recheck_dir,
+        preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
     )
     fresh_provider = load(recheck_dir, "provider-object.json")
     fresh_access = load(recheck_dir, "access-policy.json")
@@ -508,12 +513,17 @@ def recheck_capture(*, bundle_path: Path, capture_dir: Path, recheck_dir: Path,
         "provider": "aws-s3", "bucket": bucket, "key": key, "version_id": version_id,
         "source_bundle_sha256": original_manifest["source_bundle_sha256"],
         "original_caller_arn": original_arn, "recheck_caller_arn": fresh_arn,
+        "original_capture_manifest_sha256": hashlib.sha256(
+            retention._read_beneath(capture_dir, "capture-manifest.json", "original capture manifest",
+                                    MAX_PROVIDER_RESPONSE_BYTES)
+        ).hexdigest(),
         "distinct_caller_principal_claimed": True, "object_protection_matches": True,
         "public_access_policy_matches": True, "retrieved_bundle_matches": True,
         "recheck_capture_manifest_sha256": hashlib.sha256(
             retention._read_beneath(recheck_dir, "capture-manifest.json", "capture manifest",
                                     MAX_PROVIDER_RESPONSE_BYTES)
         ).hexdigest(),
+        "recheck_capture_offline_decision": fresh_offline_report["decision"],
         "provider_rechecked": True, "provider_responses_authenticated": False,
         "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
         "scope": "second AWS CLI profile capture; distinct caller claim and response consistency only",

@@ -270,6 +270,9 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertEqual(report["decision"], "READY_FOR_INDEPENDENT_PROVIDER_RECHECK")
         self.assertTrue(report["distinct_caller_principal_claimed"])
         self.assertNotEqual(report["original_caller_arn"], report["recheck_caller_arn"])
+        self.assertEqual(report["recheck_capture_offline_decision"], "READY_FOR_OFFLINE_RECORD_REVIEW")
+        for field in ("original_capture_manifest_sha256", "recheck_capture_manifest_sha256"):
+            self.assertEqual(len(report[field]), 64)
         self.assertFalse(report["provider_responses_authenticated"])
 
     def test_independent_recheck_rejects_same_caller(self):
