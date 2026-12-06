@@ -477,6 +477,17 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertFalse(verified["reviewer_identity_verified"])
         self.assertFalse(verified["reviewer_qualification_verified"])
 
+        tampered_recheck = json.loads(provider_report.read_text())
+        tampered_recheck["scope"] += "; altered after the reviewer signed"
+        provider_report.write_text(json.dumps(tampered_recheck, sort_keys=True, indent=2) + "\n")
+        provider_report.chmod(0o600)
+        tampered_args = verify_args.copy()
+        tampered_args[tampered_args.index("--report-out") + 1] = str(self.parent / "tampered-review-report.json")
+        rejected = subprocess.run(tampered_args, text=True, capture_output=True)
+        self.assertEqual(rejected.returncode, 2)
+        self.assertIn("review assertion does not bind the supplied provider recheck report", rejected.stderr)
+        self.assertFalse((self.parent / "tampered-review-report.json").exists())
+
     def test_independent_recheck_rejects_same_caller(self):
         original = self.parent / "same-caller-original"
         recheck = self.parent / "same-caller-recheck"

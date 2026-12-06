@@ -649,10 +649,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2808384a03825171d95af674c7e244ae498e5473bfe00867cc58b185c1c2a2a2` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `c59a99ba329ef1363458e4c77c58f190d2da65da682514e7d029e67f3a8fca52` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
-| `deploy/economics/README.md` | `aa3e4d69f7290b9710e24ae1e8827daeb68d2dfe9ee11e222752dc2f34ee38c0` | `complete_source_read` |
+| `deploy/economics/README.md` | `86e00385f63b6a793858d98566506338836b34cada31c27022b99ce83e19a62e` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `bf294bb516634b1b736662ded9a65ac874fd3b3be680c0523771ef0be56803ce` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `4a376a19da04876f7d05400fe7e6aa1fb88734b2316a158edfc1de486313dd61` | `complete_source_read` |
@@ -664,7 +664,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `22fee575fc3f4b32409c1c6132ea5195a9ea41937fa8547b5f4511904c631fd7` | `complete_source_read` |
+| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `15602352e29a89bde26a87fcf3d833360c48dde8a263d03f96a6cadefd87da3f` | `complete_source_read` |
 | `deploy/economics/capture_retention_aws_s3.py` | `3998c6bacd56d0b2e7c84abf9b761bb6b47366ce16e756ff2c66eb684bfe990c` | `complete_source_read` |
 
 
