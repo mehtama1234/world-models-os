@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "decision": "NOT_RUN",
+  "observation_id": "MONITORING-RUNTIME-OBSERVATION-TEMPLATE",
+  "observed_from_utc": null,
+  "observed_until_utc": null,
+  "deployment": {
+    "deployment_ref": null,
+    "source_commit": null,
+    "image_digest": null,
+    "monitoring_attestation_sha256": null
+  },
+  "observer": {
+    "principal": null,
+    "role": "NOT_RUN"
+  },
+  "components": {
+    "prometheus": {
+      "source_ref": null,
+      "loaded_config_sha256": null
+    },
+    "alert_rules": {
+      "source_ref": null,
+      "loaded_config_sha256": null
+    },
+    "alertmanager": {
+      "source_ref": null,
+      "loaded_config_sha256": null
+    }
+  }
+}

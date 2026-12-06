@@ -305,7 +305,7 @@ The alert packet now pins the exact signed telemetry retention record digest and
 
 ### 6.53 Bind alert delivery to deployed rule evaluation
 
-Each production delivery receipt now binds an opaque rule-evaluation evidence reference, evaluation timestamp, rule name, and SHA-256 digests for the declared deployed Prometheus config, alert rules, and Alertmanager config. The verifier rejects mismatched config digests and evaluation times after delivery, requires evaluation and delivery times inside the evidence window, and keeps exact allowed receipt fields redacted. The release report counts the structurally verified evaluation references but explicitly marks them unauthenticated: signatures prove key possession and packet-byte integrity, not origin from Prometheus or truthful deployment state. Seven focused alert-packet regressions and all 105 release tests passed. No production evaluation packet was supplied; release checks remain `NOT_RUN` pending authorized source evidence and independent review.
+Each production delivery receipt now binds an opaque rule-evaluation evidence reference, evaluation timestamp, rule name, and SHA-256 digests for the declared deployed Prometheus config, alert rules, and Alertmanager config. The verifier rejects mismatched config digests and evaluation times after delivery, requires evaluation and delivery times inside the evidence window, and keeps exact allowed receipt fields redacted. The release report counts the structurally verified evaluation references but explicitly marks them unauthenticated: signatures prove key possession and packet-byte integrity, not origin from Prometheus or truthful deployment state. Seven focused alert-packet regressions and all 105 release tests passed. Hosted run `47607788339` passed Platform, PostgreSQL, and Zero-GPU required gates for commit `b7e5fe39f70912ff96338da00485f4f510e87602`. No production evaluation packet was supplied; release checks remain `NOT_RUN` pending authorized source evidence and independent review.
 
 ### 6.54 Authenticate monitoring configuration declarations
 
@@ -313,7 +313,11 @@ Each production delivery receipt now binds an opaque rule-evaluation evidence re
 
 ### 6.55 Bind configuration attestations to runtime observations
 
-Require independently collected runtime evidence that the attested configuration bytes were the ones loaded by the declared running Prometheus and Alertmanager processes during the alert window. Preserve only source-system references, digests, and timestamps; keep the current signed deployment declaration distinct from authenticated runtime state.
+`verify_runtime_monitoring_observation.py` validates a separately signed observation packet with exact deployment and configuration-attestation linkage, bounded observation times, and source references plus hashes for Prometheus config, alert rules, and Alertmanager config. Release `PASS` now requires that report and pins both packet and report digests with the other alert evidence. The observer must differ from the deployment-config attestor, alert operator, and reviewer; the observation must span the full alert-delivery window, and all hashes and deployment fields must match the signed declaration. The verification report expressly retains `assertions_authenticated: false`: this packet proves only the exact bytes signed by an allowlisted key, and does not authenticate the observer's identity or role, source-system origin, or loaded process state. The release suite passes 117 tests. No production runtime observation was supplied; runtime state and production alerting remain `NOT_RUN`.
+
+### 6.56 Authenticate runtime monitoring observation sources
+
+Bind each Prometheus, alert-rule, and Alertmanager observation to a source-side verifiable identity and collection protocol. Establish the trust root and supported API semantics before allowing a signed observer declaration to represent loaded production state; keep source identity, role qualification, and deployment outcome unknown until governed evidence is supplied.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -438,18 +442,21 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `33720cd6fd2a97e52e332e04511e1cb5feb0c12e8a7fe58e2f05daec4a41c72e` | `selected_sections_read` |
+| `deploy/releases/README.md` | `dfff149e402a2aeb799021b9bd5a7cbc4f5b62ac6364f787d0735b187b0bd4d1` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `de53f0355113359a9d5953a48e5d0b9861aa0493d405a930b8ac199788cf1a27` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `bf9e27ccac7f08849f413f6de3af2cfde25d56bd9d5e29798e5f8fea465c32a6` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `4f9f11eb40dfc5609817f70f48fe3aeddd557ba5d80215975b90dbb0dfefec6c` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `75ba1f443fe989049d32b358320eb58d8f921b8d0b582abd74b8ff5937cda3b5` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
 | `deploy/releases/monitoring-attestation-record.template.json` | `e70da0548f377ae5700e5af3b8271e21986100506a287dd4e92c6b0ea4879dad` | `complete_source_read` |
 | `deploy/releases/verify_monitoring_attestation.py` | `9aa8559a7ebf45eddf183843edd6a2fec7e388b6dbe68788403b83230f30ba8d` | `complete_source_read` |
 | `deploy/releases/test_verify_monitoring_attestation.py` | `f8d2d83f865efd2cd67c4bca8d23cba67d3ded913eef5091f848169b4746ad67` | `complete_source_read` |
+| `deploy/releases/runtime-monitoring-observation-record.template.json` | `28b31b93648d4943a18b8cd001ffd3f038b957cc39c291f7815979ffa009d95b` | `complete_source_read` |
+| `deploy/releases/verify_runtime_monitoring_observation.py` | `9852b1b073d779f326df631908fa5d809f33ef8cd0abff3ebbef4a8c53760dc0` | `complete_source_read` |
+| `deploy/releases/test_verify_runtime_monitoring_observation.py` | `3aef7e0af1ffae19a5fe4ce0781c6f62c8c05edf706b58cb3812764ed533de24` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |

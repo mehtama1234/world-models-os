@@ -300,5 +300,30 @@ The release `PASS` command must also include all seven monitoring-attestation ar
   --monitoring-attestation-signature /secure/evidence/monitoring-attestation-record.json.sig \
   --monitoring-attestation-allowed-signers /secure/policy/monitoring-attestors \
   --monitoring-attestation-principal deployment-attestor \
-  --monitoring-attestation-allowed-signers-sha256 GOVERNED_MONITORING_ALLOWLIST_SHA256
+  --monitoring-attestation-allowed-signers-sha256 GOVERNED_MONITORING_ALLOWLIST_SHA256 \
+  --runtime-monitoring-observation-record /secure/evidence/runtime-monitoring-observation-record.json \
+  --runtime-monitoring-observation-report-out /secure/evidence/runtime-monitoring-observation-verification.json \
+  --runtime-monitoring-observation-signature /secure/evidence/runtime-monitoring-observation-record.json.sig \
+  --runtime-monitoring-observation-allowed-signers /secure/policy/runtime-monitoring-observers \
+  --runtime-monitoring-observation-principal runtime-observer \
+  --runtime-monitoring-observation-allowed-signers-sha256 GOVERNED_RUNTIME_OBSERVER_ALLOWLIST_SHA256
 ```
+
+### Bind signed observations to runtime monitoring state
+
+Use [`runtime-monitoring-observation-record.template.json`](runtime-monitoring-observation-record.template.json) for an observer to report the Prometheus loaded configuration, Prometheus alert-rule, and Alertmanager loaded configuration hashes with immutable source-system references and a bounded UTC observation window. The three hashes must equal the signed deployment attestation. The observer signs the exact packet bytes:
+
+```sh
+ssh-keygen -Y sign -f /secure/runtime-observer/key \
+  -n worldos-monitoring-runtime-observation-v1 \
+  /secure/evidence/runtime-monitoring-observation-record.json
+python3 deploy/releases/verify_runtime_monitoring_observation.py \
+  /secure/evidence/runtime-monitoring-observation-record.json \
+  --monitoring-attestation-report /secure/evidence/monitoring-attestation-verification.json \
+  --signature /secure/evidence/runtime-monitoring-observation-record.json.sig \
+  --allowed-signers /secure/policy/runtime-monitoring-observers \
+  --principal runtime-observer \
+  --report-out /secure/evidence/runtime-monitoring-observation-verification.json
+```
+
+For release `PASS`, provide the `--runtime-monitoring-observation-*` packet, report, signature, principal, and digest-pinned allowlist arguments. Pin both packet and report digests under `checks.private_telemetry_and_alerting.evidence`. The observation window must contain the alert delivery window, and the observer must be distinct from the config attestor, alert operator, and reviewer. The source references and signed hash claims are structurally reconciled only: the signature proves allowed-key possession and exact packet bytes, not endpoint identity, source-system truth, observer identity, role qualification, or continuous runtime state. The verification report keeps `assertions_authenticated: false`; absent authorized source-system evidence, production runtime remains `NOT_RUN`.

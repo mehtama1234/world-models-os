@@ -34,6 +34,9 @@ from verify_alert_delivery import (
 from verify_monitoring_attestation import (
     verify_attestation as verify_monitoring_attestation_packet,
 )
+from verify_runtime_monitoring_observation import (
+    verify_observation as verify_runtime_monitoring_observation_packet,
+)
 
 
 REQUIRED_CHECKS = {
@@ -746,10 +749,47 @@ def verify_pass_monitoring_attestation(
     return digest
 
 
+def verify_pass_runtime_monitoring_observation(
+    record: dict[str, Any], packet_path: Path, report_path: Path,
+    signature: Path, allowed_signers: Path, allowed_signers_sha256: str,
+    principal: str, monitoring_report_path: Path,
+) -> str:
+    """Verify runtime config observations and pin their exact packet/report."""
+    if not EVIDENCE_SHA_RE.fullmatch(allowed_signers_sha256):
+        raise ValueError("runtime monitoring allowed-signers digest must be a lowercase SHA-256")
+    if (allowed_signers.is_symlink() or not allowed_signers.is_file()
+            or hashlib.sha256(allowed_signers.read_bytes()).hexdigest() != allowed_signers_sha256):
+        raise ValueError("runtime monitoring allowed-signers policy does not match its pinned digest")
+    report, packet_digest = verify_runtime_monitoring_observation_packet(
+        packet_path, signature, allowed_signers, monitoring_report_path, principal,
+    )
+    if report.get("decision") != "PASS" or report.get("signature_verified") is not True:
+        raise ValueError("runtime monitoring observation must validate PASS with a verified signature")
+    if (report.get("source_commit") != record.get("source_commit")
+            or report.get("image_digest") != record.get("image_digest")):
+        raise ValueError("runtime monitoring observation deployment does not match the release record")
+    evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    pinned = {item.get("sha256") for item in evidence if isinstance(item, dict)}
+    if packet_digest not in pinned:
+        raise ValueError("private_telemetry_and_alerting evidence must pin runtime observation packet " + packet_digest)
+    raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest not in pinned:
+        raise ValueError("private_telemetry_and_alerting evidence must pin runtime observation report " + digest)
+    try:
+        fd = os.open(report_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+    except FileExistsError as exc:
+        raise ValueError("runtime monitoring observation report output must not overwrite an existing file") from exc
+    return digest
+
+
 def verify_pass_alert_delivery(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     operator_signature: Path, reviewer_signature: Path, allowed_signers: Path,
     allowed_signers_sha256: str, telemetry_report_path: Path, monitoring_report_path: Path,
+    runtime_monitoring_report_path: Path | None = None,
 ) -> str:
     """Verify dual signatures and exact redacted production alert receipt bytes."""
     if not EVIDENCE_SHA_RE.fullmatch(allowed_signers_sha256):
@@ -834,6 +874,42 @@ def verify_pass_alert_delivery(
     valid_until = datetime.fromisoformat(monitoring["valid_until_utc"].replace("Z", "+00:00"))
     if valid_from > delivery_start or valid_until < delivery_end:
         raise ValueError("monitoring attestation validity must contain the entire alert delivery window")
+    if runtime_monitoring_report_path is None:
+        raise ValueError("verified runtime monitoring observation report is required")
+    if (runtime_monitoring_report_path.is_symlink() or not runtime_monitoring_report_path.is_file()
+            or runtime_monitoring_report_path.stat().st_size > 1024 * 1024):
+        raise ValueError("verified runtime monitoring report must be a regular file no larger than 1 MiB")
+    runtime_raw = runtime_monitoring_report_path.read_bytes()
+    try:
+        runtime = json.loads(runtime_raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("verified runtime monitoring report is not unambiguous JSON") from exc
+    if (not isinstance(runtime, dict) or runtime.get("decision") != "PASS"
+            or runtime.get("signature_verified") is not True
+            or runtime.get("assertions_authenticated") is not False
+            or runtime.get("observer_role_asserted") != "independent_runtime_monitoring_observer"):
+        raise ValueError("alert delivery requires a signed PASS runtime monitoring observation report")
+    if runtime.get("monitoring_attestation_sha256") != monitoring.get("record_sha256"):
+        raise ValueError("runtime observation does not bind the signed monitoring attestation")
+    if any(runtime.get(key) != report.get(key)
+           for key in ("deployment_ref", "source_commit", "image_digest")):
+        raise ValueError("runtime monitoring observation deployment does not match alert delivery")
+    if runtime.get("observer_principal") in {
+        report.get("operator_principal"), report.get("independent_reviewer_principal"),
+        monitoring.get("signer_principal"),
+    }:
+        raise ValueError("runtime observer must be distinct from config attestor, alert operator, and reviewer")
+    for runtime_name, config_name in (("prometheus", "prometheus_config_sha256"),
+                                      ("alert_rules", "alert_rules_sha256"),
+                                      ("alertmanager", "alertmanager_config_sha256")):
+        component = runtime.get("components", {}).get(runtime_name, {})
+        if component.get("loaded_config_sha256") != monitoring.get(config_name):
+            raise ValueError(f"runtime {runtime_name} config digest does not match signed attestation")
+    runtime_start = datetime.fromisoformat(runtime["observed_from_utc"].replace("Z", "+00:00"))
+    runtime_end = datetime.fromisoformat(runtime["observed_until_utc"].replace("Z", "+00:00"))
+    if runtime_start > delivery_start or runtime_end < delivery_end:
+        raise ValueError("runtime observation window must contain the complete alert delivery window")
     check_evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
     evidence_digests = {item.get("sha256") for item in check_evidence if isinstance(item, dict)}
     telemetry_report_digest = hashlib.sha256(telemetry_raw).hexdigest()
@@ -846,6 +922,11 @@ def verify_pass_alert_delivery(
         raise ValueError("private_telemetry_and_alerting evidence must pin monitoring attestation packet")
     if monitoring_report_digest not in evidence_digests:
         raise ValueError("private_telemetry_and_alerting evidence must pin monitoring attestation report")
+    runtime_report_digest = hashlib.sha256(runtime_raw).hexdigest()
+    if runtime.get("record_sha256") not in evidence_digests:
+        raise ValueError("private_telemetry_and_alerting evidence must pin runtime observation packet")
+    if runtime_report_digest not in evidence_digests:
+        raise ValueError("private_telemetry_and_alerting evidence must pin runtime observation report")
     report["retention_reconciliation"] = {
         "telemetry_packet_sha256": telemetry["record_sha256"],
         "telemetry_report_sha256": telemetry_report_digest,
@@ -858,6 +939,14 @@ def verify_pass_alert_delivery(
         "report_sha256": monitoring_report_digest,
         "signer_principal": monitoring["signer_principal"],
         "config_files_verified": monitoring["config_files_verified"],
+        "delivery_window_covered": True,
+        "assertions_authenticated": False,
+    }
+    report["runtime_monitoring_observation"] = {
+        "packet_sha256": runtime["record_sha256"],
+        "report_sha256": runtime_report_digest,
+        "observer_principal": runtime["observer_principal"],
+        "components_verified": runtime["components_verified"],
         "delivery_window_covered": True,
         "assertions_authenticated": False,
     }
@@ -936,6 +1025,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--monitoring-attestation-allowed-signers", type=Path, help="governed monitoring attestor allowlist")
     parser.add_argument("--monitoring-attestation-principal", help="expected deployment attestor principal")
     parser.add_argument("--monitoring-attestation-allowed-signers-sha256", help="expected digest of monitoring attestor allowlist")
+    parser.add_argument("--runtime-monitoring-observation-record", type=Path, help="signed runtime monitoring observation packet JSON")
+    parser.add_argument("--runtime-monitoring-observation-report-out", type=Path, help="write deterministic runtime monitoring verification report")
+    parser.add_argument("--runtime-monitoring-observation-signature", type=Path, help="OpenSSH signature over exact runtime observation packet")
+    parser.add_argument("--runtime-monitoring-observation-allowed-signers", type=Path, help="governed runtime observer allowlist")
+    parser.add_argument("--runtime-monitoring-observation-principal", help="expected runtime observer principal")
+    parser.add_argument("--runtime-monitoring-observation-allowed-signers-sha256", help="expected digest of runtime observer allowlist")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -1001,6 +1096,14 @@ def main(argv: list[str] | None = None) -> int:
                                            args.monitoring_attestation_allowed_signers_sha256)):
             print("ERROR: signed monitoring attestation, config evidence root, report output, signature, allowed signers, principal, and signer-policy digest are required for a PASS decision", file=sys.stderr)
             return 1
+        if any(value is None for value in (args.runtime_monitoring_observation_record,
+                                           args.runtime_monitoring_observation_report_out,
+                                           args.runtime_monitoring_observation_signature,
+                                           args.runtime_monitoring_observation_allowed_signers,
+                                           args.runtime_monitoring_observation_principal,
+                                           args.runtime_monitoring_observation_allowed_signers_sha256)):
+            print("ERROR: signed runtime monitoring observation, report output, signature, allowed signers, principal, and signer-policy digest are required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -1042,12 +1145,21 @@ def main(argv: list[str] | None = None) -> int:
                 args.monitoring_attestation_allowed_signers, args.monitoring_attestation_principal,
                 args.monitoring_attestation_allowed_signers_sha256,
             )
+            verify_pass_runtime_monitoring_observation(
+                record, args.runtime_monitoring_observation_record,
+                args.runtime_monitoring_observation_report_out,
+                args.runtime_monitoring_observation_signature,
+                args.runtime_monitoring_observation_allowed_signers,
+                args.runtime_monitoring_observation_allowed_signers_sha256,
+                args.runtime_monitoring_observation_principal,
+                args.monitoring_attestation_report_out,
+            )
             verify_pass_alert_delivery(
                 record, args.alert_delivery_record, args.alert_delivery_evidence_root,
                 args.alert_delivery_report_out, args.alert_delivery_operator_signature,
                 args.alert_delivery_reviewer_signature, args.alert_delivery_allowed_signers,
                 args.alert_delivery_allowed_signers_sha256, args.telemetry_retention_report_out,
-                args.monitoring_attestation_report_out,
+                args.monitoring_attestation_report_out, args.runtime_monitoring_observation_report_out,
             )
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)
