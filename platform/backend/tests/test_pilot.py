@@ -1,9 +1,16 @@
 from datetime import UTC, datetime
+import json
+import sys
+from pathlib import Path
 
 import pytest
 
 from app import db
 from app.routers.pilots import registry
+
+FIELD_EVIDENCE_PATH = Path(__file__).resolve().parents[3] / "deploy" / "field-evidence"
+sys.path.insert(0, str(FIELD_EVIDENCE_PATH))
+from export_pilot_field_ledger import export as export_pilot_field_ledger
 
 
 def post(api, path, payload):
@@ -330,3 +337,21 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
     assert risky["worldos_miss_rate"] == 1 and risky["eligible"] is False
     assert safe["worldos_misses"] == 0 and safe["worldos_miss_denominator"] == 10
     assert safe["eligible"] is True
+
+
+def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
+    spec = protocol(api, jobs=("receipt-contract",))
+    pilot = post(api, "picking/pilots", spec)
+    receipt = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    assert "baseline_comparisons" in receipt
+
+    ledger = export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)
+    report_core = {key: receipt[key] for key in (
+        "pilot", "jobs", "collection_complete", "scores", "hours_reduction",
+        "baseline_comparisons", "target_status",
+    )}
+    assert ledger["pilot_report_sha256"] == db.digest(report_core)
+
+    receipt["baseline_comparisons"]["Checklist"]["eligible"] = True
+    with pytest.raises(ValueError, match="receipt ID or digest"):
+        export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)

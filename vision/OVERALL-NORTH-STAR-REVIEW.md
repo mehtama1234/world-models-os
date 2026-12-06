@@ -496,7 +496,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
 | `deploy/field-evidence/export_pilot_field_ledger.py` | `bdabc1d457734a9502007a6113956c2f7b5975307950a13e7c3d2fdbfd03ccc5` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `cb780d3290641a8a69e574639cc9b055143175daff3ca519a7e4cbf67f5d61bf` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `4a7c23595da0f8abd50898d137221d2d15981b06c3ec2c4ab06ba4992880f99d` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -520,7 +520,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `0e25a0106f4f2c332eccd3d13228caff8ac150701b78a75eaae8521569d1a73b` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `790319f419f166af1d664b0ac98f04cf268e8d54498126d7e343440da60f0855` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1d67fb35a5c496f6c3999d839aa3edbfbed07363d58e3ae8c0d31d81aad551bf` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ab04ed6474d39001c4e2189b0442f5f0c83a3809e5ed60166895e749abd0889b` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -780,4 +780,4 @@ The desktop/mobile end-to-end pilot flow now asserts that both baseline rows in 
 
 ### 6.105 Bind baseline comparison summaries into pilot field ledgers
 
-The pilot API's sealed receipt includes `baseline_comparisons`, but the offline pilot field-ledger exporter previously omitted that field from the canonical report digest, causing receipts with the current API response shape to fail reconciliation and leaving stratum eligibility outside the ledger's report digest. The exporter now includes the comparison field when present while preserving legacy receipts that predate it. A real FastAPI-to-exporter regression seals a pilot receipt and exports its ledger; additional tests verify that changing a comparison field without resealing fails and that old receipts still export. This binds the summary bytes to the receipt digest but does not authenticate the API response or independently prove the reported decision logic.
+The pilot API's sealed receipt includes `baseline_comparisons`, but the offline pilot field-ledger exporter previously omitted that field from the canonical report digest, causing receipts with the current API response shape to fail reconciliation and leaving stratum eligibility outside the ledger's report digest. The exporter now includes the comparison field when present while preserving legacy receipts that predate it. A real FastAPI-to-exporter regression in backend acceptance seals a pilot receipt and exports its ledger; field-evidence unit tests verify that changing a comparison field without resealing fails and that old receipts still export. The integration check runs with backend dependencies, while the standalone field-evidence gate remains standard-library-only. Initial hosted run `47670060627` confirmed the dependency boundary by failing only the Zero-GPU field-evidence step with `ModuleNotFoundError: fastapi`; the regression was moved to backend acceptance. Hosted validation of the corrected commit is pending. This binds the summary bytes to the receipt digest but does not authenticate the API response or independently prove the reported decision logic.
