@@ -649,14 +649,14 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1c84e16540271366dd427ce637ec5bddc8b5d8e361fbe848ee4fe509f10c4358` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `93d0be3c4738dbafc42436b8c9e86d13eec2ba825658f6fb99e88bc7d27aa64a` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
-| `deploy/economics/README.md` | `09abcc6907c43a54e7f54726a71c1b8c5d0f05aef1a29b3a67ef399ca090d6da` | `complete_source_read` |
+| `deploy/economics/README.md` | `7bc1bcaa95d123441abc89e340f83a55f84631b2daf50eaa49410ddbeae3366c` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `bf294bb516634b1b736662ded9a65ac874fd3b3be680c0523771ef0be56803ce` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
-| `deploy/economics/retention_review.py` | `ba53c1fc9569dc0f75414c64439e80e1f57b573b55d5988b2ecb929882625d0b` | `complete_source_read` |
-| `deploy/economics/tests/test_retention_review.py` | `47811efa714278a24aadf638f09c15b07567a94b6da48400f6aa3e4b7d1f3f8a` | `complete_source_read` |
+| `deploy/economics/retention_review.py` | `4a376a19da04876f7d05400fe7e6aa1fb88734b2316a158edfc1de486313dd61` | `complete_source_read` |
+| `deploy/economics/tests/test_retention_review.py` | `d81f79690f78953a654d5b2ee2468e679152d1293cb7fb631f2dfe038e1dfd52` | `complete_source_read` |
 | `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `90f7fa12f505bbab13d82cb66eeebf55ff7c7f82a17cce45aa2546d5d07aa8c8` | `complete_source_read` |
@@ -922,3 +922,7 @@ The verifier can make a fresh set of AWS queries and retrieve the exact object v
 ### 6.137 Bind second-profile recheck reports to both capture manifests
 
 The second-profile recheck now runs the offline verifier on the fresh capture packet and includes SHA-256 digests for both original and fresh capture manifests in its deterministic report. Acceptance checks require the fresh offline-ready result and both 64-character digest links. Fourteen focused S3 capture tests (plus three bucket-name subcases) and all 68 economics tests pass locally. Hosted validation is pending. The hashes establish byte linkage only, not AWS identity or response authenticity.
+
+### 6.138 Bind independent provider rechecks to retention ACCEPT reviews
+
+Retention-review assertion schema 3 includes the exact provider-recheck report digest. `ACCEPT` requires a deterministic recheck report bound to the same source bundle and original operator as the verified retention record, with a distinct caller claim, a fresh packet that passes offline verification, and matching protection/KMS, access policy, object version, and restored bytes. Signature verification requires the same report bytes and emits its digest; the signed reviewer-authorization credential and current status/checkpoint chain remain required. `REJECT` can be recorded without a recheck. Thirteen focused retention-review tests and all 71 economics tests pass locally. Hosted validation is pending. These signatures bind exact report bytes and configured keys, not AWS response authenticity, human identity, or qualification.

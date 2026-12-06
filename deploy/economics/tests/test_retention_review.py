@@ -29,16 +29,40 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
         self.report_bytes = (json.dumps(self.operator_report, sort_keys=True, indent=2) + "\n").encode()
         self.report_path.write_bytes(self.report_bytes)
         self.report_path.chmod(0o600)
+        self.recheck_report_path = self.case.packet_case.root / "provider-recheck.json"
 
     def _prepare_and_sign(self, *, principal="retention-reviewer", key=None, signers=None,
                           outcome="REJECT", note="I checked the versioned object and restore capture."):
         case = self.case.packet_case
+        record = json.loads(self.case.record_path.read_text())
+        recheck_report = {
+            "schema_version": 1,
+            "decision": "READY_FOR_INDEPENDENT_PROVIDER_RECHECK",
+            "source_bundle_sha256": self.operator_report["bundle_sha256"],
+            "original_caller_arn": record["operator"]["principal"],
+            "recheck_caller_arn": "arn:aws:sts::123456789012:assumed-role/independent-reviewer/session",
+            "distinct_caller_principal_claimed": True,
+            "object_protection_matches": True,
+            "public_access_policy_matches": True,
+            "retrieved_bundle_matches": True,
+            "original_capture_manifest_sha256": "a" * 64,
+            "recheck_capture_manifest_sha256": "b" * 64,
+            "recheck_capture_offline_decision": "READY_FOR_OFFLINE_RECORD_REVIEW",
+            "provider_rechecked": True,
+            "provider_responses_authenticated": False,
+            "reviewer_identity_verified": False,
+            "reviewer_qualification_verified": False,
+            "scope": "synthetic test claim",
+        }
+        self.recheck_report_path.write_text(json.dumps(recheck_report, sort_keys=True, indent=2) + "\n")
+        self.recheck_report_path.chmod(0o600)
         assertion = review.prepare_assertion(
             self.case.record_path, self.report_path, reviewer_principal=principal,
             outcome=outcome, review_note=note, reviewed_utc="2026-12-06T11:30:00Z",
             qualification_ref="credential:retention-reviewer",
             qualification_policy_sha256="f" * 64,
             conflict_check_ref="conflict-check:retention-2026-12-06",
+            provider_recheck_report_path=self.recheck_report_path,
         )
         self.assertion_path.write_bytes(assertion)
         self.assertion_path.chmod(0o600)
@@ -56,6 +80,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             preparer_allowed_signers_sha256=case.preparer_sha,
             reviewer_allowed_signers_sha256=case.reviewer_sha,
             review_allowed_signers_sha256=hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+            provider_recheck_report_path=self.recheck_report_path,
             now=case.now,
         )
 
@@ -68,6 +93,8 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
         self.assertFalse(result["reviewer_qualification_verified"])
         self.assertFalse(result["provider_queried"])
         self.assertFalse(result["offhost_retention_verified"])
+        self.assertTrue(result["provider_recheck_verified"])
+        self.assertEqual(len(result["provider_recheck_report_sha256"]), 64)
 
     def test_rejects_accept_for_not_run_record(self):
         report = {"schema_version": 2, "decision": "NOT_RUN",
@@ -81,6 +108,42 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 qualification_policy_sha256="f" * 64,
                 conflict_check_ref="conflict-check:test",
             )
+
+    def test_rejects_accept_without_provider_recheck(self):
+        with self.assertRaisesRegex(ValueError, "ACCEPT requires a bound independent provider recheck"):
+            review.prepare_assertion(
+                self.case.record_path, self.report_path, reviewer_principal="retention-reviewer",
+                outcome="ACCEPT", review_note="accept without a second profile recheck",
+                reviewed_utc="2026-12-06T11:30:00Z", qualification_ref="credential:reviewer",
+                qualification_policy_sha256="f" * 64, conflict_check_ref="conflict-check:test",
+            )
+
+    def test_rejects_recheck_report_for_another_bundle_or_operator(self):
+        self._prepare_and_sign(outcome="REJECT")
+        report = json.loads(self.recheck_report_path.read_text())
+        report["original_caller_arn"] = "another-operator"
+        self.recheck_report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+        self.recheck_report_path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "does not bind a matching"):
+            review.prepare_assertion(
+                self.case.record_path, self.report_path, reviewer_principal="retention-reviewer",
+                outcome="REJECT", review_note="wrong source scope", reviewed_utc="2026-12-06T11:30:00Z",
+                qualification_ref="credential:reviewer", qualification_policy_sha256="f" * 64,
+                conflict_check_ref="conflict-check:test",
+                provider_recheck_report_path=self.recheck_report_path,
+            )
+
+    def test_review_signature_binds_exact_provider_recheck_report(self):
+        self._prepare_and_sign(outcome="REJECT")
+        original_digest = hashlib.sha256(self.recheck_report_path.read_bytes()).hexdigest()
+        result = self._verify()
+        self.assertEqual(result["provider_recheck_report_sha256"], original_digest)
+        recheck = json.loads(self.recheck_report_path.read_text())
+        recheck["public_access_policy_matches"] = False
+        self.recheck_report_path.write_text(json.dumps(recheck, sort_keys=True, indent=2) + "\n")
+        self.recheck_report_path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "provider recheck report does not bind"):
+            self._verify()
 
     def test_rejects_operator_self_review(self):
         with self.assertRaisesRegex(ValueError, "differ from the declared operator"):
@@ -124,6 +187,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 preparer_allowed_signers_sha256=self.case.preparer_sha,
                 reviewer_allowed_signers_sha256=self.case.reviewer_sha,
                 review_allowed_signers_sha256="0" * 64, now=self.case.now,
+                provider_recheck_report_path=self.recheck_report_path,
             )
 
     def test_binds_signed_reviewer_credential_and_current_status_chain(self):
@@ -149,9 +213,11 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 preparer_allowed_signers_sha256=self.case.preparer_sha,
                 reviewer_allowed_signers_sha256=self.case.reviewer_sha,
                 review_allowed_signers_sha256=hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+                provider_recheck_report_path=self.recheck_report_path,
                 authorization=authorization, now=self.case.now,
             )
         self.assertTrue(result["reviewer_authorization_credential_signature_verified"])
+        self.assertTrue(result["provider_recheck_verified"])
         self.assertEqual(result["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
         self.assertEqual(result["reviewer_authorization_credential_sha256"], "6" * 64)
         self.assertEqual(result["reviewer_authorization_status_sequence"], "4")
@@ -168,6 +234,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 preparer_allowed_signers_sha256=self.case.preparer_sha,
                 reviewer_allowed_signers_sha256=self.case.reviewer_sha,
                 review_allowed_signers_sha256=hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+                provider_recheck_report_path=self.recheck_report_path,
                 authorization={}, now=self.case.now,
             )
 
@@ -180,6 +247,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             "--record", str(self.case.record_path), "--evidence-root", str(self.case.evidence_root),
             "--report", str(self.report_path), "--assertion", str(self.assertion_path),
             "--signature", str(self.signature_path), "--allowed-signers", str(self.signers),
+            "--provider-recheck-report", str(self.recheck_report_path),
             "--preparer-allowed-signers-sha256", self.case.preparer_sha,
             "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
             "--review-allowed-signers-sha256", hashlib.sha256(self.signers.read_bytes()).hexdigest(),
