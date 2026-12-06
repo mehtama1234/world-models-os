@@ -40,6 +40,10 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   await expect(page.getByText(/insufficient evidence/i)).toBeVisible();
   await expect(page.getByRole("list", {name: "Baseline eligibility"})
     .getByText(/Checklist: WorldOS miss rate unknown; baseline miss rate unknown; comparison not yet assessable/)).toBeVisible();
+  const strata = page.getByRole("table", {name: "Miss tolerance by frozen site and task family"});
+  await expect(strata.getByRole("cell", {name: "batch-site", exact: true})).toHaveCount(2);
+  await expect(strata.getByRole("cell", {name: "shelf-picking", exact: true})).toHaveCount(2);
+  await expect(strata.getByRole("cell", {name: "Unknown", exact: true})).toHaveCount(6);
   await page.getByRole("listitem").getByRole("link", {name: "WorldOS", exact: true}).click();
   await expect(page.getByText(/Pilot arm WorldOS/)).toBeVisible();
   await expect(page.getByLabel("Reset seconds")).toHaveAttribute("required", "");

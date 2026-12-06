@@ -529,7 +529,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
-| `platform/frontend/tests/pilot.spec.ts` | `79c856027c123c77d0281b8622e1e5a866197f9296a4a5a27b2b045eb5835f88` | `complete_source_read` |
+| `platform/frontend/tests/pilot.spec.ts` | `0a249087c0d9bfad2b3c342d0f9571987c88683105f75feb19ee1eb3016da321` | `complete_source_read` |
 | `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
 | `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2427f26efbd5d2c400a59d9041e5697545f9ce547b68b6accaaef41a23374845` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `38e5134eb0af6ebf4e08af5a3166b86177dd7416450b5ec31abd2c35a0de993e` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -768,8 +768,12 @@ The pilot protocol now supports an optional frozen audit sample size for each jo
 
 ### 6.102 Preserve site and task-family strata in one pilot
 
-Each frozen pilot batch may now override the pilot-wide site and task-family defaults. The assigned comparison studies inherit that batch's stratum; its sampled field observation must bind to an episode manifest from the same site and task family. The sealed pilot report and deterministic field ledger retain the stratum alongside the per-batch sample count and frame denominator. Regressions cover cross-stratum protocols, inherited comparison metadata, mismatched manifest rejection, correct manifest binding, and altered ledger strata. This lets one pilot represent multiple declared strata without pooling their field-rate bounds. It cannot authenticate site ownership, make a partner frame representative, or support an unobserved site's outcome.
+Each frozen pilot batch may now override the pilot-wide site and task-family defaults. The assigned comparison studies inherit that batch's stratum; its sampled field observation must bind to an episode manifest from the same site and task family. The sealed pilot report and deterministic field ledger retain the stratum alongside the per-batch sample count and frame denominator. Regressions cover cross-stratum protocols, inherited comparison metadata, mismatched manifest rejection, correct manifest binding, and altered ledger strata. Hosted run `47666811219` passed all three required gates on exact commit `c6fa2405a23db5764451e31d7cc55caa9eb6ccc3`; post-run verifier `47667882743` passed with artifact `15994384349` (SHA-256 `6e2af58a73da470144def0c6dcace8e858134f91638f3bf1bf9366462daf7b2f`, expiring 2027-03-06). This lets one pilot represent multiple declared strata without pooling their field-rate bounds. It cannot authenticate site ownership, make a partner frame representative, or support an unobserved site's outcome.
 
 ### 6.103 Gate comparisons within each represented stratum
 
-The pilot report now groups jobs by their frozen effective site/task-family pair and reports per-arm miss counts, bad-job denominators, miss rates, and comparison eligibility. A baseline comparison is eligible only when both WorldOS and that baseline meet the agreed tolerance in the pooled result and every represented stratum; an absent or unadjudicated bad-job denominator remains unknown. The pilot's target decision uses this stricter eligibility. A deterministic regression demonstrates that one miss among eleven pooled bad jobs can meet a 10% pooled limit while the one-job risky stratum fails at 100%, correctly making the comparison ineligible. This detects within-pilot masking but does not establish representative sampling, external site identity, or outcomes beyond the registered jobs.
+The pilot report now groups jobs by their frozen effective site/task-family pair and reports per-arm miss counts, bad-job denominators, miss rates, and comparison eligibility. A baseline comparison is eligible only when both WorldOS and that baseline meet the agreed tolerance in the pooled result and every represented stratum; an absent or unadjudicated bad-job denominator remains unknown. The pilot's target decision uses this stricter eligibility. A deterministic regression demonstrates that one miss among eleven pooled bad jobs can meet a 10% pooled limit while the one-job risky stratum fails at 100%, correctly making the comparison ineligible. Hosted run `47667908881` passed all required gates on exact commit `10ba8437d16886bae0a3da230375959cd2308419`; post-run verifier `47668860808` passed and preserved artifact `15995856782` (SHA-256 `751299e71e1289c846b2868a143e627c5c4e09c1fd313f579ad622185a4537d9`, expiring 2027-03-06). This detects within-pilot masking but does not establish representative sampling, external site identity, or outcomes beyond the registered jobs.
+
+### 6.104 Check the pilot stratum table in browser acceptance
+
+The desktop/mobile end-to-end pilot flow now asserts that the rendered comparison table names the frozen batch site and task family and keeps the miss fields unknown before adjudication. This protects the user-visible evidence boundary alongside the API regression. The check uses only a synthetic browser fixture and does not establish partner identity, representative sampling, or physical outcomes.
