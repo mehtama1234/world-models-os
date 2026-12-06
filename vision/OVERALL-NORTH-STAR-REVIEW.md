@@ -492,16 +492,16 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
-| `deploy/field-evidence/reconcile_trial_frame.py` | `f6b9327532b39e901a08ff80904f66d690e24cde1c867fbaf6339bfd0f33b8a9` | `complete_source_read` |
-| `deploy/field-evidence/export_picking_trial_ledger.py` | `f5e316420b4e3691ea581bfecaa7f9b02030e60f2839f1fe1c0df156a9c3f635` | `complete_source_read` |
+| `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
+| `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `5a2abbf7e12c478a4d180b4340f14a1b768e330e3ab71bd686c01c7a5c8f0616` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `1c7c719b7c49991842772fbe2182fc4ee9937178cccf63cdecf25ea2252baed0` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `187cfe63bdd3017105772793646639e29253d6b72fadd985b9f014679674708c` | `complete_source_read` |
-| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `041e6011e260c44fe3089c9e8fcc829922a1587b789aac2191903518b6316143` | `complete_source_read` |
+| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
-| `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `aaf2e26ff3b0877b3aeadc90fb127beb1b9e841c2098c0ef26f43a11aaee3389` | `complete_source_read` |
+| `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `1d47d086cd87615e0c4884ea03067d48b0eef7bee0ee36d570715146ccde5cb1` | `complete_source_read` |
-| `deploy/field-evidence/build_trial_episode_audit_index.py` | `e0a28779bdec7995ee976fde07e686cf754a6e035fcaf5bd57e4b8f2288deb42` | `complete_source_read` |
+| `deploy/field-evidence/build_trial_episode_audit_index.py` | `bf207ca802a5eb7d9d9d04dd2bf9ae8bd4ae96d6e044bba2adcf8bb11cd3a053` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `d2917e976ea7dcff5de9727d07ba3e63c1ba83582822c64d06324f1665dcf97a` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
@@ -511,9 +511,9 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/episode_audit_attestation.py` | `9898aece14844eda1a9c726e2befceb3b6fb052e7f4716474b698736a45acb66` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
-| `deploy/field-evidence/verify_source_files.py` | `da00a90cf87ee53c95b6a3f7660dd145fb166e88303b2954661641472d6185b1` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `45c4a519d844254308f0c8c5121da3073c95ca99772cd581948a8f30ce9b9ec8` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `8acc2caea1de520054e16c08081ff3195d1298c28104f4ab68ea63b594b54dcb` | `complete_source_read` |
+| `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `44769b338a6c8926a171abc3dfb665ee3f0b1d57b7d271a4037e083cab4662fd` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `d65d3ee22135f86f62fc68953c5a9eff685582ed8af4460ccef26e9717d1ba77` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9a0558ebabbd6345372e85dff5f45e82a8b150784596fd86c1a36c6f46f47c0a` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `335b5cc363702466b589d53e0aac0bad01f03a50008536439214f338b7a61ca8` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -700,3 +700,7 @@ Episode, receipt, and saved-report JSON loading now opens a bounded descriptor w
 ### 6.86 Anchor evidence paths and detect changing inputs
 
 The episode-audit CLI and source-manifest verifier now share descriptor-relative, no-follow path handling. Reads reject symlinks in every path component, non-regular files, oversized input, and any change in file identity, size, or change times across capture. Private report writes use a walked directory descriptor, require an owned mode-0700 directory, and create mode-0600 outputs exclusively. Regressions cover linked parent directories, FIFO inputs, concurrent mutation, and output redirection. The complete field-evidence suite passes 100 tests. Operator documentation describes these file controls and evidence limits. Hosted validation is pending; file integrity does not establish provenance, operator identity, or physical truth.
+
+### 6.87 Harden the remaining field-evidence artifact CLIs
+
+The trial and pilot ledger exporters, trial and pilot audit-index builders, trial reconciliation, pilot-bundle report writer, and source-verification receipt CLI now share the bounded no-follow input and private exclusive output helpers. Derived artifact writes require an existing owned private directory, use mode 0600, and fail on collisions; JSON input reads are bounded and reject path-component symlinks and unstable/non-regular files. The complete field-evidence suite passes 101 tests, including explicit mode, collision, and symlinked-parent checks. Operator documentation records the requirement. Hosted CI is pending. These local storage controls do not establish input provenance, operator identity, or physical outcome truth; external claims remain disabled.

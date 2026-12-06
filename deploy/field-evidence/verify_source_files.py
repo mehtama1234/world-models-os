@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from secure_file_paths import read_bounded_regular_file
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
@@ -192,10 +192,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         expected = _serialize(verify_sources(args.manifest, args.root))
         if args.create:
-            args.create.write_bytes(expected)
+            write_private_file_exclusive(args.create, expected, "source verification receipt")
             print(f"OK: wrote source-byte verification receipt to {args.create}")
         else:
-            observed = json.loads(args.verify.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+            observed_bytes = read_bounded_regular_file(args.verify, MAX_MANIFEST_BYTES, "saved receipt")
+            observed = json.loads(observed_bytes, object_pairs_hook=_unique_object)
             if _serialize(observed) != expected:
                 raise ValueError("saved receipt does not match the current manifest and source bytes")
             print("OK: all source bytes match the manifest and saved receipt")

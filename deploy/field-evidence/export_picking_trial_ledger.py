@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
+
 
 ASSIGNMENTS_SCHEMA = "worldos-field-evidence-trial-assignments/v1"
 LEDGER_SCHEMA = "worldos-field-evidence-trial-ledger/v1"
@@ -29,10 +31,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _load(path: Path, label: str) -> tuple[bytes, dict[str, Any]]:
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_INPUT_BYTES + 1)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"{label} exceeds {MAX_INPUT_BYTES} bytes")
+    raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, label)
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
@@ -146,8 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         _, board = _load(args.study_response, "saved picking response")
         assignments_bytes, _ = _load(args.assignments, "trial assignments")
         ledger_bytes = export(board, assignments_bytes)
-        with args.ledger.open("xb") as stream:
-            stream.write(ledger_bytes)
+        write_private_file_exclusive(args.ledger, ledger_bytes, "trial ledger")
         print(f"OK: wrote picking trial status ledger to {args.ledger}")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: picking trial ledger export failed: {exc}", file=sys.stderr)

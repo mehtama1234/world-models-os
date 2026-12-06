@@ -13,6 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 from build_pilot_episode_audit_index import build_index
 from export_pilot_field_ledger import _load as _load_receipt
@@ -27,10 +28,7 @@ PRINCIPAL_RE = re.compile(r"^[A-Za-z0-9._@+-]{1,128}$")
 
 def _load_object(path: Path, label: str) -> tuple[bytes, dict[str, Any]]:
     try:
-        with path.open("rb") as stream:
-            raw = stream.read(64 * 1024 * 1024 + 1)
-        if len(raw) > 64 * 1024 * 1024:
-            raise ValueError(f"{label} exceeds 67108864 bytes")
+        raw = read_bounded_regular_file(path, 64 * 1024 * 1024, label)
         value = json.loads(raw, object_pairs_hook=_unique_object,
                            parse_constant=lambda item: (_ for _ in ()).throw(ValueError(f"invalid number: {item}")))
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
@@ -228,8 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             report["signature_verified"] = False
         encoded = _serialize(report)
         if args.report:
-            with args.report.open("xb") as stream:
-                stream.write(encoded)
+            write_private_file_exclusive(args.report, encoded, "pilot bundle report")
         sys.stdout.buffer.write(encoded)
         if report["decision"] == "INCOMPLETE":
             print("INCOMPLETE: pilot evidence bundle is internally consistent but has unresolved sample evidence", file=sys.stderr)

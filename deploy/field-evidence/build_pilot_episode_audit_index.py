@@ -10,6 +10,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 from build_trial_episode_audit_index import _audit_files, _unique_object
 from export_pilot_field_ledger import LEDGER_SCHEMA as PILOT_LEDGER_SCHEMA
@@ -22,10 +23,7 @@ MAX_INPUT_BYTES = 64 * 1024 * 1024
 
 
 def _load(path: Path, label: str) -> tuple[bytes, dict[str, Any]]:
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_INPUT_BYTES + 1)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"{label} exceeds {MAX_INPUT_BYTES} bytes")
+    raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, label)
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object,
                            parse_constant=lambda item: (_ for _ in ()).throw(ValueError(f"invalid number: {item}")))
@@ -176,9 +174,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--auditor-allowed-signers-sha256", required=True, help="governed digest of the auditor policy")
     args = parser.parse_args(argv)
     try:
-        with args.output.open("xb") as stream:
-            stream.write(_serialize(build_index(args.ledger, args.audit_root, args.auditor_allowed_signers,
-                                                args.auditor_principal, args.auditor_allowed_signers_sha256)))
+        encoded = _serialize(build_index(args.ledger, args.audit_root, args.auditor_allowed_signers,
+                                         args.auditor_principal, args.auditor_allowed_signers_sha256))
+        write_private_file_exclusive(args.output, encoded, "pilot audit index")
         print(f"OK: wrote deterministic pilot episode audit index to {args.output}")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: pilot episode audit index build failed: {exc}", file=sys.stderr)

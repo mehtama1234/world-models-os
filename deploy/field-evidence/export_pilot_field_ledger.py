@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
+
 
 LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v1"
 MAX_INPUT_BYTES = 64 * 1024 * 1024
@@ -37,10 +39,7 @@ def _serialize(value: dict[str, Any]) -> bytes:
 
 
 def _load(path: Path) -> tuple[bytes, dict[str, Any]]:
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_INPUT_BYTES + 1)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"pilot receipt exceeds {MAX_INPUT_BYTES} bytes")
+    raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, "pilot receipt")
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object,
                            parse_constant=lambda item: (_ for _ in ()).throw(ValueError(f"invalid number: {item}")))
@@ -165,8 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.create:
             if args.output is None:
                 raise ValueError("--output is required with --create")
-            with args.output.open("xb") as stream:
-                stream.write(_serialize(expected))
+            write_private_file_exclusive(args.output, _serialize(expected), "pilot ledger")
             print(f"OK: wrote pilot field ledger to {args.output}")
         else:
             if args.output is not None:

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from verify_source_files import verify_sources
-from secure_file_paths import read_bounded_regular_file
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
@@ -170,6 +170,22 @@ class VerifySourceFilesTests(unittest.TestCase):
         with patch("secure_file_paths.os.read", side_effect=mutate_then_read):
             with self.assertRaisesRegex(ValueError, "changed while being read"):
                 read_bounded_regular_file(self.manifest, 16 * 1024 * 1024, "manifest")
+
+    def test_private_output_is_mode_0600_exclusive_and_path_anchored(self):
+        output = self.base / "receipt.json"
+        write_private_file_exclusive(output, b"receipt")
+        self.assertEqual(output.read_bytes(), b"receipt")
+        self.assertEqual(os.stat(output).st_mode & 0o777, 0o600)
+        with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+            write_private_file_exclusive(output, b"replacement")
+        self.assertEqual(output.read_bytes(), b"receipt")
+
+        real = self.base / "real-output"
+        real.mkdir(mode=0o700)
+        alias = self.base / "output-alias"
+        alias.symlink_to(real, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "symlinked directories"):
+            write_private_file_exclusive(alias / "receipt.json", b"receipt")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import stat
 import sys
 from pathlib import Path
 from typing import Any
+from secure_file_paths import write_private_file_exclusive
 
 from reconcile_trial_frame import (
     EPISODE_AUDIT_INDEX_SCHEMA,
@@ -140,8 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         encoded = _serialize(build_index(args.ledger, args.audit_root, args.auditor_allowed_signers,
                                          args.auditor_principal, args.auditor_allowed_signers_sha256))
-        with args.output.open("xb") as stream:
-            stream.write(encoded)
+        write_private_file_exclusive(args.output, encoded, "trial audit index")
         print(f"OK: wrote deterministic trial-to-episode audit index to {args.output}")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: episode audit index build failed: {exc}", file=sys.stderr)

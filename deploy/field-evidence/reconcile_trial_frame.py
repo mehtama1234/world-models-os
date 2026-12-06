@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from episode_audit_attestation import verify_report
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 
 FRAME_SCHEMA = "worldos-field-evidence-trial-frame/v1"
@@ -75,10 +76,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _load(path: Path, label: str) -> tuple[bytes, dict[str, Any]]:
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_INPUT_BYTES + 1)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError(f"{label} exceeds {MAX_INPUT_BYTES} bytes")
+    raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, label)
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
@@ -396,9 +394,7 @@ def main(argv: list[str] | None = None) -> int:
                                         args.auditor_allowed_signers, args.auditor_principal,
                                         args.auditor_allowed_signers_sha256))
         if args.create:
-            if args.create.exists():
-                raise ValueError("refusing to overwrite an existing reconciliation report")
-            args.create.write_bytes(expected)
+            write_private_file_exclusive(args.create, expected, "reconciliation report")
             print(f"OK: wrote reconciliation report to {args.create}")
         else:
             report_bytes, report = _load(args.verify, "saved reconciliation report")
