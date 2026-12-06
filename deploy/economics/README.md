@@ -109,6 +109,35 @@ python3 deploy/economics/retention.py verify \
 
 `READY_FOR_INDEPENDENT_REVIEW` means the archive and retrieved bytes match and the supplied record is complete, time-bounded, and internally consistent. It is not a verified remote backup: reports keep `provider_queried`, `assertions_authenticated`, `offhost_retention_verified`, reviewer identity, and reviewer qualification false. `NOT_RUN` indicates missing evidence. A provider must still be independently inspected and the reviewer must assess the captures and record under the organization's retention policy.
 
+### Capture an AWS S3 version directly
+
+For AWS S3, `capture_retention_aws_s3.py` uses the installed AWS CLI and its configured credentials to query the caller identity, exact object version, Object Lock retention/legal hold, bucket versioning and encryption, public-access block, bucket policy status, and object ACL. It downloads that exact version and verifies the bytes against the signed portable economics bundle before producing the three raw capture files, a complete retention record, a retrieved bundle, a record patch, and a capture manifest. The output directory must be new; its existing parent must be mode `0700`.
+
+```sh
+python3 deploy/economics/capture_retention_aws_s3.py \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --bucket worldos-economics-retention \
+  --key economics/portable-evidence.zip \
+  --version-id S3_IMMUTABLE_VERSION_ID \
+  --minimum-retention-days 365 \
+  --profile worldos-retention-reader \
+  --region us-east-1 \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
+  --output-dir /secure/worldos/economics/s3-retention-capture
+
+python3 deploy/economics/retention.py verify \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --restored-bundle /secure/worldos/economics/s3-retention-capture/retrieved-economics-evidence.zip \
+  --record /secure/worldos/economics/s3-retention-capture/retention-record.json \
+  --evidence-root /secure/worldos/economics/s3-retention-capture \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
+  --report-out /secure/worldos/economics/s3-retention-capture/retention-verification.json
+```
+
+The capture stops if the requested immutable version does not match, the returned bytes differ, server-side encryption or versioning is absent, Object Lock does not cover the requested window, public access controls are incomplete, or the bucket policy/object ACL is public. It writes a reviewable record patch and exact raw provider responses. The manifest's `provider_queried=true` means these AWS CLI requests returned successfully in the local capture process; it does not mean the offline retention verifier independently queried AWS. The verifier keeps `provider_queried=false`, `assertions_authenticated=false`, and `offhost_retention_verified=false` because its inputs and local AWS CLI configuration are still operator controlled. AWS CLI endpoint overrides, credential custody, account control, response authenticity, independent storage custody, and reviewer qualifications are not verified by this tool. Use a trusted host and inspect its AWS CLI configuration before relying on the capture.
+
 Complete the initialized `retention-record.json` only from the organization's retention process. Set `object.sha256` and `object.size_bytes` to the uploaded archive values, and record the immutable provider version. Set `protection.observed_utc` to the declared observation time and `retain_until_utc` to the provider-declared expiry; verification checks that the expiry covers `policy.minimum_retention_days` and has not elapsed. Save bounded raw captures at the paths listed in `evidence` and record their SHA-256 values. Include exactly one capture for each required kind: `provider_object_capture`, `access_policy_capture`, and `restore_capture`. Finally, place the object retrieved from that version at `--restored-bundle`, and record its digest and restore start/completion times. A locally consistent record remains an operator assertion and does not establish that the provider actually retained or returned those bytes.
 
 Once verification returns `READY_FOR_INDEPENDENT_REVIEW`, prepare a separate assertion bound to the exact record and deterministic verification report. Sign it under `worldos-economics-retention-review-v1`, then verify it. The review must use a principal different from the recorded operator and a key different from both keys that signed the economics packet. `ACCEPT` is rejected for a `NOT_RUN` record. Configure and pin the retention reviewer's allowed-signers file out of band; the signature establishes key possession and exact-byte binding only, not human identity or qualification.
