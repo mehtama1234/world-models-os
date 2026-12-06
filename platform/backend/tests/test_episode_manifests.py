@@ -40,6 +40,8 @@ def test_episode_manifest_is_metadata_only_and_idempotent(api):
     assert receipt["source_verification_receipt_link_status"] == "NOT_PROVIDED"
     assert receipt["source_verification_receipt_content_status"] == "NOT_FETCHED"
     assert len(receipt["manifest_sha256"]) == 64
+    for field in ("site", "task_family", "episode_id", "physical_run_ref", "policy_revision", "setup_id", "sampling_frame_ref", "recorded_at"):
+        assert receipt[field] == payload[field]
     assert api.post("episodes", json=payload).json() == receipt
     assert api.get("episodes").status_code == 405
 

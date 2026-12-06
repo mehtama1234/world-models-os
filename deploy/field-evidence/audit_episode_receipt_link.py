@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from verify_source_files import RECEIPT_SCHEMA, verify_sources
+from verify_source_files import BOUND_RECEIPT_SCHEMA, RECEIPT_SCHEMA, verify_sources
 
 
 AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v1"
@@ -124,8 +124,13 @@ def audit_link(
     if claimed_source_sha256 != source_sha256:
         raise ValueError("receipt's claimed source digest does not match the episode source digest")
 
-    if receipt.get("schema") != RECEIPT_SCHEMA or receipt.get("decision") != "PASS":
-        raise ValueError("receipt schema or decision is not a passing source-byte verification receipt")
+    if receipt.get("schema") != BOUND_RECEIPT_SCHEMA or receipt.get("decision") != "PASS":
+        raise ValueError("receipt must be a passing v2 episode-bound source-byte verification receipt")
+    binding = receipt.get("episode_binding")
+    binding_fields = ("site", "task_family", "episode_id", "physical_run_ref", "policy_revision", "setup_id",
+                      "sampling_frame_ref", "recorded_at", "study_ref", "trial_ref")
+    if not isinstance(binding, dict) or any(episode.get(key) != binding.get(key) for key in binding_fields):
+        raise ValueError("source receipt episode binding does not match the saved episode response")
     recomputed_receipt = verify_sources(manifest_path, evidence_root)
     if receipt != recomputed_receipt:
         raise ValueError("receipt contents do not match the current source manifest and evidence bytes")
@@ -155,11 +160,12 @@ def audit_link(
         "receipt_signer_principal": principal,
         "receipt_allowed_signers_sha256": actual_policy_sha256,
         "receipt_signer_identity_verified": False,
+        "source_manifest_binding_verified": True,
         "source_reference_in_receipt": source["reference"],
         "source_sha256": source_sha256,
         "source_size_bytes": source["size_bytes"],
         "verified_file_count": receipt["verified_file_count"],
-        "scope": "The supplied episode response, signed local receipt, manifest, and local source bytes agree; the signature proves configured-key possession and exact receipt bytes only. This audit does not authenticate the API response, signer identity or role, governed reference, source origin, consent, privacy, retention, or sampling frame.",
+        "scope": "The supplied episode response, signed local receipt, manifest, and local source bytes agree; the signature proves configured-key possession and exact receipt bytes only. This audit does not authenticate the API response, signer identity or role, governed reference, source origin, consent, privacy, retention, field validity, or population coverage.",
     }
 
 

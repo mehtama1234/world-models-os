@@ -21,7 +21,13 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.source_hash = hashlib.sha256(self.source.read_bytes()).hexdigest()
         self.manifest = self.base / "manifest.json"
         self.manifest.write_text(json.dumps({
-            "schema": "worldos-field-evidence-source-manifest/v1",
+            "schema": "worldos-field-evidence-source-manifest/v2",
+            "episode_binding": {
+                "site": "site-a", "task_family": "bin-picking", "episode_id": "episode-001",
+                "physical_run_ref": "run-001", "policy_revision": "policy-r7", "setup_id": "setup-1",
+                "sampling_frame_ref": "frame-1", "recorded_at": "2026-12-06T00:00:00+00:00",
+                "study_ref": "opaque-study-001", "trial_ref": "opaque-trial-001",
+            },
             "files": [{"reference": "opaque-run-001", "path": "runs/run-001.bin", "sha256": self.source_hash}],
         }), encoding="utf-8")
         self.receipt = self.base / "receipt.json"
@@ -52,6 +58,9 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         value = {
             "episode_manifest_id": "episode_manifest_0123456789abcdef",
             "manifest_sha256": "a" * 64,
+            "site": "site-a", "task_family": "bin-picking", "episode_id": "episode-001",
+            "physical_run_ref": "run-001", "policy_revision": "policy-r7", "setup_id": "setup-1",
+            "sampling_frame_ref": "frame-1", "recorded_at": "2026-12-06T00:00:00+00:00",
             "study_ref": "opaque-study-001",
             "trial_ref": "opaque-trial-001",
             "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
@@ -76,10 +85,16 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.assertEqual(report["trial_ref"], "opaque-trial-001")
         self.assertEqual(report["receipt_content_status"], "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY")
         self.assertTrue(report["receipt_signature_verified"])
+        self.assertTrue(report["source_manifest_binding_verified"])
         self.assertFalse(report["receipt_signer_identity_verified"])
         self.assertEqual(report["source_reference_in_receipt"], "opaque-run-001")
         self.assertNotIn(str(self.root), json.dumps(report))
         self.assertNotIn("runs/run-001.bin", json.dumps(report))
+
+    def test_episode_metadata_must_match_signed_source_manifest_binding(self):
+        self.write_episode(physical_run_ref="other-run")
+        with self.assertRaisesRegex(ValueError, "binding does not match"):
+            self.audit()
 
     def test_receipt_digest_must_match_episode_link(self):
         self.receipt.write_bytes(self.receipt_bytes + b" ")

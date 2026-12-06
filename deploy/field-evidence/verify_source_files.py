@@ -15,7 +15,10 @@ from typing import Any
 
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
+BOUND_SCHEMA = "worldos-field-evidence-source-manifest/v2"
 RECEIPT_SCHEMA = "worldos-field-evidence-source-verification/v1"
+BOUND_RECEIPT_SCHEMA = "worldos-field-evidence-source-verification/v2"
+BINDING_FIELDS = {"site", "task_family", "episode_id", "physical_run_ref", "policy_revision", "setup_id", "sampling_frame_ref", "recorded_at", "study_ref", "trial_ref"}
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 REFERENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,299}$")
 CHUNK_SIZE = 1024 * 1024
@@ -40,10 +43,26 @@ def _load_manifest(path: Path) -> tuple[bytes, dict[str, Any]]:
         value = json.loads(raw, object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"manifest is not valid unambiguous JSON: {exc}") from exc
-    if not isinstance(value, dict) or set(value) != {"schema", "files"}:
-        raise ValueError("manifest must contain exactly schema and files")
-    if value.get("schema") != SCHEMA:
-        raise ValueError(f"manifest schema must be {SCHEMA}")
+    if not isinstance(value, dict):
+        raise ValueError("manifest must be an object")
+    schema = value.get("schema")
+    if schema == SCHEMA and set(value) == {"schema", "files"}:
+        pass
+    elif schema == BOUND_SCHEMA and set(value) == {"schema", "episode_binding", "files"}:
+        binding = value.get("episode_binding")
+        if not isinstance(binding, dict) or set(binding) != BINDING_FIELDS:
+            raise ValueError("episode_binding must contain exactly the required binding fields")
+        nullable = {"study_ref", "trial_ref"}
+        for field in BINDING_FIELDS:
+            item = binding[field]
+            if field in nullable and item is None:
+                continue
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError(f"episode_binding.{field} must be a nonempty string")
+        if (binding["study_ref"] is None) != (binding["trial_ref"] is None):
+            raise ValueError("episode_binding study_ref and trial_ref must be supplied together")
+    else:
+        raise ValueError("manifest must contain exactly schema and files, or schema, episode_binding, and files")
     files = value.get("files")
     if not isinstance(files, list) or not files:
         raise ValueError("manifest files must be a nonempty array")
@@ -149,8 +168,9 @@ def verify_sources(manifest_path: Path, evidence_root: Path) -> dict[str, Any]:
     finally:
         os.close(root_fd)
     return {
-        "schema": RECEIPT_SCHEMA,
+        "schema": BOUND_RECEIPT_SCHEMA if manifest["schema"] == BOUND_SCHEMA else RECEIPT_SCHEMA,
         "decision": "PASS",
+        **({"episode_binding": manifest["episode_binding"]} if manifest["schema"] == BOUND_SCHEMA else {}),
         "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         "verified_file_count": len(results),
         "files": results,

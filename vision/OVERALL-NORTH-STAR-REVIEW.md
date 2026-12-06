@@ -397,7 +397,7 @@ The reviewer status checkpoint now binds the exact status-history manifest diges
 
 ### 6.75 Sign partner-held source-verification receipts
 
-The local episode receipt audit now requires a detached OpenSSH signature over the exact source-verification receipt, checked under a separately SHA-256-pinned allowed-signers policy and configured principal. It recomputes the current partner-held source bytes and requires the receipt's exact source digest to match the episode. Reports carry the signature and signer-policy digests, set `receipt_signature_verified=true`, and retain `receipt_signer_identity_verified=false`; trial reconciliation requires this explicit result. The field-evidence suite passes 81 tests, and full platform acceptance passes 282 backend tests (8 skipped), live API checks, a production frontend build, and 40 desktop/mobile browser tests. All 168 source pins and draft-only claims checks pass; hosted CI is pending. A configured signature does not prove the signer's identity or role, the source's origin, or the truth of consent, privacy, retention, and sampling assertions. All physical evidence claims remain unverified.
+The local episode receipt audit now requires a detached OpenSSH signature over the exact source-verification receipt, checked under a separately SHA-256-pinned allowed-signers policy and configured principal. It recomputes the current partner-held source bytes and requires the receipt's exact source digest to match the episode. Reports carry the signature and signer-policy digests, set `receipt_signature_verified=true`, and retain `receipt_signer_identity_verified=false`; trial reconciliation requires this explicit result. The field-evidence suite passes 81 tests, and full platform acceptance passes 282 backend tests (8 skipped), live API checks, a production frontend build, and 40 desktop/mobile browser tests. All 168 source pins and draft-only claims checks pass. Hosted CI run `47640016553` is still in progress on commit `bd635c0a9b9b9298e8fd5879bc8b66b9f17cf781`. A configured signature does not prove the signer's identity or role, the source's origin, or the truth of consent, privacy, retention, and sampling assertions. All physical evidence claims remain unverified.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -506,17 +506,17 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `704b598771735793d99ca203830e20955aa7e30f4eba449b424c799b67066c4f` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `d221ffb5a5662676b666aba7e3a1c387b8fecc08c854cf5528b5819953752240` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `0364ae242676f4a85aaa3d5999bea55fec0a4d4fa6877b4cbaca6755fcb088bd` | `complete_source_read` |
-| `deploy/field-evidence/verify_source_files.py` | `9215ebe62d37ba86a1ae45e3bbb3ecd1700ac2aacd90f6c69ec4d5c573ecc2af` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `421b3c10d2b2fe8afbeeb8639f717d4f5c527578d818c085c2f35edc9bdc0e3f` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `6673f273b7208912ef87af3818fc6562f233168b82e9fc43da1736f2963974fb` | `complete_source_read` |
+| `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `2c8c258b8aec688d0730c8a64e1b25a0353e8dcff0c4d49a40e31160c7a29cab` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `dadb4cc7727805bfaadbbf044606d4b1cae8e1291582976b8d95ef2bda0e7729` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/app/routers/episodes.py` | `cf2e95c915e8730e9119eef5106f49bd22872b8418e93553edf45a70b6626e12` | `complete_source_read` |
-| `platform/backend/tests/test_episode_manifests.py` | `e14b6eb5cc6a5c61ffa26d59dcb46365636f7125902b9d56fdcd3494d78f1cd7` | `selected_sections_read` |
+| `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
+| `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
@@ -641,4 +641,9 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `71d5f7b73a67ea34d470cbe3ff642da33db8b30facdf5440ac8510c3837cc72a` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `6dcd8efe3b66b3596afcfdd64e6f519f3e0dded0f2307c79787c45e1be4fb30e` | `complete_source_read` |
+
+
+### 6.76 Bind signed source receipts to episode metadata
+
+The episode API response now exposes the immutable site, task family, episode ID, physical run reference, policy revision, setup, sampling-frame reference, and timestamp required for a local audit. Source-manifest v2 carries those fields plus the paired study/trial references into the signed deterministic receipt; the episode-link audit rejects any field mismatch and reports only `source_manifest_binding_verified=true` for metadata equality. Generic byte verification retains v1 compatibility. Operator instructions describe v2 use and its limits. The field-evidence suite passed 82 tests; focused episode-manifest tests passed 24; full platform acceptance passed 282 backend tests (8 skipped), live API checks, production frontend build, and 40 desktop/mobile tests. All claims remain draft-only and external field validity, API authenticity, signer identity, source origin, and representativeness remain unverified. Hosted validation is pending; this is metadata consistency, not evidence that physical trial claims are true.

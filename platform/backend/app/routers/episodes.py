@@ -117,7 +117,8 @@ def manifest_binding(
         "source_episode_sha256", "source_verification_receipt_ref",
         "source_verification_receipt_sha256", "source_verification_claimed_source_sha256",
         "source_verification_receipt_link_status", "source_verification_receipt_content_status",
-        "study_ref", "trial_ref",
+        "study_ref", "trial_ref", "site", "task_family", "episode_id", "physical_run_ref",
+        "policy_revision", "setup_id", "sampling_frame_ref", "recorded_at",
     }
     outputs = {key: manifest[key] for key in output_fields if key in manifest}
     artifact_sha = db.digest({"kind": "episode_manifest", "inputs": inputs, "outputs": outputs})
@@ -186,6 +187,14 @@ def register_episode(req: EpisodeManifest) -> dict:
                 "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
                 "study_ref": req.study_ref,
                 "trial_ref": req.trial_ref,
+                "site": req.site,
+                "task_family": req.task_family,
+                "episode_id": req.episode_id,
+                "physical_run_ref": req.physical_run_ref,
+                "policy_revision": req.policy_revision,
+                "setup_id": req.setup_id,
+                "sampling_frame_ref": req.sampling_frame_ref,
+                "recorded_at": req.recorded_at.isoformat(),
                 "source_verification_receipt_ref": req.source_verification_receipt_ref,
                 "source_verification_receipt_sha256": req.source_verification_receipt_sha256,
                 "source_verification_claimed_source_sha256": req.source_verification_claimed_source_sha256,
