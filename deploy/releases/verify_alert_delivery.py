@@ -40,7 +40,9 @@ RECORD_FIELDS = {
 }
 RECEIPT_FIELDS = {
     "schema_version", "event_id", "alert_name", "status", "destination_ref",
-    "deployment_ref", "source_commit", "delivered_utc", "delivery_result",
+    "deployment_ref", "source_commit", "prometheus_config_sha256", "alert_rules_sha256",
+    "alertmanager_config_sha256", "rule_name", "rule_evaluation_ref", "evaluated_utc",
+    "delivered_utc", "delivery_result",
 }
 
 
@@ -117,7 +119,10 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
     if record["environment"] != "production":
         raise ValueError("alert delivery packet environment must be declared production")
     deployment = record["deployment"]
-    if not isinstance(deployment, dict) or set(deployment) != {"deployment_ref", "source_commit", "image_digest"}:
+    if not isinstance(deployment, dict) or set(deployment) != {
+        "deployment_ref", "source_commit", "image_digest", "prometheus_config_sha256",
+        "alert_rules_sha256", "alertmanager_config_sha256",
+    }:
         raise ValueError("deployment fields are invalid")
     deployment_ref = _text(deployment["deployment_ref"], "deployment_ref")
     source_commit = deployment["source_commit"]
@@ -126,6 +131,9 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
         raise ValueError("deployment.source_commit must be a full lowercase Git SHA")
     if not isinstance(image_digest, str) or not IMAGE_RE.fullmatch(image_digest):
         raise ValueError("deployment.image_digest must be sha256-pinned")
+    for field in ("prometheus_config_sha256", "alert_rules_sha256", "alertmanager_config_sha256"):
+        if not isinstance(deployment[field], str) or not SHA256_RE.fullmatch(deployment[field]):
+            raise ValueError(f"deployment.{field} must be a lowercase SHA-256")
 
     destination = record["destination"]
     if not isinstance(destination, dict) or set(destination) != {"destination_ref", "authorization_policy_ref"}:
@@ -164,7 +172,8 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
     total_bytes = 0
     for item in deliveries:
         if not isinstance(item, dict) or set(item) != {
-            "event_id", "alert_name", "status", "delivered_utc", "receipt_path", "receipt_sha256",
+            "event_id", "alert_name", "status", "evaluated_utc", "rule_evaluation_ref",
+            "delivered_utc", "receipt_path", "receipt_sha256",
         }:
             raise ValueError("delivery entries must contain only normalized redacted fields")
         event_id = item["event_id"]
@@ -176,6 +185,12 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
         delivered = _time(item["delivered_utc"], "delivery.delivered_utc")
         if not start <= delivered <= end:
             raise ValueError("delivery timestamp falls outside the declared window")
+        evaluated = _time(item["evaluated_utc"], "delivery.evaluated_utc")
+        if not start <= evaluated <= delivered:
+            raise ValueError("rule evaluation timestamp must precede delivery inside the declared window")
+        evaluation_ref = _text(item["rule_evaluation_ref"], "delivery.rule_evaluation_ref")
+        if not evaluation_ref.startswith("evidence://"):
+            raise ValueError("rule_evaluation_ref must be an opaque governed evidence:// reference")
         digest = item["receipt_sha256"]
         if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest) or digest in receipt_digests:
             raise ValueError("receipt digests must be unique lowercase SHA-256 values")
@@ -195,6 +210,11 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
             "schema_version": 1, "event_id": event_id, "alert_name": item["alert_name"],
             "status": item["status"], "destination_ref": destination_ref,
             "deployment_ref": deployment_ref, "source_commit": source_commit,
+            "prometheus_config_sha256": deployment["prometheus_config_sha256"],
+            "alert_rules_sha256": deployment["alert_rules_sha256"],
+            "alertmanager_config_sha256": deployment["alertmanager_config_sha256"],
+            "rule_name": item["alert_name"], "rule_evaluation_ref": evaluation_ref,
+            "evaluated_utc": item["evaluated_utc"],
             "delivered_utc": item["delivered_utc"], "delivery_result": "accepted",
         }
         if (receipt != expected or isinstance(receipt.get("schema_version"), bool)
@@ -222,6 +242,9 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
         "checks_valid": True, "packet_sha256": None,
         "deployment_ref": deployment_ref, "source_commit": source_commit,
         "image_digest": image_digest, "destination_ref": destination_ref,
+        "prometheus_config_sha256": deployment["prometheus_config_sha256"],
+        "alert_rules_sha256": deployment["alert_rules_sha256"],
+        "alertmanager_config_sha256": deployment["alertmanager_config_sha256"],
         "retention": {
             "policy_ref": retention["policy_ref"],
             "evidence_store_ref": retention["evidence_store_ref"],
@@ -231,12 +254,13 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
         },
         "window_start_utc": window["start_utc"], "window_end_utc": window["end_utc"],
         "delivery_count": len(deliveries), "evidence_files_verified": len(deliveries),
+        "rule_evaluation_refs_verified": len(deliveries),
         "evidence_bytes_verified": total_bytes, "operator_principal": operator,
         "independent_reviewer_principal": reviewer,
         "reviewed_utc": review["reviewed_utc"], "review_assertions_authenticated": False,
         "signature_verified": False, "signer_principals": [],
-        "assertions_authenticated": False,
-        "scope": "packet structure and exact staged redacted receipt bytes; signatures prove key possession and packet binding only, not deployment facts, destination ownership, delivery truth, or reviewer qualification",
+        "rule_evaluation_assertions_authenticated": False, "assertions_authenticated": False,
+        "scope": "packet structure, exact staged redacted receipt bytes, and declared rule/config bindings; signatures prove key possession and packet binding only, not deployment facts, Prometheus evaluation origin, destination ownership, delivery truth, or reviewer qualification",
     }
 
 

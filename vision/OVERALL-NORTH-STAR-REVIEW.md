@@ -305,7 +305,11 @@ The alert packet now pins the exact signed telemetry retention record digest and
 
 ### 6.53 Bind alert delivery to deployed rule evaluation
 
-Require production-source evidence that each delivered alert event corresponds to the expected rule evaluation and exact deployed Prometheus/Alertmanager configuration digest. Preserve event IDs, rule names, source revisions, evaluation times, and delivery times while keeping notification payloads redacted; synthetic runtime acceptance remains separate from production proof.
+Each production delivery receipt now binds an opaque rule-evaluation evidence reference, evaluation timestamp, rule name, and SHA-256 digests for the declared deployed Prometheus config, alert rules, and Alertmanager config. The verifier rejects mismatched config digests and evaluation times after delivery, requires evaluation and delivery times inside the evidence window, and keeps exact allowed receipt fields redacted. The release report counts the structurally verified evaluation references but explicitly marks them unauthenticated: signatures prove key possession and packet-byte integrity, not origin from Prometheus or truthful deployment state. Seven focused alert-packet regressions and all 105 release tests passed. No production evaluation packet was supplied; release checks remain `NOT_RUN` pending authorized source evidence and independent review.
+
+### 6.54 Authenticate monitoring configuration declarations
+
+Bind the declared Prometheus, alert-rule, and Alertmanager config digests to independently verifiable source-system or deployment attestations. Require each receipt's evaluation reference to resolve to evidence from the declared running deployment, while preserving payload redaction and refusing to infer production truth from signatures over operator assertions alone.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -430,15 +434,15 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `f9272f56ae802f373dffa7dbbc0db96eccf93a4ff083c05d418de290e3625903` | `selected_sections_read` |
+| `deploy/releases/README.md` | `2457b1138d8ce00a5a3c51d50e49920b17c998fb43b74ddd6c52c744bceef2b6` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
 | `deploy/releases/validate_record.py` | `ef9410d6079381a46df9c75a5a23c91c7f8cead23db10296e297b69f8aa692ec` | `selected_sections_read` |
 | `deploy/releases/test_validate_record.py` | `e5564b438b74caa12d612300c3fb128ce6e92348eac75a4929921d9260213701` | `complete_source_read` |
-| `deploy/releases/alert-delivery-record.template.json` | `c15e5c04eb15b4d014d1382bb56c40e62193566d7256565684e078bc873ca69c` | `complete_source_read` |
-| `deploy/releases/verify_alert_delivery.py` | `3a1e508366983c4b3af1765c23472be7efec444314c6496cf97fbd832d827f4c` | `complete_source_read` |
-| `deploy/releases/test_verify_alert_delivery.py` | `9d35f47eec323c30ebcf12a43a452cd9a1e9eef82709fe16dd856e0e1e00ed61` | `complete_source_read` |
+| `deploy/releases/alert-delivery-record.template.json` | `00b885943bae534f0bcaa9a7a826f1ecfe67bf17f0e05de08fb918ec83c4a1e1` | `complete_source_read` |
+| `deploy/releases/verify_alert_delivery.py` | `8bf543c40ae0c210439158f7b6f5e91d6d735aa5eafe4bb9dd330e46439f54e7` | `complete_source_read` |
+| `deploy/releases/test_verify_alert_delivery.py` | `8b4e75c34afcffeb53e41f949b7fe720f5f6647729f612f131efcc8742bdc475` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |

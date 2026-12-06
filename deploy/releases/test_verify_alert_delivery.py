@@ -31,7 +31,10 @@ class AlertDeliveryPacketTests(unittest.TestCase):
             "schema_version": 1, "record_id": "ALERT-DELIVERY-001", "decision": "PASS",
             "observed_utc": "2026-12-06T12:00:00Z", "environment": "production",
             "deployment": {"deployment_ref": "prod-eu-7", "source_commit": "a" * 40,
-                            "image_digest": "sha256:" + "b" * 64},
+                            "image_digest": "sha256:" + "b" * 64,
+                            "prometheus_config_sha256": "d" * 64,
+                            "alert_rules_sha256": "e" * 64,
+                            "alertmanager_config_sha256": "f" * 64},
             "destination": {"destination_ref": "pager://operations/primary",
                             "authorization_policy_ref": "policy://prod/alerts-v3"},
             "retention": {"policy_ref": "policy://evidence/90d",
@@ -55,6 +58,11 @@ class AlertDeliveryPacketTests(unittest.TestCase):
                 "destination_ref": self.packet["destination"]["destination_ref"],
                 "deployment_ref": self.packet["deployment"]["deployment_ref"],
                 "source_commit": self.packet["deployment"]["source_commit"],
+                "prometheus_config_sha256": self.packet["deployment"]["prometheus_config_sha256"],
+                "alert_rules_sha256": self.packet["deployment"]["alert_rules_sha256"],
+                "alertmanager_config_sha256": self.packet["deployment"]["alertmanager_config_sha256"],
+                "rule_name": name, "rule_evaluation_ref": f"evidence://prometheus/evaluations/{event_id}",
+                "evaluated_utc": "2026-12-06T11:00:30Z",
                 "delivered_utc": when, "delivery_result": "accepted",
             }
             raw = (json.dumps(receipt, sort_keys=True, separators=(",", ":")) + "\n").encode()
@@ -62,6 +70,8 @@ class AlertDeliveryPacketTests(unittest.TestCase):
             (self.root / rel).write_bytes(raw)
             self.packet["deliveries"].append({
                 "event_id": event_id, "alert_name": name, "status": status,
+                "evaluated_utc": "2026-12-06T11:00:30Z",
+                "rule_evaluation_ref": f"evidence://prometheus/evaluations/{event_id}",
                 "delivered_utc": when, "receipt_path": rel,
                 "receipt_sha256": hashlib.sha256(raw).hexdigest(),
             })
@@ -90,8 +100,10 @@ class AlertDeliveryPacketTests(unittest.TestCase):
         self.assertTrue(report["signature_verified"])
         self.assertEqual(report["signer_principals"], ["ops", "reviewer"])
         self.assertFalse(report["assertions_authenticated"])
+        self.assertFalse(report["rule_evaluation_assertions_authenticated"])
         self.assertEqual(report["packet_sha256"], digest)
         self.assertEqual(report["delivery_count"], 2)
+        self.assertEqual(report["rule_evaluation_refs_verified"], 2)
 
     def test_changed_packet_after_signing_is_rejected(self):
         operator_sig = self.sign(self.operator_key, SIGNATURE_NAMESPACE + "-operator")
@@ -138,6 +150,25 @@ class AlertDeliveryPacketTests(unittest.TestCase):
         self.assertFalse(report["signature_verified"])
         self.assertFalse(report["assertions_authenticated"])
         self.assertEqual(report["evidence_files_verified"], 0)
+
+    def test_rule_evaluation_is_bound_to_deployed_config_and_precedes_delivery(self):
+        item = self.packet["deliveries"][0]
+        receipt_path = self.root / item["receipt_path"]
+        receipt = json.loads(receipt_path.read_text())
+        receipt["alert_rules_sha256"] = "0" * 64
+        raw = (json.dumps(receipt, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        receipt_path.write_bytes(raw)
+        item["receipt_sha256"] = hashlib.sha256(raw).hexdigest()
+        with self.assertRaisesRegex(ValueError, "does not match normalized event"):
+            validate_packet(self.packet, self.root)
+        receipt["alert_rules_sha256"] = self.packet["deployment"]["alert_rules_sha256"]
+        receipt["evaluated_utc"] = "2026-12-06T11:02:00Z"
+        raw = (json.dumps(receipt, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        receipt_path.write_bytes(raw)
+        item["receipt_sha256"] = hashlib.sha256(raw).hexdigest()
+        item["evaluated_utc"] = receipt["evaluated_utc"]
+        with self.assertRaisesRegex(ValueError, "must precede delivery"):
+            validate_packet(self.packet, self.root)
 
     def test_cli_writes_mode_0600_report_exclusively(self):
         operator_sig = self.sign(self.operator_key, SIGNATURE_NAMESPACE + "-operator")
