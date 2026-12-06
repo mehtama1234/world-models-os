@@ -98,3 +98,24 @@ def write_private_file_exclusive(path: Path, content: bytes, label: str = "outpu
             stream.write(content)
     finally:
         os.close(parent_fd)
+
+
+def unlink_private_file(path: Path, label: str = "output") -> None:
+    """Remove a named private artifact through its validated parent directory."""
+    parent_fd = _directory_fd(path.parent)
+    try:
+        directory = os.fstat(parent_fd)
+        if (not stat.S_ISDIR(directory.st_mode) or stat.S_IMODE(directory.st_mode) & 0o077
+                or directory.st_uid != os.geteuid()):
+            raise ValueError(f"{label} directory must be owned by the current user and private mode-0700")
+        if path.name in {"", ".", ".."}:
+            raise ValueError(f"{label} path must name a file")
+        try:
+            metadata = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError(f"{label} must be a regular file")
+        os.unlink(path.name, dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)

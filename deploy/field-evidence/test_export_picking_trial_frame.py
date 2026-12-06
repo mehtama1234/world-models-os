@@ -5,10 +5,11 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from export_picking_trial_frame import export
+from export_picking_trial_frame import export, main
 from reconcile_trial_frame import reconcile
 
 
@@ -44,6 +45,20 @@ def board_fixture():
 
 
 class ExportPickingTrialFrameTests(unittest.TestCase):
+    def test_cli_creates_both_outputs_as_private_exclusive_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            response = root / "study.json"
+            frame_path = root / "frame.json"
+            assignments_path = root / "assignments.json"
+            response.write_text(json.dumps(board_fixture()), encoding="utf-8")
+            with patch("sys.argv", ["export_picking_trial_frame.py", "--study-response", str(response),
+                                     "--frame", str(frame_path), "--assignments", str(assignments_path)]):
+                self.assertEqual(main(), 0)
+            for path in (frame_path, assignments_path):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertNotEqual(frame_path.read_bytes(), assignments_path.read_bytes())
+
     def test_exports_deterministic_byte_bound_frame_and_assignments(self):
         first = export(board_fixture())
         second = export(board_fixture())

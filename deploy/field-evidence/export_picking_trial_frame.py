@@ -6,13 +6,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-from secure_file_paths import read_bounded_regular_file
+from secure_file_paths import read_bounded_regular_file, unlink_private_file, write_private_file_exclusive
 
 
 FRAME_SCHEMA = "worldos-field-evidence-trial-frame/v1"
@@ -115,24 +114,6 @@ def export(board: dict[str, Any]) -> tuple[bytes, bytes]:
     return frame_bytes, assignments_bytes
 
 
-def _write_new(path: Path, content: bytes) -> None:
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    descriptor = os.open(path, flags, 0o600)
-    try:
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-    except BaseException:
-        try:
-            path.unlink()
-        except OSError:
-            pass
-        raise
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study-response", required=True, type=Path, help="saved GET /api/v1/picking/studies/{study_id} JSON response")
@@ -145,11 +126,11 @@ def main() -> int:
         frame, assignments = export(board)
         if args.frame == args.assignments:
             raise ValueError("frame and assignments must use different output paths")
-        _write_new(args.frame, frame)
+        write_private_file_exclusive(args.frame, frame, "trial frame")
         try:
-            _write_new(args.assignments, assignments)
+            write_private_file_exclusive(args.assignments, assignments, "trial assignments")
         except BaseException:
-            args.frame.unlink(missing_ok=True)
+            unlink_private_file(args.frame, "trial frame")
             raise
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

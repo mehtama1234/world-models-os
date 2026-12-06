@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from verify_source_files import verify_sources
-from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
+from secure_file_paths import read_bounded_regular_file, unlink_private_file, write_private_file_exclusive
 
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
@@ -186,6 +186,9 @@ class VerifySourceFilesTests(unittest.TestCase):
         alias.symlink_to(real, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "symlinked directories"):
             write_private_file_exclusive(alias / "receipt.json", b"receipt")
+
+        unlink_private_file(output)
+        self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":
