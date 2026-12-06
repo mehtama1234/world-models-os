@@ -28,6 +28,9 @@ from verify_telemetry_retention import (
     MAX_PACKET_BYTES, _unique_object as _unique_retention_object,
     validate_telemetry_retention_record, verify_signature as verify_telemetry_signature,
 )
+from verify_alert_delivery import (
+    verify_packet as verify_alert_delivery_packet,
+)
 
 
 REQUIRED_CHECKS = {
@@ -701,6 +704,48 @@ def verify_pass_worker_acceptance(
     return digest
 
 
+def verify_pass_alert_delivery(
+    record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
+    operator_signature: Path, reviewer_signature: Path, allowed_signers: Path,
+    allowed_signers_sha256: str,
+) -> str:
+    """Verify dual signatures and exact redacted production alert receipt bytes."""
+    if not EVIDENCE_SHA_RE.fullmatch(allowed_signers_sha256):
+        raise ValueError("alert delivery allowed-signers digest must be a lowercase SHA-256")
+    if (allowed_signers.is_symlink() or not allowed_signers.is_file()
+            or hashlib.sha256(allowed_signers.read_bytes()).hexdigest() != allowed_signers_sha256):
+        raise ValueError("alert delivery allowed-signers policy does not match its pinned digest")
+    report, packet_digest = verify_alert_delivery_packet(
+        packet_path, evidence_root, operator_signature, reviewer_signature, allowed_signers,
+    )
+    if report.get("decision") != "PASS" or report.get("signature_verified") is not True:
+        raise ValueError("production alert delivery packet must validate PASS with both signatures")
+    if report.get("source_commit") != record.get("source_commit"):
+        raise ValueError("alert delivery source commit does not match the release record")
+    if report.get("image_digest") != record.get("image_digest"):
+        raise ValueError("alert delivery image digest does not match the release record")
+    release_start = datetime.fromisoformat(record["window_start_utc"].replace("Z", "+00:00"))
+    release_end = datetime.fromisoformat(record["window_end_utc"].replace("Z", "+00:00"))
+    packet_start = datetime.fromisoformat(report["window_start_utc"].replace("Z", "+00:00"))
+    packet_end = datetime.fromisoformat(report["window_end_utc"].replace("Z", "+00:00"))
+    if packet_start < release_start or packet_end > release_end or packet_start >= packet_end:
+        raise ValueError("alert delivery evidence window must be ordered within the release window")
+    raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    pinned = {item.get("sha256") for item in evidence if isinstance(item, dict)}
+    if packet_digest not in pinned:
+        raise ValueError("private_telemetry_and_alerting evidence must pin alert delivery packet " + packet_digest)
+    if digest not in pinned:
+        raise ValueError("private_telemetry_and_alerting evidence must pin alert delivery verification report " + digest)
+    try:
+        with report_path.open("xb") as stream:
+            stream.write(raw)
+    except FileExistsError as exc:
+        raise ValueError("alert delivery verification report output must not overwrite an existing file") from exc
+    return digest
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="JSON release acceptance record")
@@ -740,6 +785,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--worker-review-signature", type=Path, help="OpenSSH signature over the worker reviewer assertion")
     parser.add_argument("--worker-allowed-signers", type=Path, help="governed allowed-signers policy for worker review")
     parser.add_argument("--worker-allowed-signers-sha256", help="expected SHA-256 of the worker review allowed-signers policy")
+    parser.add_argument("--alert-delivery-record", type=Path, help="dual-signed production alert delivery packet JSON")
+    parser.add_argument("--alert-delivery-evidence-root", type=Path, help="root containing redacted delivery receipt files")
+    parser.add_argument("--alert-delivery-report-out", type=Path, help="write deterministic alert delivery verification report")
+    parser.add_argument("--alert-delivery-operator-signature", type=Path, help="operator OpenSSH signature over exact packet bytes")
+    parser.add_argument("--alert-delivery-reviewer-signature", type=Path, help="independent reviewer OpenSSH signature over exact packet bytes")
+    parser.add_argument("--alert-delivery-allowed-signers", type=Path, help="governed policy for both packet signatures")
+    parser.add_argument("--alert-delivery-allowed-signers-sha256", help="expected digest of alert delivery signer policy")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -790,6 +842,12 @@ def main(argv: list[str] | None = None) -> int:
                                            args.worker_allowed_signers_sha256)):
             print("ERROR: worker acceptance packet, evidence root, report output, signed ACCEPT assertion, allowed signers, and signer-policy digest are required for a PASS decision", file=sys.stderr)
             return 1
+        if any(value is None for value in (args.alert_delivery_record, args.alert_delivery_evidence_root,
+                                           args.alert_delivery_report_out, args.alert_delivery_operator_signature,
+                                           args.alert_delivery_reviewer_signature, args.alert_delivery_allowed_signers,
+                                           args.alert_delivery_allowed_signers_sha256)):
+            print("ERROR: dual-signed alert delivery packet, evidence root, report output, both signatures, allowed signers, and signer-policy digest are required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -824,6 +882,12 @@ def main(argv: list[str] | None = None) -> int:
                 args.worker_acceptance_report_out, args.worker_review_assertion,
                 args.worker_review_signature, args.worker_allowed_signers,
                 args.worker_allowed_signers_sha256,
+            )
+            verify_pass_alert_delivery(
+                record, args.alert_delivery_record, args.alert_delivery_evidence_root,
+                args.alert_delivery_report_out, args.alert_delivery_operator_signature,
+                args.alert_delivery_reviewer_signature, args.alert_delivery_allowed_signers,
+                args.alert_delivery_allowed_signers_sha256,
             )
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)

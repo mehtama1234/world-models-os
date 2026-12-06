@@ -17,6 +17,7 @@ from validate_record import (ALERTMANAGER_ALLOWLIST_STATUS, ALERTMANAGER_POLICY_
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
                              verify_pass_recovery, verify_production_config_report)
 from validate_record import verify_pass_worker_acceptance
+from validate_record import verify_pass_alert_delivery
 from verify_ci import REQUIRED_JOBS, WORKFLOW_NAME, WORKFLOW_PATH, serialize_report, verify_run
 
 
@@ -139,6 +140,94 @@ class ReleaseRecordTests(unittest.TestCase):
                     self.record, packet, evidence, root / "report-window.json", assertion, signature, signers,
                     signers_sha,
                 )
+
+    def test_release_alert_delivery_requires_exact_packet_and_report_pins(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        report = {
+            "schema_version": 1, "record_id": "ALERT-DELIVERY-001", "decision": "PASS",
+            "signature_verified": True, "assertions_authenticated": False,
+            "source_commit": self.record["source_commit"],
+            "image_digest": self.record["image_digest"],
+            "window_start_utc": "2026-12-04T10:15:00Z",
+            "window_end_utc": "2026-12-04T10:30:00Z",
+        }
+        packet_digest = "a" * 64
+        report_digest = hashlib.sha256((json.dumps(report, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
+        self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+            {"ref": "evidence://alert/packet", "sha256": packet_digest},
+            {"ref": "evidence://alert/report", "sha256": report_digest},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            signers = root / "allowed_signers"
+            signers.write_text("test signer policy\n")
+            output = root / "alert-report.json"
+            with patch("validate_record.verify_alert_delivery_packet", return_value=(report, packet_digest)):
+                digest = verify_pass_alert_delivery(
+                    self.record, root / "packet.json", root, output, root / "operator.sig",
+                    root / "reviewer.sig", signers, hashlib.sha256(signers.read_bytes()).hexdigest(),
+                )
+            self.assertEqual(digest, report_digest)
+            self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), report_digest)
+
+    def test_release_alert_delivery_rejects_image_mismatch(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        report = {"decision": "PASS", "signature_verified": True,
+                  "source_commit": self.record["source_commit"],
+                  "image_digest": "sha256:" + "c" * 64,
+                  "window_start_utc": "2026-12-04T10:15:00Z",
+                  "window_end_utc": "2026-12-04T10:30:00Z"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            signers = root / "allowed_signers"
+            signers.write_text("test signer policy\n")
+            with patch("validate_record.verify_alert_delivery_packet", return_value=(report, "a" * 64)):
+                with self.assertRaisesRegex(ValueError, "image digest"):
+                    verify_pass_alert_delivery(
+                        self.record, root / "packet.json", root, root / "report.json", root / "operator.sig",
+                        root / "reviewer.sig", signers, hashlib.sha256(signers.read_bytes()).hexdigest(),
+                    )
+
+    def test_pass_cli_requires_dual_signed_alert_delivery_packet(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = [str(TEMPLATE)]
+            options = {
+                "--ci-report-out": "ci.json", "--runtime-report": "runtime.json", "--sbom": "sbom.json",
+                "--provenance-report-out": "provenance-report.json",
+                "--provenance-response-out": "provenance-envelope.json",
+                "--sbom-response-out": "sbom-envelope.json",
+                "--recovery-record": "recovery.json", "--recovery-evidence-root": "recovery-evidence",
+                "--recovery-report-out": "recovery-report.json", "--recovery-signature": "recovery.sig",
+                "--recovery-allowed-signers": "recovery-signers", "--recovery-principal": "reviewer",
+                "--production-config-report": "production-config.json",
+                "--production-config-report-out": "production-config-report.json",
+                "--telemetry-retention-record": "telemetry.json",
+                "--telemetry-retention-evidence-root": "telemetry-evidence",
+                "--telemetry-retention-report-out": "telemetry-report.json",
+                "--telemetry-retention-signature": "telemetry.sig",
+                "--telemetry-retention-allowed-signers": "telemetry-signers",
+                "--telemetry-retention-principal": "telemetry-reviewer",
+                "--telemetry-retention-allowed-signers-sha256": "a" * 64,
+                "--worker-acceptance-record": "workers.json",
+                "--worker-acceptance-evidence-root": "worker-evidence",
+                "--worker-acceptance-report-out": "worker-report.json",
+                "--worker-review-assertion": "worker-assertion.json",
+                "--worker-review-signature": "worker-review.sig",
+                "--worker-allowed-signers": "worker-signers",
+                "--worker-allowed-signers-sha256": "b" * 64,
+            }
+            for flag, name in options.items():
+                args.extend((flag, str(root / name)))
+            record_path = root / "pass-record.json"
+            record_path.write_text(json.dumps(self.record), encoding="utf-8")
+            args[0] = str(record_path)
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main(args)
+        self.assertEqual(result, 1)
+        self.assertIn("dual-signed alert delivery packet", error.getvalue())
 
     def test_pass_requires_all_checks_and_evidence(self):
         self.record["decision"] = "PASS"

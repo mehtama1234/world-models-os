@@ -232,3 +232,35 @@ Store the completed JSON record in the deployment's governed evidence system and
 The template's required CI job IDs are `platform-acceptance`, `postgres-backup-integration`, and `zero-gpu-labs`. Schema version 6 also requires the `worker_mesh_acceptance` check alongside `exact_commit_ci`, `signed_build_provenance`, `running_image_identity`, `passport_and_evidence_chain`, `named_owners_and_authority`, `frozen_slos_and_safety_limits`, `production_identity_and_worker_security`, `private_telemetry_and_alerting`, `database_recovery`, `baseline_and_stage_measurements`, `rollback_and_event_chain`, `recovery_decision`, and `independent_review`.
 
 This schema-v6 record does not itself configure identity, monitoring, alerting, backups, safety interlocks, or physical release. Keep research and vision claims at `draft_awaiting_meaning_review` with `claims_allowed=false` until a qualified human records Meaning Review in the governed source. Never describe a runbook, simulation, public replay, or single-host CI test as representative field validation.
+
+### Dual-signed production alert delivery evidence
+
+Use [`alert-delivery-record.template.json`](alert-delivery-record.template.json) only after a real production delivery exercise. Preserve one privacy-reviewed, redacted JSON receipt per delivered firing or resolved event under a protected evidence root. Each receipt may contain only `schema_version`, `event_id`, `alert_name`, `status`, `destination_ref`, `deployment_ref`, `source_commit`, `delivered_utc`, and `delivery_result`; do not stage webhook bodies, URLs with credentials, tokens, message text, recipient lists, or personal data. Set the packet's declared environment, deployment commit and image digest, authorized destination and policy reference, and UTC delivery window. Record distinct operator/reviewer principals with `review_status: OPERATOR_REPORTED_UNVERIFIED`; a signer key does not establish a person's identity, independence, or qualification.
+
+After freezing the packet and receipt bytes, both operator and independent reviewer sign the exact packet bytes in separate namespaces:
+
+```sh
+ssh-keygen -Y sign -f /secure/alert-operator/key \
+  -n worldos-production-alert-delivery-v1-operator \
+  /secure/evidence/alert-delivery-record.json
+ssh-keygen -Y sign -f /secure/alert-reviewer/key \
+  -n worldos-production-alert-delivery-v1-reviewer \
+  /secure/evidence/alert-delivery-record.json
+```
+
+Verify the packet and write a new mode-0600 report:
+
+```sh
+python3 deploy/releases/verify_alert_delivery.py \
+  /secure/evidence/alert-delivery-record.json \
+  --evidence-root /secure/evidence \
+  --operator-signature /secure/evidence/alert-delivery-record.json.operator.sig \
+  --reviewer-signature /secure/evidence/alert-delivery-record.json.reviewer.sig \
+  --allowed-signers /secure/policy/alert-delivery-allowed-signers \
+  --report-out /secure/evidence/alert-delivery-verification.json
+sha256sum /secure/evidence/alert-delivery-record.json \
+  /secure/evidence/alert-delivery-verification.json \
+  /secure/policy/alert-delivery-allowed-signers
+```
+
+For release `PASS`, supply the packet, evidence root, report output, both signatures, allowlist, and allowlist digest to `validate_record.py` using its `--alert-delivery-*` options. Pin both the exact packet digest and deterministic report digest under `checks.private_telemetry_and_alerting.evidence`. The verifier checks deployment commit and image digest against the release record, keeps the delivery window within the release window, verifies both signatures and exact staged receipt bytes, rejects unknown receipt fields, and refuses report overwrite. Signature verification establishes configured-key possession and packet-byte binding only. Provider truth, real destination ownership, delivery truth, human identity, independence, and qualification remain unverified; the report always sets `assertions_authenticated: false`. Synthetic same-host reports cannot satisfy this production packet gate.

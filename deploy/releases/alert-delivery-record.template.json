@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "record_id": "ALERT-DELIVERY-TEMPLATE",
+  "decision": "NOT_RUN",
+  "observed_utc": null,
+  "environment": "NOT_RUN",
+  "deployment": {
+    "deployment_ref": null,
+    "source_commit": null,
+    "image_digest": null
+  },
+  "destination": {
+    "destination_ref": null,
+    "authorization_policy_ref": null
+  },
+  "retention": {
+    "policy_ref": null,
+    "evidence_store_ref": null,
+    "retain_until_utc": null
+  },
+  "window": {
+    "start_utc": null,
+    "end_utc": null
+  },
+  "deliveries": [],
+  "review": {
+    "operator_principal": null,
+    "independent_reviewer_principal": null,
+    "reviewed_utc": null,
+    "review_status": "NOT_RUN"
+  }
+}
