@@ -405,7 +405,7 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         reviewed_at = datetime.now(timezone.utc)
         assertion_path = self.parent / "cli-retention-review.json"
         review_cli = ROOT / "retention_review.py"
-        prepared = subprocess.run([
+        prepare_args = [
             sys.executable, str(review_cli), "prepare",
             "--record", str(original / "retention-record.json"), "--report", str(operator_report_path),
             "--reviewer-principal", "retention-e2e-reviewer", "--outcome", "ACCEPT",
@@ -418,13 +418,28 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             str(original / "retrieved-economics-evidence.zip"), "--evidence-root", str(original),
             "--preparer-allowed-signers-sha256", self.case.preparer_sha,
             "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
-        ], text=True, capture_output=True)
+        ]
+        prepared = subprocess.run(prepare_args, text=True, capture_output=True)
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
         assertion = assertion_path.read_bytes()
         assertion_data = json.loads(assertion)
         self.assertEqual(assertion_data["outcome"], "ACCEPT")
         self.assertEqual(assertion_data["provider_recheck_report_sha256"],
                          hashlib.sha256(provider_report.read_bytes()).hexdigest())
+
+        forged_report = json.loads(operator_report_path.read_text())
+        forged_report["offhost_retention_verified"] = True
+        forged_report_path = self.parent / "forged-retention-verification.json"
+        forged_report_path.write_text(json.dumps(forged_report, sort_keys=True, indent=2) + "\n")
+        forged_report_path.chmod(0o600)
+        forged_assertion_path = self.parent / "forged-retention-review.json"
+        forged_prepare_args = prepare_args.copy()
+        forged_prepare_args[forged_prepare_args.index("--report") + 1] = str(forged_report_path)
+        forged_prepare_args[forged_prepare_args.index("--assertion-out") + 1] = str(forged_assertion_path)
+        forged_prepared = subprocess.run(forged_prepare_args, text=True, capture_output=True)
+        self.assertEqual(forged_prepared.returncode, 2)
+        self.assertIn("verification report differs from the deterministic current report", forged_prepared.stderr)
+        self.assertFalse(forged_assertion_path.exists())
 
         review_key, review_signers = self.case.packet_case._make_key("retention-e2e-reviewer")
         signature_path = self.case.packet_case._sign(
