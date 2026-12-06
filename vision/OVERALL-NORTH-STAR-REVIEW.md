@@ -506,10 +506,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `32c34971e132925731fb03fbc7c55c7b77bacf98bb8f6c3583981e9fcc50971e` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `980ec4498bfb4453c0b84ab4aaf45f5bc5f957a38652df1e85996ac8ef0a3a9e` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `7ac00f8940ae1b0251998b0bdab5ae88bf7767167187b684402dfce3293293dc` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `d13d0f5aa4a923e45570076cf6ba2c64eb74a2901dad789bdcef406c44b36ecc` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `e8856bbc1488e7756cd093f11a166fd706cf4aa92a130efdc0c8f0e77095dbbe` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `12bb3cecf76cb4f0f78aeb33bb172863603b5a797ccd8949c49e04ce299e2b0d` | `complete_source_read` |
@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a7bd8036018eebf05173339e0ec14a3e81d517db7eaf02ac51a0709eea73ffce` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `43d2fa7864da066ee61694243660aaa0d0d64221d1a7ba18517d924aadc4007f` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -678,4 +678,4 @@ Episode audit reports use schema v3 and require a detached OpenSSH attestation o
 
 ### 6.82 Verify audit reports without private-key access
 
-Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. A regression removes the signing key after report creation and still verifies the report. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. Hosted validation is pending.
+Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. Regressions remove the signing key after report creation and verify successfully, including a Unicode metadata value. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. Hosted validation is pending.

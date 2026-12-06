@@ -226,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             expected = _audit_link_core(args.episode, args.receipt, args.manifest, args.root,
                                         args.signature, args.allowed_signers, args.principal,
                                         args.allowed_signers_sha256)
-            if canonical_report(observed) != _serialize(expected):
+            if canonical_report(observed) != canonical_report(expected):
                 raise ValueError("saved audit does not match the current episode response and evidence bytes")
             print("OK: episode link, receipt digest, and source bytes agree")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:

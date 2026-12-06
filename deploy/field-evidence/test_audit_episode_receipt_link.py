@@ -144,6 +144,7 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
             verify_report(report, self.allowed_signers, "partner-source-verifier", "f" * 64)
 
     def test_cli_verifies_saved_report_without_auditor_private_key(self):
+        self.write_episode(source_verification_receipt_ref="partner-receipt-µ")
         output = self.base / "episode-audit.json"
         common = ["--episode", str(self.episode), "--receipt", str(self.receipt),
                   "--manifest", str(self.manifest), "--root", str(self.root),
