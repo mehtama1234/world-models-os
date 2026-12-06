@@ -130,6 +130,7 @@ def verify_artifact_binding(
         "repository": repository,
         "source_commit": source_commit,
         "workflow_run_id": run_id,
+        "verification_run_id": None,
         "artifact_id": artifact["id"],
         "artifact_name": expected_name,
         "artifact_archive_sha256": archive_digest[7:],
@@ -249,6 +250,7 @@ def main() -> int:
     parser.add_argument("--repository", required=True)
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--workflow-run-id", required=True, type=int)
+    parser.add_argument("--verification-run-id", required=True, type=int)
     parser.add_argument("--report-out", required=True, type=Path)
     parser.add_argument("--release-record-template", required=True, type=Path)
     parser.add_argument("--release-record-out", required=True, type=Path)
@@ -260,10 +262,18 @@ def main() -> int:
             acceptance_script_path=Path(__file__).with_name("monitoring_live_reconciliation_acceptance.py"),
             token=os.environ.get("GITHUB_TOKEN"),
         )
+        if args.verification_run_id < 1:
+            raise ArtifactError("verification workflow run ID must be a positive integer")
+        report["verification_run_id"] = args.verification_run_id
         raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode("utf-8")
         fd = os.open(args.report_out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "wb") as stream:
             stream.write(raw)
+        ci_raw = (json.dumps(ci_report, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        ci_path = args.report_out.with_name("ci-verification.json")
+        ci_fd = os.open(ci_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(ci_fd, "wb") as stream:
+            stream.write(ci_raw)
         prepared_digest = prepare_release_record(
             args.release_record_template, args.release_record_out, artifact_report=report, ci_report=ci_report,
         )
