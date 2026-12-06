@@ -107,7 +107,12 @@ def prepare_assertion(record_path: Path, report_path: Path, *, reviewer_principa
                       outcome: str, review_note: str, reviewed_utc: str,
                       qualification_ref: str, qualification_policy_sha256: str,
                       conflict_check_ref: str,
-                      provider_recheck_report_path: Path | None = None) -> bytes:
+                      provider_recheck_report_path: Path | None = None,
+                      bundle_path: Path | None = None,
+                      restored_bundle_path: Path | None = None,
+                      evidence_root: Path | None = None,
+                      preparer_allowed_signers_sha256: str | None = None,
+                      reviewer_allowed_signers_sha256: str | None = None) -> bytes:
     record_raw = retention._read_regular(record_path, "retention record", retention.MAX_RECORD_BYTES)
     report_raw = retention._read_regular(report_path, "retention verification report", MAX_ASSERTION_BYTES)
     record = retention._decode_record(record_raw)
@@ -134,6 +139,20 @@ def prepare_assertion(record_path: Path, report_path: Path, *, reviewer_principa
         )
     if outcome == "ACCEPT" and recheck_digest is None:
         raise retention.RetentionError("ACCEPT requires a bound independent provider recheck report")
+    if outcome == "ACCEPT":
+        verification_inputs = (
+            bundle_path, restored_bundle_path, evidence_root,
+            preparer_allowed_signers_sha256, reviewer_allowed_signers_sha256,
+        )
+        if any(item is None for item in verification_inputs):
+            raise retention.RetentionError("ACCEPT preparation requires the bundle, restored bundle, evidence root, and pinned signer policies")
+        current_report = retention.verify_record(
+            bundle_path, record_path, evidence_root, restored_bundle_path,
+            preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+            reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+        )
+        if report_raw != _canonical(current_report):
+            raise retention.RetentionError("verification report differs from the deterministic current report")
     if not isinstance(review_note, str) or not review_note.strip() or len(review_note.encode("utf-8")) > 4096:
         raise retention.RetentionError("review note must contain 1 to 4096 UTF-8 bytes")
     if not isinstance(qualification_ref, str) or not qualification_ref.strip():
@@ -327,6 +346,11 @@ def main(argv: list[str] | None = None) -> int:
     prepare.add_argument("--qualification-policy-sha256", required=True)
     prepare.add_argument("--conflict-check-ref", required=True)
     prepare.add_argument("--provider-recheck-report", type=Path)
+    prepare.add_argument("--bundle", type=Path)
+    prepare.add_argument("--restored-bundle", type=Path)
+    prepare.add_argument("--evidence-root", type=Path)
+    prepare.add_argument("--preparer-allowed-signers-sha256")
+    prepare.add_argument("--reviewer-allowed-signers-sha256")
     prepare.add_argument("--assertion-out", type=Path, required=True)
     verify = commands.add_parser("verify", help="verify a separately signed retention review")
     for name in ("bundle", "record", "evidence-root", "report", "assertion", "signature", "allowed-signers"):
@@ -359,6 +383,10 @@ def main(argv: list[str] | None = None) -> int:
                 qualification_policy_sha256=args.qualification_policy_sha256,
                 conflict_check_ref=args.conflict_check_ref,
                 provider_recheck_report_path=args.provider_recheck_report,
+                bundle_path=args.bundle, restored_bundle_path=args.restored_bundle,
+                evidence_root=args.evidence_root,
+                preparer_allowed_signers_sha256=args.preparer_allowed_signers_sha256,
+                reviewer_allowed_signers_sha256=args.reviewer_allowed_signers_sha256,
             )
             retention._write_private_exclusive(args.assertion_out, raw)
             result = json.loads(raw)

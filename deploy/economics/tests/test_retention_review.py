@@ -75,6 +75,10 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             qualification_policy_sha256="f" * 64,
             conflict_check_ref="conflict-check:retention-2026-12-06",
             provider_recheck_report_path=self.recheck_report_path,
+            bundle_path=self.case.bundle, restored_bundle_path=self.case.restored,
+            evidence_root=self.case.evidence_root,
+            preparer_allowed_signers_sha256=self.case.preparer_sha,
+            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
         )
         self.assertion_path.write_bytes(assertion)
         self.assertion_path.chmod(0o600)
@@ -129,6 +133,15 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 reviewed_utc="2026-12-06T11:30:00Z", qualification_ref="credential:reviewer",
                 qualification_policy_sha256="f" * 64, conflict_check_ref="conflict-check:test",
             )
+
+    def test_rejects_forged_ready_report_before_accept_assertion(self):
+        report = json.loads(self.report_path.read_text())
+        report["offhost_retention_verified"] = True
+        self.report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+        self.report_path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "verification report differs from the deterministic current report"):
+            self._prepare_and_sign(outcome="ACCEPT")
+        self.assertFalse(self.assertion_path.exists())
 
     def test_rejects_recheck_report_for_another_bundle_or_operator(self):
         self._prepare_and_sign(outcome="REJECT")

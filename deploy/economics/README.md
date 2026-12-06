@@ -163,6 +163,8 @@ The S3 acceptance suite exercises this CLI mode through `retention_review.py pre
 
 The retention reviewer accepts only the exact schema-v1 AWS S3 recheck report fields. Unknown or missing fields fail closed so an added claim cannot silently enter a signed review; changing the provider report requires an explicit schema and verifier update.
 
+Preparing an `ACCEPT` also requires the original bundle, retrieved bundle, capture evidence root, and both pinned packet signer policies. `retention_review.py prepare` reruns the retention verifier against those bytes and refuses to write an assertion unless the supplied report exactly matches the deterministic result. `REJECT` remains available for an incomplete or inconsistent report.
+
 Before a report can be used, its provider, bucket, key, immutable version, and fixed scope statement must match the retention record and the collector's documented limits. A report for a different object or with inflated authentication claims cannot satisfy an `ACCEPT` review even when its bundle digest and caller claims otherwise match.
 
 Complete the initialized `retention-record.json` only from the organization's retention process. Set `object.sha256` and `object.size_bytes` to the uploaded archive values, and record the immutable provider version. Set `protection.observed_utc` to the declared observation time and `retain_until_utc` to the provider-declared expiry; verification checks that the expiry covers `policy.minimum_retention_days` and has not elapsed. Save bounded raw captures at the paths listed in `evidence` and record their SHA-256 values. Include exactly one capture for each required kind: `provider_object_capture`, `access_policy_capture`, and `restore_capture`. Finally, place the object retrieved from that version at `--restored-bundle`, and record its digest and restore start/completion times. A locally consistent record remains an operator assertion and does not establish that the provider actually retained or returned those bytes.
@@ -173,6 +175,11 @@ Once verification returns `READY_FOR_INDEPENDENT_REVIEW`, complete the separate-
 python3 deploy/economics/retention_review.py prepare \
   --record /secure/worldos/economics/retention-record.json \
   --report /secure/worldos/economics/retention-verification.json \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --restored-bundle /secure/worldos/economics/retrieved/portable-evidence.zip \
+  --evidence-root /secure/worldos/economics/retention-captures \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
   --reviewer-principal retention-reviewer \
   --outcome ACCEPT \
   --review-note 'Reviewed the provider captures and exact restored bundle digest.' \

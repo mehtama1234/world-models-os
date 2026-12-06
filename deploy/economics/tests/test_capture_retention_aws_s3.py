@@ -414,6 +414,10 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             "--qualification-ref", "credential:test-reviewer",
             "--qualification-policy-sha256", "f" * 64, "--conflict-check-ref", "conflict-check:test",
             "--provider-recheck-report", str(provider_report), "--assertion-out", str(assertion_path),
+            "--bundle", str(self.case.bundle), "--restored-bundle",
+            str(original / "retrieved-economics-evidence.zip"), "--evidence-root", str(original),
+            "--preparer-allowed-signers-sha256", self.case.preparer_sha,
+            "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
         ], text=True, capture_output=True)
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
         assertion = assertion_path.read_bytes()
