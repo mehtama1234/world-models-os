@@ -265,6 +265,21 @@ class ReleaseRecordTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(report.read_bytes()).hexdigest(), digest)
             self.assertEqual(report.stat().st_mode & 0o777, 0o600)
 
+    def test_worker_acceptance_report_output_is_created_exclusively(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, evidence, assertion, signature, signers, signers_sha = self.make_signed_worker_packet(root)
+            report = root / "worker-report.json"
+            target = root / "report-target.json"
+            target.write_text("preserve this file\n", encoding="utf-8")
+            report.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "must not overwrite"):
+                verify_pass_worker_acceptance(
+                    self.record, packet, evidence, report, assertion, signature, signers, signers_sha,
+                )
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve this file\n")
+
     def test_worker_acceptance_rejects_unaccepted_review_and_scope_mismatch(self):
         self.test_pass_requires_all_checks_and_evidence()
         with tempfile.TemporaryDirectory() as directory:

@@ -465,7 +465,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, signed monitoring-attestation verifier/tests/template, release CLI integration, mTLS release binding, bounded runtime collector/tests/operator instructions, semantic monitoring parser/collector integration/reconciliation verifier/tests/locked parser dependency/live mTLS acceptance and operator instructions, and the post-run monitoring artifact verifier/tests and `workflow_run` verifier workflow. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, signed monitoring-attestation verifier/tests/template, release CLI integration, mTLS release binding, bounded runtime collector/tests/operator instructions, semantic monitoring parser/collector integration/reconciliation verifier/tests/locked parser dependency/live mTLS acceptance and operator instructions, the post-run monitoring artifact verifier/tests and `workflow_run` verifier workflow, and the worker-acceptance release report handoff and regression. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -537,12 +537,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `1ec9e70e16991f199efac7de84e37a7842d5f576a7e7209f47091f504b6e7dd0` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `149bb6ab93d66d73fabfcd25184c0e2ad4cba86a13d2636c30b845f4d58e6707` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `b5470cdd4e63bd9a27a45404373b4aa4734f9040879b79db25c30caae36804a3` | `complete_source_read` |
+| `deploy/releases/README.md` | `2efdc5975796e5db5bbc17590ca17f22af9574e90d192d7ee454aca3fc0dc8c6` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `2f37723fcc9b70f57c90616e2dfa418b0da5bf133ae78cb5206bb314e0f7b256` | `complete_source_read` |
-| `deploy/releases/test_validate_record.py` | `d225a7c3800666050d2c003687e001d15df42b3e6ebd1b6041577cbc74a5c807` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `644578a3f82c89e47143b3664f42c33e20346e73beb4227d9e529d60e0cf6d93` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `2b33d38352aa5f5da5e6a4b578f033692dcc95f64f471e783baaa0e58c2aa432` | `selected_sections_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -622,7 +622,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/workers/test_verify_acceptance_record.py` | `79d8970e5813dae0fdf3e1cff1c7f60402708de04150ecf85684932bea7bcc85` | `complete_source_read` |
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
-| `deploy/workers/README.md` | `5fc4e6e656db9f5667e625c26b2078bd90f376d20f9dec1742ac08ca9e823db4` | `complete_source_read` |
+| `deploy/workers/README.md` | `60b0fa22eaf6099679b178e756fadea1672696250fec87dee4557c82f7b7df4d` | `selected_sections_read` |
 | `deploy/database/verify_recovery_record.py` | `652f65e00ad2e84158e40671b2e414c40645efa6cdff57f3960d0912c27fcb9e` | `complete_source_read` |
 | `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `df2b814b597038815f965b9f98fe22fe509f9827a5154427a4090650f555c7ac` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `95b423e0274ec799637ea6b83036a3de22c5d75b8fdc787b20da0e59a3025a1d` | `selected_sections_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -842,3 +842,7 @@ Constraining status labels to known unverified values still leaves inconsistent 
 ### 6.119 Bind worker-mesh review to a non-operator principal claim
 
 The worker acceptance verifier checks a detached reviewer signature against exact packet bytes and a pinned allowlist. It now requires the packet to name its operator, rejects a self-review using the same principal string, and requires the signed principal to match any intended reviewer named in the packet. Regressions cover matching distinct principals, self-review, and a reviewer mismatch. The 13 worker acceptance tests and 154 release tests pass locally. Hosted run `47692547611` initially failed its Zero-GPU release acceptance step because the integration fixture omitted the newly required operator and reviewer principals. Follow-up run `47693380240` on commit `12ca29ddca8f1f512760436ea830805a00f1adb7` passed all three required hosted gates. Worker acceptance template artifact `16005828745` has GitHub-reported archive digest `sha256:c5fbff8ec8f21868bd16754f36370275cc84223538aa5684dcf802a2a0100634` and expires `2027-03-06T19:45:25Z`. The separate monitoring-artifact follow-up run `47693520161` was skipped, so no portable artifact-binding verification is claimed. The report records only that supplied principal strings differ; reviewer identity and qualification, actual independence, operator facts, and acceptance decisions remain unverified. Cross-host deployment and separate host ownership still require deployment-owned evidence.
+
+### 6.123 Bind release acceptance to the verifier's captured report bytes
+
+The release gate previously asked the worker verifier subprocess to write its report to a path, then reopened that path to parse and hash it. If another process replaced the file between the verifier's write and the release gate's read, the release could bind bytes different from the report it had just validated. The release gate now consumes the subprocess's JSON output directly, parses and validates it in memory, reconstructs the verifier's canonical report bytes, and writes those bytes itself with exclusive creation and mode `0600`. A regression confirms a preexisting symlink report path is refused and its target remains unchanged. Focused release tests pass; full suite, source pins, and hosted validation remain pending. This closes the report handoff race within this release path; it does not authenticate packet assertions, reviewer identity, or operator facts.

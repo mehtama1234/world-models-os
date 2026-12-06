@@ -736,7 +736,7 @@ def verify_pass_worker_acceptance(
     try:
         result = subprocess.run(
             [sys.executable, str(verifier), str(packet_path),
-             "--evidence-root", str(evidence_root), "--report-out", str(report_path),
+             "--evidence-root", str(evidence_root),
              "--review-assertion", str(review_assertion), "--review-signature", str(review_signature),
              "--allowed-signers", str(allowed_signers), "--allowed-signers-sha256", allowed_signers_sha256],
             check=False, capture_output=True, text=True, timeout=120,
@@ -745,16 +745,18 @@ def verify_pass_worker_acceptance(
         raise ValueError(f"worker acceptance verifier could not complete: {type(exc).__name__}") from exc
     if result.returncode:
         raise ValueError("worker acceptance packet or signed reviewer assertion failed verification")
-    if report_path.is_symlink() or not report_path.is_file() or report_path.stat().st_size > 1024 * 1024:
-        raise ValueError("worker acceptance verification report must be a regular file no larger than 1 MiB")
-    if stat.S_IMODE(report_path.stat().st_mode) != 0o600:
-        raise ValueError("worker acceptance verification report must have mode 0600")
-    raw = report_path.read_bytes()
+    if len(result.stdout.encode("utf-8")) > 1024 * 1024:
+        raise ValueError("worker acceptance verification report must be no larger than 1 MiB")
     try:
-        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+        report = json.loads(result.stdout, object_pairs_hook=_unique_object,
                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError("worker acceptance verifier report is not unambiguous JSON") from exc
+    if not isinstance(report, dict):
+        raise ValueError("worker acceptance verifier report must be a JSON object")
+    raw = (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    if len(raw) > 1024 * 1024:
+        raise ValueError("worker acceptance verification report must be no larger than 1 MiB")
     packet_raw = packet_path.read_bytes()
     expected_packet_digest = hashlib.sha256(packet_raw).hexdigest()
     try:
@@ -783,6 +785,14 @@ def verify_pass_worker_acceptance(
             or report.get("assertions_authenticated") is not False
             or report.get("operator_facts_status") != "OPERATOR_REPORTED_UNVERIFIED"):
         raise ValueError("worker packet must be ready for independent review with a signed ACCEPT assertion and unverified operator facts")
+    try:
+        report_fd = os.open(report_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(report_fd, "wb") as output:
+            output.write(raw)
+            output.flush()
+            os.fsync(output.fileno())
+    except FileExistsError as exc:
+        raise ValueError("worker acceptance verification report output must not overwrite an existing file") from exc
     digest = hashlib.sha256(raw).hexdigest()
     evidence = record["checks"]["worker_mesh_acceptance"]["evidence"]
     if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):

@@ -71,6 +71,8 @@ Before signing, record the operator principal and, when known, the intended inde
 
 The template starts with every criterion `NOT_RUN`. Missing or inconclusive evidence must stay `NOT_RUN` or `UNKNOWN`; a failure derives `HOLD`.
 
+The [production release CLI](../releases/README.md) reruns this verifier before a release `PASS`. It consumes the verifier's report from captured process output, validates the report in memory, then writes the deterministic report itself with exclusive creation and mode `0600`. This avoids reopening a child-written report path between verification and release binding. The report digest must still be pinned in the release record; this check does not authenticate operator facts, reviewer identity, or qualification.
+
 | Field | Record |
 | --- | --- |
 | Acceptance ID and UTC window | `NOT_RUN` until assigned |
