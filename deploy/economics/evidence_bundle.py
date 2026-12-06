@@ -367,6 +367,7 @@ def verify_bundle(
         "schema_version": 1,
         "decision": "VERIFIED_PORTABLE_ECONOMICS_EVIDENCE_BUNDLE",
         "bundle_sha256": hashlib.sha256(raw).hexdigest(),
+        "bundle_size_bytes": len(raw),
         "measurement_status": verification["measurement_status"],
         "packet_sha256": manifest["packet_sha256"],
         "review_outcome": manifest["review_outcome"],

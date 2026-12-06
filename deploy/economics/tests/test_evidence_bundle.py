@@ -61,6 +61,7 @@ class EconomicsBundleTests(unittest.TestCase):
         report = self._verify(self.bundle_path)
         self.assertEqual(report["decision"], "VERIFIED_PORTABLE_ECONOMICS_EVIDENCE_BUNDLE")
         self.assertEqual(report["bundle_sha256"], digest)
+        self.assertEqual(report["bundle_size_bytes"], len(self.bundle_path.read_bytes()))
         self.assertEqual(report["measurement_status"], "SYNTHETIC_EXAMPLE")
         self.assertEqual(report["source_artifact_count"], 3)
         self.assertFalse(report["source_authenticity_verified"])

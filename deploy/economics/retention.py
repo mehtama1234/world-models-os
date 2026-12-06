@@ -63,8 +63,7 @@ def _read_regular(path: Path, label: str, limit: int) -> bytes:
             os.close(fd)
 
 
-def _read_record(path: Path) -> dict[str, Any]:
-    raw = _read_regular(path, "retention record", MAX_RECORD_BYTES)
+def _decode_record(raw: bytes) -> dict[str, Any]:
     try:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
                            parse_constant=lambda token: (_ for _ in ()).throw(RetentionError(token)))
@@ -73,6 +72,11 @@ def _read_record(path: Path) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise RetentionError("retention record must be a JSON object")
     return value
+
+
+def _read_record(path: Path) -> tuple[dict[str, Any], bytes]:
+    raw = _read_regular(path, "retention record", MAX_RECORD_BYTES)
+    return _decode_record(raw), raw
 
 
 def _write_private_exclusive(path: Path, raw: bytes) -> None:
@@ -127,7 +131,7 @@ def initialize_record(bundle_path: Path, output_path: Path, *,
         raise RetentionError("retention record template has an unsupported schema")
     record["bundle"] = {
         "sha256": verified["bundle_sha256"],
-        "size_bytes": bundle_path.stat().st_size,
+        "size_bytes": verified["bundle_size_bytes"],
         "packet_sha256": verified["packet_sha256"],
         "measurement_status": verified["measurement_status"],
         "review_outcome": verified["review_outcome"],
@@ -186,14 +190,14 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
         reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
     )
-    record = _read_record(record_path)
+    record, record_bytes = _read_record(record_path)
     top_fields = {"schema_version", "decision", "bundle", "object", "protection",
                   "policy", "restore", "evidence", "assertions_authenticated", "provider_queried"}
     if set(record) != top_fields or record.get("schema_version") != 1 or type(record.get("schema_version")) is not int:
         raise RetentionError("retention record fields do not match schema version 1")
     if record.get("decision") != "NOT_RUN" or record.get("assertions_authenticated") is not False or record.get("provider_queried") is not False:
         raise RetentionError("input record must preserve NOT_RUN and unauthenticated provider scope")
-    expected_bundle = {"sha256": bundle["bundle_sha256"], "size_bytes": bundle_path.stat().st_size,
+    expected_bundle = {"sha256": bundle["bundle_sha256"], "size_bytes": bundle["bundle_size_bytes"],
                        "packet_sha256": bundle["packet_sha256"],
                        "measurement_status": bundle["measurement_status"],
                        "review_outcome": bundle["review_outcome"]}
@@ -292,7 +296,7 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     return {
         "schema_version": 1,
         "decision": "NOT_RUN" if missing else "READY_FOR_INDEPENDENT_REVIEW",
-        "record_sha256": hashlib.sha256(_read_regular(record_path, "retention record", MAX_RECORD_BYTES)).hexdigest(),
+        "record_sha256": hashlib.sha256(record_bytes).hexdigest(),
         "bundle_sha256": bundle["bundle_sha256"],
         "bundle_size_bytes": expected_bundle["size_bytes"],
         "object_version_id": obj["version_id"],

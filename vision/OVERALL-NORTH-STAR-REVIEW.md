@@ -649,15 +649,15 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `de229116a4ac61cf47f046c6f5403167ca7c09ffb53a517fea42478551d50576` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `df3425d4f8980fc37f832c05f27c6fefb71ae7c52bccc69865026ead1934af8d` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
 | `deploy/economics/README.md` | `8ef89eee09e63b1b99724b69df8a76ed6108aaa84dbce90c25c579c1fd6ceae6` | `complete_source_read` |
-| `deploy/economics/evidence_bundle.py` | `0a06fe950fc657bdb6f6abfc5d4881bc3cdca913679a4879b6c497e28ba38ec9` | `complete_source_read` |
-| `deploy/economics/retention.py` | `8d676c58138843fd0c1f912c9a66ffba607bc2cf60ce28e5f8d38ea369e6f41e` | `complete_source_read` |
+| `deploy/economics/evidence_bundle.py` | `1269303c93ce4538baa337aa5a800affaf65fa7ccc0b0a8f114dd00aaa1b0e40` | `complete_source_read` |
+| `deploy/economics/retention.py` | `b53062eed2e087477e5679ed7da9ec99d5886f05bac0788cb5fb65bfb6e0bd33` | `complete_source_read` |
 | `deploy/economics/tests/test_retention.py` | `8b3e9352d96ae454bc7a1671608723a0e77ab60bd3693d3d8634576df0e049bc` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `7f7944fdd8302e05c195216e1880772d67c0da68467f0d84cb1e2534e8d82570` | `complete_source_read` |
-| `deploy/economics/tests/test_evidence_bundle.py` | `497ab1b619545c3bf763014253dce9d5cbe1d02849815410db2916f62d307125` | `complete_source_read` |
+| `deploy/economics/tests/test_evidence_bundle.py` | `90f7fa12f505bbab13d82cb66eeebf55ff7c7f82a17cce45aa2546d5d07aa8c8` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `d3d728610ad6e4737691c91a3db8a598824f22b63316bf5a4a5b562f05f9bbcc` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
@@ -873,4 +873,4 @@ The signed economics packet referenced source exports by relative path under a g
 
 ### 6.127 Bind economics bundles to operator-managed retention receipts
 
-**In progress locally.** Added a deterministic retention record initialized from the exact signed economics bundle, with declared immutable object version, encryption/versioning, retention window, access policy, raw provider and policy captures, and a retrieved bundle whose bytes are independently reverified. The input decision remains `NOT_RUN`; a complete local report says only `READY_FOR_INDEPENDENT_REVIEW`. Nine focused regressions and all 42 economics tests pass; all 187 source pins and the draft-only claims gate pass. Hosted follow-through is pending. Provider truth, authenticated assertions, off-host retention, qualified review, and actual billing remain unverified until a separately governed reviewer evaluates real provider evidence.
+**In progress locally.** Added a deterministic retention record initialized from the exact signed economics bundle, with declared immutable object version, encryption/versioning, retention window, access policy, raw provider and policy captures, and a retrieved bundle whose bytes are independently reverified. The input decision remains `NOT_RUN`; a complete local report says only `READY_FOR_INDEPENDENT_REVIEW`. Nine focused regressions and all 42 economics tests pass. Follow-up hardening derives the bundle size from the same verified byte snapshot and hashes the exact parsed retention-record snapshot to avoid post-validation path reopens. Source pins and the draft-only claims gate pass; hosted follow-through is pending. Provider truth, authenticated assertions, off-host retention, qualified review, and actual billing remain unverified until a separately governed reviewer evaluates real provider evidence.
