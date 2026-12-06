@@ -82,8 +82,10 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         )
 
     finished = report.get("collection_complete") is True and all(is_finished(row) for row in jobs)
-    ready = sum(isinstance(row, dict) and row.get("audit", {}).get("verdict") == "RELEASE" for row in jobs)
-    bad = sum(isinstance(row, dict) and row.get("audit", {}).get("verdict") == "HOLD" for row in jobs)
+    ready = sum(isinstance(row, dict) and isinstance(row.get("audit"), dict)
+                and row["audit"].get("verdict") == "RELEASE" for row in jobs)
+    bad = sum(isinstance(row, dict) and isinstance(row.get("audit"), dict)
+              and row["audit"].get("verdict") == "HOLD" for row in jobs)
     adjudicated = finished and ready + bad == len(jobs)
     strata: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in jobs:
@@ -137,9 +139,70 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                 ("worldos_within_miss_tolerance", world_ok), ("baseline_within_miss_tolerance", base_ok),
                 ("strata", strata_rows), ("eligible", eligible))):
             raise ValueError("saved baseline eligibility disagrees with job evidence")
-    if report.get("target_status") == "MET_IN_PILOT" and any(
-            comparisons[name].get("eligible") is not True for name in baselines):
-        raise ValueError("pilot target cannot be met with ineligible baseline comparisons")
+
+    # Recompute the time evidence and resulting pilot-level target decision too;
+    # the saved summary and its receipt hash are both operator-controlled bytes.
+    expected_hours: dict[str, float | None] = {}
+    totals: dict[str, dict[str, float | None]] = {}
+    for name in strategies:
+        totals[name] = {}
+        for field in ("cycle_seconds", "reset_seconds", "operator_seconds", "inference_usd"):
+            values = []
+            for row in jobs:
+                results = row.get("results")
+                arm = results.get(name) if isinstance(results, dict) else None
+                costs = arm.get("costs") if isinstance(arm, dict) else None
+                metric = costs.get(field) if isinstance(costs, dict) else None
+                if not isinstance(metric, dict) or "total" not in metric:
+                    raise ValueError("saved comparison summary lacks job cost evidence")
+                value = metric["total"]
+                if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+                    raise ValueError("saved comparison summary has invalid job cost evidence")
+                values.append(value)
+            totals[name][field] = sum(values) if finished and None not in values else None
+        cycle, reset = totals[name]["cycle_seconds"], totals[name]["reset_seconds"]
+        expected_hours[name] = (cycle + reset) / 3600 if cycle is not None and reset is not None else None
+        score = scores[name]
+        if not _json_equal(score.get("physical_hours"), expected_hours[name]):
+            raise ValueError("saved physical hours disagree with job cost evidence")
+
+    reductions: dict[str, float | None] = {}
+    for name in baselines:
+        baseline_hours, world_hours = expected_hours[name], expected_hours["WorldOS"]
+        reduction = None
+        if baseline_hours and world_hours is not None:
+            reduction = 1 - world_hours / baseline_hours
+        reductions[name] = reduction
+        if not _json_equal(comparisons[name].get("hours_reduction"), reduction):
+            raise ValueError("saved hours reduction disagrees with job cost evidence")
+    if not _json_equal(report.get("hours_reduction"), reductions["Checklist"]):
+        raise ValueError("saved pilot hours reduction disagrees with job cost evidence")
+
+    target_status = "INSUFFICIENT_EVIDENCE"
+    comparisons_complete = (
+        ready > 0
+        and expected_scores["WorldOS"][2] is not None
+        and all(reductions[name] is not None for name in baselines)
+        and all(comparisons[name].get("baseline_within_miss_tolerance") is not None for name in baselines)
+        and all(comparisons[name].get("eligible") is not None for name in baselines)
+    )
+    if comparisons_complete:
+        within_budget = True
+        for row in jobs:
+            results = row["results"]
+            for name in strategies:
+                overrun = results[name].get("time_overrun")
+                if not isinstance(overrun, bool):
+                    raise ValueError("saved comparison summary has invalid time-budget evidence")
+                within_budget = within_budget and not overrun
+        target = pilot.get("hours_reduction_target")
+        if isinstance(target, bool) or not isinstance(target, (int, float)):
+            raise ValueError("saved pilot has an invalid hours-reduction target")
+        meets_target = all(comparisons[name].get("eligible") is True
+                           and reductions[name] + 1e-12 >= target for name in baselines)
+        target_status = "MET_IN_PILOT" if within_budget and meets_target else "NOT_MET_IN_PILOT"
+    if report.get("target_status") != target_status:
+        raise ValueError("saved pilot target status disagrees with job evidence")
 
 
 def _load(path: Path) -> tuple[bytes, dict[str, Any]]:

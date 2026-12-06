@@ -360,10 +360,27 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
     # the offline exporter accept eligibility that contradicts the saved jobs.
     keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction",
             "baseline_comparisons", "target_status")
-    core = {key: receipt[key] for key in keys}
-    report_sha = db.digest(core)
-    report = {**core, "sha256": report_sha}
-    artifact_sha = db.digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
-    forged = {**report, "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
+
+    def reseal(value):
+        core = {key: value[key] for key in keys}
+        report_sha = db.digest(core)
+        report = {**core, "sha256": report_sha}
+        artifact_sha = db.digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
+        return {**report, "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
+
+    forged = reseal(receipt)
     with pytest.raises(ValueError, match="eligibility disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["hours_reduction"] = .5
+    forged["baseline_comparisons"]["Checklist"]["hours_reduction"] = .5
+    forged = reseal(forged)
+    with pytest.raises(ValueError, match="hours reduction disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["target_status"] = "MET_IN_PILOT"
+    forged = reseal(forged)
+    with pytest.raises(ValueError, match="target status disagrees"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
