@@ -86,6 +86,31 @@ python3 deploy/economics/evidence_bundle.py verify \
   --report-out /secure/worldos/economics/bundle-verification.json
 ```
 
+## Record operator-managed retention and restore evidence
+
+`retention.py` prepares a mode-0600 `NOT_RUN` record bound to the verified archive's digest, size, packet, measurement status, and review outcome. After storing the archive, the operator can fill the object version, encryption/versioning/retention declarations, access-policy reference, restore interval, retrieved archive digest, and three local capture references (`provider_object_capture`, `access_policy_capture`, and `restore_capture`). Keep those capture files and the record in a private mode-0700 directory. This workflow verifies exact local bytes and the declared retention window; it never queries the storage provider and cannot authenticate the operator's assertions.
+
+```sh
+python3 deploy/economics/retention.py init \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --record-out /secure/worldos/economics/retention-record.json
+
+python3 deploy/economics/retention.py verify \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --restored-bundle /secure/worldos/economics/retrieved/portable-evidence.zip \
+  --record /secure/worldos/economics/retention-record.json \
+  --evidence-root /secure/worldos/economics/retention-captures \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --report-out /secure/worldos/economics/retention-verification.json
+```
+
+`READY_FOR_INDEPENDENT_REVIEW` means the archive and retrieved bytes match and the supplied record is complete, time-bounded, and internally consistent. It is not a verified remote backup: reports keep `provider_queried`, `assertions_authenticated`, `offhost_retention_verified`, reviewer identity, and reviewer qualification false. `NOT_RUN` indicates missing evidence. A provider must still be independently inspected and the reviewer must assess the captures and record under the organization's retention policy.
+
+Complete the initialized `retention-record.json` only from the organization's retention process. Set `object.sha256` and `object.size_bytes` to the uploaded archive values, and record the immutable provider version. Set `protection.observed_utc` to the declared observation time and `retain_until_utc` to the provider-declared expiry; verification checks that the expiry covers `policy.minimum_retention_days` and has not elapsed. Save bounded raw captures at the paths listed in `evidence` and record their SHA-256 values. Include exactly one capture for each required kind: `provider_object_capture`, `access_policy_capture`, and `restore_capture`. Finally, place the object retrieved from that version at `--restored-bundle`, and record its digest and restore start/completion times. A locally consistent record remains an operator assertion and does not establish that the provider actually retained or returned those bytes.
+
 Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
 inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit
 allocation rule, complete cost and attempt inventories, and a complete receipt

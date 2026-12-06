@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "decision": "NOT_RUN",
+  "bundle": {
+    "sha256": null,
+    "size_bytes": null,
+    "packet_sha256": null,
+    "measurement_status": null,
+    "review_outcome": null
+  },
+  "object": {
+    "provider_ref": null,
+    "object_ref": null,
+    "version_id": null,
+    "sha256": null,
+    "size_bytes": null
+  },
+  "protection": {
+    "server_side_encrypted": false,
+    "versioning_enabled": false,
+    "lock_mode": "NONE",
+    "retain_until_utc": null,
+    "observed_utc": null
+  },
+  "policy": {
+    "minimum_retention_days": null,
+    "access_policy_ref": null
+  },
+  "restore": {
+    "target_ref": null,
+    "retrieved_bundle_sha256": null,
+    "started_utc": null,
+    "completed_utc": null
+  },
+  "evidence": [],
+  "assertions_authenticated": false,
+  "provider_queried": false
+}
