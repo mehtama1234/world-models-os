@@ -617,12 +617,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/backend/tests/test_control_contracts.py` | `ab9aaccd5320943d83b0207bf91abc8d62fab8a7998d3ae962d434a9a292ba96` | `selected_sections_read` |
 | `platform/backend/tests/test_truthbench_product_d.py` | `d27d45473f493f092839a1d858051249bfbcb7ed93b4858d8bf3017c590fdb85` | `selected_sections_read` |
 | `platform/backend/tests/test_worker_mesh_docker.py` | `10c25aacfadac367a9aad5be34c7a562b171f9a3b8ae334f0c767192a24d672b` | `selected_sections_read` |
-| `deploy/workers/verify_acceptance_record.py` | `deade267680b0b89f2d2975a005d37f73768bbbc123fefa75a48da5df2e1f98a` | `complete_source_read` |
+| `deploy/workers/verify_acceptance_record.py` | `57a4a701257c4bd443238785423cc6753649966875c0fa01dfc57b67e19fdc5d` | `complete_source_read` |
 | `deploy/workers/acceptance-record.template.json` | `9b16553d43ff9821ad452a1248a5f0f0170bd6b70fa7b36b27a6d711f957f2ab` | `complete_source_read` |
-| `deploy/workers/test_verify_acceptance_record.py` | `e456a91e25dfeed44be6c2fe9998c24432951131ce7f2043070d95d4b23701d8` | `complete_source_read` |
+| `deploy/workers/test_verify_acceptance_record.py` | `79d8970e5813dae0fdf3e1cff1c7f60402708de04150ecf85684932bea7bcc85` | `complete_source_read` |
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
-| `deploy/workers/README.md` | `afcb44f47c74615b355a23badb3cdcc26056a060d706c67099333ccbbea169c4` | `complete_source_read` |
+| `deploy/workers/README.md` | `5fc4e6e656db9f5667e625c26b2078bd90f376d20f9dec1742ac08ca9e823db4` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `652f65e00ad2e84158e40671b2e414c40645efa6cdff57f3960d0912c27fcb9e` | `complete_source_read` |
 | `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `026d87aa8ba682e88aa910cac05a588b0b401ff984fb6470fe2cd9e1f6b869be` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `e7cf8da0f60257caf60c02e6d92937ba12b350babb0e658374fb896a8db814e7` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata

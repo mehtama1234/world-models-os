@@ -8,7 +8,10 @@ import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from verify_acceptance_record import CHECK_IDS, _read_record, validate_record, verify_review_assertion
+from verify_acceptance_record import (
+    CHECK_IDS, _read_bounded_regular_file, _read_record, validate_record,
+    verify_review_assertion,
+)
 
 
 class AcceptanceRecordTests(unittest.TestCase):
@@ -175,6 +178,16 @@ class AcceptanceRecordTests(unittest.TestCase):
         path.write_text('{"schema_version":1,"schema_version":1}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
             _read_record(path)
+
+    def test_bounded_inputs_reject_symlinks_nonfiles_and_oversize_bytes(self):
+        link = self.root / "linked-input.json"
+        link.symlink_to(self.root / "gateway.txt")
+        with self.assertRaisesRegex(ValueError, "regular non-symlink file"):
+            _read_bounded_regular_file(link, "review assertion", 100)
+        with self.assertRaisesRegex(ValueError, "regular non-symlink file"):
+            _read_bounded_regular_file(self.root, "review assertion", 100)
+        with self.assertRaisesRegex(ValueError, "exceeds the 4 byte limit"):
+            _read_bounded_regular_file(self.root / "gateway.txt", "review assertion", 4)
 
     @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
     def test_cli_verifies_signed_review_assertion_bound_to_exact_packet(self):

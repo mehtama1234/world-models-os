@@ -326,10 +326,6 @@ def verify_review_assertion(
 
     signature = Path(signature_path)
     signers = Path(allowed_signers)
-    if signature.is_symlink() or not signature.is_file():
-        raise ValueError("review signature must be a regular non-symlink file")
-    if signers.is_symlink() or not signers.is_file():
-        raise ValueError("allowed signers must be a regular non-symlink file")
     if not isinstance(expected_allowed_signers_sha256, str) or not SHA256_RE.fullmatch(expected_allowed_signers_sha256):
         raise ValueError("expected allowed-signers digest must be lowercase SHA-256")
     signature_bytes = _read_bounded_regular_file(
@@ -379,11 +375,32 @@ def _reject_json_constant(value: str):
 
 
 def _read_bounded_regular_file(path: Path, label: str, limit: int) -> bytes:
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"{label} must be a regular non-symlink file")
-    if path.stat().st_size > limit:
-        raise ValueError(f"{label} exceeds the {limit} byte limit")
-    return path.read_bytes()
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    if nofollow is None:
+        raise ValueError("platform does not support race-safe input file verification")
+    try:
+        file_fd = os.open(path, os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0))
+    except OSError as exc:
+        raise ValueError(f"{label} must be a regular non-symlink file") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            raise ValueError(f"{label} must be a regular non-symlink file")
+        with os.fdopen(file_fd, "rb") as stream:
+            file_fd = -1
+            chunks = []
+            size = 0
+            while True:
+                chunk = stream.read(min(1024 * 1024, limit + 1 - size))
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > limit:
+                    raise ValueError(f"{label} exceeds the {limit} byte limit")
+                chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
 
 
 def _write_report_exclusive(report: dict[str, Any], output_path: Path) -> str:
@@ -415,9 +432,8 @@ def _write_report_exclusive(report: dict[str, Any], output_path: Path) -> str:
 
 
 def _read_record(path: Path) -> dict[str, Any]:
-    if path.stat().st_size > MAX_RECORD_BYTES:
-        raise ValueError("acceptance record exceeds the 5 MiB limit")
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    raw = _read_bounded_regular_file(path, "acceptance record", MAX_RECORD_BYTES)
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
 
 
 def main() -> int:
