@@ -506,13 +506,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `980ec4498bfb4453c0b84ab4aaf45f5bc5f957a38652df1e85996ac8ef0a3a9e` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `6c55ebf6791f988b174f272d7c2507fe65b4f4856c39988c263022daf1ee5fb3` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `7ac00f8940ae1b0251998b0bdab5ae88bf7767167187b684402dfce3293293dc` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `e8856bbc1488e7756cd093f11a166fd706cf4aa92a130efdc0c8f0e77095dbbe` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `3bfd7f3e65edb02fb67bafbc11582ce1d11544a83fd5f6658554a819e3c8f078` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `12bb3cecf76cb4f0f78aeb33bb172863603b5a797ccd8949c49e04ce299e2b0d` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `1fd37111d1399ff8dba2e4d16bb8173319e3ec4d225f868bda83058088f627ee` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `b4b9d071ac038edbe3f7f44edda28959dcbd0dacb15396371fa14906c5d298b8` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `5eb74791eb952b2cce3ad29e92d3fd16fea0bd8bc91cd83e00e4ba586055e22f` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -679,3 +679,8 @@ Episode audit reports use schema v3 and require a detached OpenSSH attestation o
 ### 6.82 Verify audit reports without private-key access
 
 Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. Regressions remove the signing key after report creation and verify successfully, including a Unicode metadata value. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. Commit `0f231b6` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and the source-pin/draft-only claims gates in hosted run `47647619750`. The result is repository acceptance evidence only; external identity, source authenticity, and physical outcomes remain unverified.
+
+
+### 6.83 Create auditor reports with private, no-overwrite output
+
+The episode-audit CLI now creates reports only inside an existing mode-0700 directory, with mode-0600 output, exclusive creation, and no symlink following. A collision leaves the prior report unchanged. Regressions cover output permissions, overwrite refusal, symlink targets, and non-private directories; the complete field-evidence suite passes 94 tests. Operator instructions describe the required directory boundary. This protects local report handling but does not establish host identity, signer identity, evidence authenticity, or physical outcomes. Hosted validation is pending.

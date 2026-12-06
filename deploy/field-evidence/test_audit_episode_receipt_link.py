@@ -1,11 +1,12 @@
 import hashlib
 import json
+import stat
 import subprocess
 from pathlib import Path
 import tempfile
 import unittest
 
-from audit_episode_receipt_link import audit_link, main, _serialize
+from audit_episode_receipt_link import audit_link, main, _serialize, _write_private_exclusive
 from episode_audit_attestation import verify_report
 from verify_source_files import verify_sources
 
@@ -154,9 +155,28 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
                   "--auditor-allowed-signers-sha256", self.auditor_policy_sha256]
         self.assertEqual(main(["--create", str(output), *common,
                                "--auditor-signing-key", str(self.signing_key)]), 0)
+        self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+        original = output.read_bytes()
+        self.assertEqual(main(["--create", str(output), *common,
+                               "--auditor-signing-key", str(self.signing_key)]), 1)
+        self.assertEqual(output.read_bytes(), original)
         self.signing_key.unlink()
         self.assertEqual(main(["--verify", str(output), *common,
                                "--auditor-allowed-signers", str(self.allowed_signers)]), 0)
+
+    def test_create_rejects_symlink_output_and_non_private_directory(self):
+        target = self.base / "target.json"
+        target.write_text("preserve", encoding="utf-8")
+        link = self.base / "link.json"
+        link.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            _write_private_exclusive(link, b"replace")
+        self.assertEqual(target.read_text(encoding="utf-8"), "preserve")
+        public_dir = self.base / "public"
+        public_dir.mkdir(mode=0o755)
+        public_dir.chmod(0o755)
+        with self.assertRaisesRegex(ValueError, "private mode-0700"):
+            _write_private_exclusive(public_dir / "audit.json", b"report")
 
     def test_only_explicit_unverified_link_status_is_accepted(self):
         self.write_episode(source_verification_receipt_content_status="FETCHED")

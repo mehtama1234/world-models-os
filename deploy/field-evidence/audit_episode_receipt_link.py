@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -51,6 +53,22 @@ def _load_object(path: Path, limit: int, label: str) -> tuple[bytes, dict[str, A
 
 def _serialize(value: dict[str, Any]) -> bytes:
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
+
+
+def _write_private_exclusive(path: Path, content: bytes) -> None:
+    """Create a report only inside a private directory, without following or replacing paths."""
+    try:
+        parent = path.parent.lstat()
+    except OSError as exc:
+        raise ValueError("audit output directory must exist and be private") from exc
+    if not stat.S_ISDIR(parent.st_mode) or stat.S_ISLNK(parent.st_mode) or stat.S_IMODE(parent.st_mode) & 0o077:
+        raise ValueError("audit output directory must be a private mode-0700 directory")
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+    except FileExistsError as exc:
+        raise ValueError("audit output already exists; refusing to overwrite") from exc
 
 
 def _required_hash(value: Any, field: str) -> str:
@@ -215,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
                                              args.signature, args.allowed_signers, args.principal,
                                              args.allowed_signers_sha256, args.auditor_signing_key,
                                              args.auditor_principal, args.auditor_allowed_signers_sha256))
-            args.create.write_bytes(expected)
+            _write_private_exclusive(args.create, expected)
             print(f"OK: wrote local episode/receipt audit to {args.create}")
         else:
             if args.auditor_allowed_signers is None:
