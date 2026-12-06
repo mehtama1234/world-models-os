@@ -129,11 +129,18 @@ def main() -> int:
         write_private_file_exclusive(args.frame, frame, "trial frame")
         try:
             write_private_file_exclusive(args.assignments, assignments, "trial assignments")
-        except BaseException:
-            unlink_private_file(args.frame, "trial frame")
+        except BaseException as write_error:
+            try:
+                unlink_private_file(args.frame, "trial frame")
+            except BaseException as cleanup_error:
+                write_error.add_note(
+                    f"Cleanup of the trial frame also failed: {cleanup_error}"
+                )
             raise
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
+        for note in getattr(exc, "__notes__", ()):
+            print(f"WARNING: {note}", file=sys.stderr)
         return 2
     print(json.dumps({
         "decision": "EXPORTED_UNSIGNED_LOCAL_INPUTS",

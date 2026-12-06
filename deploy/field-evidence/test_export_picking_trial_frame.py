@@ -76,6 +76,39 @@ class ExportPickingTrialFrameTests(unittest.TestCase):
             self.assertFalse(frame_path.exists())
             self.assertEqual(assignments_path.read_bytes(), b"preserve existing artifact")
 
+    def test_cleanup_sync_error_does_not_hide_second_output_collision(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            response = root / "study.json"
+            frame_path = root / "frame.json"
+            assignments_path = root / "assignments.json"
+            response.write_text(json.dumps(board_fixture()), encoding="utf-8")
+            assignments_path.write_bytes(b"preserve existing artifact")
+            real_fsync = os.fsync
+            calls = 0
+
+            def fail_cleanup_sync(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 3:
+                    raise OSError("injected cleanup directory fsync failure")
+                return real_fsync(fd)
+
+            argv = ["export_picking_trial_frame.py", "--study-response", str(response),
+                    "--frame", str(frame_path), "--assignments", str(assignments_path)]
+            stderr = io.StringIO()
+            with patch("sys.argv", argv), \
+                    patch("secure_file_paths.os.fsync", side_effect=fail_cleanup_sync), \
+                    redirect_stderr(stderr):
+                self.assertEqual(main(), 2)
+            self.assertIn("ERROR: trial assignments already exists", stderr.getvalue())
+            self.assertIn("WARNING: Cleanup of the trial frame also failed", stderr.getvalue())
+            self.assertIn("injected cleanup directory fsync failure", stderr.getvalue())
+            self.assertFalse(frame_path.exists())
+            self.assertEqual(assignments_path.read_bytes(), b"preserve existing artifact")
+
     def test_exports_deterministic_byte_bound_frame_and_assignments(self):
         first = export(board_fixture())
         second = export(board_fixture())
