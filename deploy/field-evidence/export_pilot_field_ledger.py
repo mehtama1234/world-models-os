@@ -57,8 +57,13 @@ def _json_equal(left: Any, right: Any) -> bool:
     return _digest(left) == _digest(right)
 
 
-def _verify_observation_artifact(observation: dict[str, Any], pilot_id: str) -> None:
+def _verify_observation_artifact(observation: dict[str, Any], pilot_id: str, candidate: str) -> None:
     """Check a present API observation ID against its canonical saved inputs and outputs."""
+    if (observation.get("pilot_id", pilot_id) != pilot_id
+            or observation.get("candidate", candidate) != candidate
+            or observation.get("basis", "operator_reported_random_field_sample")
+            != "operator_reported_random_field_sample"):
+        raise ValueError("saved field observation disagrees with its frozen pilot binding")
     has_id = "observation_id" in observation
     has_digest = "sha256" in observation
     if not has_id and not has_digest:
@@ -145,7 +150,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                 raise ValueError("saved field audit has invalid observation evidence")
             if set(observation) - PILOT_FIELD_OBSERVATION_FIELDS:
                 raise ValueError("saved field audit observation has unknown fields")
-            _verify_observation_artifact(observation, pilot["pilot_id"])
+            _verify_observation_artifact(observation, pilot["pilot_id"], pilot.get("candidate", ""))
             if metric == "double_pick":
                 items_lifted = observation.get("items_lifted")
                 if type(items_lifted) is not int:

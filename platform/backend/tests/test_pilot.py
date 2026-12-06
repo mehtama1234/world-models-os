@@ -376,6 +376,14 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    observation = next(iter(forged["jobs"][0]["audit"]["observations"].values()))
+    observation["candidate"] = "different-revision"
+    reseal_pilot_observation(observation, pilot["pilot_id"])
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="frozen pilot binding"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     forged["jobs"][0]["audit"]["verdict"] = "RELEASE"
     forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="field audit verdict disagrees"):

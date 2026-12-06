@@ -657,3 +657,6 @@ These are dependencies, not evidence of completion. Continue implementing and te
 
 
 **In progress locally — recompute pilot observation content addresses offline (6.113).** The exporter recomputes nested `field_obs` artifact IDs and digests from saved measurement inputs and outputs when present, preserving compatibility when older receipts omit both identity fields. A regression changes a non-outcome measurement in a correctly resealed receipt. The check verifies internal byte consistency only, not authorship or physical truth.
+
+
+**In progress locally — bind pilot observations to the frozen candidate (6.114).** The exporter checks any saved pilot ID and candidate revision against the parent pilot, and requires the known operator-reported field-sample basis when present. A regression changes the candidate and recomputes the nested observation and outer receipt hashes; export still rejects the scope mismatch. Local validation is in progress.
