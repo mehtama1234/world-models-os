@@ -10,7 +10,7 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   await expect(page.getByRole("heading", { name: "Federated worker mesh" })).toBeVisible();
   const localWorker = page.getByRole("row", { name: /World_On_Rails_Sim HEALTHY/ });
   await expect(localWorker).toBeVisible();
-  await expect(localWorker).toContainText("UNKNOWN");
+  await expect(localWorker.getByRole("cell").last()).toHaveText("UNKNOWN");
   await expect(page.getByText("Cost / 1,000 certified decisions", { exact: true })).toBeVisible();
   await expect(page.getByText("not representative site evidence", { exact: false })).toBeVisible();
   const routed = page.waitForResponse(r => r.url().endsWith("/workers/route") && r.request().method() === "POST");
@@ -23,6 +23,9 @@ test("WorldOS v5 worker and Meaning Review views stay live and responsive", asyn
   const metricsResponse = await metrics;
   expect(await metricsResponse.json()).toMatchObject({ window_size: 100 });
   await expect(page.getByText("Route receipt", { exact: true })).toBeVisible();
+  const receiptPanel = page.getByText("Route receipt", { exact: true }).locator("xpath=..");
+  await expect(receiptPanel.locator("pre")).toContainText('"estimated_cost_usd": null');
+  await expect(receiptPanel.locator("pre")).toContainText('"estimated_route_cost_usd": "UNKNOWN"');
   await fits();
   await page.getByRole("link", { name: "Meaning review" }).click();
   await expect(page.getByRole("heading", { name: "Human Meaning Review" })).toBeVisible();

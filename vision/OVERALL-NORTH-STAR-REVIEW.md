@@ -530,7 +530,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
-| `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
+| `platform/frontend/tests/v5.spec.ts` | `149bb6ab93d66d73fabfcd25184c0e2ad4cba86a13d2636c30b845f4d58e6707` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `b5470cdd4e63bd9a27a45404373b4aa4734f9040879b79db25c30caae36804a3` | `complete_source_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `dc5314c670897e63a524ea396550c64037dd384572715a24bd4c516d63129ef0` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `40cba705bb698194d59031dcdf60bb57aa2caadef4ad880b0f0b00f3b865fe04` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -719,4 +719,4 @@ Auditor signing-key reads now traverse parent directories without following syml
 
 ### 6.91 Keep local compute cost unknown
 
-Local kernels no longer appear as zero-cost workers. Inventory and route receipts report `UNKNOWN` for per-call local compute cost, and explicit cost caps fail closed when only unpriced candidates are available. The focused worker-routing suite passes 59 tests, covering inventory, route receipt, and capped-selection behavior. The operator guide states that local compute is not assumed free and that route estimates are not billed-cost accounting. This prevents an unsupported free-compute implication; actual compute costs and certified-decision economics remain unknown until measured and reconciled with billing records. Hosted validation is pending.
+Local kernels no longer appear as zero-cost workers. Inventory and route receipts report `UNKNOWN` for per-call local compute cost, and explicit cost caps fail closed when only unpriced candidates are available. The focused worker-routing suite passes 59 tests, covering inventory, route receipt, and capped-selection behavior. Desktop/mobile acceptance checks that the worker table and route receipt both show unknown cost. Full local platform acceptance passes 283 backend tests (8 skipped), live API smoke, production build, and 40 desktop/mobile checks; source pins and the draft-only claims gate pass. The operator guide states that local compute is not assumed free and that route estimates are not billed-cost accounting. This prevents an unsupported free-compute implication; actual compute costs and certified-decision economics remain unknown until measured and reconciled with billing records. Hosted validation is pending.
