@@ -1,0 +1,66 @@
+name: Verify WorldOS Monitoring Evidence Artifact
+
+on:
+  workflow_run:
+    workflows: ["WorldOS CI Gate"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: worldos-monitoring-artifact-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  verify-monitoring-reconciliation-artifact:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    name: Verify receipt and bind NOT_RUN release record
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout the exact validated source commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Download the completed WorldOS CI receipt
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: worldos-monitoring-acceptance-${{ github.event.workflow_run.head_sha }}-run-${{ github.event.workflow_run.id }}
+          path: ${{ runner.temp }}/worldos-monitoring-acceptance-download
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify hosted artifact and prepare NOT_RUN release record
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -m 0700 "$RUNNER_TEMP/worldos-monitoring-artifact-binding-${{ github.event.workflow_run.head_sha }}-run-${{ github.event.workflow_run.id }}"
+          python3 deploy/production/verify_monitoring_reconciliation_artifact.py \
+            --receipt "$RUNNER_TEMP/worldos-monitoring-acceptance-download/report.json" \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-commit "${{ github.event.workflow_run.head_sha }}" \
+            --workflow-run-id "${{ github.event.workflow_run.id }}" \
+            --report-out "$RUNNER_TEMP/worldos-monitoring-artifact-binding-${{ github.event.workflow_run.head_sha }}-run-${{ github.event.workflow_run.id }}/verification.json" \
+            --release-record-template deploy/releases/record.template.json \
+            --release-record-out "$RUNNER_TEMP/worldos-monitoring-artifact-binding-${{ github.event.workflow_run.head_sha }}-run-${{ github.event.workflow_run.id }}/prepared-release-record.json"
+
+      - name: Preserve verified receipt binding and prepared release record
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: worldos-monitoring-artifact-binding-${{ github.event.workflow_run.head_sha }}-source-run-${{ github.event.workflow_run.id }}-verified-run-${{ github.run_id }}
+          path: ${{ runner.temp }}/worldos-monitoring-artifact-binding-${{ github.event.workflow_run.head_sha }}-run-${{ github.event.workflow_run.id }}/*
+          if-no-files-found: error
+          retention-days: 90

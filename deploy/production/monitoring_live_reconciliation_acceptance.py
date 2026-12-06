@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,14 @@ def write_receipt(path: Path, raw: bytes) -> None:
 def validate_receipt(report: dict, *, source_commit: str, repository: str,
                      workflow_run_id: int | None) -> None:
     digest = lambda value: isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+    expected_fields = {
+        "schema_version", "decision", "repository", "source_commit", "workflow_run_id",
+        "observer_image_id", "acceptance_script_sha256", "prometheus_image_ref", "alertmanager_image_ref",
+        "tls_preflight_report_sha256", "collection_window", "components", "components_reconciled",
+        "services", "runtime_identity", "assertions_authenticated", "scope",
+    }
+    if not isinstance(report, dict) or set(report) != expected_fields:
+        raise ValueError("live reconciliation receipt fields do not match the digest-only schema")
     if (report.get("schema_version") != 1 or report.get("decision") != "PASS"
             or report.get("source_commit") != source_commit or report.get("repository") != repository
             or report.get("workflow_run_id") != workflow_run_id
@@ -48,17 +57,33 @@ def validate_receipt(report: dict, *, source_commit: str, repository: str,
             or report.get("components_reconciled") != 3
             or report.get("scope") != "disposable same-host monitoring API acceptance; not production identity, source-system authentication, observer qualification, or field evidence"):
         raise ValueError("live reconciliation receipt identity, decision, or scope is invalid")
+    observer_image_id = report.get("observer_image_id")
     if (not digest(report.get("tls_preflight_report_sha256"))
-            or not digest(report.get("observer_image_id", "").removeprefix("sha256:"))
+            or not isinstance(observer_image_id, str)
+            or not digest(observer_image_id.removeprefix("sha256:"))
             or not digest(report.get("acceptance_script_sha256"))
             or report.get("prometheus_image_ref") != PROMETHEUS_IMAGE
             or report.get("alertmanager_image_ref") != ALERTMANAGER_IMAGE):
         raise ValueError("live reconciliation receipt must bind TLS preflight and observer image digests")
+    window = report.get("collection_window")
+    if not isinstance(window, dict) or set(window) != {"from_utc", "until_utc"}:
+        raise ValueError("live reconciliation receipt must include the bounded collection window")
+    if not all(isinstance(window.get(field), str) for field in ("from_utc", "until_utc")):
+        raise ValueError("live reconciliation receipt collection window is invalid")
+    try:
+        parsed_window = [datetime.fromisoformat(window[field].replace("Z", "+00:00"))
+                         for field in ("from_utc", "until_utc")]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("live reconciliation receipt collection window is invalid") from exc
+    if (any(item.tzinfo is None for item in parsed_window) or parsed_window[0] > parsed_window[1]):
+        raise ValueError("live reconciliation receipt collection window is invalid")
     components = report.get("components")
     if not isinstance(components, dict) or set(components) != {"prometheus_config", "alert_rules", "alertmanager_config"}:
         raise ValueError("live reconciliation receipt must contain exactly three components")
     for component in components.values():
-        if (not isinstance(component, dict) or component.get("semantic_match") is not True
+        if (not isinstance(component, dict)
+                or set(component) != {"source_bytes_sha256", "source_semantic_sha256", "loaded_semantic_sha256", "semantic_match"}
+                or component.get("semantic_match") is not True
                 or not all(digest(component.get(field)) for field in
                            ("source_bytes_sha256", "source_semantic_sha256", "loaded_semantic_sha256"))
                 or component["source_semantic_sha256"] != component["loaded_semantic_sha256"]):
@@ -71,12 +96,16 @@ def validate_receipt(report: dict, *, source_commit: str, repository: str,
     for service, paths in expected_paths.items():
         item = services[service]
         responses = item.get("responses") if isinstance(item, dict) else None
-        if (not isinstance(item, dict) or not digest(item.get("peer_certificate_sha256"))
+        if (not isinstance(item, dict) or set(item) != {"peer_certificate_sha256", "responses"}
+                or not digest(item.get("peer_certificate_sha256"))
                 or not isinstance(responses, list) or len(responses) != len(paths)
+                or any(not isinstance(response, dict) for response in responses)
                 or {response.get("path") for response in responses} != paths):
             raise ValueError(f"live reconciliation receipt is missing {service} response evidence")
         for response in responses:
-            if (response.get("http_status") != 200 or not isinstance(response.get("response_bytes"), int)
+            if (set(response) != {"path", "http_status", "response_bytes", "response_sha256"}
+                    or response.get("http_status") != 200 or not isinstance(response.get("response_bytes"), int)
+                    or isinstance(response.get("response_bytes"), bool) or response.get("response_bytes") < 0
                     or not digest(response.get("response_sha256"))):
                 raise ValueError(f"live reconciliation receipt contains an invalid {service} response")
 
@@ -120,6 +149,7 @@ class LiveMonitoringReconciliationTests(unittest.TestCase):
             "tls_preflight_report_sha256": digest, "observer_image_id": "sha256:" + digest,
             "acceptance_script_sha256": digest,
             "prometheus_image_ref": PROMETHEUS_IMAGE, "alertmanager_image_ref": ALERTMANAGER_IMAGE,
+            "collection_window": {"from_utc": "2026-12-06T00:00:00Z", "until_utc": "2026-12-06T00:00:01Z"},
             "components": {name: {"semantic_match": True, "source_bytes_sha256": digest,
                 "source_semantic_sha256": digest, "loaded_semantic_sha256": digest}
                 for name in ("prometheus_config", "alert_rules", "alertmanager_config")},
