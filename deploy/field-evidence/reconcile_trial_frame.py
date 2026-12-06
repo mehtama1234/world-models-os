@@ -178,10 +178,16 @@ def _audit_trial_links(
             raise ValueError(f"episode audit report trial reference does not match the frozen assignment for {trial}")
         if audit.get("source_hash_status") != "OPERATOR_SUPPLIED_UNVERIFIED":
             raise ValueError(f"episode audit report source trust status is unexpected for {trial}")
-        if audit.get("receipt_content_status") != "LOCALLY_RECOMPUTED_UNSIGNED":
-            raise ValueError(f"episode audit report must remain explicitly unsigned for {trial}")
+        if audit.get("receipt_content_status") != "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY":
+            raise ValueError(f"episode audit report lacks verified source-receipt signature status for {trial}")
+        if audit.get("receipt_signature_verified") is not True or audit.get("receipt_signer_identity_verified") is not False:
+            raise ValueError(f"episode audit report signature scope is invalid for {trial}")
+        if not isinstance(audit.get("receipt_signer_principal"), str) or not audit["receipt_signer_principal"].strip():
+            raise ValueError(f"episode audit report signer principal is missing for {trial}")
         _digest(audit.get("episode_manifest_sha256"), f"episode audit report {trial}.episode_manifest_sha256")
         _digest(audit.get("receipt_sha256"), f"episode audit report {trial}.receipt_sha256")
+        _digest(audit.get("receipt_signature_sha256"), f"episode audit report {trial}.receipt_signature_sha256")
+        _digest(audit.get("receipt_allowed_signers_sha256"), f"episode audit report {trial}.receipt_allowed_signers_sha256")
         _digest(audit.get("source_sha256"), f"episode audit report {trial}.source_sha256")
         seen_episode_ids.add(episode_id)
         linked[trial] = {"episode_manifest_id": episode_id, "audit_report_sha256": report_sha256}

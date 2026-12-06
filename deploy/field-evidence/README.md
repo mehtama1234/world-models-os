@@ -38,13 +38,25 @@ python3 deploy/field-evidence/verify_source_files.py \
 
 Use each receipt's opaque `reference` to map it to the corresponding physical run in the partner's governed system, and compare its digest with the `source_episode_sha256` submitted in the metadata-only WorldOS episode manifest. The episode intake form can record an optional study/trial reference pair and three optional receipt-link fields: the governed receipt reference, the receipt file's SHA-256, and the source SHA-256 claimed by the receipt. The API requires the study/trial references together and checks them against the exact picking or pilot observation context when linked. It requires all three receipt fields together and checks that the claimed source SHA-256 equals the episode hash. It stores them with `REFERENCE_RECORDED_UNVERIFIED` and `NOT_FETCHED` statuses; observation binding carries the same statuses. Keep the receipt and mapping in the partner system; do not send the local source manifest or file paths to the WorldOS API. This link records an operator assertion only. To cross-check a saved metadata-only episode response, local receipt, source manifest, and source bytes without contacting WorldOS, use `audit_episode_receipt_link.py` on the partner machine:
 
+Sign the exact receipt bytes with a partner-controlled OpenSSH key under a dedicated namespace, then preserve its detached signature and a separately governed allowed-signers policy:
+
 ```bash
+ssh-keygen -Y sign \
+  -f /secure/governed/keys/source-verifier-key \
+  -n worldos-field-evidence-source-verification-v1 \
+  /secure/governed/receipts/source-verification.json
+sha256sum /secure/governed/keys/source-verification-allowed_signers
+
 python3 deploy/field-evidence/audit_episode_receipt_link.py \
   --create /secure/governed/receipts/episode-link-audit.json \
   --episode /secure/governed/exports/episode-response.json \
   --receipt /secure/governed/receipts/source-verification.json \
   --manifest /secure/governed/source-manifest.json \
-  --root /mnt/approved-evidence
+  --root /mnt/approved-evidence \
+  --signature /secure/governed/receipts/source-verification.json.sig \
+  --allowed-signers /secure/governed/keys/source-verification-allowed_signers \
+  --principal partner-source-verifier \
+  --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256
 
 # Recompute the cross-check later and compare it with the saved report.
 python3 deploy/field-evidence/audit_episode_receipt_link.py \
@@ -52,10 +64,14 @@ python3 deploy/field-evidence/audit_episode_receipt_link.py \
   --episode /secure/governed/exports/episode-response.json \
   --receipt /secure/governed/receipts/source-verification.json \
   --manifest /secure/governed/source-manifest.json \
-  --root /mnt/approved-evidence
+  --root /mnt/approved-evidence \
+  --signature /secure/governed/receipts/source-verification.json.sig \
+  --allowed-signers /secure/governed/keys/source-verification-allowed_signers \
+  --principal partner-source-verifier \
+  --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256
 ```
 
-The audit requires the API response to retain its explicit unverified/not-fetched statuses, binds the exact local receipt bytes to the recorded receipt digest, reruns source-byte verification, and checks for exactly one matching source digest. Its deterministic report contains no local file paths or source content and labels its result `LOCALLY_RECOMPUTED_UNSIGNED`. It demonstrates consistency of the supplied files only: the response and unsigned receipt can be forged, and the tool does not authenticate WorldOS, the receipt author, a governed reference, source origin, immutable storage, consent/privacy/retention, or sampling representativeness. Keep the output inside the partner's governed boundary. The API continues to report `OPERATOR_SUPPLIED_UNVERIFIED` and `NOT_FETCHED`; neither the verifier nor this audit upgrades trust or establishes field evidence.
+The audit requires the API response to retain its explicit unverified/not-fetched statuses, binds the exact local receipt bytes to the recorded receipt digest, verifies the detached signature against the pinned allowlist and principal, reruns source-byte verification, and checks for exactly one matching source digest. Its deterministic report contains no local file paths or source content and labels its result `LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY`. This verifies configured-key possession and exact receipt bytes only; configured principal strings do not establish real identities or roles. The response, receipt, and allowlist can still be supplied or governed incorrectly, and the tool does not authenticate WorldOS, a governed reference, source origin, immutable storage, consent/privacy/retention, or sampling representativeness. Keep the output inside the partner's governed boundary. The API continues to report `OPERATOR_SUPPLIED_UNVERIFIED` and `NOT_FETCHED`; neither the signature nor audit upgrades trust or establishes field evidence.
 
 ## Reconcile the frozen trial frame offline
 
@@ -193,7 +209,7 @@ python3 deploy/field-evidence/reconcile_trial_frame.py \
   --audit-root /secure/governed/reports
 ```
 
-The linked audit must carry a study_ref equal to the frozen frame and a trial_ref equal to the assignment, and must retain `OPERATOR_SUPPLIED_UNVERIFIED` and `LOCALLY_RECOMPUTED_UNSIGNED`. The added cross-link is still caller-supplied metadata: a matching index/report digest does not authenticate the WorldOS response, the unsigned audit author, or the physical source. Store the complete bundle in the partner's governed system; CI uses synthetic fixtures only.
+The linked audit must carry a study_ref equal to the frozen frame and a trial_ref equal to the assignment, and must retain `OPERATOR_SUPPLIED_UNVERIFIED`, `LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY`, and `receipt_signer_identity_verified=false`. The added cross-link is still caller-supplied metadata: a matching index/report digest does not authenticate the WorldOS response, real signer identity or role, or physical source origin. Store the complete bundle in the partner's governed system; CI uses synthetic fixtures only.
 
 The report distinguishes `TARGET_COUNT_MET`, `TARGET_COUNT_GAP`, and `INCOMPLETE_LEDGER`, includes per-stratum counts for every status, and refuses to overwrite an existing report. A failed trial counts as an evaluable outcome; an abort, missing record, exclusion, or unaccounted assignment remains visible and does not count toward the target. A count target is not a representative sample: this tool cannot judge the sampling frame, selection bias, consent, privacy, safety approval, outcome validity, or physical evidence authenticity. Keep inputs and reports in the partner's governed system. CI uses synthetic fixtures only.
 

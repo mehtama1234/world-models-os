@@ -1,5 +1,6 @@
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -26,11 +27,26 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.receipt = self.base / "receipt.json"
         self.receipt_bytes = _serialize(verify_sources(self.manifest, self.root))
         self.receipt.write_bytes(self.receipt_bytes)
+        self.signing_key = self.base / "source-receipt-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.signing_key)],
+                       check=True, capture_output=True)
+        public = Path(str(self.signing_key) + ".pub").read_text().split()
+        self.allowed_signers = self.base / "source-receipt-allowed-signers"
+        self.allowed_signers.write_text(f"partner-source-verifier {public[0]} {public[1]}\n")
+        self.allowed_signers_sha256 = hashlib.sha256(self.allowed_signers.read_bytes()).hexdigest()
+        self.signature = Path(str(self.receipt) + ".sig")
+        self.sign_receipt()
         self.episode = self.base / "episode.json"
         self.write_episode()
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def sign_receipt(self):
+        self.signature.unlink(missing_ok=True)
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(self.signing_key), "-n",
+                        "worldos-field-evidence-source-verification-v1", str(self.receipt)],
+                       check=True, capture_output=True)
 
     def write_episode(self, **updates):
         value = {
@@ -50,14 +66,17 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.episode.write_text(json.dumps(value), encoding="utf-8")
 
     def audit(self):
-        return audit_link(self.episode, self.receipt, self.manifest, self.root)
+        return audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
+                          self.allowed_signers, "partner-source-verifier", self.allowed_signers_sha256)
 
     def test_valid_inputs_produce_bounded_path_free_report(self):
         report = self.audit()
         self.assertEqual(report["decision"], "PASS")
         self.assertEqual(report["study_ref"], "opaque-study-001")
         self.assertEqual(report["trial_ref"], "opaque-trial-001")
-        self.assertEqual(report["receipt_content_status"], "LOCALLY_RECOMPUTED_UNSIGNED")
+        self.assertEqual(report["receipt_content_status"], "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY")
+        self.assertTrue(report["receipt_signature_verified"])
+        self.assertFalse(report["receipt_signer_identity_verified"])
         self.assertEqual(report["source_reference_in_receipt"], "opaque-run-001")
         self.assertNotIn(str(self.root), json.dumps(report))
         self.assertNotIn("runs/run-001.bin", json.dumps(report))
@@ -65,6 +84,19 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
     def test_receipt_digest_must_match_episode_link(self):
         self.receipt.write_bytes(self.receipt_bytes + b" ")
         with self.assertRaisesRegex(ValueError, "receipt bytes do not match"):
+            self.audit()
+
+    def test_receipt_signature_requires_configured_principal_and_policy_pin(self):
+        with self.assertRaisesRegex(ValueError, "signature verification failed"):
+            audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
+                       self.allowed_signers, "different-principal", self.allowed_signers_sha256)
+        with self.assertRaisesRegex(ValueError, "does not match its pinned digest"):
+            audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
+                       self.allowed_signers, "partner-source-verifier", "f" * 64)
+
+    def test_tampered_signature_fails_closed(self):
+        self.signature.write_bytes(b"not a valid OpenSSH signature")
+        with self.assertRaisesRegex(ValueError, "signature verification failed"):
             self.audit()
 
     def test_source_bytes_are_recomputed(self):
@@ -96,6 +128,7 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.manifest.write_text(json.dumps(value), encoding="utf-8")
         self.receipt.write_bytes(_serialize(verify_sources(self.manifest, self.root)))
         self.receipt_bytes = self.receipt.read_bytes()
+        self.sign_receipt()
         self.write_episode(source_verification_receipt_sha256=hashlib.sha256(self.receipt_bytes).hexdigest())
         with self.assertRaisesRegex(ValueError, "exactly one verified source"):
             self.audit()

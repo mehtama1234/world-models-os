@@ -148,7 +148,12 @@ class ReconcileTrialFrameTests(unittest.TestCase):
                 "trial_ref": trial,
                 "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
                 "receipt_sha256": "b" * 64,
-                "receipt_content_status": "LOCALLY_RECOMPUTED_UNSIGNED",
+                "receipt_content_status": "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY",
+                "receipt_signature_verified": True,
+                "receipt_signature_sha256": "d" * 64,
+                "receipt_signer_principal": "partner-source-verifier",
+                "receipt_allowed_signers_sha256": "e" * 64,
+                "receipt_signer_identity_verified": False,
                 "source_sha256": "c" * 64,
             }
             raw = _serialize(value)
