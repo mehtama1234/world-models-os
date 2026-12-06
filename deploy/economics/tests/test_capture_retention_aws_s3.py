@@ -7,11 +7,11 @@ import os
 from pathlib import Path
 import stat
 import sys
-from datetime import datetime, timezone
+import subprocess
+from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -110,6 +110,102 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = value
+
+    def _make_reviewer_authorization(self, *, reviewer, review_signers_sha256,
+                                     qualification_ref, qualification_policy_sha256,
+                                     reviewed_at):
+        def key_pair(stem, principal):
+            private = self.parent / f"{stem}.key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(private)],
+                           check=True, capture_output=True, timeout=30)
+            public = Path(str(private) + ".pub").read_text().split()
+            signers = self.parent / f"{stem}.allowed_signers"
+            signers.write_text(f"{principal} {public[0]} {public[1]}\n")
+            return private, signers
+
+        def sign(path, private, namespace):
+            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(private), "-n", namespace, str(path)],
+                           check=True, capture_output=True, timeout=30)
+            return Path(str(path) + ".sig")
+
+        def write_json(name, value):
+            path = self.parent / name
+            path.write_text(json.dumps(value, sort_keys=True, indent=2) + "\n")
+            return path
+
+        def digest(path):
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+
+        authority_key, authority_signers = key_pair("qualification-authority", "qualification-authority")
+        authority_digest = digest(authority_signers)
+        credential_id = "s3-retention-review-credential"
+        credential = write_json("reviewer-credential.json", {
+            "schema_version": 1, "credential_id": credential_id,
+            "reviewer_principal": reviewer,
+            "review_allowed_signers_sha256": review_signers_sha256,
+            "qualification_ref": qualification_ref,
+            "qualification_policy_sha256": qualification_policy_sha256,
+            "scopes": ["economics_retention_review"],
+            "valid_from_utc": (reviewed_at - timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+            "valid_until_utc": (reviewed_at + timedelta(hours=1)).isoformat().replace("+00:00", "Z"),
+        })
+        credential_signature = sign(credential, authority_key, "worldos-reviewer-authorization-v1")
+
+        issued = reviewed_at.replace(microsecond=0)
+        expires = issued + timedelta(hours=1)
+        status = write_json("reviewer-status.json", {
+            "schema_version": 1, "status_id": "s3-retention-review-status", "sequence": 1,
+            "previous_status_sha256": None, "issued_utc": issued.isoformat().replace("+00:00", "Z"),
+            "valid_until_utc": expires.isoformat().replace("+00:00", "Z"), "revoked_credentials": [],
+        })
+        status_signature = sign(status, authority_key, "worldos-reviewer-authorization-status-v1")
+        status_history = write_json("reviewer-status-history.json", {
+            "schema_version": 1, "history_id": "s3-retention-status-history",
+            "qualification_authority_principal": "qualification-authority",
+            "statuses": [{"status": status.name, "signature": status_signature.name,
+                          "allowed_signers": authority_signers.name,
+                          "principal": "qualification-authority",
+                          "allowed_signers_sha256": authority_digest,
+                          "expected_sha256": digest(status)}],
+        })
+        status_history_digest = digest(status_history)
+
+        checkpoint_key, checkpoint_signers = key_pair("checkpoint-approver", "checkpoint-approver")
+        checkpoint_signers_digest = digest(checkpoint_signers)
+        checkpoint = write_json("reviewer-status-checkpoint.json", {
+            "schema_version": 1, "checkpoint_id": "s3-retention-review-checkpoint",
+            "minimum_sequence": 1, "previous_checkpoint_sha256": None,
+            "authority_allowed_signers_sha256": authority_digest,
+            "status_history_manifest_sha256": status_history_digest,
+            "status_tip_sha256": digest(status), "status_tip_sequence": 1,
+            "issued_utc": issued.isoformat().replace("+00:00", "Z"),
+            "valid_until_utc": expires.isoformat().replace("+00:00", "Z"),
+        })
+        checkpoint_signature = sign(
+            checkpoint, checkpoint_key, "worldos-reviewer-authorization-status-checkpoint-v1",
+        )
+        checkpoint_digest = digest(checkpoint)
+        checkpoint_history = write_json("reviewer-checkpoint-history.json", {
+            "schema_version": 1, "history_id": "s3-retention-checkpoint-history",
+            "qualification_authority_principal": "qualification-authority",
+            "checkpoints": [{"checkpoint": checkpoint.name, "signature": checkpoint_signature.name,
+                             "allowed_signers": checkpoint_signers.name, "principal": "checkpoint-approver",
+                             "allowed_signers_sha256": checkpoint_signers_digest,
+                             "authority_allowed_signers_sha256": authority_digest,
+                             "expected_sha256": checkpoint_digest}],
+        })
+        return {
+            "credential": credential, "credential_signature": credential_signature,
+            "authority_allowed_signers": authority_signers, "authority_principal": "qualification-authority",
+            "authority_allowed_signers_sha256": authority_digest,
+            "checkpoint": checkpoint, "checkpoint_sha256": checkpoint_digest,
+            "checkpoint_signature": checkpoint_signature, "checkpoint_allowed_signers": checkpoint_signers,
+            "checkpoint_principal": "checkpoint-approver",
+            "checkpoint_allowed_signers_sha256": checkpoint_signers_digest,
+            "checkpoint_history": checkpoint_history, "checkpoint_history_sha256": digest(checkpoint_history),
+            "status_history": status_history, "status_history_sha256": status_history_digest,
+            "status": status, "status_signature": status_signature,
+        }
 
     def _capture(self, output_dir=None):
         return capture_module.capture(
@@ -329,29 +425,23 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             assertion, review_key, review_module.NAMESPACE, "s3-integration-review",
         )
         authorization = {
-            "credential": "credential.json", "credential_signature": "credential.json.sig",
-            "authority_allowed_signers": "authority.allowed_signers", "authority_principal": "qualification-authority",
-            "authority_allowed_signers_sha256": "1" * 64, "checkpoint": "checkpoint.json",
-            "checkpoint_sha256": "2" * 64, "checkpoint_signature": "checkpoint.json.sig",
-            "checkpoint_allowed_signers": "checkpoint.allowed_signers", "checkpoint_principal": "checkpoint-approver",
-            "checkpoint_allowed_signers_sha256": "3" * 64, "checkpoint_history": "checkpoint-history.json",
-            "checkpoint_history_sha256": "4" * 64, "status_history": "status-history.json",
-            "status_history_sha256": "5" * 64, "status": "status.json", "status_signature": "status.json.sig",
+            **self._make_reviewer_authorization(
+                reviewer="retention-e2e-reviewer",
+                review_signers_sha256=hashlib.sha256(review_signers.read_bytes()).hexdigest(),
+                qualification_ref="credential:test-reviewer",
+                qualification_policy_sha256="f" * 64, reviewed_at=reviewed_at,
+            ),
         }
-        with patch.object(review_module, "verify_reviewer_credential", return_value={
-            "credential_sha256": "6" * 64, "status_sha256": "7" * 64,
-            "status_sequence": "4", "checkpoint_sha256": "8" * 64,
-        }):
-            verified = review_module.verify_signed_review(
-                self.case.bundle, original / "retrieved-economics-evidence.zip",
-                original / "retention-record.json", original, operator_report_path,
-                assertion_path, signature_path, review_signers,
-                preparer_allowed_signers_sha256=self.case.preparer_sha,
-                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
-                review_allowed_signers_sha256=hashlib.sha256(review_signers.read_bytes()).hexdigest(),
-                provider_recheck_report_path=provider_report, authorization=authorization,
-                now=reviewed_at,
-            )
+        verified = review_module.verify_signed_review(
+            self.case.bundle, original / "retrieved-economics-evidence.zip",
+            original / "retention-record.json", original, operator_report_path,
+            assertion_path, signature_path, review_signers,
+            preparer_allowed_signers_sha256=self.case.preparer_sha,
+            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+            review_allowed_signers_sha256=hashlib.sha256(review_signers.read_bytes()).hexdigest(),
+            provider_recheck_report_path=provider_report, authorization=authorization,
+            now=reviewed_at,
+        )
         self.assertEqual(verified["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
         self.assertTrue(verified["provider_recheck_verified"])
         self.assertEqual(verified["provider_recheck_report_sha256"], assertion_data["provider_recheck_report_sha256"])
