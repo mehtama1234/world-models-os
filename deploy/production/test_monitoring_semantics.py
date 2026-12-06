@@ -5,8 +5,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from monitoring_semantics import (
+    alertmanager_config_semantic_sha256,
     duration_seconds,
     loaded_rules_semantic_sha256,
+    prometheus_config_semantic_sha256,
     source_rules_semantic_sha256,
     yaml_semantic_sha256,
 )
@@ -19,6 +21,74 @@ class MonitoringSemanticTests(unittest.TestCase):
         self.assertEqual(yaml_semantic_sha256(left, "config"), yaml_semantic_sha256(right, "config"))
         self.assertNotEqual(yaml_semantic_sha256(left, "config"),
                             yaml_semantic_sha256(b"global: {scrape_interval: 30s}\n", "config"))
+
+    def test_prometheus_config_defaults_and_runtime_projection_are_normalized(self):
+        source = b"""global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/worldos-alerts.yml
+scrape_configs:
+  - job_name: worldos-test
+    static_configs:
+      - targets: ['localhost:9090']
+"""
+        loaded = b"""global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  scrape_protocols: [OpenMetricsText1.0.0, OpenMetricsText0.0.1, PrometheusText1.0.0, PrometheusText0.0.4]
+  evaluation_interval: 15s
+runtime:
+  gogc: 75
+rule_files: [/etc/prometheus/worldos-alerts.yml]
+scrape_configs:
+  - job_name: worldos-test
+    honor_timestamps: true
+    track_timestamps_staleness: false
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    scrape_protocols: [OpenMetricsText1.0.0, OpenMetricsText0.0.1, PrometheusText1.0.0, PrometheusText0.0.4]
+    always_scrape_classic_histograms: false
+    convert_classic_histograms_to_nhcb: false
+    metrics_path: /metrics
+    scheme: http
+    enable_compression: true
+    metric_name_validation_scheme: utf8
+    metric_name_escaping_scheme: allow-utf-8
+    follow_redirects: true
+    enable_http2: true
+    static_configs:
+      - targets: [localhost:9090]
+otlp:
+  translation_strategy: UnderscoreEscapingWithSuffixes
+"""
+        self.assertEqual(prometheus_config_semantic_sha256(source, "source"),
+                         prometheus_config_semantic_sha256(loaded, "loaded"))
+
+    def test_alertmanager_status_defaults_are_normalized(self):
+        source = b'route:\n  receiver: "null"\nreceivers:\n  - name: "null"\n'
+        loaded = b'''global:
+  resolve_timeout: 5m
+  http_config: {follow_redirects: true, enable_http2: true}
+  smtp_hello: localhost
+  smtp_require_tls: true
+  smtp_tls_config: {insecure_skip_verify: false}
+  pagerduty_url: https://events.pagerduty.com/v2/enqueue
+  opsgenie_api_url: https://api.opsgenie.com/
+  wechat_api_url: https://qyapi.weixin.qq.com/cgi-bin/
+  victorops_api_url: https://alert.victorops.com/integrations/generic/20131114/alert/
+  telegram_api_url: https://api.telegram.org
+  webex_api_url: https://webexapis.com/v1/messages
+  rocketchat_api_url: https://open.rocket.chat/
+route:
+  receiver: "null"
+  continue: false
+receivers:
+  - name: "null"
+templates: []
+'''
+        self.assertEqual(alertmanager_config_semantic_sha256(source, "source"),
+                         alertmanager_config_semantic_sha256(loaded, "loaded"))
 
     def test_yaml_fails_closed_on_duplicates_secrets_and_credential_urls(self):
         with self.assertRaisesRegex(ValueError, "invalid or ambiguous YAML"):

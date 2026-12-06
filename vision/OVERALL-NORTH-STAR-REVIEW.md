@@ -329,7 +329,11 @@ The monitoring TLS preflight report is now schema v2 and binds operator-supplied
 
 ### 6.59 Reconcile runtime monitoring semantics with signed staged bytes
 
-The collector now computes canonical YAML hashes for loaded Prometheus and Alertmanager configuration and a versioned supported projection for loaded Prometheus rules. `verify_monitoring_semantics.py` recomputes semantic hashes from the exact three staged files whose byte digests are covered by the signature-verified monitoring attestation, then compares them with the mTLS collector's API projections. The YAML path rejects duplicate mapping keys, unsupported values/depth, inline secret-like fields, and URL user-info; the rule path rejects unknown fields, duplicate identities, and unsupported durations. A digest-only report binds the attestation and collection reports, TLS preflight, deployment, source, image, and each source-byte digest; release `PASS` requires its digest under private telemetry evidence. Tests verify semantic mismatch, source drift, unsupported fields, redaction, and report binding. The check establishes semantic consistency between declared staged source and API-returned projections only; API origin, trust-root ownership, observer qualification, and runtime identity remain unverified.
+The collector computes semantic hashes for loaded Prometheus and Alertmanager configuration with the supported server defaults expanded, plus a versioned projection for loaded Prometheus rules. Prometheus process runtime fields are excluded because they are not in staged config. `verify_monitoring_semantics.py` recomputes semantic hashes from the exact three staged files whose byte digests are covered by the signature-verified monitoring attestation, then compares them with the mTLS collector's API projections. The YAML path rejects duplicate mapping keys, unsupported values/depth, inline secret-like fields, and URL user-info; the rule path rejects unknown fields, duplicate identities, and unsupported durations. A digest-only report binds the attestation and collection reports, TLS preflight, deployment, source, image, and each source-byte digest; release `PASS` requires its digest under private telemetry evidence. Unit tests verify semantic mismatch, source drift, supported default expansion, unsupported fields, redaction, and report binding; disposable live mTLS acceptance exercises real Prometheus and Alertmanager APIs. The check establishes semantic consistency between declared staged source and API-returned projections only; API origin, trust-root ownership, observer qualification, and runtime identity remain unverified.
+
+### 6.60 Exercise semantic reconciliation against live monitoring APIs
+
+The production Docker acceptance now starts separate digest-pinned Prometheus and Alertmanager services on an internal-only network, creates disposable server/client CAs, and runs the existing mTLS collector and release reconciler from a dedicated observer container. The test compares all three actual loaded API projections against the exact staged config/rule bytes and leaves no raw responses or secret material in a report. This live exercise surfaced default expansion in Prometheus `/status/config` and Alertmanager `/status`; the parser now expands the supported defaults and strips Prometheus process runtime flags before comparison. The new case is integrated into `deploy/production/test_stack.sh`. The full local production stack acceptance passed, including its existing worker rotation, alert lifecycle and rollback checks. This remains a same-host synthetic control test: it does not prove production TLS trust ownership, observer identity, off-host operation, or field outcomes.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -397,16 +401,17 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, signed monitoring-attestation verifier/tests/template, release CLI integration, mTLS release binding, and bounded runtime collector, tests, and operator instructions. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, signed monitoring-attestation verifier/tests/template, release CLI integration, mTLS release binding, and bounded runtime collector/tests/operator instructions, semantic monitoring parser/collector integration/reconciliation verifier/tests/locked parser dependency/live mTLS acceptance and operator instructions. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
-| `deploy/monitoring_semantics.py` | `5f172be907f6b182db77ad35351f17fce326f7307fd88ca67d86498447f4237b` | `complete_source_read` |
+| `deploy/monitoring_semantics.py` | `88f156889b15d607588358360bddc03e5065764b08f808ebc6c2d0a8d650b988` | `complete_source_read` |
 | `deploy/production/monitoring-tools.in` | `0969da99a0bc2a1b71ed50584560f4588a37567ac63af3ddbaf3c4617ca5621a` | `complete_source_read` |
 | `deploy/production/monitoring-tools.lock` | `99ed368fa87965d68930d8e9919ca47b6d89afcd6cd5348495d62ac2e399290e` | `complete_source_read` |
-| `deploy/production/test_monitoring_semantics.py` | `dcf2ffbf46942687e67c1e23145378b4a2a2fc581c3556eb8200e317a5ee373e` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_semantics.py` | `194f3d0c24af4b7f45e74f3de014e629dab786d95bf7a9a1ebb44bc9cb04a2ca` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_semantics.py` | `f18a93229e1a8cdceee65f18998f7016b73fb15d59accd2fbd952504a986eb70` | `complete_source_read` |
+| `deploy/production/test_monitoring_semantics.py` | `77b07114949df74056df710c43f71698f5c8c7908c8ea1a301b01a8a2b23b6ad` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_semantics.py` | `22ba271e7a4bd7495fcfbccc3f9dc3f0cf01b0fbf4e3adcdab649cebb7b4da6b` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_semantics.py` | `f4ad3c02e22ee9f19a1a4e14cfa7e08ff095016dbf1a6a81411ce473b4baaf29` | `complete_source_read` |
+| `deploy/production/monitoring_live_reconciliation_acceptance.py` | `393878fe27a537ea6b90f92868ceddc5c670fe4a9628197b1385f45d724d0d45` | `complete_source_read` |
 | `AGENTS.md` | `fd9b953b7c6204152897cfff85c65d4dc48873fd65ae8c5f2b17f0f94a1a8f34` | `complete_source_read` |
 | `vision/NORTH-STAR-VISION.md` | `eb1cdb8d79b795e17e5516fbf56673fa777d750d356d531212397fd82194b195` | `complete_source_read` |
 | `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `2c3be4f38954aebfba61384afbd98f6547e166a973f8ffc8c21a0fcc2edf7c9c` | `complete_source_read` |
@@ -460,7 +465,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `e43519018259fd5fb737c5dc5e9987ce1695afc289fdb9762f2ce550483d2edf` | `selected_sections_read` |
+| `deploy/releases/README.md` | `6ab4e36640beb09ce0186825617f5b975906b5177932277594a32641f315bf6d` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
@@ -510,12 +515,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
 | `deploy/production/record_alert_lifecycle.py` | `04d2124faa4dcc13842b08b7e13dcd5c729c771e11043f5cbbec91cad15e00d4` | `complete_source_read` |
 | `deploy/production/test_record_alert_lifecycle.py` | `bc28ff67059940fda0c0f1ccc4253b65bcfbd8074b70fa3ef96b1a7ac6f5f084` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `be9ff2a16d273a5e6d4719e7f6c174c1110763cd8f18ed831e2f2476b8c81fcf` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `5fe1af7f181170afa1501cc564de7fb5baf6273587c76e5bd43c201c426b3bef` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `d53e745e0f5dca4eb8f44e97e2ce1835c8f3a49619132e694d7ce178243750fe` | `complete_source_read` |
+| `deploy/production/README.md` | `f2276602c832e98dae6e8d89c112368e38461bc73c78ac81595db6ab03657c38` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
@@ -527,7 +532,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/prometheus.mtls.yml.example` | `5b50c0d024798d8b0d833dda09b7336d0f583c7361298572324910deaba2f627` | `complete_source_read` |
 | `deploy/production/verify_monitoring_api_tls.py` | `4dcbe9a13b33386381c45fcbcde560b24cbfe837cd3ac9aaca2679be13a04789` | `complete_source_read` |
 | `deploy/production/test_verify_monitoring_api_tls.py` | `e6a6471baae89a78d2894b47d3acae36dc906eeefebecf862803f2f273c6c20d` | `complete_source_read` |
-| `deploy/production/collect_runtime_monitoring.py` | `c3ee2f5d2ae0b54760a854e7f245af70c06be3a22ea15319b67ca9b21801f3b2` | `complete_source_read` |
+| `deploy/production/collect_runtime_monitoring.py` | `20a0b981af368833014e41c39f91126a132727e48be5334a604d1f06acc07a41` | `complete_source_read` |
 | `deploy/production/test_collect_runtime_monitoring.py` | `e3d2b8747e19f32e6658833ec114343d754d4de1ae48beaf90e4781d7abb4d89` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |

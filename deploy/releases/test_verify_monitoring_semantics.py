@@ -8,7 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from monitoring_semantics import source_rules_semantic_sha256, yaml_semantic_sha256
+from monitoring_semantics import (alertmanager_config_semantic_sha256, prometheus_config_semantic_sha256,
+                                  source_rules_semantic_sha256)
 from verify_monitoring_semantics import reconcile
 
 
@@ -20,7 +21,7 @@ class MonitoringSemanticsReconciliationTests(unittest.TestCase):
         self.sources = {
             "prometheus_config": b"global:\n  scrape_interval: 15s\n",
             "alert_rules": b"groups:\n  - name: worldos\n    interval: 1m\n    rules:\n      - alert: WorldOSUnavailable\n        expr: up == 0\n        for: 30s\n        labels:\n          severity: page\n        annotations:\n          summary: unavailable\n",
-            "alertmanager_config": b"route:\n  receiver: null\n",
+            "alertmanager_config": b'route:\n  receiver: "null"\n',
         }
         self.paths = {}
         for component, raw in self.sources.items():
@@ -52,12 +53,12 @@ class MonitoringSemanticsReconciliationTests(unittest.TestCase):
             "services": {
                 "prometheus": [
                     {"path": "/api/v1/status/config",
-                     "semantic_sha256": yaml_semantic_sha256(self.sources["prometheus_config"], "loaded Prometheus")},
+                     "semantic_sha256": prometheus_config_semantic_sha256(self.sources["prometheus_config"], "loaded Prometheus")},
                     {"path": "/api/v1/rules", "semantic_sha256": source_rules_semantic_sha256(self.sources["alert_rules"])}
                 ],
                 "alertmanager": [
                     {"path": "/api/v2/status",
-                     "semantic_sha256": yaml_semantic_sha256(self.sources["alertmanager_config"], "loaded Alertmanager")}
+                     "semantic_sha256": alertmanager_config_semantic_sha256(self.sources["alertmanager_config"], "loaded Alertmanager")}
                 ],
             },
         }

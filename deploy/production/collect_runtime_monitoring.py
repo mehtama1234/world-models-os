@@ -20,7 +20,8 @@ from urllib.parse import urlsplit
 DEPLOY_ROOT = Path(__file__).resolve().parents[1]
 if str(DEPLOY_ROOT) not in sys.path:
     sys.path.insert(0, str(DEPLOY_ROOT))
-from monitoring_semantics import loaded_rules_semantic_sha256, yaml_semantic_sha256
+from monitoring_semantics import (alertmanager_config_semantic_sha256, loaded_rules_semantic_sha256,
+                                  prometheus_config_semantic_sha256)
 
 MAX_REPORT_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -116,7 +117,7 @@ def _decode_response(service: str, path: str, status: int, raw: bytes) -> tuple[
             if not isinstance(data, dict) or not isinstance(data.get("yaml"), str) or not data["yaml"]:
                 raise ValueError("Prometheus config response is missing the loaded YAML")
             return (hashlib.sha256(data["yaml"].encode("utf-8")).hexdigest(),
-                    yaml_semantic_sha256(data["yaml"].encode("utf-8"), "loaded Prometheus config"))
+                    prometheus_config_semantic_sha256(data["yaml"].encode("utf-8"), "loaded Prometheus config"))
         if path == "/api/v1/rules":
             groups = data.get("groups") if isinstance(data, dict) else None
             if not isinstance(groups, list):
@@ -143,7 +144,8 @@ def _decode_response(service: str, path: str, status: int, raw: bytes) -> tuple[
         if not isinstance(original, str) or not original:
             raise ValueError("Alertmanager status response is missing loaded config bytes")
         raw_config = original.encode("utf-8")
-        return (hashlib.sha256(raw_config).hexdigest(), yaml_semantic_sha256(raw_config, "loaded Alertmanager config"))
+        return (hashlib.sha256(raw_config).hexdigest(),
+                alertmanager_config_semantic_sha256(raw_config, "loaded Alertmanager config"))
     return (None, None)
 
 

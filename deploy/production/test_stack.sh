@@ -918,5 +918,13 @@ report_result = subprocess.run(alert_report_args, capture_output=True, text=True
 assert report_result.returncode == 0, report_result.stderr[-500:]
 print(report_result.stdout.strip())
 
+print("Running live mTLS monitoring configuration reconciliation acceptance")
+live_reconciliation = subprocess.run(
+    [sys.executable, "deploy/production/monitoring_live_reconciliation_acceptance.py"],
+    capture_output=True, text=True, check=False,
+)
+assert live_reconciliation.returncode == 0, live_reconciliation.stdout[-2000:] + live_reconciliation.stderr[-4000:]
+print(live_reconciliation.stdout.strip())
+
 print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY

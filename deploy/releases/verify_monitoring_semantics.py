@@ -16,7 +16,8 @@ from typing import Any
 DEPLOY_ROOT = Path(__file__).resolve().parents[1]
 if str(DEPLOY_ROOT) not in sys.path:
     sys.path.insert(0, str(DEPLOY_ROOT))
-from monitoring_semantics import source_rules_semantic_sha256, yaml_semantic_sha256
+from monitoring_semantics import (alertmanager_config_semantic_sha256, prometheus_config_semantic_sha256,
+                                  source_rules_semantic_sha256)
 
 MAX_REPORT_BYTES = 1024 * 1024
 MAX_CONFIG_BYTES = 2 * 1024 * 1024
@@ -94,8 +95,12 @@ def reconcile(attestation: dict[str, Any], collection: dict[str, Any],
         loaded_semantic = matches[0].get("semantic_sha256")
         if not isinstance(loaded_semantic, str) or not SHA256_RE.fullmatch(loaded_semantic):
             raise ValueError(f"runtime collection is missing the semantic digest for {component}")
-        source_semantic = (source_rules_semantic_sha256(raw) if component == "alert_rules"
-                           else yaml_semantic_sha256(raw, component))
+        if component == "alert_rules":
+            source_semantic = source_rules_semantic_sha256(raw)
+        elif component == "prometheus_config":
+            source_semantic = prometheus_config_semantic_sha256(raw, component)
+        else:
+            source_semantic = alertmanager_config_semantic_sha256(raw, component)
         result_components[component] = {
             "source_bytes_sha256": source_digest,
             "source_semantic_sha256": source_semantic,
