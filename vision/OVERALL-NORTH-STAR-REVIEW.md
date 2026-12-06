@@ -649,10 +649,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `029314eb093e07a8143278f52bf3bc3af519ce93f3fe0655d8955bb7eb8499b2` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `96d94a52c217061345c400b10eec940acb3b83aa781ffb827afbb20cc6cf8c64` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
-| `deploy/economics/README.md` | `e9943adc1568f4fa51aed3cfd3affb8c6c24f85bf974f4815265c944232eccf8` | `complete_source_read` |
+| `deploy/economics/README.md` | `0a0a65041a0c463ca8ba1923db8ed2aad25c49186ff1d693d0c0f653c537264b` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `bf294bb516634b1b736662ded9a65ac874fd3b3be680c0523771ef0be56803ce` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `ba53c1fc9569dc0f75414c64439e80e1f57b573b55d5988b2ecb929882625d0b` | `complete_source_read` |
@@ -663,8 +663,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/verify_packet.py` | `d3d728610ad6e4737691c91a3db8a598824f22b63316bf5a4a5b562f05f9bbcc` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
-| `deploy/economics/verify_retention_aws_s3_capture.py` | `d8a60f1152382615eb01f0946f9594ce9f5e323a6d9289ad135ebe8e7ef955d4` | `complete_source_read` |
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `68d65f35d8fa7bcf0aa67bacba36519604e4b41dbb440ff2b0fc0f4dfb1dce8e` | `complete_source_read` |
+| `deploy/economics/verify_retention_aws_s3_capture.py` | `f2c0b1633ec9cc2e08a200a6bf85f844a7dc3396603972f84027bf60d815aa5b` | `complete_source_read` |
+| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `13e374f5b8313700a089ce5684517e3e6d314580bcdbb6b7d689a248d504c493` | `complete_source_read` |
 | `deploy/economics/capture_retention_aws_s3.py` | `36a8cc7339db17ae43e49c4e71580aad70559a1b01732c24a40da6be5c2f7b81` | `complete_source_read` |
 
 
@@ -906,3 +906,7 @@ The capture now checks that the STS ARN account matches the returned caller acco
 ### 6.133 Verify AWS S3 retention capture packets offline
 
 Added `verify_retention_aws_s3_capture.py` and reusable `verify_capture()`. The offline verifier revalidates the signed economics bundle, cross-checks caller identity and bucket/key/version across provider, access-policy, and restore captures, reruns retention and public-access checks, checks the exact retrieved bytes, and requires the record patch to match the retention record. Capture files are read through the pinned evidence-root descriptor. Tests cover a valid reviewable packet, a mutated public-policy capture, and malformed provider-response shapes; all 63 economics tests pass. Hosted validation for the verifier is queued (run `47711772237` covers the preceding checkpoint). The report establishes local byte consistency only; provider responses, operator assertions, independent custody, reviewer identity, and reviewer qualification remain unverified.
+
+### 6.134 Preserve offline S3 capture verification reports
+
+The offline verifier now supports `--report-out`, creating a deterministic mode-0600 report without overwriting an existing file in a private mode-0700 directory. CLI acceptance checks validate the report decision, permissions, and overwrite refusal. Ten focused S3 capture tests (plus three bucket-name subcases) and all 64 economics tests pass locally. Hosted validation is pending; the result remains local byte consistency, not provider authentication or proof of off-host retention.

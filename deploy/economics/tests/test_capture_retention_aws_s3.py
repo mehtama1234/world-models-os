@@ -1,6 +1,7 @@
 import hashlib
 import importlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import stat
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -181,6 +183,35 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
                 preparer_allowed_signers_sha256=self.case.preparer_sha,
                 reviewer_allowed_signers_sha256=self.case.reviewer_sha,
             )
+
+    def test_offline_cli_writes_private_no_overwrite_report(self):
+        cli = importlib.import_module("verify_retention_aws_s3_capture")
+        capture_dir = self.parent / "cli-capture"
+        self._capture(capture_dir)
+        report_path = self.parent / "offline-report.json"
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            result = cli.main([
+                "--bundle", str(self.case.bundle), "--capture-dir", str(capture_dir),
+                "--preparer-allowed-signers-sha256", self.case.preparer_sha,
+                "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
+                "--report-out", str(report_path),
+            ])
+        self.assertEqual(result, 0)
+        self.assertEqual(stat.S_IMODE(report_path.stat().st_mode), 0o600)
+        self.assertEqual(json.loads(stdout.getvalue())["decision"], "READY_FOR_OFFLINE_RECORD_REVIEW")
+        report_bytes = report_path.read_bytes()
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            result = cli.main([
+                "--bundle", str(self.case.bundle), "--capture-dir", str(capture_dir),
+                "--preparer-allowed-signers-sha256", self.case.preparer_sha,
+                "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
+                "--report-out", str(report_path),
+            ])
+        self.assertEqual(result, 2)
+        self.assertEqual(report_path.read_bytes(), report_bytes)
+        self.assertIn('"decision": "NOT_RUN"', stderr.getvalue())
 
     def test_rejects_public_bucket_policy_and_cleans_partial_capture(self):
         os.environ["WORLDOS_FAKE_AWS_PUBLIC"] = "1"
