@@ -617,12 +617,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/backend/tests/test_control_contracts.py` | `ab9aaccd5320943d83b0207bf91abc8d62fab8a7998d3ae962d434a9a292ba96` | `selected_sections_read` |
 | `platform/backend/tests/test_truthbench_product_d.py` | `d27d45473f493f092839a1d858051249bfbcb7ed93b4858d8bf3017c590fdb85` | `selected_sections_read` |
 | `platform/backend/tests/test_worker_mesh_docker.py` | `10c25aacfadac367a9aad5be34c7a562b171f9a3b8ae334f0c767192a24d672b` | `selected_sections_read` |
-| `deploy/workers/verify_acceptance_record.py` | `70a09a793ccc11e4525f39a3079bd4b11b999254a5680b18ce57387dbd756b7d` | `complete_source_read` |
+| `deploy/workers/verify_acceptance_record.py` | `000795b2ab85327a1bc3841f6c4295f8bcac1946050136072e9cdce419ee949b` | `complete_source_read` |
 | `deploy/workers/acceptance-record.template.json` | `9b16553d43ff9821ad452a1248a5f0f0170bd6b70fa7b36b27a6d711f957f2ab` | `complete_source_read` |
-| `deploy/workers/test_verify_acceptance_record.py` | `ddec3b28597f4c886cab2c419457c5c3e71db31b2906fce8cfc2a9ebdf9cda7a` | `complete_source_read` |
+| `deploy/workers/test_verify_acceptance_record.py` | `414cb85e052c2e92558c0a5f7ff1f692529dae2d5e37a61b9cd3ef6396622417` | `complete_source_read` |
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
-| `deploy/workers/README.md` | `9746556c65228ad1cc5c1df99ddc1b928630e5f7fa9ee5e2b2545e62c008276e` | `complete_source_read` |
+| `deploy/workers/README.md` | `8473339acdd85ba9b4a649a59e950677420265aaf987402050098a4a54f6f192` | `complete_source_read` |
 | `deploy/database/verify_recovery_record.py` | `652f65e00ad2e84158e40671b2e414c40645efa6cdff57f3960d0912c27fcb9e` | `complete_source_read` |
 | `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `3c234d14a4a643d6fc7b693e0a292a164c128da6fe957d722424e62ee9043560` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9f4e37a1f484e71f0e930694c6931efdac1d63f9186757906cefe4a06719998f` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -837,4 +837,8 @@ The offline ledger carries source, consent, retention, manifest-binding, and fie
 
 ### 6.118 Bind pilot status claims to their referenced evidence
 
-Constraining status labels to known unverified values still leaves inconsistent combinations possible: a receipt can say a verification receipt was recorded without providing its reference and digests, or say an observation was unlinked while carrying a manifest ID. The exporter now checks the relationships among present status values, manifest references, receipt references, and the claimed source digest. It rejects a recorded receipt without all required references, a `NOT_PROVIDED` status with receipt data, an unlinked status with a manifest, and field-validation status that conflicts with manifest binding. Legacy receipts may still omit optional status fields. Regressions reseal each inconsistent combination. Local checks pass: 13 focused exporter tests, 290 backend tests (8 skipped), 119 field-evidence tests, source pins, and the draft-only claims gate. This verifies internal record consistency only; it does not fetch the partner receipt or prove source, consent, retention, or field truth. Hosted validation is pending.
+Constraining status labels to known unverified values still leaves inconsistent combinations possible: a receipt can say a verification receipt was recorded without providing its reference and digests, or say an observation was unlinked while carrying a manifest ID. The exporter now checks the relationships among present status values, manifest references, receipt references, and the claimed source digest. It rejects a recorded receipt without all required references, a `NOT_PROVIDED` status with receipt data, an unlinked status with a manifest, and field-validation status that conflicts with manifest binding. Legacy receipts may still omit optional status fields. Regressions reseal each inconsistent combination. Local checks pass: 13 focused exporter tests, 290 backend tests (8 skipped), 119 field-evidence tests, eight labs, 176 source pins, and the draft-only claims gate. Hosted run `47691020318` on exact commit `c6bf81a24e23d18b4d542e5654b6377148825f51` passed all three required gates. Verifier `47692050849` passed and retained monitoring artifact `16005760936` (archive SHA-256 `3d6c783690b5995723c8f4b56c7640bbad38c42b24053092929d1d1e9256cfa6`, expires 2027-03-06) and binding artifact `16005032426` (archive SHA-256 `8dad8d777036af534e9e45635e884e39c08b1d780277e0118fd8f22e3e6bd745`); portable bundle SHA-256 `bf77220a8dfc3868d5d769ff4fdc1cfb4eda8ba94b4ed294e9081cbcd0129033`. This verifies internal record consistency only; it does not fetch the partner receipt or prove source, consent, retention, or field truth.
+
+### 6.119 Bind worker-mesh review to a non-operator principal claim
+
+The worker acceptance verifier checks a detached reviewer signature against exact packet bytes and a pinned allowlist, but did not compare the asserted reviewer principal with the packet's operator principal. It now requires the packet to name its operator, rejects a self-review using the same principal string, and requires the signed principal to match any intended reviewer named in the packet. Regressions cover matching distinct principals, self-review, and a reviewer mismatch. All 13 worker acceptance tests pass. The report records only that supplied principal strings differ; reviewer identity and qualification, actual independence, operator facts, and acceptance decisions remain unverified. Cross-host deployment and separate host ownership still require deployment-owned evidence. Hosted validation is pending.

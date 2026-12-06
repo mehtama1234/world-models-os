@@ -172,6 +172,10 @@ class AcceptanceRecordTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
     def test_cli_verifies_signed_review_assertion_bound_to_exact_packet(self):
         record = self.record()
+        record["review"].update({
+            "operator_principal": "mesh-operator",
+            "independent_reviewer_principal": "mesh-independent-reviewer",
+        })
         packet_bytes = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
         packet_path = self.root / "acceptance-record.json"
         packet_path.write_bytes(packet_bytes)
@@ -217,9 +221,34 @@ class AcceptanceRecordTests(unittest.TestCase):
         self.assertEqual(report["review_signature_sha256"], hashlib.sha256(Path(f"{assertion_path}.sig").read_bytes()).hexdigest())
         self.assertEqual(report["allowed_signers_sha256"], hashlib.sha256(allowed_signers.read_bytes()).hexdigest())
         self.assertEqual(report["review_asserted_outcome"], "ACCEPT")
+        self.assertTrue(report["reviewer_principal_differs_from_operator_claim"])
         self.assertFalse(report["reviewer_identity_qualified"])
         self.assertFalse(report["acceptance_decision_issued"])
         self.assertFalse(report["assertions_authenticated"])
+        self_review = {**assertion, "reviewer_principal": "mesh-operator"}
+        self_review_path = self.root / "self-review-assertion.json"
+        self_review_path.write_text(json.dumps(self_review, sort_keys=True, separators=(",", ":")))
+        self_review_result = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
+             "--review-assertion", str(self_review_path), "--review-signature",
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers),
+             "--allowed-signers-sha256", hashlib.sha256(allowed_signers.read_bytes()).hexdigest()],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(self_review_result.returncode, 2)
+        self.assertIn("must differ from the packet operator_principal", self_review_result.stderr)
+        mismatched_reviewer = {**assertion, "reviewer_principal": "other-reviewer"}
+        mismatch_path = self.root / "mismatched-reviewer-assertion.json"
+        mismatch_path.write_text(json.dumps(mismatched_reviewer, sort_keys=True, separators=(",", ":")))
+        mismatch_result = subprocess.run(
+            [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
+             "--review-assertion", str(mismatch_path), "--review-signature",
+             f"{assertion_path}.sig", "--allowed-signers", str(allowed_signers),
+             "--allowed-signers-sha256", hashlib.sha256(allowed_signers.read_bytes()).hexdigest()],
+            check=False, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(mismatch_result.returncode, 2)
+        self.assertIn("does not match the packet's reported independent reviewer", mismatch_result.stderr)
         bad_allowlist_pin = subprocess.run(
             [sys.executable, str(verifier), str(packet_path), "--evidence-root", str(self.root),
              "--review-assertion", str(assertion_path), "--review-signature",

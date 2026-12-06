@@ -272,6 +272,24 @@ def verify_review_assertion(
     principal = assertion["reviewer_principal"]
     if not isinstance(principal, str) or not PRINCIPAL_RE.fullmatch(principal):
         raise ValueError("reviewer_principal must be a simple allowlist identity")
+    try:
+        packet = json.loads(
+            packet_bytes.decode("utf-8"), object_pairs_hook=_unique_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("review assertion packet is not valid unambiguous JSON") from exc
+    review = packet.get("review") if isinstance(packet, dict) else None
+    if not isinstance(review, dict):
+        raise ValueError("review assertion packet must include its review record")
+    operator_principal = review.get("operator_principal")
+    if not isinstance(operator_principal, str) or not PRINCIPAL_RE.fullmatch(operator_principal):
+        raise ValueError("review assertion requires a named packet operator principal")
+    if principal == operator_principal:
+        raise ValueError("reviewer_principal must differ from the packet operator_principal")
+    reported_reviewer = review.get("independent_reviewer_principal")
+    if reported_reviewer is not None and principal != reported_reviewer:
+        raise ValueError("reviewer_principal does not match the packet's reported independent reviewer")
     if not _utc(assertion["reviewed_utc"]):
         raise ValueError("reviewed_utc must be a UTC timestamp ending in Z")
     if not isinstance(assertion["outcome"], str) or assertion["outcome"] not in {"ACCEPT", "HOLD"}:
@@ -321,6 +339,7 @@ def verify_review_assertion(
         "signer_principal": principal,
         "review_asserted_outcome": assertion["outcome"],
         "reviewed_utc": assertion["reviewed_utc"],
+        "reviewer_principal_differs_from_operator_claim": True,
         "reviewer_identity_qualified": False,
         "acceptance_decision_issued": False,
     }
