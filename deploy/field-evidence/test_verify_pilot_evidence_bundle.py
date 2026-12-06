@@ -50,6 +50,8 @@ def make_bundle(root, linked=True):
         observation = saved["jobs"][0]["audit"]["observations"]["run-a"]
         for field in ("episode_manifest_id", "episode_manifest_sha256", "study_ref", "trial_ref"):
             observation[field] = None
+        observation.pop("source_hash_status", None)
+        observation.pop("source_episode_sha256", None)
         raw, saved = reseal(saved)
     receipt_path, ledger_path, index_path = root / "receipt.json", root / "ledger.json", root / "index.json"
     audit_root = root / "audits"

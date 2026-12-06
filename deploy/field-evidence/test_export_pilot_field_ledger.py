@@ -29,6 +29,7 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     observations = {
         ref: {"pilot_id": pilot_id, "physical_run_ref": ref, "episode_manifest_id": "episode_manifest_1",
               "episode_manifest_sha256": "a" * 64, "study_ref": pilot_id, "trial_ref": ref,
+              "source_episode_sha256": "c" * 64,
               "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED", "failed": False,
               "items_lifted": 1, "intervened": False}
         for ref in observed
@@ -159,6 +160,37 @@ class PilotFieldLedgerTests(unittest.TestCase):
                 raw, saved = reseal(saved)
                 with self.assertRaisesRegex(ValueError, f"unrecognized {field}"):
                     export(raw, saved)
+
+    def test_rejects_unverified_statuses_without_matching_references(self):
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        observation = saved["jobs"][0]["audit"]["observations"]["run-a"]
+        observation["source_verification_receipt_link_status"] = "REFERENCE_RECORDED_UNVERIFIED"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "receipt-link status lacks"):
+            export(raw, saved)
+
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        observation = saved["jobs"][0]["audit"]["observations"]["run-a"]
+        observation["source_verification_receipt_link_status"] = "NOT_PROVIDED"
+        observation["source_verification_receipt_ref"] = "receipt-1"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "missing-receipt status conflicts"):
+            export(raw, saved)
+
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        observation = saved["jobs"][0]["audit"]["observations"]["run-a"]
+        observation["episode_manifest_binding_status"] = "UNLINKED_RUN_REFERENCE_ONLY"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "unlinked observation carries"):
+            export(raw, saved)
+
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        observation = saved["jobs"][0]["audit"]["observations"]["run-a"]
+        observation["episode_manifest_binding_status"] = "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
+        observation["field_validation_status"] = "NOT_ESTABLISHED"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "field-validation status conflicts"):
+            export(raw, saved)
 
     def test_rejects_unrecognized_field_audit_fields(self):
         raw, saved = receipt(sample=("run-a",), observed=("run-a",))

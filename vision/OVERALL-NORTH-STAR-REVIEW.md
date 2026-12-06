@@ -495,12 +495,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `2218677afc713fc96aaa1325c3b4a17e4fabdbf5e81133807a3abcaf18974212` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `2b10cd71d0bcfde0bd1a0bfb3a55840c6622f27b03116e475c5943ef2d41b2d1` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `6e2f383b15c71756fd915560df0f34dd3bec04ad88740e8b64e42fb77ea71302` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `61a51fe87fea62f9d18f71eaa1b5c24bfd7a7c3c2419536224448348fd12fb6c` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `1d47d086cd87615e0c4884ea03067d48b0eef7bee0ee36d570715146ccde5cb1` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `1068aa02985429192b313701a3b82fff3012e9c793552db88eaebb670ca05bc5` | `complete_source_read` |
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `bf207ca802a5eb7d9d9d04dd2bf9ae8bd4ae96d6e044bba2adcf8bb11cd3a053` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `d2917e976ea7dcff5de9727d07ba3e63c1ba83582822c64d06324f1665dcf97a` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `8a479cdb611a6b966afae860710a084381012058fea58d274b62a8df2e425661` | `complete_source_read` |
@@ -515,7 +515,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `38553b5c1f7e7fa60677d63591badb145ebfb10740e678792bf773d604af729e` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `c6a71c533879027edf4af4514e878fce5d83b6fcfb6fd2ddf355bcfeb1984614` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2f6f8e01a13953b7a6a5ea11667c75486e0c752b0e143c429e41d0ca925cc09c` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `3c234d14a4a643d6fc7b693e0a292a164c128da6fe957d722424e62ee9043560` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -833,4 +833,8 @@ The exporter now rejects extra keys on result jobs and arm results and requires 
 
 ### 6.117 Preserve unverified status semantics in exported pilot evidence
 
-The offline ledger carries source, consent, retention, manifest-binding, and field-validation status labels from saved observations. A correctly resealed receipt could previously change such a label to an upgraded value such as `VERIFIED`, even though the exporter does not verify those underlying facts. The exporter now accepts only the API's explicit unverified status values when a status is present, while preserving compatibility with older receipts that omit optional status fields. Regressions replace each of the eight known status fields with `VERIFIED` in a correctly resealed observation and require rejection. Local checks pass: 12 focused exporter tests, 290 backend tests (8 skipped), 118 field-evidence tests, source-pin and draft-only claims gates. This prevents a local byte-consistency check from being presented as partner verification; source bytes, consent, privacy, retention, and field truth remain unverified. Hosted validation is pending.
+The offline ledger carries source, consent, retention, manifest-binding, and field-validation status labels from saved observations. A correctly resealed receipt could previously change such a label to an upgraded value such as `VERIFIED`, even though the exporter does not verify those underlying facts. The exporter now accepts only the API's explicit unverified status values when a status is present, while preserving compatibility with older receipts that omit optional status fields. Regressions replace each of the eight known status fields with `VERIFIED` in a correctly resealed observation and require rejection. Local checks pass: 12 focused exporter tests, 290 backend tests (8 skipped), 118 field-evidence tests, source pins, eight labs, and the draft-only claims gate. Hosted run `47689692338` on exact commit `de9745c17c7b7528e1cad8300ba2a27498de78ad` passed all three required gates. Verifier `47690709528` passed and retained monitoring artifact `16004796360` (archive SHA-256 `08e47b3a5c8935fc2b649ce18d01baacdf9b285ba9191a1e00b47ea04a6b986d`, expires 2027-03-06) and binding artifact `16004892492` (archive SHA-256 `10646f112793fd06a3055df94ab35e79db6fd70597e315661386d3b8b7deab59`); portable bundle SHA-256 `a6a49e30e6d86957ed0553424fbbb52f31265ceefc5602880b0f8b747f012572`. This prevents a local byte-consistency check from being presented as partner verification; assertions remain unauthenticated and source bytes, consent, privacy, retention, and field truth remain unverified.
+
+### 6.118 Bind pilot status claims to their referenced evidence
+
+Constraining status labels to known unverified values still leaves inconsistent combinations possible: a receipt can say a verification receipt was recorded without providing its reference and digests, or say an observation was unlinked while carrying a manifest ID. The exporter now checks the relationships among present status values, manifest references, receipt references, and the claimed source digest. It rejects a recorded receipt without all required references, a `NOT_PROVIDED` status with receipt data, an unlinked status with a manifest, and field-validation status that conflicts with manifest binding. Legacy receipts may still omit optional status fields. Regressions reseal each inconsistent combination. Local checks pass: 13 focused exporter tests, 290 backend tests (8 skipped), 119 field-evidence tests, source pins, and the draft-only claims gate. This verifies internal record consistency only; it does not fetch the partner receipt or prove source, consent, retention, or field truth. Hosted validation is pending.

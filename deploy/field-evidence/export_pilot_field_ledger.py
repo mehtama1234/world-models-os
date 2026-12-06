@@ -103,6 +103,55 @@ def _verify_observation_artifact(observation: dict[str, Any], pilot_id: str, can
         raise ValueError("saved field observation artifact digest disagrees with its content")
 
 
+def _verify_observation_status_bindings(observation: dict[str, Any], pilot_id: str, run_ref: str) -> None:
+    """Keep unverified status labels consistent with the references they describe."""
+    manifest_id = observation.get("episode_manifest_id")
+    manifest_sha = observation.get("episode_manifest_sha256")
+    binding_status = observation.get("episode_manifest_binding_status")
+    if binding_status == "UNLINKED_RUN_REFERENCE_ONLY":
+        if manifest_id is not None or manifest_sha is not None:
+            raise ValueError("saved unlinked observation carries an episode manifest")
+    elif binding_status == "REFERENCE_MATCHED_SOURCE_UNVERIFIED":
+        if (not isinstance(manifest_id, str) or not manifest_id.startswith("episode_manifest_")
+                or not isinstance(manifest_sha, str) or not SHA256.fullmatch(manifest_sha)
+                or observation.get("study_ref") != pilot_id or observation.get("trial_ref") != run_ref):
+            raise ValueError("saved manifest-match status lacks its frozen episode binding")
+
+    if "source_hash_status" in observation:
+        source_sha = observation.get("source_episode_sha256")
+        if (manifest_id is None or not isinstance(source_sha, str) or not SHA256.fullmatch(source_sha)):
+            raise ValueError("saved source-hash status lacks its episode source reference")
+
+    if "source_verification_receipt_link_status" in observation:
+        receipt_fields = (
+            observation.get("source_verification_receipt_ref"),
+            observation.get("source_verification_receipt_sha256"),
+            observation.get("source_verification_claimed_source_sha256"),
+        )
+        receipt_status = observation["source_verification_receipt_link_status"]
+        if receipt_status == "REFERENCE_RECORDED_UNVERIFIED":
+            source_sha = observation.get("source_episode_sha256")
+            if (manifest_id is None or not isinstance(receipt_fields[0], str) or not receipt_fields[0]
+                    or not isinstance(receipt_fields[1], str) or not SHA256.fullmatch(receipt_fields[1])
+                    or not isinstance(receipt_fields[2], str) or not SHA256.fullmatch(receipt_fields[2])
+                    or receipt_fields[2] != source_sha):
+                raise ValueError("saved receipt-link status lacks its source verification references")
+        elif receipt_status == "NOT_PROVIDED" and any(value is not None for value in receipt_fields):
+            raise ValueError("saved missing-receipt status conflicts with source verification references")
+
+    for field in ("consent_status", "privacy_review_status", "retention_status"):
+        if field in observation and manifest_id is None:
+            raise ValueError(f"saved {field} lacks its episode manifest")
+
+    field_status = observation.get("field_validation_status")
+    if field_status is not None and binding_status is not None:
+        if ((field_status == "NOT_ESTABLISHED_BY_MANIFEST"
+             and binding_status != "REFERENCE_MATCHED_SOURCE_UNVERIFIED")
+                or (field_status == "NOT_ESTABLISHED"
+                    and binding_status != "UNLINKED_RUN_REFERENCE_ONLY")):
+            raise ValueError("saved field-validation status conflicts with manifest binding")
+
+
 def _verify_comparison_summary(report: dict[str, Any]) -> None:
     """Recompute miss and eligibility fields from the saved job audit and arm actions."""
     has_comparisons = "baseline_comparisons" in report
@@ -179,6 +228,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                                              or observation[field] not in allowed):
                     raise ValueError(f"saved field observation has an unrecognized {field}")
             _verify_observation_artifact(observation, pilot["pilot_id"], pilot.get("candidate", ""))
+            _verify_observation_status_bindings(observation, pilot["pilot_id"], run_ref)
             if metric == "double_pick":
                 items_lifted = observation.get("items_lifted")
                 if type(items_lifted) is not int:
