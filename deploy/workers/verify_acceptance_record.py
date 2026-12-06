@@ -17,7 +17,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, BinaryIO
 
 CHECK_IDS = (
     "deployment_scope", "identity_transport", "worker_registry", "fault_recovery",
@@ -54,27 +54,49 @@ def _utc(value: Any) -> bool:
         return False
 
 
-def _safe_file(root: Path, value: Any) -> Path:
+def _safe_file(root: Path, value: Any) -> BinaryIO:
     if not isinstance(value, str) or not value:
         raise ValueError("evidence path must be a non-empty relative path")
     relative = PurePosixPath(value)
-    if relative.is_absolute() or ".." in relative.parts or "\\" in value:
+    if relative.is_absolute() or not relative.parts or ".." in relative.parts or "\\" in value:
         raise ValueError("evidence path must stay beneath the evidence root")
-    path = root
-    for part in relative.parts:
-        path = path / part
-        if path.is_symlink():
-            raise ValueError("evidence paths must not contain symlinks")
-    resolved = path.resolve(strict=True)
-    if not resolved.is_relative_to(root) or not resolved.is_file():
-        raise ValueError("evidence path must resolve to a regular file beneath the evidence root")
-    return resolved
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    directory = getattr(os, "O_DIRECTORY", None)
+    if nofollow is None or directory is None:
+        raise ValueError("platform does not support race-safe evidence path verification")
+
+    directory_fd = os.open(root.anchor or "/", os.O_RDONLY | directory)
+    file_fd = None
+    try:
+        for part in root.parts[1:]:
+            next_fd = os.open(part, os.O_RDONLY | directory | nofollow, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        for part in relative.parts[:-1]:
+            next_fd = os.open(part, os.O_RDONLY | directory | nofollow, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        file_fd = os.open(
+            relative.parts[-1], os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=directory_fd,
+        )
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            raise ValueError("evidence path must resolve to a regular file beneath the evidence root")
+        stream = os.fdopen(file_fd, "rb")
+        file_fd = None
+        return stream
+    except OSError as exc:
+        raise ValueError("evidence paths must be regular files beneath the evidence root without symlinks") from exc
+    finally:
+        os.close(directory_fd)
+        if file_fd is not None:
+            os.close(file_fd)
 
 
-def _sha256(path: Path) -> tuple[str, int]:
+def _sha256(stream: BinaryIO) -> tuple[str, int]:
     digest = hashlib.sha256()
     size = 0
-    with path.open("rb") as stream:
+    with stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             size += len(chunk)
             if size > MAX_EVIDENCE_FILE_BYTES:
@@ -173,8 +195,8 @@ def validate_record(record: dict[str, Any], evidence_root: str | Path) -> dict[s
                 errors.append(f"checks.{check_id} evidence digest must be lowercase SHA-256")
                 continue
             try:
-                file_path = _safe_file(root, entry["path"])
-                actual, size = _sha256(file_path)
+                evidence_stream = _safe_file(root, entry["path"])
+                actual, size = _sha256(evidence_stream)
                 total_bytes += size
                 if total_bytes > MAX_EVIDENCE_TOTAL_BYTES:
                     raise ValueError("evidence files exceed the 100 MiB total limit")

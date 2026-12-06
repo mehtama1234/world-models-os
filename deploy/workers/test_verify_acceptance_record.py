@@ -118,6 +118,13 @@ class AcceptanceRecordTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symlinks"):
             validate_record(record, self.root)
 
+    def test_directory_cannot_be_hashed_as_evidence(self):
+        record = self.record()
+        (self.root / "evidence-dir").mkdir()
+        record["checks"][CHECK_IDS[0]]["evidence"][0]["path"] = "evidence-dir"
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            validate_record(record, self.root)
+
     def test_two_worker_claims_with_same_owner_are_not_review_ready(self):
         record = self.record()
         record["scope"]["workers"][1]["host_owner_ref"] = "owner-a"
