@@ -26,6 +26,7 @@ import retention
 MAX_PROVIDER_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_CAPTURE_FILE_BYTES = 20 * 1024 * 1024
 BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+IPV4_RE = re.compile(r"^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$")
 
 
 class CaptureError(ValueError):
@@ -81,7 +82,8 @@ def _validate_capture(bucket: str, version_id: str, source: dict[str, Any],
                       policy_status: dict[str, Any], acl: dict[str, Any],
                       minimum_days: int) -> tuple[str, str]:
     arn = identity.get("Arn")
-    if not isinstance(arn, str) or not arn.startswith("arn:aws:"):
+    arn_match = re.fullmatch(r"arn:(aws(?:-[a-z0-9-]+)?):[a-z0-9-]+::([0-9]{12}):[^\s]+", arn or "")
+    if (not arn_match or identity.get("Account") != arn_match.group(2)):
         raise CaptureError("STS caller identity does not contain an AWS ARN")
     if object_data.get("VersionId") != version_id:
         raise CaptureError("HeadObject returned a different version ID")
@@ -118,12 +120,19 @@ def _validate_capture(bucket: str, version_id: str, source: dict[str, Any],
         raise CaptureError("S3 bucket public-access block is missing or incomplete")
     if policy_status.get("PolicyStatus", {}).get("IsPublic") is not False:
         raise CaptureError("S3 bucket policy status is public or unknown")
-    grants = acl.get("Grants", [])
+    owner = acl.get("Owner", {})
+    owner_id = owner.get("ID") if isinstance(owner, dict) else None
+    grants = acl.get("Grants")
+    if not isinstance(owner_id, str) or not owner_id or not isinstance(grants, list):
+        raise CaptureError("S3 object ACL response is incomplete")
     for grant in grants:
         grantee = grant.get("Grantee", {}) if isinstance(grant, dict) else {}
         uri = grantee.get("URI", "")
         if isinstance(uri, str) and uri.endswith(("/AllUsers", "/AuthenticatedUsers")):
             raise CaptureError("S3 object ACL contains a public or authenticated-users grant")
+        if (grantee.get("Type") != "CanonicalUser" or grantee.get("ID") != owner_id
+                or grant.get("Permission") != "FULL_CONTROL"):
+            raise CaptureError("S3 object ACL grants access beyond the bucket owner's full control")
     if legal_hold.get("LegalHold", {}).get("Status") not in {"ON", "OFF"}:
         raise CaptureError("S3 object legal-hold response is malformed")
     observed = datetime.now(timezone.utc)
@@ -136,7 +145,8 @@ def capture(*, bundle_path: Path, output_dir: Path, bucket: str, key: str, versi
             minimum_retention_days: int, preparer_allowed_signers_sha256: str,
             reviewer_allowed_signers_sha256: str, aws_cli: str = "aws",
             profile: str | None = None, region: str | None = None) -> dict[str, Any]:
-    if not BUCKET_RE.fullmatch(bucket):
+    if (not BUCKET_RE.fullmatch(bucket) or ".." in bucket or ".-" in bucket or "-." in bucket
+            or IPV4_RE.fullmatch(bucket)):
         raise CaptureError("bucket must be a valid lowercase S3 bucket name")
     if (not isinstance(key, str) or not key or len(key.encode("utf-8")) > 1024
             or not isinstance(version_id, str) or not version_id or version_id == "null"

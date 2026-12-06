@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `c0296931ed65242e17e47437f7ba82b4aca3bf3784890e4ac01d5255e46764ac` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `4e9cf105507febf2e3913b4397c4d1f75471ea6fe9e4a30239f1655007ee8368` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
 | `deploy/economics/README.md` | `c87758f9e8a9410abe1ea9f7260ac815735648a9eef526473fe91bb0acbc9972` | `complete_source_read` |
@@ -663,8 +663,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/verify_packet.py` | `d3d728610ad6e4737691c91a3db8a598824f22b63316bf5a4a5b562f05f9bbcc` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
-| `deploy/economics/capture_retention_aws_s3.py` | `2b0d4b2cc0f1a5b515eb458007fe9c6b052e103355eaae97f7a5e54ca585df7d` | `complete_source_read` |
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `99fe965aae1c2238dd39dfc8611a31a0091c5ac9c0eef8cceaab291939ada417` | `complete_source_read` |
+| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `5155a5728ff2231fecc286b5442732840b3f4a6f63c0db0a0c0211d1d912fbe6` | `complete_source_read` |
+| `deploy/economics/capture_retention_aws_s3.py` | `85a9a5297f2e567ffbdf0727289403175b3a95b42e40316d5c6bfd6ca98622ef` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -897,4 +897,7 @@ Retention evidence paths now resolve through one pinned no-follow directory desc
 
 Added a read-only AWS CLI capture tool that queries the exact S3 object version, caller identity, retention and legal hold, versioning and Object Lock, encryption, public-access controls, policy status, and ACL, then retrieves and hashes the exact-version bundle against its signed economics packet. It fails closed on unsafe or incomplete settings and writes private, no-overwrite evidence captures. Fake-CLI acceptance covers valid capture, public exposure, wrong version, CLI failure, missing versioning, and output collision. All 59 economics tests pass locally. Hosted CI is pending. AWS CLI responses and operator environment remain unauthenticated; the offline verifier deliberately leaves provider-query authentication, off-host retention, reviewer identity, and reviewer qualification false.
 
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `99fe965aae1c2238dd39dfc8611a31a0091c5ac9c0eef8cceaab291939ada417` | `complete_source_read` |
+
+### 6.132 Harden AWS S3 retention capture policy validation
+
+The capture now checks that the STS ARN account matches the returned caller account, rejects malformed bucket names before issuing provider calls, requires complete ACL ownership data, and permits only the bucket owner's full-control grant. Cross-account ACL grants fail closed. Fake-provider tests cover malformed bucket names and cross-account grants. Seven focused tests pass (with three bucket-name subcases), and the full economics suite passes 61 tests. Hosted validation for 6.131 remains in progress; these uncommitted changes have not yet run through hosted CI.

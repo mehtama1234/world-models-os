@@ -51,6 +51,8 @@ if op == "get-object":
     shutil.copyfile(bundle, args[-1])
 if op == "get-bucket-policy-status" and os.environ.get("WORLDOS_FAKE_AWS_PUBLIC") == "1":
     responses[op]["PolicyStatus"]["IsPublic"] = True
+if op == "get-object-acl" and os.environ.get("WORLDOS_FAKE_AWS_EXTERNAL_ACL") == "1":
+    responses[op]["Grants"].append({"Grantee":{"Type":"CanonicalUser","ID":"external-account"},"Permission":"READ"})
 if op == "head-object" and os.environ.get("WORLDOS_FAKE_AWS_WRONG_VERSION") == "1":
     responses[op]["VersionId"] = "another-version"
 print(json.dumps(responses[op]))
@@ -74,10 +76,12 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.old_env = {name: os.environ.get(name) for name in (
             "WORLDOS_FAKE_AWS_BUNDLE", "WORLDOS_FAKE_AWS_LOG", "WORLDOS_FAKE_AWS_FAIL",
             "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION",
+            "WORLDOS_FAKE_AWS_EXTERNAL_ACL",
         )}
         os.environ["WORLDOS_FAKE_AWS_BUNDLE"] = str(self.case.bundle)
         os.environ["WORLDOS_FAKE_AWS_LOG"] = str(self.log_path)
-        for name in ("WORLDOS_FAKE_AWS_FAIL", "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION"):
+        for name in ("WORLDOS_FAKE_AWS_FAIL", "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION",
+                     "WORLDOS_FAKE_AWS_EXTERNAL_ACL"):
             os.environ.pop(name, None)
         self.addCleanup(self._restore_env)
 
@@ -153,6 +157,26 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         with self.assertRaisesRegex(capture_module.CaptureError, "different version ID"):
             self._capture(output)
         self.assertFalse(output.exists())
+
+    def test_rejects_cross_account_acl_grants(self):
+        os.environ["WORLDOS_FAKE_AWS_EXTERNAL_ACL"] = "1"
+        output = self.parent / "external-acl-capture"
+        with self.assertRaisesRegex(capture_module.CaptureError, "beyond the bucket owner's full control"):
+            self._capture(output)
+        self.assertFalse(output.exists())
+
+    def test_rejects_malformed_bucket_names_before_provider_calls(self):
+        for bucket in ("worldos..retention", "worldos.-retention", "192.0.2.10"):
+            with self.subTest(bucket=bucket), self.assertRaisesRegex(
+                capture_module.CaptureError, "valid lowercase S3 bucket name"
+            ):
+                capture_module.capture(
+                    bundle_path=self.case.bundle, output_dir=self.parent / "invalid-bucket",
+                    bucket=bucket, key="economics/portable.zip", version_id="version-42",
+                    minimum_retention_days=365, preparer_allowed_signers_sha256=self.case.preparer_sha,
+                    reviewer_allowed_signers_sha256=self.case.reviewer_sha, aws_cli=str(self.aws),
+                )
+        self.assertFalse(self.log_path.exists())
 
     def test_rejects_failed_provider_request_without_leaking_cli_stderr(self):
         os.environ["WORLDOS_FAKE_AWS_FAIL"] = "get-object-retention"
