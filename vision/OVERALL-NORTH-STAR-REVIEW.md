@@ -641,7 +641,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `3b874189fb6503ba2054b2962d0aee4ef9dcca6e284255a3f6b07cab75bc6c6e` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `5a2dade3f7601152418fbe8ea9c0400f8f6c7d7ee27a8e0d2c4e97e472cbc68a` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
