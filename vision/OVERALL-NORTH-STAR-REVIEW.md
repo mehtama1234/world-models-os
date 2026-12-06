@@ -301,7 +301,7 @@ The disposable acceptance restarts Alertmanager while a Prometheus-evaluated mon
 
 ### 6.52 Bind production alert acceptance to retained telemetry
 
-The alert packet now pins the exact signed telemetry retention record digest and immutable object version. The release `PASS` verifier rechecks that telemetry report was signature-verified and binds the telemetry record to the same deployment reference, source commit, image digest, authorized retention policy, object reference/version, and expiry. It requires the telemetry archive coverage window to contain the full alert delivery window and pins telemetry packet/report plus alert packet/report digests in the same private telemetry check. No event payload leaves the redacted staged receipts. This proves declared record consistency and signing-key possession only; it does not authenticate the provider, archive service, delivery truth, destination ownership, or reviewer qualification. The release suite passed 104 tests; the draft-only claims gate and 128 source pins pass. No production packets were supplied; private telemetry and alerting remain `NOT_RUN`.
+The alert packet now pins the exact signed telemetry retention record digest and immutable object version. The release `PASS` verifier rechecks that telemetry report was signature-verified and binds the telemetry record to the same deployment reference, source commit, image digest, authorized retention policy, object reference/version, and expiry. It requires the telemetry archive coverage window to contain the full alert delivery window and pins telemetry packet/report plus alert packet/report digests in the same private telemetry check. No event payload leaves the redacted staged receipts. This proves declared record consistency and signing-key possession only; it does not authenticate the provider, archive service, delivery truth, destination ownership, or reviewer qualification. The release suite passed 104 tests; the draft-only claims gate and 128 source pins pass. Hosted run `47607455945` passed all three required jobs on commit `e178b63de4c23e3a82d9b97ea460ca31a89da922`; optional parity and release-image publication were skipped. No production packets were supplied; private telemetry and alerting remain `NOT_RUN`.
 
 ### 6.53 Bind alert delivery to deployed rule evaluation
 
@@ -309,7 +309,11 @@ Each production delivery receipt now binds an opaque rule-evaluation evidence re
 
 ### 6.54 Authenticate monitoring configuration declarations
 
-Bind the declared Prometheus, alert-rule, and Alertmanager config digests to independently verifiable source-system or deployment attestations. Require each receipt's evaluation reference to resolve to evidence from the declared running deployment, while preserving payload redaction and refusing to infer production truth from signatures over operator assertions alone.
+`verify_monitoring_attestation.py` verifies an allowlisted deployment-attestor signature over an exact packet that binds the deployment reference, source commit, immutable image digest, and bounded validity window to all three exact staged monitoring configuration byte streams: Prometheus, alert rules, and Alertmanager. It rejects stale config digests, changed bytes, unsafe evidence paths, missing config types, and validity windows longer than 90 days. The release `PASS` path now requires this packet, its signature, digest-pinned signer policy, exact config evidence root, and deterministic report. The alert packet must pin the attestation packet digest; release verification requires the attestor to be distinct from operator/reviewer and cross-checks deployment, commit, image, config hashes, and the delivery window against the signed alert packet. Six attestation tests and one release integration regression were added; all 112 release tests pass. This verifies key possession and exact staged bytes only; it does not authenticate runtime origin, deployment state, signer's identity, or role qualification. No production attestation was supplied; private alert/telemetry checks remain `NOT_RUN`.
+
+### 6.55 Bind configuration attestations to runtime observations
+
+Require independently collected runtime evidence that the attested configuration bytes were the ones loaded by the declared running Prometheus and Alertmanager processes during the alert window. Preserve only source-system references, digests, and timestamps; keep the current signed deployment declaration distinct from authenticated runtime state.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -377,7 +381,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, and release CLI integration. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, signed monitoring-attestation verifier/tests/template, and release CLI integration. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -434,15 +438,18 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `2457b1138d8ce00a5a3c51d50e49920b17c998fb43b74ddd6c52c744bceef2b6` | `selected_sections_read` |
+| `deploy/releases/README.md` | `33720cd6fd2a97e52e332e04511e1cb5feb0c12e8a7fe58e2f05daec4a41c72e` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `ef9410d6079381a46df9c75a5a23c91c7f8cead23db10296e297b69f8aa692ec` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `e5564b438b74caa12d612300c3fb128ce6e92348eac75a4929921d9260213701` | `complete_source_read` |
-| `deploy/releases/alert-delivery-record.template.json` | `00b885943bae534f0bcaa9a7a826f1ecfe67bf17f0e05de08fb918ec83c4a1e1` | `complete_source_read` |
-| `deploy/releases/verify_alert_delivery.py` | `8bf543c40ae0c210439158f7b6f5e91d6d735aa5eafe4bb9dd330e46439f54e7` | `complete_source_read` |
-| `deploy/releases/test_verify_alert_delivery.py` | `8b4e75c34afcffeb53e41f949b7fe720f5f6647729f612f131efcc8742bdc475` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `de53f0355113359a9d5953a48e5d0b9861aa0493d405a930b8ac199788cf1a27` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `bf9e27ccac7f08849f413f6de3af2cfde25d56bd9d5e29798e5f8fea465c32a6` | `complete_source_read` |
+| `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
+| `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
+| `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
+| `deploy/releases/monitoring-attestation-record.template.json` | `e70da0548f377ae5700e5af3b8271e21986100506a287dd4e92c6b0ea4879dad` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_attestation.py` | `9aa8559a7ebf45eddf183843edd6a2fec7e388b6dbe68788403b83230f30ba8d` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_attestation.py` | `f8d2d83f865efd2cd67c4bca8d23cba67d3ded913eef5091f848169b4746ad67` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |

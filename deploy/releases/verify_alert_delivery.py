@@ -121,7 +121,7 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
     deployment = record["deployment"]
     if not isinstance(deployment, dict) or set(deployment) != {
         "deployment_ref", "source_commit", "image_digest", "prometheus_config_sha256",
-        "alert_rules_sha256", "alertmanager_config_sha256",
+        "alert_rules_sha256", "alertmanager_config_sha256", "monitoring_attestation_packet_sha256",
     }:
         raise ValueError("deployment fields are invalid")
     deployment_ref = _text(deployment["deployment_ref"], "deployment_ref")
@@ -134,6 +134,9 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
     for field in ("prometheus_config_sha256", "alert_rules_sha256", "alertmanager_config_sha256"):
         if not isinstance(deployment[field], str) or not SHA256_RE.fullmatch(deployment[field]):
             raise ValueError(f"deployment.{field} must be a lowercase SHA-256")
+    if (not isinstance(deployment["monitoring_attestation_packet_sha256"], str)
+            or not SHA256_RE.fullmatch(deployment["monitoring_attestation_packet_sha256"])):
+        raise ValueError("deployment.monitoring_attestation_packet_sha256 must be a lowercase SHA-256")
 
     destination = record["destination"]
     if not isinstance(destination, dict) or set(destination) != {"destination_ref", "authorization_policy_ref"}:
@@ -245,6 +248,7 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
         "prometheus_config_sha256": deployment["prometheus_config_sha256"],
         "alert_rules_sha256": deployment["alert_rules_sha256"],
         "alertmanager_config_sha256": deployment["alertmanager_config_sha256"],
+        "monitoring_attestation_packet_sha256": deployment["monitoring_attestation_packet_sha256"],
         "retention": {
             "policy_ref": retention["policy_ref"],
             "evidence_store_ref": retention["evidence_store_ref"],

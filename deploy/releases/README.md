@@ -266,3 +266,39 @@ sha256sum /secure/evidence/alert-delivery-record.json \
 ```
 
 For release `PASS`, supply the packet, evidence root, report output, both signatures, allowlist, and allowlist digest to `validate_record.py` using its `--alert-delivery-*` options. In its signed retention block, pin the exact telemetry-retention packet SHA-256 and its immutable object-version reference. The CLI cross-checks both against the separately signature-verified telemetry-retention packet/report: deployment reference, policy, object, retention expiry, and coverage window must match, and telemetry coverage must contain the entire alert delivery window. Pin both telemetry packet/report digests and both alert packet/report digests under `checks.private_telemetry_and_alerting.evidence`. The alert verifier checks deployment commit and image digest against the release record, keeps delivery/evaluation times inside the release window, checks each receipt's declared monitoring config digests and rule-evaluation reference against the packet, verifies both signatures and exact staged receipt bytes, rejects unknown receipt fields, and refuses report overwrite. These values establish a signed operator/reviewer declaration only; rule-evaluation origin, provider truth, real destination ownership, delivery truth, human identity, independence, and qualification remain unauthenticated. The report always sets `assertions_authenticated: false`. Synthetic same-host reports cannot satisfy this production packet gate.
+
+### Signed monitoring configuration attestation
+
+Use [`monitoring-attestation-record.template.json`](monitoring-attestation-record.template.json) to bind the exact staged Prometheus configuration, WorldOS alert rules, and Alertmanager configuration bytes to a deployment reference, source commit, immutable image digest, observed time, and bounded validity window. Keep these bytes in a protected operator evidence root: configuration files may contain sensitive inline values. Never commit them or include them in chat or logs. The verifier emits only SHA-256 digests and a bounded report. Configure the signing principal under the governed `deployment_monitoring_attestor` role; that role value is a signed declaration and must be established separately through deployment governance.
+
+Sign and verify the exact packet bytes:
+
+```sh
+ssh-keygen -Y sign -f /secure/deployment-attestor/key \
+  -n worldos-monitoring-deployment-v1 \
+  /secure/evidence/monitoring-attestation-record.json
+python3 deploy/releases/verify_monitoring_attestation.py \
+  /secure/evidence/monitoring-attestation-record.json \
+  --evidence-root /secure/evidence/monitoring-configs \
+  --signature /secure/evidence/monitoring-attestation-record.json.sig \
+  --allowed-signers /secure/policy/monitoring-attestors \
+  --principal deployment-attestor \
+  --report-out /secure/evidence/monitoring-attestation-verification.json
+sha256sum /secure/evidence/monitoring-attestation-record.json \
+  /secure/evidence/monitoring-attestation-verification.json \
+  /secure/policy/monitoring-attestors
+```
+
+For release `PASS`, supply these values through the `--monitoring-attestation-*` options. Pin the attestation packet and report digests under `checks.private_telemetry_and_alerting.evidence`; set the alert-delivery packet's `deployment.monitoring_attestation_packet_sha256` to the attestation packet digest. The release verifier cross-checks signer separation, deployment reference, source commit, image digest, all three config hashes, and the validity window against the alert delivery window. It does not authenticate runtime origin, deployment state, signer identity, or role qualification. The report sets `assertions_authenticated: false`; all such facts remain unverified pending authorized source-system evidence and independent review.
+
+The release `PASS` command must also include all seven monitoring-attestation arguments (alongside the required alert-delivery arguments shown above):
+
+```sh
+  --monitoring-attestation-record /secure/evidence/monitoring-attestation-record.json \
+  --monitoring-attestation-evidence-root /secure/evidence/monitoring-configs \
+  --monitoring-attestation-report-out /secure/evidence/monitoring-attestation-verification.json \
+  --monitoring-attestation-signature /secure/evidence/monitoring-attestation-record.json.sig \
+  --monitoring-attestation-allowed-signers /secure/policy/monitoring-attestors \
+  --monitoring-attestation-principal deployment-attestor \
+  --monitoring-attestation-allowed-signers-sha256 GOVERNED_MONITORING_ALLOWLIST_SHA256
+```

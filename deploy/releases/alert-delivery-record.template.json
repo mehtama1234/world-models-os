@@ -10,7 +10,8 @@
     "image_digest": null,
     "prometheus_config_sha256": null,
     "alert_rules_sha256": null,
-    "alertmanager_config_sha256": null
+    "alertmanager_config_sha256": null,
+    "monitoring_attestation_packet_sha256": null
   },
   "destination": {
     "destination_ref": null,

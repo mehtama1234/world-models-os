@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "decision": "NOT_RUN",
+  "attestation_id": "MONITORING-ATTESTATION-TEMPLATE",
+  "observed_utc": null,
+  "valid_from_utc": null,
+  "valid_until_utc": null,
+  "deployment": {
+    "deployment_ref": null,
+    "source_commit": null,
+    "image_digest": null
+  },
+  "signer": {
+    "principal": null,
+    "role": "NOT_RUN"
+  },
+  "configs": {
+    "prometheus_config": {"path": null, "sha256": null},
+    "alert_rules": {"path": null, "sha256": null},
+    "alertmanager_config": {"path": null, "sha256": null}
+  }
+}
