@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -274,6 +275,49 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         for field in ("original_capture_manifest_sha256", "recheck_capture_manifest_sha256"):
             self.assertEqual(len(report[field]), 64)
         self.assertFalse(report["provider_responses_authenticated"])
+
+    def test_cli_recheck_report_can_bind_an_accept_review(self):
+        original = self.parent / "cli-original-capture"
+        independent = self.parent / "cli-independent-capture"
+        provider_report = self.parent / "cli-provider-recheck.json"
+        self._capture(original)
+
+        cli = importlib.import_module("verify_retention_aws_s3_capture")
+        result = cli.main([
+            "--bundle", str(self.case.bundle), "--capture-dir", str(original),
+            "--preparer-allowed-signers-sha256", self.case.preparer_sha,
+            "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
+            "--recheck-profile", "independent-reviewer",
+            "--recheck-output-dir", str(independent), "--region", "us-east-1",
+            "--aws-cli", str(self.aws), "--report-out", str(provider_report),
+        ])
+        self.assertEqual(result, 0)
+
+        operator_report = capture_module.retention.verify_record(
+            self.case.bundle, original / "retention-record.json", original,
+            original / "retrieved-economics-evidence.zip",
+            preparer_allowed_signers_sha256=self.case.preparer_sha,
+            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+            now=self.case.now.replace(day=8),
+        )
+        operator_report_path = self.parent / "cli-retention-verification.json"
+        operator_report_path.write_text(json.dumps(operator_report, sort_keys=True, indent=2) + "\n")
+        operator_report_path.chmod(0o600)
+
+        review_module = importlib.import_module("retention_review")
+        assertion = review_module.prepare_assertion(
+            original / "retention-record.json", operator_report_path,
+            reviewer_principal="independent-reviewer",
+            outcome="ACCEPT", review_note="Reviewed the independently rechecked capture.",
+            reviewed_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            qualification_ref="credential:test-reviewer",
+            qualification_policy_sha256="f" * 64, conflict_check_ref="conflict-check:test",
+            provider_recheck_report_path=provider_report,
+        )
+        assertion_data = json.loads(assertion)
+        self.assertEqual(assertion_data["outcome"], "ACCEPT")
+        self.assertEqual(assertion_data["provider_recheck_report_sha256"],
+                         hashlib.sha256(provider_report.read_bytes()).hexdigest())
 
     def test_independent_recheck_rejects_same_caller(self):
         original = self.parent / "same-caller-original"
