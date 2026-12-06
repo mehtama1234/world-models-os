@@ -649,15 +649,15 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a8b883357db93cec5983e8450ca14a621502446b676f48fd1b17a87d554fe398` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9eb5f9fdc599197fcaa1cc2c04c8223de7e8a5c0b29d60c32d0a582bd78831a1` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
-| `deploy/economics/README.md` | `e97efb713d2c393dca490ac45ff243b1ded031a42d265225d71ab8717fc8561a` | `complete_source_read` |
+| `deploy/economics/README.md` | `180bdeb767c8673e5e495cb492dd0a674305af9eed1eb12da4d75ebcaa3cb5b4` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `bf294bb516634b1b736662ded9a65ac874fd3b3be680c0523771ef0be56803ce` | `complete_source_read` |
-| `deploy/economics/retention.py` | `e6ed1d83f62d74b5075f38ff002ae4ba5afcf069fff5f9b9e8333c3e64ab08da` | `complete_source_read` |
+| `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `ba53c1fc9569dc0f75414c64439e80e1f57b573b55d5988b2ecb929882625d0b` | `complete_source_read` |
 | `deploy/economics/tests/test_retention_review.py` | `47811efa714278a24aadf638f09c15b07567a94b6da48400f6aa3e4b7d1f3f8a` | `complete_source_read` |
-| `deploy/economics/tests/test_retention.py` | `5125ac31d62fbce548868b711f9ad1fe9ae058e746d7d6fb05dd10fa1d6fec25` | `complete_source_read` |
+| `deploy/economics/tests/test_retention.py` | `589bb0e79280b8cfcb6498d64d7ed701a822a42599c51270e8eb38c1824d69cf` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `90f7fa12f505bbab13d82cb66eeebf55ff7c7f82a17cce45aa2546d5d07aa8c8` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `d3d728610ad6e4737691c91a3db8a598824f22b63316bf5a4a5b562f05f9bbcc` | `complete_source_read` |
@@ -881,3 +881,11 @@ The signed economics packet referenced source exports by relative path under a g
 ### 6.128 Require a detached review assertion for economics retention
 
 **In progress locally.** The retention record now stores an operator principal and observation time. `retention_review.py` prepares a detached assertion over the exact retention-record bytes and deterministic verification report, and verifies an OpenSSH signature under a separate namespace and digest-pinned reviewer policy. `ACCEPT` is allowed only when the underlying record is `READY_FOR_INDEPENDENT_REVIEW`; the reviewer principal must differ from the declared operator, and the key fingerprint must differ from both economics packet signing keys. Eight focused tests and all 50 economics tests pass. Signature verification shows configured-key possession and byte binding only; reviewer identity and qualification, provider access, and off-host retention remain unverified. Hosted CI follow-through is pending.
+
+### 6.129 Require current reviewer authorization for economics retention acceptance
+
+A retention-review signature established configured-key possession but had no current credential/status check. `ACCEPT` now requires the signed reviewer credential, the `economics_retention_review` scope, qualification-authority policy, current signed status and checkpoint, and both hash-linked history chains. The shared reviewer-authorization verifier checks the chain; the report binds credential, status, and checkpoint digests while keeping reviewer identity and qualification false. Ten focused tests and all 52 economics tests pass locally. Hosted CI is pending; the signed chain does not prove real-world identity, standing, or qualification.
+
+### 6.130 Pin economics retention captures beneath the evidence root
+
+Retention evidence paths now resolve through one pinned no-follow directory descriptor. Every nested directory and final evidence file is opened relative to that descriptor, with private mode, regular-file type, byte-bound, and stable-snapshot checks. Regressions cover valid nested evidence paths and reject a symlinked parent; all 53 economics tests, all 189 source pins, and the draft-only claims gate pass locally. Hosted validation is pending. This protects local evidence capture only; it does not authenticate provider facts or off-host custody.

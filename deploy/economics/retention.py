@@ -63,6 +63,51 @@ def _read_regular(path: Path, label: str, limit: int) -> bytes:
             os.close(fd)
 
 
+def _read_beneath(root: Path, relative: str, label: str, limit: int) -> bytes:
+    """Read a private evidence file through pinned, no-follow directory descriptors."""
+    if (not isinstance(relative, str) or not relative or relative.startswith("/")
+            or "\\" in relative or any(part in {"", ".", ".."} for part in relative.split("/"))):
+        raise RetentionError("evidence path must be a safe relative POSIX path")
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    directory = getattr(os, "O_DIRECTORY", None)
+    if nofollow is None or directory is None or os.open not in os.supports_dir_fd:
+        raise RetentionError("platform does not support race-safe evidence path verification")
+    root_fd = file_fd = -1
+    try:
+        root_fd = os.open(root, os.O_RDONLY | directory | nofollow)
+        root_info = os.fstat(root_fd)
+        if (not stat.S_ISDIR(root_info.st_mode) or stat.S_IMODE(root_info.st_mode) & 0o077):
+            raise RetentionError("evidence root must be a real private mode-0700 directory")
+        parts = relative.split("/")
+        for part in parts[:-1]:
+            child_fd = os.open(part, os.O_RDONLY | directory | nofollow, dir_fd=root_fd)
+            os.close(root_fd)
+            root_fd = child_fd
+        file_fd = os.open(parts[-1], os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0),
+                          dir_fd=root_fd)
+        before = os.fstat(file_fd)
+        if not stat.S_ISREG(before.st_mode) or stat.S_IMODE(before.st_mode) & 0o077:
+            raise RetentionError(f"{label} must be a private regular file")
+        content = bytearray()
+        while chunk := os.read(file_fd, min(1024 * 1024, limit + 1 - len(content))):
+            content.extend(chunk)
+            if len(content) > limit:
+                raise RetentionError(f"{label} exceeds its byte limit")
+        after = os.fstat(file_fd)
+        identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        if identity_before != identity_after or len(content) != before.st_size:
+            raise RetentionError(f"{label} changed while being read")
+        return bytes(content)
+    except OSError as exc:
+        raise RetentionError(f"cannot safely read {label}; symlinks and unsafe paths are rejected") from exc
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+        if root_fd >= 0:
+            os.close(root_fd)
+
+
 def _decode_record(raw: bytes) -> dict[str, Any]:
     try:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
@@ -144,10 +189,6 @@ def initialize_record(bundle_path: Path, output_path: Path, *,
 def _validate_evidence(rows: Any, root: Path) -> tuple[list[dict[str, str]], list[str]]:
     if not isinstance(rows, list):
         raise RetentionError("evidence must be an array")
-    root_stat = root.lstat()
-    if (not stat.S_ISDIR(root_stat.st_mode) or stat.S_ISLNK(root_stat.st_mode)
-            or stat.S_IMODE(root_stat.st_mode) & 0o077):
-        raise RetentionError("evidence root must be a real private mode-0700 directory")
     kinds: set[str] = set()
     normalized: list[dict[str, str]] = []
     total = 0
@@ -163,13 +204,7 @@ def _validate_evidence(rows: Any, root: Path) -> tuple[list[dict[str, str]], lis
             raise RetentionError("evidence path must be a safe relative POSIX path")
         if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
             raise RetentionError("evidence sha256 must be a lowercase SHA-256 digest")
-        target = root.joinpath(*PurePosixPath(relative).parts)
-        current = root
-        for part in PurePosixPath(relative).parts:
-            current = current / part
-            if current.is_symlink():
-                raise RetentionError("evidence paths cannot traverse symlinks")
-        raw = _read_regular(target, f"evidence {relative}", MAX_EVIDENCE_BYTES)
+        raw = _read_beneath(root, relative, f"evidence {relative}", MAX_EVIDENCE_BYTES)
         total += len(raw)
         if total > MAX_EVIDENCE_TOTAL:
             raise RetentionError("staged evidence exceeds the 60 MiB total limit")

@@ -187,6 +187,24 @@ class EconomicsRetentionTests(unittest.TestCase):
         with self.assertRaisesRegex(retention.RetentionError, "symlink"):
             self._verify(restored=self.restored)
 
+    def test_nested_evidence_paths_are_opened_beneath_the_pinned_root(self):
+        record = json.loads(self.record_path.read_text())
+        first = record["evidence"][0]
+        nested = self.evidence_root / "nested"
+        nested.mkdir(mode=0o700)
+        capture = nested / "object.json"
+        capture.write_bytes(b"nested capture")
+        capture.chmod(0o600)
+        first["path"] = "nested/object.json"
+        first["sha256"] = hashlib.sha256(capture.read_bytes()).hexdigest()
+        self.record_path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
+        self.assertEqual(self._verify(restored=self.restored)["decision"], "READY_FOR_INDEPENDENT_REVIEW")
+        (self.evidence_root / "linked").symlink_to(nested, target_is_directory=True)
+        first["path"] = "linked/object.json"
+        self.record_path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
+        with self.assertRaisesRegex(retention.RetentionError, "symlink"):
+            self._verify(restored=self.restored)
+
     def test_rejects_duplicate_json_keys_and_non_private_evidence_directory(self):
         self.record_path.write_text('{"schema_version":1,"schema_version":1}')
         with self.assertRaisesRegex(retention.RetentionError, "duplicate JSON key"):
