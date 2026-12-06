@@ -765,6 +765,12 @@ def wait_receiver_alert(alert_name, status, baseline_count=0):
     raise AssertionError(f"Alertmanager did not deliver {status} {alert_name} to the test receiver")
 
 unavailable_alert = "WorldOSWorkerTLSCertificateMonitorUnavailable"
+unavailable_firing_baseline = len(receiver_alerts(unavailable_alert, "firing"))
+receiver_stopped = subprocess.run(
+    ["docker", "stop", "--time", "0", os.environ["WORLDOS_TEST_RECEIVER"]],
+    capture_output=True, text=True, check=False,
+)
+assert receiver_stopped.returncode == 0, receiver_stopped.stderr[-500:]
 Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(
     b"intentionally malformed disposable worker CA\n"
 )
@@ -772,7 +778,18 @@ unavailable_metrics = api_metrics()
 assert "worldos_worker_tls_certificate_monitor_enabled 1" in unavailable_metrics
 assert "worldos_worker_tls_certificate_monitor_status 0" in unavailable_metrics
 wait_prometheus_alert(unavailable_alert, True)
-unavailable_firing = wait_receiver_alert(unavailable_alert, "firing")
+time.sleep(3)
+assert len(receiver_alerts(unavailable_alert, "firing")) == unavailable_firing_baseline, (
+    "Alertmanager delivered the worker TLS alert while the test receiver was stopped"
+)
+receiver_started = subprocess.run(
+    ["docker", "start", os.environ["WORLDOS_TEST_RECEIVER"]],
+    capture_output=True, text=True, check=False,
+)
+assert receiver_started.returncode == 0, receiver_started.stderr[-500:]
+unavailable_firing = wait_receiver_alert(
+    unavailable_alert, "firing", unavailable_firing_baseline
+)
 assert unavailable_firing["labels"].get("bundle") is None, unavailable_firing
 unavailable_firing_count = len(receiver_alerts(unavailable_alert, "firing"))
 time.sleep(3)
@@ -783,7 +800,7 @@ Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(original_worker_ca)
 assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
 wait_prometheus_alert(unavailable_alert, False)
 wait_receiver_alert(unavailable_alert, "resolved")
-print("PASS malformed mounted CA drove monitor-unavailable through Prometheus and a redacted resolved receiver notification")
+print("PASS malformed mounted CA drove monitor-unavailable through Prometheus; receiver recovery delivered one redacted firing/resolved pair")
 
 renewal_alert = "WorldOSWorkerTLSCertificateRenewalRequired"
 material_firing_baseline = len(
