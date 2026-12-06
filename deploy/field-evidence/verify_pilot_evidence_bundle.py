@@ -49,14 +49,18 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def verify_bundle(receipt_path: Path, ledger_path: Path, index_path: Path, audit_root: Path) -> dict[str, Any]:
+def verify_bundle(
+    receipt_path: Path, ledger_path: Path, index_path: Path, audit_root: Path,
+    auditor_allowed_signers: Path, auditor_principal: str, auditor_allowed_signers_sha256: str,
+) -> dict[str, Any]:
     receipt_bytes, receipt = _load_receipt(receipt_path)
     expected_ledger = export_ledger(receipt_bytes, receipt)
     ledger_bytes, ledger = _load_object(ledger_path, "pilot field ledger")
     if ledger_bytes != _serialize_ledger(expected_ledger) or ledger != expected_ledger:
         raise ValueError("pilot field ledger does not exactly match the saved receipt")
 
-    expected_index = build_index(ledger_path, audit_root)
+    expected_index = build_index(ledger_path, audit_root, auditor_allowed_signers, auditor_principal,
+                                 auditor_allowed_signers_sha256)
     index_bytes, index = _load_object(index_path, "pilot episode audit index")
     if index_bytes != _serialize_index(expected_index) or index != expected_index:
         raise ValueError("pilot episode audit index does not exactly match the ledger and local audit files")
@@ -73,7 +77,7 @@ def verify_bundle(receipt_path: Path, ledger_path: Path, index_path: Path, audit
         "index_sha256": hashlib.sha256(index_bytes).hexdigest(),
         "sample_count": len(audits),
         "unresolved_count": unresolved,
-        "scope": "PASS verifies exact internal consistency across the unsigned pilot receipt, derived ledger, index, and supplied local audit files. INCOMPLETE means at least one sampled outcome is missing or has no episode link. Neither result authenticates the API response, operators, source origin, physical outcomes, consent/privacy/retention, or sampling frame.",
+        "scope": "PASS verifies exact internal consistency across the unsigned pilot receipt, derived ledger, index, and local audit reports whose detached attestations validate against the configured auditor policy. INCOMPLETE means at least one sampled outcome is missing or has no episode link. The attestations prove configured-key possession and exact report content only; neither result authenticates signer identity, the API response, operators, source origin, physical outcomes, consent/privacy/retention, or sampling frame.",
     }
 
 
@@ -181,6 +185,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", type=Path, required=True, help="deterministic pilot field ledger")
     parser.add_argument("--index", type=Path, required=True, help="deterministic pilot episode-audit index")
     parser.add_argument("--audit-root", type=Path, required=True, help="trusted directory containing local source audit reports")
+    parser.add_argument("--auditor-allowed-signers", type=Path, required=True, help="pinned policy for episode audit attestations")
+    parser.add_argument("--auditor-principal", required=True, help="configured episode auditor principal")
+    parser.add_argument("--auditor-allowed-signers-sha256", required=True, help="governed digest of the episode auditor policy")
     parser.add_argument("--report", type=Path, help="optional new verification report path; existing files are never overwritten")
     parser.add_argument("--principal", help="configured OpenSSH signer identity")
     parser.add_argument("--signing-key", type=Path, help="create an OpenSSH seal using this private key")
@@ -192,7 +199,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssh-keygen", default="ssh-keygen")
     args = parser.parse_args(argv)
     try:
-        report = verify_bundle(args.receipt, args.ledger, args.index, args.audit_root)
+        report = verify_bundle(args.receipt, args.ledger, args.index, args.audit_root, args.auditor_allowed_signers,
+                               args.auditor_principal, args.auditor_allowed_signers_sha256)
         signing = (args.signing_key, args.seal_manifest_out, args.signature_out)
         verification = (args.seal_manifest, args.signature, args.allowed_signers)
         if any(signing) and (not all(signing) or any(verification) or not args.principal):

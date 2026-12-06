@@ -9,6 +9,7 @@ from pathlib import Path
 from build_pilot_episode_audit_index import build_index
 from export_pilot_field_ledger import export
 from test_export_pilot_field_ledger import receipt
+from test_episode_audit_attestation import TestAuditor
 
 
 def digest(value):
@@ -43,16 +44,18 @@ def audit(ref="run-a", episode="episode_manifest_a", source="a" * 64):
 
 
 class PilotEpisodeAuditIndexTests(unittest.TestCase):
-    def build(self, rows, reports):
+    def build(self, rows, reports, *, sign=True):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            auditor = TestAuditor(root)
             ledger_path = root / "ledger.json"
             audit_root = root / "audits"
             audit_root.mkdir()
             ledger_path.write_text(json.dumps(ledger_with_rows(rows)))
             for index, report in enumerate(reports):
-                (audit_root / f"audit-{index}.json").write_text(json.dumps(report))
-            return build_index(ledger_path, audit_root)
+                value = auditor.sign(report) if sign else report
+                (audit_root / f"audit-{index}.json").write_text(json.dumps(value))
+            return build_index(ledger_path, audit_root, *auditor.verifier_args)
 
     def test_end_to_end_ledger_links_matching_audit_and_preserves_unresolved_rows(self):
         raw, saved = receipt(sample=("run-a", "run-b"), observed=("run-a", "run-b"))
@@ -69,12 +72,13 @@ class PilotEpisodeAuditIndexTests(unittest.TestCase):
         ledger["ledger_sha256"] = digest(core)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            auditor = TestAuditor(root)
             ledger_path, audit_root = root / "ledger.json", root / "audits"
             ledger_path.write_text(json.dumps(ledger))
             audit_root.mkdir()
-            (audit_root / "run-a.json").write_text(json.dumps(audit(episode="episode_manifest_1") | {
-                "episode_manifest_sha256": "a" * 64}))
-            index = build_index(ledger_path, audit_root)
+            (audit_root / "run-a.json").write_text(json.dumps(auditor.sign(audit(episode="episode_manifest_1") | {
+                "episode_manifest_sha256": "a" * 64})))
+            index = build_index(ledger_path, audit_root, *auditor.verifier_args)
         self.assertEqual(index["decision"], "INCOMPLETE")
         self.assertEqual([x["audit_status"] for x in index["audits"]],
                          ["MATCHED_LOCAL_SOURCE_AUDIT", "UNRESOLVED_UNLINKED"])
@@ -99,12 +103,17 @@ class PilotEpisodeAuditIndexTests(unittest.TestCase):
     def test_rejects_unbound_episode_audit(self):
         report = audit() | {"source_manifest_binding_verified": False}
         with self.assertRaisesRegex(ValueError, "lacks verified source-manifest binding"):
-            self.build([linked_row()], [report])
+            self.build([linked_row()], [report], sign=False)
 
     def test_rejects_episode_audit_without_verified_receipt_signature(self):
         report = audit() | {"receipt_signature_verified": False}
         with self.assertRaisesRegex(ValueError, "signature scope is invalid"):
-            self.build([linked_row()], [report])
+            self.build([linked_row()], [report], sign=False)
+
+    def test_rejects_forged_pass_report_without_auditor_attestation(self):
+        report = audit()
+        with self.assertRaisesRegex(ValueError, "missing a supported auditor attestation"):
+            self.build([linked_row()], [report], sign=False)
 
     def test_rejects_mismatched_manifest_source_and_unlinked_audit(self):
         with self.assertRaisesRegex(ValueError, "different manifest"):
@@ -121,14 +130,15 @@ class PilotEpisodeAuditIndexTests(unittest.TestCase):
         row = linked_row()
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            auditor = TestAuditor(root)
             ledger_path, audit_root = root / "ledger.json", root / "audits"
             tampered = ledger_with_rows([row])
             tampered["ledger_sha256"] = "0" * 64
             ledger_path.write_text(json.dumps(tampered))
             audit_root.mkdir()
-            (audit_root / "run-a.json").write_text(json.dumps(audit()))
+            (audit_root / "run-a.json").write_text(json.dumps(auditor.sign(audit())))
             with self.assertRaisesRegex(ValueError, "ledger digest"):
-                build_index(ledger_path, audit_root)
+                build_index(ledger_path, audit_root, *auditor.verifier_args)
         with self.assertRaisesRegex(ValueError, "multiple episode audit reports"):
             self.build([row], [audit(), audit()])
         with self.assertRaisesRegex(ValueError, "duplicate pilot sample"):

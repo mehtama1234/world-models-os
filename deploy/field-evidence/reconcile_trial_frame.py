@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from episode_audit_attestation import verify_report
+
 
 FRAME_SCHEMA = "worldos-field-evidence-trial-frame/v1"
 ASSIGNMENTS_SCHEMA = "worldos-field-evidence-trial-assignments/v1"
@@ -27,7 +29,10 @@ EPISODE_AUDIT_INDEX_SCHEMA = "worldos-field-evidence-trial-episode-audit-index/v
 EPISODE_AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v2"
 
 
-def validate_episode_audit_contract(audit: Any, label: str) -> None:
+def validate_episode_audit_contract(
+    audit: Any, label: str, auditor_allowed_signers: Path,
+    auditor_principal: str, auditor_allowed_signers_sha256: str,
+) -> None:
     """Require the exact evidence scope promised by the v2 local audit report."""
     if (
         not isinstance(audit, dict)
@@ -57,6 +62,7 @@ def validate_episode_audit_contract(audit: Any, label: str) -> None:
         "source_sha256",
     ):
         _digest(audit.get(field), f"{label}.{field}")
+    verify_report(audit, auditor_allowed_signers, auditor_principal, auditor_allowed_signers_sha256)
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -167,6 +173,9 @@ def _audit_trial_links(
     observed: dict[str, str],
     index_path: Path,
     audit_root: Path,
+    auditor_allowed_signers: Path,
+    auditor_principal: str,
+    auditor_allowed_signers_sha256: str,
 ) -> dict[str, Any]:
     index_bytes, index = _load(index_path, "episode audit index")
     _exact_keys(index, {"schema", "ledger_sha256", "audits"}, "episode audit index")
@@ -200,7 +209,8 @@ def _audit_trial_links(
         if hashlib.sha256(report_bytes).hexdigest() != report_sha256:
             raise ValueError(f"episode audit report bytes do not match the indexed digest for {trial}")
         audit = _parse_object(report_bytes, f"episode audit report for {trial}")
-        validate_episode_audit_contract(audit, f"episode audit report for {trial}")
+        validate_episode_audit_contract(audit, f"episode audit report for {trial}", auditor_allowed_signers,
+                                        auditor_principal, auditor_allowed_signers_sha256)
         if audit.get("episode_manifest_id") != episode_id:
             raise ValueError(f"episode audit report manifest ID does not match the index for {trial}")
         if audit.get("study_ref") != study_ref:
@@ -223,7 +233,7 @@ def _audit_trial_links(
         "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(),
         "evaluable_trial_count": len(required_trials),
         "linked_evaluable_trial_count": len(linked),
-        "status": "ALL_EVALUABLE_TRIALS_LINKED_TO_UNSIGNED_LOCAL_AUDITS",
+        "status": "ALL_EVALUABLE_TRIALS_LINKED_TO_SIGNED_LOCAL_AUDITS",
         "bindings": bindings,
     }
 
@@ -234,6 +244,9 @@ def reconcile(
     ledger_path: Path,
     episode_audit_index_path: Path | None = None,
     audit_root: Path | None = None,
+    auditor_allowed_signers: Path | None = None,
+    auditor_principal: str | None = None,
+    auditor_allowed_signers_sha256: str | None = None,
 ) -> dict[str, Any]:
     frame_bytes, frame = _load(frame_path, "trial frame")
     assignments_bytes, assignments = _load(assignments_path, "trial assignments")
@@ -349,12 +362,18 @@ def reconcile(
         "unaccounted_trial_refs": sorted(unaccounted),
         "strata": summaries,
         "all_stratum_targets_met": all_targets_met,
-        "scope": "This reconciles supplied frozen frame, assignments, and status ledger only. COMPLETED and FAILED count as evaluable; ABORTED, MISSING, EXCLUDED, and unaccounted assignments remain visible. Optional episode-audit indexes and reports are caller-supplied and unsigned; matching digests do not establish authorship or API-response authenticity. No result establishes sampling representativeness, consent, privacy, safety approval, outcome validity, or physical evidence authenticity.",
+        "scope": "This reconciles the supplied frozen frame, assignments, status ledger, and any configured episode-audit reports. COMPLETED and FAILED count as evaluable; ABORTED, MISSING, EXCLUDED, and unaccounted assignments remain visible. Audit attestations verify possession of a configured key and exact report content only; they do not establish signer identity, API-response authenticity, sampling representativeness, consent, privacy, safety approval, outcome validity, or physical evidence authenticity.",
     }
-    if (episode_audit_index_path is None) != (audit_root is None):
-        raise ValueError("episode audit index and audit root must be supplied together")
+    if episode_audit_index_path is not None:
+        if audit_root is None or auditor_allowed_signers is None or auditor_principal is None or auditor_allowed_signers_sha256 is None:
+            raise ValueError("episode audit index, audit root, and pinned auditor verification policy are required together")
+    elif any(value is not None for value in (audit_root, auditor_allowed_signers, auditor_principal, auditor_allowed_signers_sha256)):
+        raise ValueError("audit root and auditor verification policy require an episode audit index")
     if episode_audit_index_path is not None and audit_root is not None:
-        report["episode_audit_links"] = _audit_trial_links(study_ref, ledger_bytes, observed, episode_audit_index_path, audit_root)
+        report["episode_audit_links"] = _audit_trial_links(
+            study_ref, ledger_bytes, observed, episode_audit_index_path, audit_root,
+            auditor_allowed_signers, auditor_principal, auditor_allowed_signers_sha256,
+        )
     return report
 
 
@@ -368,9 +387,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", type=Path, required=True, help="status ledger with one row per accounted trial")
     parser.add_argument("--episode-audit-index", type=Path, help="optional index binding every evaluable trial to a saved episode audit report")
     parser.add_argument("--audit-root", type=Path, help="trusted local directory containing the indexed episode audit reports")
+    parser.add_argument("--auditor-allowed-signers", type=Path, help="auditor allowed-signers policy for signed audit reports")
+    parser.add_argument("--auditor-principal", help="expected principal in each audit report attestation")
+    parser.add_argument("--auditor-allowed-signers-sha256", help="pinned digest of the auditor allowed-signers policy")
     args = parser.parse_args(argv)
     try:
-        expected = _serialize(reconcile(args.frame, args.assignments, args.ledger, args.episode_audit_index, args.audit_root))
+        expected = _serialize(reconcile(args.frame, args.assignments, args.ledger, args.episode_audit_index, args.audit_root,
+                                        args.auditor_allowed_signers, args.auditor_principal,
+                                        args.auditor_allowed_signers_sha256))
         if args.create:
             if args.create.exists():
                 raise ValueError("refusing to overwrite an existing reconciliation report")

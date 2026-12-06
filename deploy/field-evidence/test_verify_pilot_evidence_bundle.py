@@ -12,6 +12,7 @@ from export_pilot_field_ledger import _serialize as serialize_ledger
 from export_pilot_field_ledger import export
 from reconcile_trial_frame import _serialize as serialize_index
 from test_export_pilot_field_ledger import receipt
+from test_episode_audit_attestation import TestAuditor
 from verify_pilot_evidence_bundle import (
     _serialize,
     create_seal_manifest,
@@ -39,6 +40,7 @@ def reseal(saved):
 
 
 def make_bundle(root, linked=True):
+    auditor = TestAuditor(root)
     sample = ("run-a",) if linked else ("run-a", "run-b")
     raw, saved = receipt(sample=sample, observed=sample if linked else ("run-a",))
     if linked:
@@ -67,9 +69,9 @@ def make_bundle(root, linked=True):
                         "study_ref": "pilot_fixture", "trial_ref": "run-a",
                         "episode_manifest_id": "episode_manifest_1", "episode_manifest_sha256": "a" * 64,
                         "source_sha256": "a" * 64}
-        (audit_root / "run-a.json").write_text(json.dumps(audit_report))
-    index_path.write_bytes(serialize_index(build_index(ledger_path, audit_root)))
-    return receipt_path, ledger_path, index_path, audit_root
+        (audit_root / "run-a.json").write_text(json.dumps(auditor.sign(audit_report)))
+    index_path.write_bytes(serialize_index(build_index(ledger_path, audit_root, *auditor.verifier_args)))
+    return receipt_path, ledger_path, index_path, audit_root, *auditor.verifier_args
 
 
 class PilotEvidenceBundleTests(unittest.TestCase):
@@ -89,7 +91,8 @@ class PilotEvidenceBundleTests(unittest.TestCase):
             self.assertEqual(report["sample_count"], 2)
             self.assertEqual(report["unresolved_count"], 2)
             args = ["--receipt", str(paths[0]), "--ledger", str(paths[1]), "--index", str(paths[2]),
-                    "--audit-root", str(paths[3])]
+                    "--audit-root", str(paths[3]), "--auditor-allowed-signers", str(paths[4]),
+                    "--auditor-principal", paths[5], "--auditor-allowed-signers-sha256", paths[6]]
             self.assertEqual(main(args), 2)
 
     def test_rejects_tampered_ledger_and_stale_index(self):
@@ -102,7 +105,7 @@ class PilotEvidenceBundleTests(unittest.TestCase):
             paths = make_bundle(Path(temp))
             audit_path = paths[3] / "run-a.json"
             audit_path.write_text(audit_path.read_text().replace("a" * 64, "9" * 64))
-            with self.assertRaisesRegex(ValueError, "different manifest|manifest digest|source digest"):
+            with self.assertRaisesRegex(ValueError, "attestation report digest|different manifest|manifest digest|source digest"):
                 verify_bundle(*paths)
 
     def test_signs_and_verifies_exact_bundle_manifest_with_openssh(self):
@@ -140,7 +143,8 @@ class PilotEvidenceBundleTests(unittest.TestCase):
             allowed.write_text(f"partner-evidence {public[0]} {public[1]}\n")
             manifest, signature = root / "seal.json", root / "seal.json.sig"
             common = ["--receipt", str(paths[0]), "--ledger", str(paths[1]), "--index", str(paths[2]),
-                      "--audit-root", str(paths[3])]
+                      "--audit-root", str(paths[3]), "--auditor-allowed-signers", str(paths[4]),
+                      "--auditor-principal", paths[5], "--auditor-allowed-signers-sha256", paths[6]]
             self.assertEqual(main(common + ["--principal", "partner-evidence", "--signing-key", str(key),
                                            "--seal-manifest-out", str(manifest), "--signature-out", str(signature)]), 0)
             self.assertEqual(main(common + ["--principal", "partner-evidence", "--seal-manifest", str(manifest),

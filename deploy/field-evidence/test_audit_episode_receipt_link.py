@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from audit_episode_receipt_link import audit_link, _serialize
+from episode_audit_attestation import verify_report
 from verify_source_files import verify_sources
 
 
@@ -40,6 +41,7 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.allowed_signers = self.base / "source-receipt-allowed-signers"
         self.allowed_signers.write_text(f"partner-source-verifier {public[0]} {public[1]}\n")
         self.allowed_signers_sha256 = hashlib.sha256(self.allowed_signers.read_bytes()).hexdigest()
+        self.auditor_policy_sha256 = self.allowed_signers_sha256
         self.signature = Path(str(self.receipt) + ".sig")
         self.sign_receipt()
         self.episode = self.base / "episode.json"
@@ -76,7 +78,8 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
 
     def audit(self):
         return audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
-                          self.allowed_signers, "partner-source-verifier", self.allowed_signers_sha256)
+                          self.allowed_signers, "partner-source-verifier", self.allowed_signers_sha256,
+                          self.signing_key, "partner-source-verifier", self.auditor_policy_sha256)
 
     def test_valid_inputs_produce_bounded_path_free_report(self):
         report = self.audit()
@@ -87,6 +90,7 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.assertTrue(report["receipt_signature_verified"])
         self.assertTrue(report["source_manifest_binding_verified"])
         self.assertFalse(report["receipt_signer_identity_verified"])
+        self.assertEqual(report["auditor_attestation"]["principal"], "partner-source-verifier")
         self.assertEqual(report["source_reference_in_receipt"], "opaque-run-001")
         self.assertNotIn(str(self.root), json.dumps(report))
         self.assertNotIn("runs/run-001.bin", json.dumps(report))
@@ -123,6 +127,18 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.write_episode(source_verification_claimed_source_sha256="b" * 64)
         with self.assertRaisesRegex(ValueError, "claimed source digest"):
             self.audit()
+
+    def test_auditor_attestation_binds_report_and_pinned_policy(self):
+        report = self.audit()
+        verify_report(report, self.allowed_signers, "partner-source-verifier", self.auditor_policy_sha256)
+        changed = dict(report)
+        changed["trial_ref"] = "different-trial"
+        with self.assertRaisesRegex(ValueError, "report digest"):
+            verify_report(changed, self.allowed_signers, "partner-source-verifier", self.auditor_policy_sha256)
+        with self.assertRaisesRegex(ValueError, "principal"):
+            verify_report(report, self.allowed_signers, "different-principal", self.auditor_policy_sha256)
+        with self.assertRaisesRegex(ValueError, "configured pin"):
+            verify_report(report, self.allowed_signers, "partner-source-verifier", "f" * 64)
 
     def test_only_explicit_unverified_link_status_is_accepted(self):
         self.write_episode(source_verification_receipt_content_status="FETCHED")

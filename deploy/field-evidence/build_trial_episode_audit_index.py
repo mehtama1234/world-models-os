@@ -52,7 +52,12 @@ def _audit_files(root: Path) -> list[str]:
     return found
 
 
-def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
+def build_index(
+    ledger_path: Path, audit_root: Path, auditor_allowed_signers: Path | None = None,
+    auditor_principal: str | None = None, auditor_allowed_signers_sha256: str | None = None,
+) -> dict[str, Any]:
+    if auditor_allowed_signers is None or auditor_principal is None or auditor_allowed_signers_sha256 is None:
+        raise ValueError("pinned auditor verification policy is required to index signed episode audit reports")
     ledger_bytes, ledger = _load(ledger_path, "trial ledger")
     if ledger.get("schema") != LEDGER_SCHEMA:
         raise ValueError(f"trial ledger schema must be {LEDGER_SCHEMA}")
@@ -85,7 +90,8 @@ def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
             raise ValueError(f"episode audit report {relative} is not valid unambiguous JSON: {exc}") from exc
         if not isinstance(report, dict):
             raise ValueError(f"episode audit report {relative} must be a JSON object")
-        validate_episode_audit_contract(report, f"episode audit report {relative}")
+        validate_episode_audit_contract(report, f"episode audit report {relative}", auditor_allowed_signers,
+                                        auditor_principal, auditor_allowed_signers_sha256)
         if report.get("study_ref") != study_ref:
             continue
         trial_ref = _ref(report.get("trial_ref"), f"episode audit report {relative}.trial_ref")
@@ -127,9 +133,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", type=Path, required=True, help="exact frozen trial-status ledger")
     parser.add_argument("--audit-root", type=Path, required=True, help="trusted directory containing local audit JSON reports")
     parser.add_argument("--output", type=Path, required=True, help="new index path; existing files are never overwritten")
+    parser.add_argument("--auditor-allowed-signers", type=Path, required=True, help="pinned allowed-signers policy for audit reports")
+    parser.add_argument("--auditor-principal", required=True, help="configured auditor principal")
+    parser.add_argument("--auditor-allowed-signers-sha256", required=True, help="governed digest of the auditor policy")
     args = parser.parse_args(argv)
     try:
-        encoded = _serialize(build_index(args.ledger, args.audit_root))
+        encoded = _serialize(build_index(args.ledger, args.audit_root, args.auditor_allowed_signers,
+                                         args.auditor_principal, args.auditor_allowed_signers_sha256))
         with args.output.open("xb") as stream:
             stream.write(encoded)
         print(f"OK: wrote deterministic trial-to-episode audit index to {args.output}")

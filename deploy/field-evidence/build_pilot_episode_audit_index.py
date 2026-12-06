@@ -42,7 +42,12 @@ def _hash(value: Any, label: str) -> str:
     return value
 
 
-def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
+def build_index(
+    ledger_path: Path, audit_root: Path, auditor_allowed_signers: Path | None = None,
+    auditor_principal: str | None = None, auditor_allowed_signers_sha256: str | None = None,
+) -> dict[str, Any]:
+    if auditor_allowed_signers is None or auditor_principal is None or auditor_allowed_signers_sha256 is None:
+        raise ValueError("pinned auditor verification policy is required to index signed episode audit reports")
     ledger_bytes, ledger = _load(ledger_path, "pilot field ledger")
     if ledger.get("schema") != PILOT_LEDGER_SCHEMA:
         raise ValueError(f"pilot ledger schema must be {PILOT_LEDGER_SCHEMA}")
@@ -123,7 +128,8 @@ def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
             report = json.loads(raw, object_pairs_hook=_unique_object)
         except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
             raise ValueError(f"episode audit report {relative} is not valid unambiguous JSON: {exc}") from exc
-        validate_episode_audit_contract(report, f"episode audit report {relative}")
+        validate_episode_audit_contract(report, f"episode audit report {relative}", auditor_allowed_signers,
+                                        auditor_principal, auditor_allowed_signers_sha256)
         if report.get("study_ref") != pilot_ref:
             continue
         run_ref = report.get("trial_ref")
@@ -154,7 +160,7 @@ def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
     decision = "PASS" if all(x["audit_status"] == "MATCHED_LOCAL_SOURCE_AUDIT" for x in indexed) else "INCOMPLETE"
     core = {"schema": INDEX_SCHEMA, "decision": decision, "pilot_ref": pilot_ref,
             "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(), "audits": indexed,
-            "scope": "PASS means every sampled row has a locally matched source audit. INCOMPLETE preserves missing outcomes and completed observations without episode links. This index does not authenticate the API response, source origin, receipt author, consent/privacy/retention, or sampling frame."}
+            "scope": "PASS means every sampled row has a source audit whose detached report attestation verifies against the configured auditor policy. INCOMPLETE preserves missing outcomes and completed observations without episode links. The attestation proves configured-key possession and exact report content only; it does not authenticate signer identity, the API response, source origin, receipt author, consent/privacy/retention, or sampling frame."}
     digest = hashlib.sha256(json.dumps(core, sort_keys=True, separators=(",", ":"),
                                     ensure_ascii=False, allow_nan=False).encode("utf-8")).hexdigest()
     return {**core, "index_sha256": digest}
@@ -165,10 +171,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", type=Path, required=True, help="exact pilot field ledger")
     parser.add_argument("--audit-root", type=Path, required=True, help="trusted directory containing local episode source audits")
     parser.add_argument("--output", type=Path, required=True, help="new index path; existing files are never overwritten")
+    parser.add_argument("--auditor-allowed-signers", type=Path, required=True, help="pinned allowed-signers policy for audit reports")
+    parser.add_argument("--auditor-principal", required=True, help="configured auditor principal")
+    parser.add_argument("--auditor-allowed-signers-sha256", required=True, help="governed digest of the auditor policy")
     args = parser.parse_args(argv)
     try:
         with args.output.open("xb") as stream:
-            stream.write(_serialize(build_index(args.ledger, args.audit_root)))
+            stream.write(_serialize(build_index(args.ledger, args.audit_root, args.auditor_allowed_signers,
+                                                args.auditor_principal, args.auditor_allowed_signers_sha256)))
         print(f"OK: wrote deterministic pilot episode audit index to {args.output}")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"ERROR: pilot episode audit index build failed: {exc}", file=sys.stderr)

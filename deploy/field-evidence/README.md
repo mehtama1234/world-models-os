@@ -56,7 +56,10 @@ python3 deploy/field-evidence/audit_episode_receipt_link.py \
   --signature /secure/governed/receipts/source-verification.json.sig \
   --allowed-signers /secure/governed/keys/source-verification-allowed_signers \
   --principal partner-source-verifier \
-  --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256
+  --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256 \
+  --auditor-signing-key /secure/governed/keys/episode-audit-key \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256
 
 # Recompute the cross-check later and compare it with the saved report.
 python3 deploy/field-evidence/audit_episode_receipt_link.py \
@@ -68,8 +71,13 @@ python3 deploy/field-evidence/audit_episode_receipt_link.py \
   --signature /secure/governed/receipts/source-verification.json.sig \
   --allowed-signers /secure/governed/keys/source-verification-allowed_signers \
   --principal partner-source-verifier \
-  --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256
+  --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256 \
+  --auditor-signing-key /secure/governed/keys/episode-audit-key \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256
 ```
+
+The audit report carries a detached OpenSSH attestation over its canonical JSON content in the `auditor_attestation` field. Downstream index and reconciliation verification of that attestation is being added; until that work lands, the signature is provenance metadata and consumers must not treat the report fields alone as authenticated.
 
 The audit requires the API response to retain its explicit unverified/not-fetched statuses, binds the exact local receipt bytes to the recorded receipt digest, verifies the detached signature against the pinned allowlist and principal, reruns source-byte verification, and checks for exactly one matching source digest. Its deterministic v2 report contains no local file paths or source content, carries the checked episode binding, and labels its result `LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY`. This verifies configured-key possession and exact receipt bytes only; configured principal strings do not establish real identities or roles. The response, receipt, and allowlist can still be supplied or governed incorrectly, and the tool does not authenticate WorldOS, a governed reference, source origin, immutable storage, consent/privacy/retention, or sampling representativeness. Keep the output inside the partner's governed boundary. The API continues to report `OPERATOR_SUPPLIED_UNVERIFIED` and `NOT_FETCHED`; neither the signature nor audit upgrades trust or establishes field evidence.
 
@@ -111,14 +119,19 @@ The ledger checks the report and receipt digests, matches each result job to its
 
 Build a deterministic index from the pilot ledger and local episode/source audit reports:
 
+Use the auditor public-key policy and exact policy digest used when the audit report was signed. Keep the corresponding private key in the partner's protected signing service or operator workstation; use a dedicated auditor principal.
+
 ```bash
 python3 deploy/field-evidence/build_pilot_episode_audit_index.py \
   --ledger /secure/governed/pilot/pilot-field-ledger.json \
   --audit-root /secure/governed/pilot/episode-audits \
-  --output /secure/governed/pilot/pilot-episode-audit-index.json
+  --output /secure/governed/pilot/pilot-episode-audit-index.json \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256
 ```
 
-The index requires each manifest-linked completed observation to have exactly one passing local source audit with the same pilot, run, manifest ID and digest, and source digest. Missing observations and completed observations without an episode manifest remain in the index as unresolved; they never count as a complete audit. A `PASS` means all sampled rows had a matching local source audit, while `INCOMPLETE` preserves unresolved rows. This checks internal linkage only and does not authenticate the saved pilot receipt, audit author, source origin, physical outcome, consent/privacy/retention, or sampling frame.
+The index requires each manifest-linked completed observation to have exactly one passing local source audit with the same pilot, run, manifest ID and digest, and source digest, and verifies each report attestation against the configured principal and exact allowed-signers digest. Missing observations and completed observations without an episode manifest remain in the index as unresolved; they never count as a complete audit. A `PASS` means all sampled rows had a matching, signed local source audit, while `INCOMPLETE` preserves unresolved rows. This verifies configured-key possession and exact report content only; it does not authenticate the saved pilot receipt, auditor identity or role, source origin, physical outcome, consent/privacy/retention, or sampling frame.
 
 Run the full receipt-to-audit check and save a small deterministic result report:
 
@@ -128,6 +141,9 @@ python3 deploy/field-evidence/verify_pilot_evidence_bundle.py \
   --ledger /secure/governed/pilot/pilot-field-ledger.json \
   --index /secure/governed/pilot/pilot-episode-audit-index.json \
   --audit-root /secure/governed/pilot/episode-audits \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
   --report /secure/governed/pilot/pilot-bundle-verification.json
 ```
 
@@ -141,6 +157,9 @@ python3 deploy/field-evidence/verify_pilot_evidence_bundle.py \
   --ledger /secure/governed/pilot/pilot-field-ledger.json \
   --index /secure/governed/pilot/pilot-episode-audit-index.json \
   --audit-root /secure/governed/pilot/episode-audits \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
   --principal partner-evidence \
   --signing-key /secure/governed/keys/partner-ed25519 \
   --seal-manifest-out /secure/governed/pilot/pilot-bundle-seal.json \
@@ -151,6 +170,9 @@ python3 deploy/field-evidence/verify_pilot_evidence_bundle.py \
   --ledger /secure/governed/pilot/pilot-field-ledger.json \
   --index /secure/governed/pilot/pilot-episode-audit-index.json \
   --audit-root /secure/governed/pilot/episode-audits \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
   --principal partner-evidence \
   --seal-manifest /secure/governed/pilot/pilot-bundle-seal.json \
   --signature /secure/governed/pilot/pilot-bundle-seal.json.sig \
@@ -194,7 +216,10 @@ To bind every `COMPLETED` or `FAILED` trial to a local episode receipt audit, bu
 python3 deploy/field-evidence/build_trial_episode_audit_index.py \
   --ledger /secure/governed/study/trial-status-ledger.json \
   --audit-root /secure/governed/reports/episode-audits \
-  --output /secure/governed/study/episode-audit-index.json
+  --output /secure/governed/study/episode-audit-index.json \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256
 ```
 
 Pass the generated index and the same trusted local audit-report root to the reconciler. Its report fails if an evaluable trial lacks exactly one passing audit, if an episode manifest is reused across trials, if the audit digest or episode ID differs, or if an audit file path traverses or follows a symlink:
@@ -206,10 +231,13 @@ python3 deploy/field-evidence/reconcile_trial_frame.py \
   --assignments /secure/governed/study/frozen-assignments.json \
   --ledger /secure/governed/study/trial-status-ledger.json \
   --episode-audit-index /secure/governed/study/episode-audit-index.json \
-  --audit-root /secure/governed/reports
+  --audit-root /secure/governed/reports \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256
 ```
 
-The linked audit must carry a study_ref equal to the frozen frame and a trial_ref equal to the assignment, retain `OPERATOR_SUPPLIED_UNVERIFIED`, `LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY`, and `receipt_signer_identity_verified=false`, and set `source_manifest_binding_verified=true` after matching the v2 receipt binding to the saved episode response. Both trial and pilot audit-index builders, as well as trial reconciliation, require the v2 report to show the configured-key receipt signature check passed, signer identity remains unverified, source trust remains operator supplied, and the manifest binding check passed. Missing or false status fields fail before an audit link is reported. The added cross-link is still caller-supplied metadata: a matching index/report digest does not authenticate the WorldOS response, real signer identity or role, or physical source origin. Store the complete bundle in the partner's governed system; CI uses synthetic fixtures only.
+The linked audit must carry a study_ref equal to the frozen frame and a trial_ref equal to the assignment, retain `OPERATOR_SUPPLIED_UNVERIFIED`, `LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY`, and `receipt_signer_identity_verified=false`, and set `source_manifest_binding_verified=true` after matching the v2 receipt binding to the saved episode response. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification also require a valid detached report attestation under the configured auditor principal and pinned allowlist digest. Missing, false, modified, or unsigned reports fail closed. The attestation proves configured-key possession and binds exact report content; it does not authenticate the WorldOS response, real signer identity or role, or physical source origin. Store the complete bundle and governed auditor policy in the partner's system; CI uses synthetic fixtures only.
 
 The report distinguishes `TARGET_COUNT_MET`, `TARGET_COUNT_GAP`, and `INCOMPLETE_LEDGER`, includes per-stratum counts for every status, and refuses to overwrite an existing report. A failed trial counts as an evaluable outcome; an abort, missing record, exclusion, or unaccounted assignment remains visible and does not count toward the target. A count target is not a representative sample: this tool cannot judge the sampling frame, selection bias, consent, privacy, safety approval, outcome validity, or physical evidence authenticity. Keep inputs and reports in the partner's governed system. CI uses synthetic fixtures only.
 

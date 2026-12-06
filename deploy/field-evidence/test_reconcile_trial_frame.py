@@ -8,6 +8,7 @@ import unittest
 
 from reconcile_trial_frame import _serialize, main, reconcile
 from build_trial_episode_audit_index import build_index
+from test_episode_audit_attestation import TestAuditor
 
 
 class ReconcileTrialFrameTests(unittest.TestCase):
@@ -17,6 +18,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         self.frame = self.base / "frame.json"
         self.assignments = self.base / "assignments.json"
         self.ledger = self.base / "ledger.json"
+        self.auditor = TestAuditor(self.base)
         self.write_inputs()
 
     def tearDown(self):
@@ -157,7 +159,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
                 "source_manifest_binding_verified": True,
                 "source_sha256": "c" * 64,
             }
-            raw = _serialize(value)
+            raw = _serialize(self.auditor.sign(value))
             report_path = f"{trial}.json"
             (self.audit_root / report_path).write_bytes(raw)
             entries.append({
@@ -174,11 +176,11 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         self.audit_index = self.base / "episode-audit-index.json"
         self.audit_index.write_text(json.dumps(index), encoding="utf-8")
 
-    def test_links_every_evaluable_trial_to_an_unsigned_episode_audit(self):
+    def test_links_every_evaluable_trial_to_a_signed_episode_audit(self):
         self.prepare_episode_audit_links()
-        report = reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+        report = reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
         links = report["episode_audit_links"]
-        self.assertEqual(links["status"], "ALL_EVALUABLE_TRIALS_LINKED_TO_UNSIGNED_LOCAL_AUDITS")
+        self.assertEqual(links["status"], "ALL_EVALUABLE_TRIALS_LINKED_TO_SIGNED_LOCAL_AUDITS")
         self.assertEqual(links["evaluable_trial_count"], 3)
         self.assertEqual(links["study_ref"], "opaque-study-001")
         self.assertEqual([item["trial_ref"] for item in links["bindings"]], ["trial-001", "trial-002", "trial-004"])
@@ -186,10 +188,10 @@ class ReconcileTrialFrameTests(unittest.TestCase):
 
     def test_generated_audit_index_reconciles_end_to_end(self):
         self.prepare_episode_audit_links()
-        generated = build_index(self.ledger, self.audit_root)
+        generated = build_index(self.ledger, self.audit_root, *self.auditor.verifier_args)
         self.audit_index = self.base / "generated-episode-audit-index.json"
         self.audit_index.write_bytes(_serialize(generated))
-        report = reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+        report = reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
         self.assertEqual(report["episode_audit_links"]["linked_evaluable_trial_count"], 3)
         self.assertEqual(
             [entry["trial_ref"] for entry in report["episode_audit_links"]["bindings"]],
@@ -199,7 +201,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
     def test_requires_audit_binding_for_every_evaluable_trial(self):
         self.prepare_episode_audit_links(include_second=False)
         with self.assertRaisesRegex(ValueError, "missing episode audit bindings"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_rejects_index_entry_for_non_evaluable_trial(self):
         self.prepare_episode_audit_links()
@@ -210,13 +212,13 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         })
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "non-evaluable or unknown"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_exact_audit_report_digest_is_required(self):
         self.prepare_episode_audit_links()
         (self.audit_root / "trial-001.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "bytes do not match"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_episode_manifest_id_must_match_local_audit(self):
         self.prepare_episode_audit_links()
@@ -224,7 +226,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["episode_manifest_id"] = "episode_manifest_wrong"
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "manifest ID does not match"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_audit_report_must_match_trial_and_study_references(self):
         self.prepare_episode_audit_links()
@@ -236,8 +238,8 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         path.write_bytes(raw)
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
-        with self.assertRaisesRegex(ValueError, "trial reference does not match"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+        with self.assertRaisesRegex(ValueError, "attestation report digest|trial reference does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
         report["trial_ref"] = "trial-001"
         report["study_ref"] = "study-other"
@@ -245,8 +247,8 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         path.write_bytes(raw)
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
-        with self.assertRaisesRegex(ValueError, "study reference does not match"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+        with self.assertRaisesRegex(ValueError, "attestation report digest|study reference does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_rejects_legacy_unbound_audit_schema(self):
         self.prepare_episode_audit_links()
@@ -259,7 +261,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "not a passing local source-receipt audit"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_requires_episode_bound_source_manifest_audit(self):
         self.prepare_episode_audit_links()
@@ -272,7 +274,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "lacks verified source-manifest binding"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_keeps_source_verification_status_unverified(self):
         self.prepare_episode_audit_links()
@@ -285,7 +287,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "source trust status is unexpected"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_one_episode_manifest_cannot_be_reused_for_multiple_trials(self):
         self.prepare_episode_audit_links()
@@ -293,7 +295,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][1]["episode_manifest_id"] = index["audits"][0]["episode_manifest_id"]
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "linked to more than one trial"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_episode_manifest_reference_must_have_api_prefix(self):
         self.prepare_episode_audit_links()
@@ -301,7 +303,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["episode_manifest_id"] = "wrong-prefix"
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "unexpected prefix"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_refuses_symlink_audit_report(self):
         self.prepare_episode_audit_links()
@@ -313,7 +315,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "cannot safely open"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_rejects_traversal_in_audit_report_path(self):
         self.prepare_episode_audit_links()
@@ -321,11 +323,11 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_path"] = "../trial-001.json"
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "relative POSIX path"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_requires_index_and_root_as_a_pair(self):
         self.prepare_episode_audit_links()
-        with self.assertRaisesRegex(ValueError, "must be supplied together"):
+        with self.assertRaisesRegex(ValueError, "required together"):
             reconcile(self.frame, self.assignments, self.ledger, self.audit_index, None)
 
     def test_duplicate_episode_audit_binding_is_rejected(self):
@@ -334,7 +336,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"].append(dict(index["audits"][0]))
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "duplicate episode audit binding"):
-            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root, *self.auditor.verifier_args)
 
     def test_cli_roundtrips_report_with_episode_audits_and_rechecks_sources(self):
         self.prepare_episode_audit_links()
@@ -342,6 +344,8 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         common = [
             "--frame", str(self.frame), "--assignments", str(self.assignments), "--ledger", str(self.ledger),
             "--episode-audit-index", str(self.audit_index), "--audit-root", str(self.audit_root),
+            "--auditor-allowed-signers", str(self.auditor.policy), "--auditor-principal", self.auditor.principal,
+            "--auditor-allowed-signers-sha256", self.auditor.policy_sha256,
         ]
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             self.assertEqual(main(["--create", str(output), *common]), 0)
