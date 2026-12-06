@@ -242,12 +242,23 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                             "worldos-reviewer-authorization-status-v1", str(status_path)],
                            check=True, capture_output=True)
             status_signature = Path(str(status_path) + ".sig")
+            checkpoint_path = root / "reviewer-status-checkpoint.json"
+            checkpoint = {
+                "schema_version": 1, "checkpoint_id": "reviewer-checkpoint-test-1",
+                "minimum_sequence": 1, "authority_allowed_signers_sha256": authority_digest,
+                "issued_utc": (reviewed - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
+                "valid_until_utc": (reviewed + timedelta(hours=23)).isoformat().replace("+00:00", "Z"),
+            }
+            checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
+            checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
             report = verify_record(
                 bundle, packet_path, evidence, restored, review_signature=signature,
                 review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
                 review_allowed_signers_sha256=allowed_signers_digest,
                 reviewer_credential=credential_path,
                 reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                reviewer_authorization_checkpoint=checkpoint_path,
+                reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                 reviewer_authorization_status=status_path,
                 reviewer_authorization_status_signature=status_signature,
                 qualification_authority_allowed_signers=authority_signers,
@@ -269,10 +280,55 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
             self.assertEqual(report["qualification_authority_allowed_signers_sha256"], authority_digest)
             self.assertEqual(report["reviewer_authorization_status_id"], "reviewer-status-test-1")
             self.assertEqual(report["reviewer_authorization_status_sequence"], 1)
+            self.assertEqual(report["reviewer_authorization_checkpoint_id"], "reviewer-checkpoint-test-1")
+            self.assertEqual(report["reviewer_authorization_checkpoint_minimum_sequence"], 1)
+            self.assertEqual(report["reviewer_authorization_checkpoint_sha256"], checkpoint_sha256)
             self.assertFalse(report["reviewer_identity_verified"])
             self.assertFalse(report["reviewer_qualification_verified"])
             self.assertFalse(report["assertions_authenticated"])
             self.assertFalse(report["independent_review_authenticated"])
+            checkpoint["minimum_sequence"] = 2
+            checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
+            checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(RetentionError, "below the pinned checkpoint floor"):
+                verify_record(
+                    bundle, packet_path, evidence, restored, review_signature=signature,
+                    review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                    review_allowed_signers_sha256=allowed_signers_digest,
+                    reviewer_credential=credential_path,
+                    reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
+                    reviewer_authorization_status=status_path,
+                    reviewer_authorization_status_signature=status_signature,
+                    qualification_authority_allowed_signers=authority_signers,
+                    qualification_authority_principal="qualification-authority",
+                    qualification_authority_allowed_signers_sha256=authority_digest,
+                )
+            checkpoint["minimum_sequence"] = 1
+            checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
+            checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+            checkpoint["authority_allowed_signers_sha256"] = "0" * 64
+            checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
+            checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(RetentionError, "does not bind the supplied authority allowed-signers policy"):
+                verify_record(
+                    bundle, packet_path, evidence, restored, review_signature=signature,
+                    review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                    review_allowed_signers_sha256=allowed_signers_digest,
+                    reviewer_credential=credential_path,
+                    reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
+                    reviewer_authorization_status=status_path,
+                    reviewer_authorization_status_signature=status_signature,
+                    qualification_authority_allowed_signers=authority_signers,
+                    qualification_authority_principal="qualification-authority",
+                    qualification_authority_allowed_signers_sha256=authority_digest,
+                )
+            checkpoint["authority_allowed_signers_sha256"] = authority_digest
+            checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
+            checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
             revoked_status = dict(status)
             revoked_status["revoked_credentials"] = [{
                 "credential_id": "test-reviewer-credential-1",
@@ -290,6 +346,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     review_allowed_signers_sha256=allowed_signers_digest,
                     reviewer_credential=credential_path,
                     reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                     reviewer_authorization_status=revoked_path,
                     reviewer_authorization_status_signature=Path(str(revoked_path) + ".sig"),
                     qualification_authority_allowed_signers=authority_signers,
@@ -310,6 +368,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     review_allowed_signers_sha256=allowed_signers_digest,
                     reviewer_credential=credential_path,
                     reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                     reviewer_authorization_status=stale_path,
                     reviewer_authorization_status_signature=Path(str(stale_path) + ".sig"),
                     qualification_authority_allowed_signers=authority_signers,
@@ -331,13 +391,15 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     review_allowed_signers_sha256=allowed_signers_digest,
                     reviewer_credential=credential_path,
                     reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                     reviewer_authorization_status=overlong_path,
                     reviewer_authorization_status_signature=Path(str(overlong_path) + ".sig"),
                     qualification_authority_allowed_signers=authority_signers,
                     qualification_authority_principal="qualification-authority",
                     qualification_authority_allowed_signers_sha256=authority_digest,
                 )
-            with self.assertRaisesRegex(RetentionError, "requires a reviewer authorization credential"):
+            with self.assertRaisesRegex(RetentionError, "requires an authorization credential"):
                 verify_record(bundle, packet_path, evidence, restored,
                               review_signature=signature, review_allowed_signers=allowed_signers,
                               review_principal="reviewer-asserted",
@@ -351,6 +413,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     review_allowed_signers_sha256=allowed_signers_digest,
                     reviewer_credential=credential_path,
                     reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -367,6 +431,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     review_allowed_signers_sha256=allowed_signers_digest,
                     reviewer_credential=credential_path,
                     reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -384,6 +450,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     review_allowed_signers_sha256=allowed_signers_digest,
                     reviewer_credential=credential_path,
                     reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    reviewer_authorization_checkpoint=checkpoint_path,
+                    reviewer_authorization_checkpoint_sha256=checkpoint_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,

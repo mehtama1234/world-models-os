@@ -47,6 +47,7 @@ def _utc(value: Any, label: str) -> datetime | None:
 def verify_reviewer_credential(
     credential_path: Path, signature_path: Path, authority_allowed_signers: Path,
     authority_principal: str, authority_allowed_signers_sha256: str,
+    checkpoint_path: Path, checkpoint_sha256: str,
     status_path: Path, status_signature_path: Path,
     *, reviewer_principal: str, reviewer_allowed_signers_sha256: str,
     qualification_ref: str, qualification_policy_sha256: str, reviewed_utc: datetime,
@@ -116,7 +117,9 @@ def verify_reviewer_credential(
         raise RetentionError("reviewer authorization credential signature verification failed")
     status = _verify_status_snapshot(
         status_path, status_signature_path, authority_allowed_signers, authority_principal,
-        credential_id=credential["credential_id"], reviewed_utc=reviewed_utc, runner=runner,
+        checkpoint_path, checkpoint_sha256,
+        credential_id=credential["credential_id"], reviewed_utc=reviewed_utc,
+        authority_allowed_signers_sha256=authority_allowed_signers_sha256, runner=runner,
     )
     return {
         "credential_sha256": hashlib.sha256(raw).hexdigest(),
@@ -129,9 +132,14 @@ def verify_reviewer_credential(
 
 def _verify_status_snapshot(
     status_path: Path, signature_path: Path, authority_allowed_signers: Path,
-    authority_principal: str, *, credential_id: str, reviewed_utc: datetime,
-    runner: Any,
+    authority_principal: str, checkpoint_path: Path, checkpoint_sha256: str, *,
+    credential_id: str, reviewed_utc: datetime,
+    authority_allowed_signers_sha256: str, runner: Any,
 ) -> dict[str, str]:
+    checkpoint = _read_status_checkpoint(
+        checkpoint_path, checkpoint_sha256, reviewed_utc,
+        authority_allowed_signers_sha256=authority_allowed_signers_sha256,
+    )
     if status_path.is_symlink() or not status_path.is_file() or status_path.stat().st_size > MAX_CREDENTIAL_BYTES:
         raise RetentionError("reviewer authorization status snapshot must be a regular file no larger than 64 KiB")
     if signature_path.is_symlink() or not signature_path.is_file() or signature_path.stat().st_size > MAX_CREDENTIAL_BYTES:
@@ -159,6 +167,8 @@ def _verify_status_snapshot(
         raise RetentionError("reviewer authorization status validity window exceeds 24 hours")
     if not (issued <= reviewed_utc < valid_until):
         raise RetentionError("reviewer authorization status snapshot does not cover reviewed_utc")
+    if status["sequence"] < int(checkpoint["checkpoint_minimum_sequence"]):
+        raise RetentionError("reviewer authorization status sequence is below the pinned checkpoint floor")
     revoked = status["revoked_credentials"]
     if not isinstance(revoked, list):
         raise RetentionError("revoked_credentials must be an array")
@@ -195,5 +205,54 @@ def _verify_status_snapshot(
         "status_sequence": str(status["sequence"]),
         "status_issued_utc": status["issued_utc"],
         "status_valid_until_utc": status["valid_until_utc"],
+        **checkpoint,
+    }
+
+
+def _read_status_checkpoint(
+    path: Path, expected_sha256: str, reviewed_utc: datetime, *,
+    authority_allowed_signers_sha256: str,
+) -> dict[str, str]:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_CREDENTIAL_BYTES:
+        raise RetentionError("reviewer authorization status checkpoint must be a regular file no larger than 64 KiB")
+    if not isinstance(expected_sha256, str) or not SHA256_RE.fullmatch(expected_sha256):
+        raise RetentionError("reviewer authorization status checkpoint digest must be lowercase SHA-256")
+    raw = path.read_bytes()
+    actual_sha256 = hashlib.sha256(raw).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise RetentionError("reviewer authorization status checkpoint does not match its pinned digest")
+    try:
+        checkpoint = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                                parse_constant=lambda value: (_ for _ in ()).throw(RetentionError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, RetentionError) as exc:
+        raise RetentionError("reviewer authorization status checkpoint must be unambiguous UTF-8 JSON") from exc
+    fields = {"schema_version", "checkpoint_id", "minimum_sequence", "authority_allowed_signers_sha256",
+              "issued_utc", "valid_until_utc"}
+    if not isinstance(checkpoint, dict) or set(checkpoint) != fields:
+        raise RetentionError("reviewer authorization status checkpoint fields do not match schema version 1")
+    if type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1:
+        raise RetentionError("reviewer authorization status checkpoint schema_version must be 1")
+    if not isinstance(checkpoint["checkpoint_id"], str) or not checkpoint["checkpoint_id"].strip():
+        raise RetentionError("reviewer authorization status checkpoint_id must be nonempty")
+    if type(checkpoint["minimum_sequence"]) is not int or checkpoint["minimum_sequence"] < 1:
+        raise RetentionError("reviewer authorization checkpoint minimum_sequence must be a positive integer")
+    policy_sha256 = checkpoint["authority_allowed_signers_sha256"]
+    if not isinstance(policy_sha256, str) or not SHA256_RE.fullmatch(policy_sha256):
+        raise RetentionError("checkpoint authority allowed-signers digest must be lowercase SHA-256")
+    if policy_sha256 != authority_allowed_signers_sha256:
+        raise RetentionError("status checkpoint does not bind the supplied authority allowed-signers policy")
+    issued = _utc(checkpoint["issued_utc"], "checkpoint.issued_utc")
+    valid_until = _utc(checkpoint["valid_until_utc"], "checkpoint.valid_until_utc")
+    if issued is None or valid_until is None or issued >= valid_until:
+        raise RetentionError("reviewer authorization status checkpoint validity window is invalid")
+    if valid_until - issued > MAX_STATUS_VALIDITY:
+        raise RetentionError("reviewer authorization status checkpoint validity window exceeds 24 hours")
+    if not (issued <= reviewed_utc < valid_until):
+        raise RetentionError("reviewer authorization status checkpoint does not cover reviewed_utc")
+    return {
+        "checkpoint_sha256": actual_sha256,
+        "checkpoint_id": checkpoint["checkpoint_id"],
+        "checkpoint_minimum_sequence": str(checkpoint["minimum_sequence"]),
+        "checkpoint_authority_allowed_signers_sha256": policy_sha256,
     }
 

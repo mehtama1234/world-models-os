@@ -141,6 +141,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                   review_allowed_signers_sha256: str | None = None,
                   reviewer_credential: Path | None = None,
                   reviewer_credential_signature: Path | None = None,
+                  reviewer_authorization_checkpoint: Path | None = None,
+                  reviewer_authorization_checkpoint_sha256: str | None = None,
                   reviewer_authorization_status: Path | None = None,
                   reviewer_authorization_status_signature: Path | None = None,
                   qualification_authority_allowed_signers: Path | None = None,
@@ -272,6 +274,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     if any(supplied_signature_args) and not all(supplied_signature_args):
         raise RetentionError("review signature verification requires signature, allowlist, principal, and allowlist digest")
     credential_args = (reviewer_credential, reviewer_credential_signature,
+                       reviewer_authorization_checkpoint,
+                       reviewer_authorization_checkpoint_sha256,
                        reviewer_authorization_status, reviewer_authorization_status_signature,
                        qualification_authority_allowed_signers,
                        qualification_authority_principal,
@@ -334,8 +338,10 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                 raise RetentionError("review signature verification failed")
             review_signature_verified = True
             if not all(item is not None for item in credential_args):
-                raise RetentionError("signed review requires a reviewer authorization credential and status snapshot, their authority signatures, a pinned authority allowlist, and authority principal")
+                raise RetentionError("signed review requires an authorization credential, status checkpoint and snapshot, their signatures, pinned authority policies, and authority principal")
             assert reviewer_credential is not None and reviewer_credential_signature is not None
+            assert reviewer_authorization_checkpoint is not None
+            assert reviewer_authorization_checkpoint_sha256 is not None
             assert reviewer_authorization_status is not None and reviewer_authorization_status_signature is not None
             assert qualification_authority_allowed_signers is not None
             assert qualification_authority_principal is not None
@@ -345,6 +351,7 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                 reviewer_credential, reviewer_credential_signature,
                 qualification_authority_allowed_signers, qualification_authority_principal,
                 qualification_authority_allowed_signers_sha256,
+                reviewer_authorization_checkpoint, reviewer_authorization_checkpoint_sha256,
                 reviewer_authorization_status, reviewer_authorization_status_signature,
                 reviewer_principal=review_principal,
                 reviewer_allowed_signers_sha256=review["allowed_signers_sha256"],
@@ -396,6 +403,10 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         "reviewer_authorization_status_signature_sha256": reviewer_authorization["status_signature_sha256"] if reviewer_authorization else None,
         "reviewer_authorization_status_id": reviewer_authorization["status_id"] if reviewer_authorization else None,
         "reviewer_authorization_status_sequence": int(reviewer_authorization["status_sequence"]) if reviewer_authorization else None,
+        "reviewer_authorization_checkpoint_sha256": reviewer_authorization.get("checkpoint_sha256") if reviewer_authorization else None,
+        "reviewer_authorization_checkpoint_id": reviewer_authorization.get("checkpoint_id") if reviewer_authorization else None,
+        "reviewer_authorization_checkpoint_minimum_sequence": int(reviewer_authorization["checkpoint_minimum_sequence"]) if reviewer_authorization else None,
+        "reviewer_authorization_checkpoint_authority_allowed_signers_sha256": reviewer_authorization.get("checkpoint_authority_allowed_signers_sha256") if reviewer_authorization else None,
         "assertions_authenticated": False,
         "independent_review_authenticated": False,
         "production_identity_verified": False,
@@ -425,6 +436,8 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser.add_argument("--review-allowed-signers-sha256")
     verify_parser.add_argument("--reviewer-credential", type=Path)
     verify_parser.add_argument("--reviewer-credential-signature", type=Path)
+    verify_parser.add_argument("--reviewer-authorization-checkpoint", type=Path)
+    verify_parser.add_argument("--reviewer-authorization-checkpoint-sha256")
     verify_parser.add_argument("--reviewer-authorization-status", type=Path)
     verify_parser.add_argument("--reviewer-authorization-status-signature", type=Path)
     verify_parser.add_argument("--qualification-authority-allowed-signers", type=Path)
@@ -446,6 +459,8 @@ def main(argv: list[str] | None = None) -> int:
                 review_allowed_signers_sha256=args.review_allowed_signers_sha256,
                 reviewer_credential=args.reviewer_credential,
                 reviewer_credential_signature=args.reviewer_credential_signature,
+                reviewer_authorization_checkpoint=args.reviewer_authorization_checkpoint,
+                reviewer_authorization_checkpoint_sha256=args.reviewer_authorization_checkpoint_sha256,
                 reviewer_authorization_status=args.reviewer_authorization_status,
                 reviewer_authorization_status_signature=args.reviewer_authorization_status_signature,
                 qualification_authority_allowed_signers=args.qualification_authority_allowed_signers,
