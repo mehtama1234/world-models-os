@@ -1237,6 +1237,8 @@ export interface components {
             template_id: string;
             /** Field Frame */
             field_frame: string[];
+            /** Sample Size */
+            sample_size?: number | null;
         };
         /** Bench */
         Bench: {
@@ -1782,6 +1784,11 @@ export interface components {
             pair_cap: number;
             /** Max Test Seconds Per Arm */
             max_test_seconds_per_arm: number;
+            /**
+             * Hours Reduction Target
+             * @default 0.3
+             */
+            hours_reduction_target: number;
             /** Sample Size */
             sample_size: number;
             /** Batches */

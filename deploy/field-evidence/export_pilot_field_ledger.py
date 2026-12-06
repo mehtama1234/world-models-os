@@ -74,7 +74,7 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
 
     pilot_jobs = report["jobs"]
     frozen_jobs = pilot.get("jobs")
-    if (not isinstance(protocol_batches, list) or not isinstance(sample_size, int) or sample_size < 1
+    if (not isinstance(protocol_batches, list) or type(sample_size) is not int or sample_size < 1
             or not isinstance(pilot_jobs, list) or not isinstance(frozen_jobs, list)
             or len(pilot_jobs) != len(frozen_jobs) or len(frozen_jobs) != len(protocol_batches)):
         raise ValueError("saved report does not match the frozen pilot jobs")
@@ -93,10 +93,13 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
         if len(sample) != len(set(sample)):
             raise ValueError(f"pilot job {job_ref} has an invalid frozen sample")
         frame = batch.get("field_frame")
+        effective_sample_size = batch.get("sample_size") or sample_size
         if (frozen_job.get("template_id") != batch.get("template_id")
                 or not isinstance(frame, list) or not all(isinstance(x, str) and x for x in frame)
                 or len(frame) != len(set(frame)) or frozen_job.get("frame_size") != len(frame)
-                or len(sample) != sample_size or not set(sample).issubset(frame)):
+                or type(effective_sample_size) is not int or effective_sample_size < 1
+                or frozen_job.get("sample_size", len(sample)) != effective_sample_size
+                or len(sample) != effective_sample_size or not set(sample).issubset(frame)):
             raise ValueError(f"pilot job {job_ref} does not match its frozen field frame")
         audit = result_job.get("audit")
         observations = audit.get("observations") if isinstance(audit, dict) else None

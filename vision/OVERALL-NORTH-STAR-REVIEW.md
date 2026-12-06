@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `1c7c719b7c49991842772fbe2182fc4ee9937178cccf63cdecf25ea2252baed0` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `187cfe63bdd3017105772793646639e29253d6b72fadd985b9f014679674708c` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `72622084d0e5c251b06b60b51db99c0fef5af0f195ee8247d54025aa9383b4fb` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `a8dc514de46099ab9cd23d63e93b13d022fa64f2889c464f8293f9323052f7ea` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -517,24 +517,24 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `4ce69418f2cf7303a75eff442edfc1f0166edbc50e783fe049f89ffbb5e27326` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
-| `platform/backend/app/routers/pilots.py` | `7a0ae1de354de6534fec53b8f145e7081610e5818d3ff91a071f6dfc6516a114` | `complete_source_read` |
+| `platform/backend/app/routers/pilots.py` | `7236fd2bd195e30ca1e84039d64fca41181c7cd4b6f4dee1b79ec5f59ae53546` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `3287ba58cc0e7e881e1bd2d26b39e0297eaad3cc6dbf17f0d89f14f7f2e392ab` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `54a2034b6c2918909a08a85c8564fb9f009debe0e338c0993121bfd864c22c5f` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
-| `platform/frontend/src/app/pilot/page.tsx` | `f31b36ef3b6b694d3cf79daebec0ea6e9a4c2b442c2f42dd4b5add09c3cf63b2` | `complete_source_read` |
+| `platform/frontend/src/app/pilot/page.tsx` | `077f66f252a1b5d01a4fbca30b7fbf83a8fc481391ef4c5e5607ea76691b405b` | `complete_source_read` |
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
-| `platform/frontend/tests/pilot.spec.ts` | `c05b96fde688252422d0e09d19d157616e6e2fcfb3cbe0b7dad8ddbd8beefe37` | `complete_source_read` |
+| `platform/frontend/tests/pilot.spec.ts` | `179fd159ecf61331dbcc7236194ad40000321486b2bad5d07095975915583e86` | `complete_source_read` |
 | `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
 | `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
-| `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
+| `platform/frontend/src/lib/schema.ts` | `7c9480cbcf8f659b7d5d91e80cb16ac6db4e67219eb9ee54bc2114aeb177dfef` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `149bb6ab93d66d73fabfcd25184c0e2ad4cba86a13d2636c30b845f4d58e6707` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `b5470cdd4e63bd9a27a45404373b4aa4734f9040879b79db25c30caae36804a3` | `complete_source_read` |
@@ -564,7 +564,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `aaaa0acb0219eb425cfdb79f29cfc28f57a012f23682ae7fb1ddcf3e7342f475` | `complete_source_read` |
-| `platform/README.md` | `f5dcc3ce5a26c510d830fea92cd4ca1ec6b9b2a2eeddf1d60756c505582c1872` | `complete_source_read` |
+| `platform/README.md` | `76c1a38cd3652d32a00b5c8e2745a06c1f79342650a2e8053b8527a32a75562f` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
 | `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `4d20cf0d990297e7d3d27a64e2c7deacc527505f16d8b7b82f47bd04b79c0918` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `144df165dc303215970e65d3cc2d84a9790c7ab786c8150af7c2f5911596f267` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -761,3 +761,7 @@ The prospective three-arm pilot now reports WorldOS physical-hour reduction agai
 ### 6.100 Freeze a partner-specific physical-hours target
 
 The prospective pilot protocol now accepts a partner-agreed hours-reduction threshold from 0% to below 100%, defaulting to the proposed 30%. The threshold is included in the idempotency digest and persisted protocol, controls both-baseline evaluation, and is shown in the cockpit. Compatibility handling recognizes the old digest for existing pilots that used the 30% default, while a changed target under an existing pilot key returns conflict. API regressions cover configurable thresholds, decision changes, default compatibility, and idempotency; browser acceptance checks the frozen protocol value. Eight focused backend tests and the frontend production build pass locally; source-pin and draft-only claims gates pass, while hosted validation is pending. This records a predeclared target; it does not establish actual savings or partner agreement authenticity.
+
+### 6.101 Allocate the independent field sample by job batch
+
+The pilot protocol now supports an optional frozen audit sample size for each job batch, falling back to the prior pilot-wide default. The selected count is saved with each job and the deterministic receipt-to-ledger verifier checks that it matches the batch protocol and frozen sample. The cockpit allows partners to assign different audit budgets to different job conditions and reports each result against that batch's own frame size. API tests cover mixed allocations, invalid frame bounds, incomplete observations, and unchanged per-frame finite-rate bounds; browser acceptance checks the override. This supports predeclared unequal sample allocation across pilot jobs, but it does not correct a biased partner frame, supply representative physical evidence, or authorize fleet-wide generalization.

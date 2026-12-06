@@ -21,8 +21,9 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
     "Maximum field failure rate (%)": "20", "Agreed missed-regression tolerance (%)": "1",
     "Minimum physical-hours reduction target (%)": "30",
     "Matched pairs per arm per batch": "1", "Physical seconds per arm per batch": "120",
-    "Audit picks drawn per batch": "1", "Production run IDs, one per line": key,
+    "Default audit picks per batch": "1", "Production run IDs, one per line": key,
   })) await page.getByLabel(label, {exact: true}).fill(value);
+  await page.getByLabel("Audit picks for this batch (optional override)", {exact: true}).fill("1");
   await page.getByLabel("Frozen study template").selectOption({label: key});
   const create = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/picking/pilots"));
   await page.getByRole("button", {name: "Freeze pilot"}).click();
@@ -31,6 +32,7 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   const pilot = await response.json();
   expect(pilot.hours_reduction_target).toBe(0.3);
   expect(pilot.protocol.hours_reduction_target).toBe(0.3);
+  expect(pilot.jobs[0].sample_size).toBe(1);
   await expect(page.getByText(/insufficient evidence/i)).toBeVisible();
   await expect(page.getByRole("list", {name: "Baseline eligibility"})
     .getByText(/Checklist: WorldOS miss rate unknown; baseline miss rate unknown; comparison not yet assessable/)).toBeVisible();

@@ -28,6 +28,7 @@ registry = Table(
 class Batch(Contract):
     template_id: Label
     field_frame: list[Label] = Field(min_length=1, max_length=1000)
+    sample_size: int | None = Field(default=None, ge=1, le=1000, strict=True)
 
 
 class Protocol(Contract):
@@ -54,7 +55,7 @@ class Protocol(Contract):
             raise ValueError("Field opportunities must be distinct across the pilot")
         if len({b.template_id for b in self.batches}) != len(self.batches):
             raise ValueError("Each batch needs its own frozen job template")
-        if any(len(b.field_frame) < self.sample_size for b in self.batches):
+        if any(len(b.field_frame) < (b.sample_size or self.sample_size) for b in self.batches):
             raise ValueError("Field sample exceeds its frame")
         return self
 
@@ -78,6 +79,7 @@ def start(req: Protocol):
         jobs = []
         scope = None
         for batch in req.batches:
+            sample_size = batch.sample_size or req.sample_size
             source = db.get(conn, batch.template_id, "picking")
             rule = source.get("release_rule")
             if rule and rule.get("allowed_regressed_pairs") is not None:
@@ -105,7 +107,8 @@ def start(req: Protocol):
                 arms[strategy] = arm["study"]["study_id"]
             jobs.append({"template_id": batch.template_id, "job": source["study_key"],
                          "arms": arms, "suggested_arm_order": list(arms),
-                         "sample": rng.sample(batch.field_frame, req.sample_size),
+                         "sample": rng.sample(batch.field_frame, sample_size),
+                         "sample_size": sample_size,
                          "frame_size": len(batch.field_frame)})
         frozen = db.save(conn, "pilot", "pilot_id", spec, {
             "protocol": spec, "jobs": jobs, "cell": scope[0], "metric": scope[2],

@@ -19,7 +19,7 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     pilot = {"pilot_id": pilot_id, "protocol": {"sample_size": len(sample), "batches": [
         {"template_id": "template-a", "field_frame": list(sample)}]},
         "jobs": [{"job": "site-a", "template_id": "template-a", "sample": list(sample),
-                  "frame_size": len(sample)}]}
+                  "sample_size": len(sample), "frame_size": len(sample)}]}
     observations = {
         ref: {"pilot_id": pilot_id, "physical_run_ref": ref, "episode_manifest_id": "episode_manifest_1",
               "episode_manifest_sha256": "a" * 64, "study_ref": pilot_id, "trial_ref": ref,
@@ -93,6 +93,26 @@ class PilotFieldLedgerTests(unittest.TestCase):
         saved["jobs"][0]["audit"]["observations"]["run-a"]["trial_ref"] = "other-run"
         raw, saved = reseal(saved)
         with self.assertRaisesRegex(ValueError, "episode manifest binding"):
+            export(raw, saved)
+
+    def test_accepts_and_binds_a_batch_specific_sample_size(self):
+        raw, saved = receipt(sample=("run-a", "run-b"), observed=("run-a",))
+        saved["pilot"]["protocol"]["sample_size"] = 1
+        saved["pilot"]["protocol"]["batches"][0]["sample_size"] = 2
+        saved["pilot"]["jobs"][0]["sample_size"] = 2
+        raw, saved = reseal(saved)
+        ledger = export(raw, saved)
+        self.assertEqual(ledger["jobs"][0]["sample_size"], 2)
+
+        saved["pilot"]["jobs"][0]["sample_size"] = 1
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "frozen field frame"):
+            export(raw, saved)
+
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["pilot"]["protocol"]["batches"][0]["sample_size"] = True
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "frozen field frame"):
             export(raw, saved)
 
     def test_cli_create_verify_and_no_overwrite(self):

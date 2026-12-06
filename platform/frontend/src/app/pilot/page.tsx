@@ -9,7 +9,7 @@ type Score = {physical_hours: number | null; pairs: number; misses: number | nul
   miss_denominator: number; hold_denominator: number; unnecessary_holds: number | null;
   reset_seconds: number | null; cycle_seconds: number | null;
   operator_seconds: number | null; inference_usd: number | null; loss: number | null};
-type Job = {job: string; sample: string[]; frame_size: number; suggested_arm_order: string[];
+type Job = {job: string; sample: string[]; sample_size: number; frame_size: number; suggested_arm_order: string[];
   results: Record<string, {study_id: string; action: string; decision_delay_seconds: number | null; time_overrun: boolean}>;
   audit: {observations: Record<string, unknown>; estimated_field_rate: number | null;
     field_rate_bounds: number[]; verdict: string}};
@@ -62,6 +62,7 @@ export default function Pilot() {
       pair_cap: Number(f.get("cap")), max_test_seconds_per_arm: Number(f.get("seconds")),
       sample_size: Number(f.get("draw")),
       batches: Array.from({length: batches}, (_, i) => ({template_id: f.get("study" + i),
+        ...(f.get("draw" + i) ? {sample_size: Number(f.get("draw" + i))} : {}),
         field_frame: String(f.get("frame" + i)).split(/\r?\n/).map(v => v.trim()).filter(Boolean)})),
     };
     void action.run(async () => {
@@ -113,12 +114,13 @@ export default function Pilot() {
         <label>Minimum physical-hours reduction target (%)<input required type="number" name="hoursTarget" min="0" max="99.999" step="any" defaultValue="30"/></label>
         <label>Matched pairs per arm per batch<input required type="number" name="cap" min="1" max="24"/></label>
         <label>Physical seconds per arm per batch<input required type="number" name="seconds" min="0.001" step="any"/></label>
-        <label>Audit picks drawn per batch<input required type="number" name="draw" min="1" max="1000"/></label>
+        <label>Default audit picks per batch<input required type="number" name="draw" min="1" max="1000"/></label>
       </div>
       {Array.from({length: batches}, (_, i) => <fieldset key={i}><legend>Job batch {i + 1}</legend>
         <label>Frozen study template<select required name={"study" + i} defaultValue="">
           <option value="">Choose a release study</option>{studies.map(s => <option key={s.artifact} value={s.artifact}>{s.study_key}</option>)}
         </select></label>
+        <label>Audit picks for this batch (optional override)<input type="number" name={"draw" + i} min="1" max="1000"/></label>
         <label>Production run IDs, one per line<textarea required name={"frame" + i}/></label>
       </fieldset>)}
       <div className="tools"><button type="button" disabled={batches >= 20} onClick={() => setBatches(batches + 1)}>Add batch</button>
@@ -163,7 +165,7 @@ export default function Pilot() {
         <ol>{j.suggested_arm_order.map(name => <li key={name}><a href={"/picking?study=" + j.results[name].study_id}>{name}</a>
           {" · "}{j.results[name].action} · freeze-to-decision seconds {quantity(j.results[name].decision_delay_seconds)}
           {j.results[name].time_overrun && " · time cap exceeded"}</li>)}</ol>
-        <p>Independent audit: {Object.keys(j.audit.observations).length} of {j.sample.length} sampled picks from {j.frame_size} opportunities.
+        <p>Independent audit: {Object.keys(j.audit.observations).length} of {j.sample_size} sampled picks from {j.frame_size} opportunities.
           Estimated candidate failure rate {rate(j.audit.estimated_field_rate)}. Possible frame rate {j.audit.field_rate_bounds.map(rate).join(" to ")}.
           Field verdict {j.audit.verdict}.</p>
         <details><summary>Sampled production runs</summary><ul>{j.sample.map(ref =>
@@ -172,7 +174,6 @@ export default function Pilot() {
       {report.collection_complete && pending.length > 0 && <form className="panel" key={pending.length} onSubmit={audit}>
         <h2>Record a sampled production pick</h2>
         <label>Drawn production run<select name="ref">{pending.map(v => <option key={v}>{v}</option>)}</select></label>
-        <label>Episode manifest ID (required for production outcomes)<input name="episode_manifest_id" maxLength={100}/></label>
         <label>Episode manifest ID (required for production outcomes)<input name="episode_manifest_id" maxLength={100}/></label>
         <label>Field operator<input required name="operator"/></label>
         <label>Field measurement time (local)<input required type="datetime-local" name="when" step="any"/></label>

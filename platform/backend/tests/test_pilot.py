@@ -158,6 +158,32 @@ def test_default_target_preserves_legacy_idempotency_and_is_frozen(api):
     assert api.post("picking/pilots", json={**spec, "hours_reduction_target": .40}).status_code == 409
 
 
+def test_batch_sample_overrides_preserve_separate_frame_denominators(api):
+    spec = protocol(api, jobs=("narrow-job", "wide-job"), population=5)
+    spec["batches"][0]["sample_size"] = 2
+    spec["batches"][1]["sample_size"] = 4
+    pilot = post(api, "picking/pilots", spec)
+    assert [job["sample_size"] for job in pilot["jobs"]] == [2, 4]
+    assert [len(job["sample"]) for job in pilot["jobs"]] == [2, 4]
+
+    too_large = {**spec, "pilot_key": "oversized-sample"}
+    too_large["batches"] = [dict(spec["batches"][0], sample_size=6), spec["batches"][1]]
+    assert api.post("picking/pilots", json=too_large).status_code == 422
+
+    path = "picking/pilots/" + pilot["pilot_id"]
+    for job in pilot["jobs"]:
+        for study_id in job["arms"].values():
+            run_arm(api, study_id)
+    for job, count in zip(pilot["jobs"], (1, 2), strict=True):
+        for ref in job["sample"][:count]:
+            post(api, path + "/field", measurement(ref))
+    report = api.get(path).json()
+    audits = report["jobs"]
+    assert [row["audit"]["received"] for row in audits] == [1, 2]
+    assert [row["audit"]["field_rate_bounds"] for row in audits] == [[0, .8], [0, .6]]
+    assert [row["audit"]["verdict"] for row in audits] == ["UNKNOWN", "UNKNOWN"]
+
+
 def test_orders_choose_distinct_trials_under_identical_costs(api):
     spec = protocol(api, jobs=("template",), conditions=3)
     old = api.get("picking/studies/" + spec["batches"][0]["template_id"]).json()["study"]
