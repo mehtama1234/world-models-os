@@ -542,6 +542,8 @@ class ReleaseRecordTests(unittest.TestCase):
                 "--telemetry-reviewer-status-checkpoint-allowed-signers": "checkpoint-reviewer-signers",
                 "--telemetry-reviewer-status-checkpoint-principal": "checkpoint-reviewer",
                 "--telemetry-reviewer-status-checkpoint-allowed-signers-sha256": "f" * 64,
+                "--telemetry-reviewer-status-checkpoint-history": "reviewer-checkpoint-history.json",
+                "--telemetry-reviewer-status-checkpoint-history-sha256": "c" * 64,
                 "--telemetry-qualification-authority-allowed-signers": "qualification-authority-signers",
                 "--telemetry-qualification-authority-principal": "qualification-authority",
                 "--telemetry-qualification-authority-allowed-signers-sha256": "d" * 64,

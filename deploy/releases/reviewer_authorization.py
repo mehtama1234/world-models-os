@@ -51,6 +51,7 @@ def verify_reviewer_credential(
     checkpoint_path: Path, checkpoint_sha256: str,
     checkpoint_signature_path: Path, checkpoint_allowed_signers: Path,
     checkpoint_principal: str, checkpoint_allowed_signers_sha256: str,
+    checkpoint_history_path: Path, checkpoint_history_sha256: str,
     status_path: Path, status_signature_path: Path,
     *, reviewer_principal: str, reviewer_allowed_signers_sha256: str,
     qualification_ref: str, qualification_policy_sha256: str, reviewed_utc: datetime,
@@ -127,12 +128,24 @@ def verify_reviewer_credential(
         authority_allowed_signers_sha256=authority_allowed_signers_sha256,
         runner=runner,
     )
+    from verify_reviewer_checkpoint_chain import verify_chain
+    history = verify_chain(checkpoint_history_path, checkpoint_history_sha256, runner=runner)
+    latest = history["checkpoint_history"][-1]
+    if (latest["checkpoint_sha256"] != status["checkpoint_sha256"]
+            or str(latest["minimum_sequence"]) != status["checkpoint_minimum_sequence"]
+            or latest["approver_principal"] != status["checkpoint_approver_principal"]
+            or latest["allowed_signers_sha256"] != status["checkpoint_allowed_signers_sha256"]
+            or latest["authority_allowed_signers_sha256"] != status["checkpoint_authority_allowed_signers_sha256"]
+            or latest["signature_sha256"] != status["checkpoint_signature_sha256"]):
+        raise RetentionError("checkpoint history tip does not match the current signed checkpoint")
     return {
         "credential_sha256": hashlib.sha256(raw).hexdigest(),
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "authority_principal": authority_principal,
         "authority_allowed_signers_sha256": authority_allowed_signers_sha256,
         **status,
+        "checkpoint_history_manifest_sha256": history["manifest_sha256"],
+        "checkpoint_history_count": str(history["checkpoint_count"]),
     }
 
 

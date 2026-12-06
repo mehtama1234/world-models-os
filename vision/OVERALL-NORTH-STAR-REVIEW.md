@@ -377,11 +377,15 @@ Signed review verification also consumes a separately operator-governed, SHA-256
 
 ### 6.70 Require separately configured approval for status checkpoints
 
-In progress: checkpoint bytes now require a detached OpenSSH signature under `worldos-reviewer-authorization-status-checkpoint-v1`. The signature is checked against its own SHA-256-pinned allowed-signers policy and a configured principal distinct from the qualification authority. The report binds the exact checkpoint, signature, and approver-policy digests and records the configured principal; tests cover valid signatures, changed bytes, same-principal rejection, and policy reuse rejection. Local acceptance passed 141 release tests and 77 production tests; all 163 source pins and the draft-only claims gate passed. Hosted run `47633961189` has passed Platform Acceptance and Governance; PostgreSQL integration is still in progress. This verifies key possession and exact-byte binding only. It does not establish real-world role separation, identity, or authority over checkpoint policy.
+Checkpoint bytes now require a detached OpenSSH signature under `worldos-reviewer-authorization-status-checkpoint-v1`. The signature is checked against its own SHA-256-pinned allowed-signers policy and a configured principal distinct from the qualification authority. The report binds the exact checkpoint, signature, and approver-policy digests and records the configured principal; tests cover valid signatures, changed bytes, same-principal rejection, and policy reuse rejection. Local acceptance passed 141 release tests and 77 production tests; all 163 source pins and the draft-only claims gate passed. Commit `aae556f503eb2a0db0ca093e35851c1e015252dd` passed all three required hosted gates in run `47633961189`; optional parity and image publication were skipped. Post-run verifier `47634405399` passed. Artifact `15980483984` has digest `sha256:97553b5fb7339ae52bcdb8c75eef9bd0007d485c1fe0d2528ba149f2d438a498` and expires `2027-03-06T09:40:55Z`. This verifies configured key possession and exact-byte binding only; it does not establish real-world role separation, identity, or authority over checkpoint policy.
 
 ### 6.71 Chain reviewer status checkpoint revisions
 
 Each status checkpoint now binds the digest of its exact predecessor; the genesis checkpoint uses `null`. The private operator utility `verify_reviewer_checkpoint_chain.py` requires an externally governed digest for its manifest and checks every checkpoint byte digest, predecessor link, separately pinned approver policy, detached signature, authority-policy pin, validity interval, and nondecreasing sequence floor. Five deterministic regressions cover valid linked revisions, a broken link, a lowered floor, an invalid signature, and an incorrect manifest pin. Local release and production acceptance passed 146 and 77 tests; all 166 source pins and the draft-only claims gate passed. The tool reports `authority_latest_sequence_verified: false` and `approver_identity_or_role_verified: false`: it checks only the supplied chain and configured key evidence, not whether the history is complete or reflects the authority's actual latest state. Hosted validation is pending.
+
+### 6.72 Require checkpoint history at signed review and release acceptance
+
+The signed monitoring-review verifier and production release `PASS` path now require a governed digest-pinned checkpoint-history manifest and reverify its full chain. The history tip must agree with the exact current checkpoint bytes, detached signature, configured approver, signer-policy digest, authority-policy digest, and floor. Production release evidence must also pin the manifest's exact digest, and deterministic reports record its digest and checkpoint count. The release suite passes 146 tests and production acceptance passes 77 tests. This closes the gap between an optional audit utility and the actual authorization gate; it still does not prove history completeness or the authority's latest state. Hosted validation and source-pin refresh are pending.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -513,12 +517,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `7cf814aea4f139b7833397fce80174dfec6683153bc31b64735c139aa18c3fcb` | `complete_source_read` |
+| `deploy/releases/README.md` | `3897856e6d177602ef80928a771c4adb43c16f79623cd6c72d665dbd291071b7` | `complete_source_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `9d11d7de733d7e340a2921bea29aacfbfe6f6f5aa6e1bf7c6cf9eddf65f65fda` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `979e419ae921b2a09bf12a683f2596228dbeeae08f4a77b3b2436dcb4657fa2b` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `ef577424d93d2a75c990d3b2441bf2c646c3eb990c5c6c9fdc7e95c74e260653` | `complete_source_read` |
+| `deploy/releases/test_validate_record.py` | `db20ce643e687416c58e717e4ffa10e36d89fcd974964251af6395b895257427` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -605,7 +609,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
 | `deploy/releases/telemetry-reviewer-authorization-credential.template.json` | `c8f590540864e0058a96602d9ab44c6e2c2a4ddcd26d749ce882721d6d0718e5` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `cebc9115fc1d63faf49bef34f2aba0cf8779b89968a5d30429a8bfdc0ac4a87d` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `9fdb0322d3b14b0b4f32eca1134ff04e6e113a20bec99e8d6f1ae772d84ae0dd` | `complete_source_read` |
 | `deploy/releases/verify_telemetry_retention.py` | `46622455ecb9f0bd837bef8e95286acbd3441ab4a61cac0d7b0d5c5ee7403c16` | `complete_source_read` |
 | `.github/workflows/verify-monitoring-artifact.yml` | `2d2c2eb7a6ffa3cf9f8fcb9e76e4937941e955b4fdab41a98dd280d66fdcfeb4` | `complete_source_read` |
 | `deploy/production/verify_monitoring_reconciliation_artifact.py` | `273f2cc919ed06749c43e05ddf70f66aa8eeef39aa960c94a816f192d7960c5e` | `complete_source_read` |
@@ -614,13 +618,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | `ed326ce56d5f111f242b5b87c1411cb98a43bc775abd2cdb848116b6863c4f0b` | `complete_source_read` |
-| `deploy/releases/reviewer_authorization.py` | `1489449042e1daf9de47dc3e3ba677d27f90d1fddb88843bc57c4cb3d93ad4f3` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `df6deadb01783c63dfca1a42a1776f5a0cd223bff39e52f8a2c0acb521a4465b` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | `01e49c616b775e303ebcb63277a636420395873f4c73e5f2129c9bac7f981c23` | `complete_source_read` |
+| `deploy/releases/reviewer_authorization.py` | `29cbde1adbc93cabafa1347d4a01d4db31a033c1ac9d68e59667671e329a243a` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `408a95705cf8af0f21724e466a4769388f5234ff18651987dbe698cc66518f10` | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-credential.template.json` | `402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-status.template.json` | `862243774a8b04d905c08a4e5a3fefc3bf869848d5bdbc1fdb037540cdb252f4` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `52fce6b56c70f72a21f55e79288009107763936a2c62f96773f97bf8b0810f28` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `eabbd863ceeb214629dc7bf04a2c5c45f0177569b886e8903baf140f572f64c7` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `d3aabe21c9a597952c34081a94f89d3aa0f32a0c47e56cc0dd00e7881a8db43c` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2c06299c91701dc7d7ee1a9427f2ad0d4c703fdab718d298e3895e15143de576` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `65ca7ba2998da7cd8098f3f8f04a08312636354ee63cfd6f3165689493cd7234` | `complete_source_read` |
