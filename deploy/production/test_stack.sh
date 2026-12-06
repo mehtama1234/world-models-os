@@ -51,7 +51,7 @@ export WORLDOS_WORKER_TLS_CA_SOURCE="$worker_tls_dir/ca.crt"
 export WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE="$worker_tls_dir/client.crt"
 export WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE="$worker_tls_dir/client.key"
 export WORLDOS_WORKER_ALLOWED_HOSTS="worldos-mtls-worker,wrong-name-mtls-worker"
-export WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS="3600"
+export WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS="172800"
 compose_files=(--file "$compose_file" --file "$worker_mtls_overlay")
 export WORLDOS_TEST_RECEIVER="$receiver_container"
 rotation_report_output="${WORLDOS_ROTATION_REPORT_OUTPUT:-$secret_dir/worker-rotation-report.json}"
@@ -92,34 +92,52 @@ sed -i 's/group_interval: 5m/group_interval: 1s/' "$WORLDOS_ALERTMANAGER_CONFIG_
 printf '%s\n' 'http://alert-receiver:8080/' > "$WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE"
 printf '%s\n' "$WORLDOS_ALERTMANAGER_TEST_TOKEN" > "$WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE"
 cp deploy/observability/worldos-alerts.yml "$WORLDOS_ALERT_RULES_FILE"
+# Keep the rule expression and labels unchanged while shortening only the
+# five-minute renewal hold for this disposable acceptance stack.
+python3 - "$WORLDOS_ALERT_RULES_FILE" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+rules = path.read_text(encoding="utf-8")
+start = rules.index("      - alert: WorldOSWorkerTLSCertificateRenewalRequired")
+end = rules.index("      - alert: WorldOSWorkerTLSMaterialChanged", start)
+section = rules[start:end]
+assert "        for: 5m\n" in section
+path.write_text(rules[:start] + section.replace("        for: 5m\n", "        for: 1m\n", 1) + rules[end:], encoding="utf-8")
+PY
 cp deploy/production/prometheus.yml "$WORLDOS_PROMETHEUS_CONFIG_FILE"
 chmod 0644 "$WORLDOS_API_TOKEN_FILE" "$WORLDOS_METRICS_TOKEN_FILE" "$WORLDOS_POSTGRES_PASSWORD_FILE" "$WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE" "$WORLDOS_ALERTMANAGER_CONFIG_FILE" "$WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE" "$WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE" "$WORLDOS_PROMETHEUS_CONFIG_FILE"
 chmod 0644 "$WORLDOS_ALERT_RULES_FILE"
 mkdir -m 0700 "$worker_tls_dir"
-openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 30 \
   -keyout "$worker_tls_dir/ca.key" -out "$WORLDOS_WORKER_TLS_CA_SOURCE" \
   -subj '/CN=WorldOS acceptance worker CA' -addext 'basicConstraints=critical,CA:TRUE' >/dev/null 2>&1
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+  -keyout "$worker_tls_dir/expiring-ca.key" -out "$worker_tls_dir/expiring-ca.crt" \
+  -subj '/CN=WorldOS acceptance expiring worker CA' \
+  -addext 'basicConstraints=critical,CA:TRUE' >/dev/null 2>&1
 openssl req -newkey rsa:2048 -nodes -keyout "$worker_tls_dir/server.key" \
   -out "$worker_tls_dir/server.csr" -subj '/CN=worldos-mtls-worker' >/dev/null 2>&1
 printf '%s\n' 'subjectAltName=DNS:worldos-mtls-worker' 'extendedKeyUsage=serverAuth' \
   'keyUsage=digitalSignature,keyEncipherment' 'basicConstraints=CA:FALSE' > "$worker_tls_dir/server.ext"
 openssl x509 -req -in "$worker_tls_dir/server.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
   -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$worker_tls_dir/server.crt" \
-  -days 1 -sha256 -extfile "$worker_tls_dir/server.ext" >/dev/null 2>&1
+  -days 30 -sha256 -extfile "$worker_tls_dir/server.ext" >/dev/null 2>&1
 openssl req -newkey rsa:2048 -nodes -keyout "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE" \
   -out "$worker_tls_dir/client.csr" -subj '/CN=WorldOS acceptance gateway' >/dev/null 2>&1
 printf '%s\n' 'extendedKeyUsage=clientAuth' 'keyUsage=digitalSignature,keyEncipherment' \
   'basicConstraints=CA:FALSE' > "$worker_tls_dir/client.ext"
 openssl x509 -req -in "$worker_tls_dir/client.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
   -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
-  -days 1 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
+  -days 30 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
 cp "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" "$worker_tls_dir/client-original.crt"
 cp "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE" "$worker_tls_dir/client-original.key"
 openssl req -newkey rsa:2048 -nodes -keyout "$worker_tls_dir/client-rotated.key" \
   -out "$worker_tls_dir/client-rotated.csr" -subj '/CN=WorldOS acceptance gateway rotated' >/dev/null 2>&1
 openssl x509 -req -in "$worker_tls_dir/client-rotated.csr" -CA "$WORLDOS_WORKER_TLS_CA_SOURCE" \
   -CAkey "$worker_tls_dir/ca.key" -CAcreateserial -out "$worker_tls_dir/client-rotated.crt" \
-  -days 1 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
+  -days 30 -sha256 -extfile "$worker_tls_dir/client.ext" >/dev/null 2>&1
 chmod 0644 "$WORLDOS_WORKER_TLS_CA_SOURCE" "$worker_tls_dir/server.crt" \
   "$worker_tls_dir/server.key" "$WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE" \
   "$WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE" "$worker_tls_dir/client-original.crt" \
@@ -138,12 +156,12 @@ if PYTHONPATH=deploy/production python3 -c '
 from pathlib import Path
 from verify_production_config import _validate_worker_tls_material
 root = Path("'"$worker_tls_dir"'")
-_validate_worker_tls_material(root / "ca.crt", root / "client.crt", root / "client.key", 172800)
+_validate_worker_tls_material(root / "ca.crt", root / "client.crt", root / "client.key", 2678400)
 ' >/dev/null 2>&1; then
-  echo "worker TLS preflight accepted a certificate inside the minimum validity window" >&2
+  echo "worker TLS preflight accepted a certificate inside the 31-day test validity window" >&2
   exit 1
 else
-  echo "PASS worker TLS preflight rejects certificates inside the minimum validity window"
+  echo "PASS worker TLS preflight rejects certificates inside the 31-day test validity window"
 fi
 if PYTHONPATH=deploy/production python3 -c '
 from pathlib import Path
@@ -236,7 +254,7 @@ with open(sys.argv[1], encoding="utf-8") as report_file:
     report = json.load(report_file)
 assert report["schema_version"] == 6, report
 assert report["worker_tls"] == {
-    "minimum_certificate_validity_seconds": 3600,
+    "minimum_certificate_validity_seconds": 172800,
     "certificate_profile_check": "PASS",
 }, report["worker_tls"]
 monitoring = report["worker_tls_monitoring"]
@@ -321,11 +339,11 @@ assert "worldos_worker_tls_certificate_monitor_enabled 1" in metrics
 assert "worldos_worker_tls_certificate_monitor_status 1" in metrics
 for bundle in ("worker_ca", "gateway_client"):
     assert f'worldos_worker_tls_certificate_material_changed{{bundle="{bundle}"}} 0' in metrics
-assert "worldos_worker_tls_certificate_renewal_window_seconds 3600" in metrics
+assert "worldos_worker_tls_certificate_renewal_window_seconds 172800" in metrics
 for bundle in ("worker_ca", "gateway_client"):
     prefix = f'worldos_worker_tls_certificate_validity_seconds{{bundle="{bundle}"}} '
     line = next(item for item in metrics.splitlines() if item.startswith(prefix))
-    assert float(line.removeprefix(prefix)) > 3600, line
+    assert float(line.removeprefix(prefix)) > 172800, line
 print("PASS worker TLS expiry and mounted identity metrics are authenticated and bounded")
 PY
 docker compose --project-name "$project" --file "$compose_file" exec -T prometheus \
@@ -674,66 +692,38 @@ for secret_or_identity in (
     assert secret_or_identity not in resolved_text, "resolved worker TLS alert exposed sensitive material"
 print("PASS exact worker CA byte restoration cleared the Prometheus alert and delivered one redacted resolved notification")
 
-now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-ends = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 60))
-synthetic_tls_alerts = [
-    {
-        "labels": {
-            "alertname": "WorldOSWorkerTLSCertificateMonitorUnavailable",
-            "job": "worldos-api", "severity": "ticket",
-        },
-        "annotations": {"summary": "Synthetic worker TLS monitor unavailable acceptance"},
-        "startsAt": now, "endsAt": ends,
-    },
-    {
-        "labels": {
-            "alertname": "WorldOSWorkerTLSCertificateRenewalRequired",
-            "job": "worldos-api", "bundle": "gateway_client", "severity": "ticket",
-        },
-        "annotations": {"summary": "Synthetic worker TLS renewal acceptance"},
-        "startsAt": now, "endsAt": ends,
-    },
-]
-fire_alert = (
-    "import json, urllib.request; "
-    f"payload=json.loads({json.dumps(synthetic_tls_alerts)!r}); "
-    "request=urllib.request.Request('http://alertmanager:9093/api/v2/alerts', "
-    "data=json.dumps(payload).encode(), headers={'Content-Type':'application/json'}, method='POST'); "
-    "urllib.request.urlopen(request, timeout=4).read()"
-)
-sent = subprocess.run(
-    [*compose_command, "exec", "-T", "api", "python", "-c", fire_alert],
-    capture_output=True, text=True, check=False,
-)
-assert sent.returncode == 0, sent.stderr[-500:]
-expected_tls_delivery_names = {
-    "WorldOSWorkerTLSCertificateMonitorUnavailable",
-    "WorldOSWorkerTLSCertificateRenewalRequired",
-}
-for _ in range(30):
-    logs = subprocess.run(["docker", "logs", os.environ["WORLDOS_TEST_RECEIVER"]],
-                          capture_output=True, text=True, check=False)
-    delivered_tls_names = set()
-    for line in logs.stdout.splitlines():
-        if "WORLDOS_ALERT_WEBHOOK_RECEIVED " not in line:
-            continue
-        payload = json.loads(line.split("WORLDOS_ALERT_WEBHOOK_RECEIVED ", 1)[1])
-        delivered_tls_names.update(
-            alert.get("labels", {}).get("alertname")
-            for alert in payload.get("alerts", [])
-            if alert.get("labels", {}).get("alertname") in expected_tls_delivery_names
+def api_metrics():
+    status, body = request(api + "/api/v1/metrics", metrics_token)
+    assert status == 200, body
+    return body.decode("utf-8")
+
+def wait_prometheus_alert(alert_name, firing):
+    query = (
+        "import json, urllib.request; "
+        "data=json.load(urllib.request.urlopen('http://prometheus:9090/api/v1/alerts', timeout=4)); "
+        "alerts=data.get('data', {}).get('alerts', []); "
+        f"match=any(a.get('labels', {{}}).get('alertname') == {alert_name!r} "
+        "and a.get('state') == 'firing' for a in alerts); "
+        "print('MATCH' if match else 'WAIT')"
+    )
+    expected = "MATCH" if firing else "WAIT"
+    for _ in range(120):
+        result = subprocess.run(
+            [*compose_command, "exec", "-T", "api", "python", "-c", query],
+            capture_output=True, text=True, check=False,
         )
-    if expected_tls_delivery_names.issubset(delivered_tls_names):
-        break
-    time.sleep(1)
-else:
+        if result.returncode == 0 and result.stdout.strip() == expected:
+            return
+        time.sleep(1)
+    raise AssertionError(
+        f"Prometheus did not reach alert={alert_name} firing={firing}: {result.stderr[-500:]}"
+    )
+
+def receiver_alerts(alert_name, status):
     logs = subprocess.run(
-        ["docker", "compose", "--project-name", os.environ["WORLDOS_COMPOSE_PROJECT"],
-         "--file", os.environ["WORLDOS_COMPOSE_FILE"], "logs", "--no-color", "alertmanager"],
+        ["docker", "logs", os.environ["WORLDOS_TEST_RECEIVER"]],
         capture_output=True, text=True, check=False,
     )
-    raise AssertionError("Alertmanager did not deliver each worker TLS alert type to the test receiver: " + logs.stdout[-1500:])
-for alert_name in expected_tls_delivery_names:
     delivered = []
     for line in logs.stdout.splitlines():
         if "WORLDOS_ALERT_WEBHOOK_RECEIVED " not in line:
@@ -742,19 +732,90 @@ for alert_name in expected_tls_delivery_names:
         delivered.extend(
             alert for alert in payload.get("alerts", [])
             if alert.get("labels", {}).get("alertname") == alert_name
+            and alert.get("status") == status
         )
-    assert len(delivered) == 1, f"expected exactly one {alert_name} test delivery, found {len(delivered)}"
-    alert = delivered[0]
-    assert alert.get("labels", {}).get("job") == "worldos-api", alert
-    assert alert.get("labels", {}).get("severity") == "ticket", alert
-    assert set(alert.get("labels", {})) <= {"alertname", "job", "bundle", "severity"}, alert
-    alert_text = json.dumps(alert, sort_keys=True)
-    for secret_or_identity in (
-        api_token, metrics_token, "BEGIN CERTIFICATE", "PRIVATE KEY",
-        "WorldOS acceptance gateway", "WorldOS acceptance gateway rotated",
-    ):
-        assert secret_or_identity not in alert_text, f"{alert_name} exposed sensitive material"
-print("PASS Alertmanager test receiver delivered the synthetic monitor-unavailable and renewal-required alert types with bounded labels")
+    return delivered
+
+def wait_receiver_alert(alert_name, status, baseline_count=0):
+    for _ in range(100):
+        delivered = receiver_alerts(alert_name, status)
+        new_deliveries = delivered[baseline_count:]
+        if new_deliveries:
+            assert len(new_deliveries) == 1, (
+                f"expected exactly one new {status} {alert_name} delivery, "
+                f"found {len(new_deliveries)}"
+            )
+            alert = new_deliveries[0]
+            assert alert.get("labels", {}).get("job") == "worldos-api", alert
+            assert alert.get("labels", {}).get("severity") == "ticket", alert
+            assert set(alert.get("labels", {})) <= {
+                "alertname", "job", "bundle", "instance", "severity",
+            }, alert
+            assert alert.get("labels", {}).get("instance") == "api:8000", alert
+            alert_text = json.dumps(alert, sort_keys=True)
+            for secret_or_identity in (
+                api_token, metrics_token, "BEGIN CERTIFICATE", "PRIVATE KEY",
+                "WorldOS acceptance gateway", "WorldOS acceptance gateway rotated",
+            ):
+                assert secret_or_identity not in alert_text, (
+                    f"{alert_name} exposed sensitive material"
+                )
+            return alert
+        time.sleep(1)
+    raise AssertionError(f"Alertmanager did not deliver {status} {alert_name} to the test receiver")
+
+unavailable_alert = "WorldOSWorkerTLSCertificateMonitorUnavailable"
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(
+    b"intentionally malformed disposable worker CA\n"
+)
+unavailable_metrics = api_metrics()
+assert "worldos_worker_tls_certificate_monitor_enabled 1" in unavailable_metrics
+assert "worldos_worker_tls_certificate_monitor_status 0" in unavailable_metrics
+wait_prometheus_alert(unavailable_alert, True)
+unavailable_firing = wait_receiver_alert(unavailable_alert, "firing")
+assert unavailable_firing["labels"].get("bundle") is None, unavailable_firing
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(original_worker_ca)
+assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
+wait_prometheus_alert(unavailable_alert, False)
+wait_receiver_alert(unavailable_alert, "resolved")
+print("PASS malformed mounted CA drove monitor-unavailable through Prometheus and a redacted resolved receiver notification")
+
+renewal_alert = "WorldOSWorkerTLSCertificateRenewalRequired"
+material_firing_baseline = len(
+    receiver_alerts("WorldOSWorkerTLSMaterialChanged", "firing")
+)
+material_resolved_baseline = len(
+    receiver_alerts("WorldOSWorkerTLSMaterialChanged", "resolved")
+)
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(
+    Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).with_name("expiring-ca.crt").read_bytes()
+)
+renewal_metrics = api_metrics()
+assert "worldos_worker_tls_certificate_monitor_enabled 1" in renewal_metrics
+assert "worldos_worker_tls_certificate_monitor_status 1" in renewal_metrics
+expiry_prefix = 'worldos_worker_tls_certificate_validity_seconds{bundle="worker_ca"} '
+expiry_line = next(line for line in renewal_metrics.splitlines() if line.startswith(expiry_prefix))
+assert 0 < float(expiry_line.removeprefix(expiry_prefix)) < 172800, expiry_line
+wait_prometheus_alert(renewal_alert, True)
+renewal_firing = wait_receiver_alert(renewal_alert, "firing")
+assert renewal_firing["labels"].get("bundle") == "worker_ca", renewal_firing
+wait_receiver_alert(
+    "WorldOSWorkerTLSMaterialChanged", "firing", material_firing_baseline
+)
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(original_worker_ca)
+assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
+restored_validity = next(
+    line for line in api_metrics().splitlines()
+    if line.startswith(expiry_prefix)
+)
+assert float(restored_validity.removeprefix(expiry_prefix)) > 172800, restored_validity
+wait_prometheus_alert(renewal_alert, False)
+wait_prometheus_alert("WorldOSWorkerTLSMaterialChanged", False)
+wait_receiver_alert(renewal_alert, "resolved")
+wait_receiver_alert(
+    "WorldOSWorkerTLSMaterialChanged", "resolved", material_resolved_baseline
+)
+print("PASS short-lived mounted CA drove renewal-required through Prometheus, Alertmanager, and resolved receiver notifications")
 
 print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY
