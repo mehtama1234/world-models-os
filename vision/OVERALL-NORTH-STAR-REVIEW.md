@@ -504,7 +504,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `bf207ca802a5eb7d9d9d04dd2bf9ae8bd4ae96d6e044bba2adcf8bb11cd3a053` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `d2917e976ea7dcff5de9727d07ba3e63c1ba83582822c64d06324f1665dcf97a` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `053e15b55d29039b9d209999ff887b008623419ae8ac5ba6ae69b9b6250f015a` | `complete_source_read` |
-| `deploy/field-evidence/test_export_picking_trial_frame.py` | `377e916c384b54756a6b184977d5d004e976648543790f971b22aea2328718ad` | `complete_source_read` |
+| `deploy/field-evidence/test_export_picking_trial_frame.py` | `675ae15e4536e6579737bef6f9aedf5774e58239fc5f9e32429de78a24717b8f` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `8749ced2ad69869c0b69812ce16030a19dd89a7c0886676baf251c01f2a82d8f` | `complete_source_read` |
 | `deploy/field-evidence/secure_file_paths.py` | `e003cb82a394736d2cada0e5165507d9aef08fae6c146f772f82728db13d0c7c` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `f9f64107c7ca05614c2f17c4cbeef8be8f061aa4498b157de10f445c62c8cc38` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `347a7edafb9bd6d1fe62dc956a1d0641341e3687ca41567ab487598a4e97f490` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -711,7 +711,7 @@ The picking-frame exporter and receipt/auditor signature verifiers read saved re
 
 ### 6.89 Protect paired picking-frame outputs
 
-The picking-frame/assignment exporter writes both artifacts using the shared descriptor-relative private exclusive writer, requiring the current user to own a private output directory and creating mode-0600 files without overwrite or symlink traversal. If the second write fails, cleanup of the first output uses its validated parent directory descriptor. CLI coverage checks permissions for both outputs, and helper coverage checks cleanup, collision preservation, and symlinked parents. Hosted CI is pending. Output handling does not establish source provenance or trial truth.
+The picking-frame/assignment exporter writes both artifacts using the shared descriptor-relative private exclusive writer, requiring the current user to own a private output directory and creating mode-0600 files without overwrite or symlink traversal. If the second write fails, cleanup of the first output uses its validated parent directory descriptor. CLI coverage checks permissions for both outputs and verifies that a second-target collision cleans the first output while preserving the existing file; helper coverage checks collision preservation and symlinked parents. The complete field-evidence suite passes 104 tests. Hosted CI is pending. Output handling does not establish source provenance or trial truth.
 
 ### 6.90 Reject auditor keys that change during capture
 
