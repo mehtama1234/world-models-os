@@ -111,7 +111,7 @@ python3 deploy/economics/retention.py verify \
 
 ### Capture an AWS S3 version directly
 
-For AWS S3, `capture_retention_aws_s3.py` uses the installed AWS CLI and its configured credentials to query the caller identity, exact object version, Object Lock retention/legal hold, bucket versioning and encryption, public-access block, bucket policy status, and object ACL. It downloads that exact version and verifies the bytes against the signed portable economics bundle before producing the three raw capture files, a complete retention record, a retrieved bundle, a record patch, and a capture manifest. The output directory must be new; its existing parent must be mode `0700`.
+For AWS S3, `capture_retention_aws_s3.py` uses the installed AWS CLI and its configured credentials to query the caller identity, exact object version, Object Lock retention/legal hold, bucket versioning and encryption, KMS key state and rotation status when SSE-KMS is used, public-access block, bucket policy status, and object ACL. It downloads that exact version and verifies the bytes against the signed portable economics bundle before producing the raw captures, complete retention record, retrieved bundle, record patch, and capture manifest. SSE-KMS capture requires `kms:DescribeKey`; customer-managed keys also require `kms:GetKeyRotationStatus`. It fails closed unless the exact KMS key is enabled for symmetric encryption and decryption. Rotation status is recorded for review but is not claimed verified or required to be enabled. The output directory must be new; its existing parent must be mode `0700`.
 
 ```sh
 python3 deploy/economics/capture_retention_aws_s3.py \

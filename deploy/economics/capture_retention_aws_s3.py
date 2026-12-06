@@ -80,7 +80,7 @@ def _validate_capture(bucket: str, version_id: str, source: dict[str, Any],
                       versioning: dict[str, Any], lock_config: dict[str, Any],
                       encryption: dict[str, Any], public_access: dict[str, Any],
                       policy_status: dict[str, Any], acl: dict[str, Any],
-                      minimum_days: int) -> tuple[str, str]:
+                      minimum_days: int, kms_capture: dict[str, Any] | None) -> tuple[str, str]:
     arn = identity.get("Arn")
     arn_match = re.fullmatch(r"arn:(aws(?:-[a-z0-9-]+)?):[a-z0-9-]+::([0-9]{12}):[^\s]+", arn or "")
     if (not arn_match or identity.get("Account") != arn_match.group(2)):
@@ -91,6 +91,29 @@ def _validate_capture(bucket: str, version_id: str, source: dict[str, Any],
         raise CaptureError("S3 object size differs from the signed source bundle")
     if object_data.get("ServerSideEncryption") not in {"AES256", "aws:kms", "aws:kms:dsse"}:
         raise CaptureError("S3 object does not declare an accepted server-side encryption mode")
+    encryption_mode = object_data["ServerSideEncryption"]
+    if encryption_mode in {"aws:kms", "aws:kms:dsse"}:
+        key_id = object_data.get("SSEKMSKeyId")
+        description = (kms_capture or {}).get("describe_key")
+        metadata = description.get("KeyMetadata", {}) if isinstance(description, dict) else None
+        if not isinstance(key_id, str) or not key_id or not isinstance(metadata, dict):
+            raise CaptureError("SSE-KMS object or KMS key metadata is incomplete")
+        if (metadata.get("Arn") != key_id or metadata.get("KeyState") != "Enabled"
+                or metadata.get("KeyUsage") != "ENCRYPT_DECRYPT"
+                or metadata.get("Origin") != "AWS_KMS"
+                or metadata.get("KeySpec") != "SYMMETRIC_DEFAULT"):
+            raise CaptureError("S3 object's KMS key is mismatched, disabled, or unsupported")
+        rotation = (kms_capture or {}).get("rotation_status")
+        if metadata.get("KeyManager") == "CUSTOMER":
+            if not isinstance(rotation, dict) or type(rotation.get("KeyRotationEnabled")) is not bool:
+                raise CaptureError("customer-managed KMS key rotation status is missing")
+        elif metadata.get("KeyManager") == "AWS":
+            if not isinstance(rotation, dict) or rotation.get("status") != "NOT_APPLICABLE":
+                raise CaptureError("AWS-managed KMS key rotation status must be marked not applicable")
+        else:
+            raise CaptureError("KMS key manager type is unsupported")
+    elif kms_capture is not None:
+        raise CaptureError("non-KMS S3 encryption must not carry KMS key evidence")
     if versioning.get("Status") != "Enabled":
         raise CaptureError("S3 bucket versioning is not enabled")
     if lock_config.get("ObjectLockConfiguration", {}).get("ObjectLockEnabled") != "Enabled":
@@ -183,6 +206,21 @@ def capture(*, bundle_path: Path, output_dir: Path, bucket: str, key: str, versi
         versioning = _call_aws(aws_cli, global_args, ["s3api", "get-bucket-versioning", "--bucket", bucket])
         lock_config = _call_aws(aws_cli, global_args, ["s3api", "get-object-lock-configuration", "--bucket", bucket])
         encryption = _call_aws(aws_cli, global_args, ["s3api", "get-bucket-encryption", "--bucket", bucket])
+        kms_capture = None
+        if object_data.get("ServerSideEncryption") in {"aws:kms", "aws:kms:dsse"}:
+            kms_id = object_data.get("SSEKMSKeyId")
+            if not isinstance(kms_id, str) or not kms_id:
+                raise CaptureError("SSE-KMS object does not identify its encryption key")
+            describe_key = _call_aws(aws_cli, global_args, ["kms", "describe-key", "--key-id", kms_id])
+            key_metadata = describe_key.get("KeyMetadata", {})
+            if not isinstance(key_metadata, dict):
+                raise CaptureError("KMS DescribeKey response is malformed")
+            if key_metadata.get("KeyManager") == "CUSTOMER":
+                rotation_status = _call_aws(aws_cli, global_args,
+                                            ["kms", "get-key-rotation-status", "--key-id", kms_id])
+            else:
+                rotation_status = {"status": "NOT_APPLICABLE"}
+            kms_capture = {"describe_key": describe_key, "rotation_status": rotation_status}
         public_access = _call_aws(aws_cli, global_args, ["s3api", "get-public-access-block", "--bucket", bucket])
         policy_status = _call_aws(aws_cli, global_args, ["s3api", "get-bucket-policy-status", "--bucket", bucket])
         acl = _call_aws(aws_cli, global_args, ["s3api", "get-object-acl", "--bucket", bucket,
@@ -200,7 +238,7 @@ def capture(*, bundle_path: Path, output_dir: Path, bucket: str, key: str, versi
         operator_arn, retain_until = _validate_capture(
             bucket, version_id, source, identity, object_data, retention_data, legal_hold,
             versioning, lock_config, encryption, public_access, policy_status, acl,
-            minimum_retention_days,
+            minimum_retention_days, kms_capture,
         )
         completed = _utc_now()
         provider_capture = {
@@ -209,6 +247,7 @@ def capture(*, bundle_path: Path, output_dir: Path, bucket: str, key: str, versi
             "head_object": object_data, "object_retention": retention_data,
             "object_legal_hold": legal_hold, "bucket_versioning": versioning,
             "bucket_object_lock": lock_config, "bucket_encryption": encryption,
+            "kms_key_capture": kms_capture,
         }
         access_capture = {
             "schema_version": 1, "provider": "aws-s3", "queried_utc": started,
@@ -342,6 +381,7 @@ def verify_capture(*, bundle_path: Path, capture_dir: Path,
             identity, provider.get("head_object"), provider.get("object_retention"),
             provider.get("object_legal_hold"), provider.get("bucket_versioning"),
             provider.get("bucket_object_lock"), provider.get("bucket_encryption"),
+            provider.get("kms_key_capture") if provider.get("kms_key_capture") is not None else {},
             access.get("public_access_block"), access.get("bucket_policy_status"),
             access.get("object_acl"), restore.get("get_object_response"))):
         raise CaptureError("provider, access, or restore captures contain malformed response objects")
@@ -364,7 +404,7 @@ def verify_capture(*, bundle_path: Path, capture_dir: Path,
         legal_hold, provider.get("bucket_versioning", {}), provider.get("bucket_object_lock", {}),
         provider.get("bucket_encryption", {}), access.get("public_access_block", {}),
         access.get("bucket_policy_status", {}), access.get("object_acl", {}),
-        manifest.get("minimum_retention_days"),
+        manifest.get("minimum_retention_days"), provider.get("kms_key_capture"),
     )
     retrieved_path = capture_dir / expected_outputs["retrieved_bundle"]
     retrieved = retention._read_beneath(capture_dir, expected_outputs["retrieved_bundle"],

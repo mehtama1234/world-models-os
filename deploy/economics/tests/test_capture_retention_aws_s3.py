@@ -33,7 +33,9 @@ if "--version-id" in args:
     requested_version = args[i]
 else:
     requested_version = "version-42"
-op = args[args.index("s3api") + 1] if "s3api" in args else "get-caller-identity"
+op = args[args.index("s3api") + 1] if "s3api" in args else (
+    args[args.index("kms") + 1] if "kms" in args else "get-caller-identity"
+)
 bundle = os.environ.get("WORLDOS_FAKE_AWS_BUNDLE")
 size = os.path.getsize(bundle) if bundle else 0
 responses = {
@@ -44,6 +46,8 @@ responses = {
   "get-bucket-versioning": {"Status":"Enabled"},
   "get-object-lock-configuration": {"ObjectLockConfiguration":{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":365}}}},
   "get-bucket-encryption": {"ServerSideEncryptionConfiguration":{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"aws:kms","KMSMasterKeyID":"arn:aws:kms:us-east-1:123456789012:key/example"}}]}},
+  "describe-key": {"KeyMetadata":{"Arn":"arn:aws:kms:us-east-1:123456789012:key/example","KeyId":"1234abcd","KeyState":"Enabled","KeyUsage":"ENCRYPT_DECRYPT","Origin":"AWS_KMS","KeySpec":"SYMMETRIC_DEFAULT","KeyManager":"CUSTOMER"}},
+  "get-key-rotation-status": {"KeyRotationEnabled":True},
   "get-public-access-block": {"PublicAccessBlockConfiguration":{"BlockPublicAcls":True,"IgnorePublicAcls":True,"BlockPublicPolicy":True,"RestrictPublicBuckets":True}},
   "get-bucket-policy-status": {"PolicyStatus":{"IsPublic":False}},
   "get-object-acl": {"Owner":{"ID":"canonical-owner"},"Grants":[{"Grantee":{"Type":"CanonicalUser","ID":"canonical-owner"},"Permission":"FULL_CONTROL"}]},
@@ -57,6 +61,8 @@ if op == "get-object-acl" and os.environ.get("WORLDOS_FAKE_AWS_EXTERNAL_ACL") ==
     responses[op]["Grants"].append({"Grantee":{"Type":"CanonicalUser","ID":"external-account"},"Permission":"READ"})
 if op == "head-object" and os.environ.get("WORLDOS_FAKE_AWS_WRONG_VERSION") == "1":
     responses[op]["VersionId"] = "another-version"
+if op == "describe-key" and os.environ.get("WORLDOS_FAKE_AWS_KMS_DISABLED") == "1":
+    responses[op]["KeyMetadata"]["KeyState"] = "Disabled"
 print(json.dumps(responses[op]))
 '''
 
@@ -79,12 +85,14 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             "WORLDOS_FAKE_AWS_BUNDLE", "WORLDOS_FAKE_AWS_LOG", "WORLDOS_FAKE_AWS_FAIL",
             "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION",
             "WORLDOS_FAKE_AWS_EXTERNAL_ACL",
+            "WORLDOS_FAKE_AWS_KMS_DISABLED",
         )}
         os.environ["WORLDOS_FAKE_AWS_BUNDLE"] = str(self.case.bundle)
         os.environ["WORLDOS_FAKE_AWS_LOG"] = str(self.log_path)
         for name in ("WORLDOS_FAKE_AWS_FAIL", "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION",
                      "WORLDOS_FAKE_AWS_EXTERNAL_ACL"):
             os.environ.pop(name, None)
+        os.environ.pop("WORLDOS_FAKE_AWS_KMS_DISABLED", None)
         self.addCleanup(self._restore_env)
 
     def _restore_env(self):
@@ -130,11 +138,12 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             "retention-record.json",
             "retention-record-patch.json", "retrieved-economics-evidence.zip")))
         commands = [json.loads(line) for line in self.log_path.read_text().splitlines()]
-        self.assertEqual(len(commands), 11)
+        self.assertEqual(len(commands), 13)
         self.assertTrue(all("--profile" in command and "acceptance-fixture" in command for command in commands))
         self.assertTrue(all("--region" in command and "us-east-1" in command for command in commands))
         self.assertIn("version-42", commands[1])
         self.assertIn("version-42", commands[-1])
+        self.assertIn("kms", commands[7])
         report = capture_module.retention.verify_record(
             self.case.bundle, output / "retention-record.json", output,
             output / "retrieved-economics-evidence.zip",
@@ -231,6 +240,13 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         os.environ["WORLDOS_FAKE_AWS_EXTERNAL_ACL"] = "1"
         output = self.parent / "external-acl-capture"
         with self.assertRaisesRegex(capture_module.CaptureError, "beyond the bucket owner's full control"):
+            self._capture(output)
+        self.assertFalse(output.exists())
+
+    def test_rejects_disabled_kms_key(self):
+        os.environ["WORLDOS_FAKE_AWS_KMS_DISABLED"] = "1"
+        output = self.parent / "disabled-kms-capture"
+        with self.assertRaisesRegex(capture_module.CaptureError, "KMS key is mismatched, disabled"):
             self._capture(output)
         self.assertFalse(output.exists())
 

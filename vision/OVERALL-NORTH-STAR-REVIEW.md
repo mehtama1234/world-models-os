@@ -649,10 +649,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `96d94a52c217061345c400b10eec940acb3b83aa781ffb827afbb20cc6cf8c64` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9c418cdeab6a7b983260f8a8a9731b8a9d12b467aa75a7ddf41b8f2c89779b77` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
-| `deploy/economics/README.md` | `0a0a65041a0c463ca8ba1923db8ed2aad25c49186ff1d693d0c0f653c537264b` | `complete_source_read` |
+| `deploy/economics/README.md` | `58c522fe9111a63267fdfb6355cee8785558234f88f03f9292b79c1b84af8d60` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `bf294bb516634b1b736662ded9a65ac874fd3b3be680c0523771ef0be56803ce` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `ba53c1fc9569dc0f75414c64439e80e1f57b573b55d5988b2ecb929882625d0b` | `complete_source_read` |
@@ -664,8 +664,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `f2c0b1633ec9cc2e08a200a6bf85f844a7dc3396603972f84027bf60d815aa5b` | `complete_source_read` |
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `13e374f5b8313700a089ce5684517e3e6d314580bcdbb6b7d689a248d504c493` | `complete_source_read` |
-| `deploy/economics/capture_retention_aws_s3.py` | `36a8cc7339db17ae43e49c4e71580aad70559a1b01732c24a40da6be5c2f7b81` | `complete_source_read` |
+| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `1d09a543b9e276c7aa1ca4e6cdc5e7fd46a2301d5634f77353014a2e958d624c` | `complete_source_read` |
+| `deploy/economics/capture_retention_aws_s3.py` | `83c975b1c3826a0b9b1a93cf5e9ba3b0205488d568130c82a882d4b0821d53e3` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -910,3 +910,7 @@ Added `verify_retention_aws_s3_capture.py` and reusable `verify_capture()`. The 
 ### 6.134 Preserve offline S3 capture verification reports
 
 The offline verifier now supports `--report-out`, creating a deterministic mode-0600 report without overwriting an existing file in a private mode-0700 directory. CLI acceptance checks validate the report decision, permissions, and overwrite refusal. Ten focused S3 capture tests (plus three bucket-name subcases) and all 64 economics tests pass locally. Hosted validation is pending; the result remains local byte consistency, not provider authentication or proof of off-host retention.
+
+### 6.135 Bind SSE-KMS retention captures to KMS key state
+
+For SSE-KMS and DSSE-KMS objects, the capture now queries `DescribeKey` on the exact key ID and records rotation status for customer-managed keys. It fails closed unless the key ARN matches the object metadata and the key is enabled for symmetric encrypt/decrypt with AWS KMS origin. The offline verifier rechecks these links. Fake-provider acceptance rejects a disabled key. Eleven focused S3 capture tests (plus three bucket-name subcases) and all 65 economics tests pass locally. Hosted validation is pending; rotation is recorded for review but not claimed enabled, and provider/account authenticity remains unverified.
