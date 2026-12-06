@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Preflight production secret files, OIDC URLs, immutable images, and egress networks.
 
-The report contains no secret values, paths, hashes, or network names. It does not
-establish registry trust, destination allowlists, or identity-provider behavior.
+The report contains no secret values, paths, secret-content hashes, or network
+names. It does not establish registry trust, destination allowlists, or
+identity-provider behavior; source hashes bind monitor and alert-rule code only.
 """
 
 from __future__ import annotations
@@ -59,6 +60,17 @@ WORKER_TLS_ENV_VARS = tuple(
 ) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values()) + ("WORLDOS_WORKER_ALLOWED_HOSTS", WORKER_TLS_MIN_VALIDITY_ENV)
 MAX_WORKER_TLS_CERT_BUNDLE_BYTES = 5 * 1024 * 1024
 MAX_WORKER_TLS_CERTIFICATES = 128
+WORKER_TLS_MONITORING_SOURCES = {
+    "monitor_source_sha256": "platform/backend/app/worker_tls_metrics.py",
+    "alert_rules_sha256": "deploy/observability/worldos-alerts.yml",
+    "alert_rule_tests_sha256": "deploy/observability/worldos-alerts.test.yml",
+}
+WORKER_TLS_MONITORED_BUNDLES = ["worker_ca", "gateway_client"]
+WORKER_TLS_ALERT_NAMES = [
+    "WorldOSWorkerTLSCertificateMonitorUnavailable",
+    "WorldOSWorkerTLSCertificateRenewalRequired",
+    "WorldOSWorkerTLSMaterialChanged",
+]
 PEM_CERTIFICATE_PATTERN = re.compile(
     r"-----BEGIN CERTIFICATE-----\s+.*?-----END CERTIFICATE-----",
     re.DOTALL,
@@ -573,8 +585,19 @@ def validate_config(
         raise ValueError("worker and alert egress networks must have distinct valid Docker network names")
     networks = [network_inspector(name) for name in names]
     compose_model = compose_inspector(env, images)
+    repository_root = Path(__file__).resolve().parents[2]
+    worker_tls_monitoring = {
+        "configuration_status": "CONFIGURED_UNVERIFIED" if worker_tls_min_validity is not None else "NOT_CONFIGURED",
+        "runtime_state": "UNKNOWN",
+        **{
+            field: hashlib.sha256((repository_root / source).read_bytes()).hexdigest()
+            for field, source in WORKER_TLS_MONITORING_SOURCES.items()
+        },
+        "monitored_bundles": WORKER_TLS_MONITORED_BUNDLES,
+        "alert_names": WORKER_TLS_ALERT_NAMES,
+    }
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",
@@ -584,6 +607,7 @@ def validate_config(
             "minimum_certificate_validity_seconds": worker_tls_min_validity,
             "certificate_profile_check": "PASS" if worker_tls_min_validity is not None else "NOT_CONFIGURED",
         },
+        "worker_tls_monitoring": worker_tls_monitoring,
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
         "browser_origin_count": browser_origin_count,
         "metrics_retention": {

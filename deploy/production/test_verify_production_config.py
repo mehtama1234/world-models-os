@@ -122,7 +122,7 @@ class ProductionConfigTests(unittest.TestCase):
     def test_valid_config_passes_without_disclosing_secret_material(self):
         report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
-        self.assertEqual(report["schema_version"], 3)
+        self.assertEqual(report["schema_version"], 4)
         self.assertEqual(report["metrics_retention"], {
             "status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
             "storage": "named_local_volume", "off_host_retention": "UNKNOWN",
@@ -133,6 +133,21 @@ class ProductionConfigTests(unittest.TestCase):
             "minimum_certificate_validity_seconds": None,
             "certificate_profile_check": "NOT_CONFIGURED",
         })
+        monitoring = report["worker_tls_monitoring"]
+        self.assertEqual(monitoring["configuration_status"], "NOT_CONFIGURED")
+        self.assertEqual(monitoring["runtime_state"], "UNKNOWN")
+        self.assertEqual(monitoring["monitored_bundles"], ["worker_ca", "gateway_client"])
+        self.assertEqual(monitoring["alert_names"], [
+            "WorldOSWorkerTLSCertificateMonitorUnavailable",
+            "WorldOSWorkerTLSCertificateRenewalRequired",
+            "WorldOSWorkerTLSMaterialChanged",
+        ])
+        for field, source in (
+            ("monitor_source_sha256", "platform/backend/app/worker_tls_metrics.py"),
+            ("alert_rules_sha256", "deploy/observability/worldos-alerts.yml"),
+            ("alert_rule_tests_sha256", "deploy/observability/worldos-alerts.test.yml"),
+        ):
+            self.assertEqual(monitoring[field], hashlib.sha256(Path(__file__).resolve().parents[2].joinpath(source).read_bytes()).hexdigest())
         self.assertEqual(report["destination_allowlists"], "UNKNOWN")
         self.assertEqual(self.networks, ["worldos-worker-egress", "worldos-alert-egress"])
         rendered = str(report)

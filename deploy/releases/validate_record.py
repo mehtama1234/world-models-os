@@ -54,6 +54,17 @@ EVIDENCE_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_CI_JOBS = {"platform-acceptance", "postgres-backup-integration", "zero-gpu-labs"}
 RUNTIME_REPORT_SCOPE = "local Docker inspection; operator supplied and not remotely authenticated"
 PRODUCTION_CONFIG_SCOPE = "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists"
+WORKER_TLS_MONITORING_SOURCES = {
+    "monitor_source_sha256": "platform/backend/app/worker_tls_metrics.py",
+    "alert_rules_sha256": "deploy/observability/worldos-alerts.yml",
+    "alert_rule_tests_sha256": "deploy/observability/worldos-alerts.test.yml",
+}
+WORKER_TLS_MONITORED_BUNDLES = ["worker_ca", "gateway_client"]
+WORKER_TLS_ALERT_NAMES = [
+    "WorldOSWorkerTLSCertificateMonitorUnavailable",
+    "WorldOSWorkerTLSCertificateRenewalRequired",
+    "WorldOSWorkerTLSMaterialChanged",
+]
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -406,13 +417,17 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         "destination_allowlists",
     }
     schema_version = report.get("schema_version") if isinstance(report, dict) else None
-    expected_report_fields = base_report_fields | ({"worker_tls"} if schema_version == 3 else set())
-    if not isinstance(report, dict) or schema_version not in {2, 3} or set(report) != expected_report_fields:
-        raise ValueError("production config report fields do not match schema version 2 or 3")
+    expected_report_fields = base_report_fields
+    if schema_version in {3, 4}:
+        expected_report_fields |= {"worker_tls"}
+    if schema_version == 4:
+        expected_report_fields |= {"worker_tls_monitoring"}
+    if not isinstance(report, dict) or schema_version not in {2, 3, 4} or set(report) != expected_report_fields:
+        raise ValueError("production config report fields do not match schema version 2, 3, or 4")
     if report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
         raise ValueError("production config report must be a supported PASS report")
     worker_tls = None
-    if schema_version == 3:
+    if schema_version in {3, 4}:
         worker_tls = report["worker_tls"]
         if (not isinstance(worker_tls, dict)
                 or set(worker_tls) != {"minimum_certificate_validity_seconds", "certificate_profile_check"}):
@@ -425,6 +440,29 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         elif (not isinstance(minimum_validity, int) or isinstance(minimum_validity, bool)
                 or not 60 <= minimum_validity <= 31536000 or profile_check != "PASS"):
             raise ValueError("production config report worker TLS profile check must PASS within the validity bounds")
+    worker_tls_monitoring = None
+    if schema_version == 4:
+        worker_tls_monitoring = report["worker_tls_monitoring"]
+        monitoring_fields = {
+            "configuration_status", "runtime_state", *WORKER_TLS_MONITORING_SOURCES,
+            "monitored_bundles", "alert_names",
+        }
+        if not isinstance(worker_tls_monitoring, dict) or set(worker_tls_monitoring) != monitoring_fields:
+            raise ValueError("production config report worker TLS monitoring fields are invalid")
+        monitoring_status = worker_tls_monitoring["configuration_status"]
+        expected_monitoring_status = "CONFIGURED_UNVERIFIED" if worker_tls["minimum_certificate_validity_seconds"] is not None else "NOT_CONFIGURED"
+        if monitoring_status != expected_monitoring_status or worker_tls_monitoring["runtime_state"] != "UNKNOWN":
+            raise ValueError("production config report must preserve worker TLS runtime status as UNKNOWN")
+        if (worker_tls_monitoring["monitored_bundles"] != WORKER_TLS_MONITORED_BUNDLES
+                or worker_tls_monitoring["alert_names"] != WORKER_TLS_ALERT_NAMES):
+            raise ValueError("production config report worker TLS monitoring labels or alerts do not match")
+        repository_root = Path(__file__).resolve().parents[2]
+        for field, source in WORKER_TLS_MONITORING_SOURCES.items():
+            expected_digest = hashlib.sha256((repository_root / source).read_bytes()).hexdigest()
+            if (not isinstance(worker_tls_monitoring[field], str)
+                    or not EVIDENCE_SHA_RE.fullmatch(worker_tls_monitoring[field])
+                    or worker_tls_monitoring[field] != expected_digest):
+                raise ValueError(f"production config report worker TLS {field} does not match this source")
     checked = report["checked_at"]
     if not isinstance(checked, str) or not checked.endswith("Z"):
         raise ValueError("production config report checked_at must be UTC")
@@ -496,8 +534,10 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         "external_egress_networks": len(networks), "resolved_compose_model_sha256": compose["sha256"],
         "prometheus_retention_time": retention, "off_host_telemetry_retention": "UNKNOWN",
     }
-    if schema_version == 3:
+    if schema_version in {3, 4}:
         summary["worker_tls"] = worker_tls
+    if schema_version == 4:
+        summary["worker_tls_monitoring"] = worker_tls_monitoring
     summary_bytes = (json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(summary_bytes).hexdigest()
     evidence = record["checks"]["production_identity_and_worker_security"]["evidence"]

@@ -11,7 +11,8 @@ from pathlib import Path
 
 from pin_evidence import pin_file
 from verify_evidence import verify_pin
-from validate_record import (PRODUCTION_CONFIG_SCOPE, _unique_object, main as validate_record_main, validate_record,
+from validate_record import (PRODUCTION_CONFIG_SCOPE, WORKER_TLS_ALERT_NAMES, WORKER_TLS_MONITORED_BUNDLES,
+                             WORKER_TLS_MONITORING_SOURCES, _unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
                              verify_pass_recovery, verify_production_config_report)
 from validate_record import verify_pass_worker_acceptance
@@ -682,6 +683,89 @@ class ReleaseRecordTests(unittest.TestCase):
             report_path.write_text(json.dumps(invalid), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "worker TLS profile check must PASS"):
                 verify_production_config_report(self.record, report_path, root / "invalid-worker-tls.json")
+
+    def test_production_config_schema_four_binds_monitor_and_alert_sources(self):
+        image_names = ("api", "postgres", "prometheus", "alertmanager")
+        secret_names = ("api_token", "metrics_token", "postgres_password", "reviewer_oidc_client_secret",
+                        "alertmanager_config", "alertmanager_webhook_url", "alertmanager_webhook_token")
+        repository_root = Path(__file__).resolve().parents[2]
+        monitoring = {
+            "configuration_status": "CONFIGURED_UNVERIFIED",
+            "runtime_state": "UNKNOWN",
+            **{
+                field: hashlib.sha256((repository_root / source).read_bytes()).hexdigest()
+                for field, source in WORKER_TLS_MONITORING_SOURCES.items()
+            },
+            "monitored_bundles": WORKER_TLS_MONITORED_BUNDLES,
+            "alert_names": WORKER_TLS_ALERT_NAMES,
+        }
+        report = {
+            "schema_version": 4, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
+            "scope": PRODUCTION_CONFIG_SCOPE,
+            "images": {name: {"reference": f"registry.example/{name}@sha256:{'a' * 64}", "digest_pinned": True} for name in image_names},
+            "secret_files": {name: {"permission_check": "PASS", "file_mode": "0644"} for name in secret_names},
+            "worker_tls": {"minimum_certificate_validity_seconds": 604800, "certificate_profile_check": "PASS"},
+            "worker_tls_monitoring": monitoring,
+            "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
+            "metrics_retention": {"status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
+                                  "storage": "named_local_volume", "off_host_retention": "UNKNOWN"},
+            "browser_origin_count": 1, "egress_networks": [{"exists": True, "internal": False} for _ in range(2)],
+            "resolved_compose_model": {"sha256": "b" * 64, "security_topology_checked": True},
+            "destination_allowlists": "UNKNOWN",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report_path, output_path = root / "production-config-v4.json", root / "verification-v4.json"
+            raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
+            report_path.write_bytes(raw)
+            summary = {
+                "schema_version": 4, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
+                "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, off-host telemetry retention, and destination allowlists are not authenticated",
+                "destination_allowlists": "UNKNOWN", "digest_pinned_images": 4, "protected_secret_files": 7,
+                "https_browser_origins": 1, "external_egress_networks": 2,
+                "resolved_compose_model_sha256": "b" * 64, "prometheus_retention_time": "30d",
+                "off_host_telemetry_retention": "UNKNOWN", "worker_tls": report["worker_tls"],
+                "worker_tls_monitoring": monitoring,
+            }
+            summary_digest = hashlib.sha256((json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
+            self.record["checks"]["production_identity_and_worker_security"]["evidence"] = [
+                {"ref": "evidence://release/production-config-v4-summary", "sha256": summary_digest}
+            ]
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://release/production-config-v4", "sha256": hashlib.sha256(raw).hexdigest()}
+            ]
+            self.assertEqual(verify_production_config_report(self.record, report_path, output_path), summary_digest)
+            self.assertEqual(json.loads(output_path.read_text()), summary)
+            disabled_report = {
+                **report,
+                "worker_tls": {"minimum_certificate_validity_seconds": None, "certificate_profile_check": "NOT_CONFIGURED"},
+                "worker_tls_monitoring": {**monitoring, "configuration_status": "NOT_CONFIGURED"},
+            }
+            disabled_raw = (json.dumps(disabled_report, sort_keys=True, indent=2) + "\n").encode()
+            report_path.write_bytes(disabled_raw)
+            disabled_summary = {
+                **summary,
+                "production_config_report_sha256": hashlib.sha256(disabled_raw).hexdigest(),
+                "worker_tls": disabled_report["worker_tls"],
+                "worker_tls_monitoring": disabled_report["worker_tls_monitoring"],
+            }
+            disabled_digest = hashlib.sha256(
+                (json.dumps(disabled_summary, sort_keys=True, indent=2) + "\n").encode()
+            ).hexdigest()
+            self.record["checks"]["production_identity_and_worker_security"]["evidence"] = [
+                {"ref": "evidence://release/production-config-v4-disabled-summary", "sha256": disabled_digest}
+            ]
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://release/production-config-v4-disabled", "sha256": hashlib.sha256(disabled_raw).hexdigest()}
+            ]
+            self.assertEqual(
+                verify_production_config_report(self.record, report_path, root / "verification-v4-disabled.json"),
+                disabled_digest,
+            )
+            invalid = {**report, "worker_tls_monitoring": {**monitoring, "monitor_source_sha256": "0" * 64}}
+            report_path.write_text(json.dumps(invalid), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "monitor_source_sha256 does not match this source"):
+                verify_production_config_report(self.record, report_path, root / "invalid-monitor-source.json")
 
     def test_pass_cli_requires_runtime_report(self):
         self.test_pass_requires_all_checks_and_evidence()
