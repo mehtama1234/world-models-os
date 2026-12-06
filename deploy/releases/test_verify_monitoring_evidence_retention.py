@@ -252,7 +252,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
             checkpoint_path = root / "reviewer-status-checkpoint.json"
             checkpoint = {
                 "schema_version": 1, "checkpoint_id": "reviewer-checkpoint-test-1",
-                "minimum_sequence": 1, "authority_allowed_signers_sha256": authority_digest,
+                "minimum_sequence": 1, "previous_checkpoint_sha256": None,
+                "authority_allowed_signers_sha256": authority_digest,
                 "issued_utc": (reviewed - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
                 "valid_until_utc": (reviewed + timedelta(hours=23)).isoformat().replace("+00:00", "Z"),
             }

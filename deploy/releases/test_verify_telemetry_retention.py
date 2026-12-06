@@ -220,6 +220,7 @@ class TelemetryRetentionTests(unittest.TestCase):
         checkpoint = {
             "schema_version": 1, "checkpoint_id": "telemetry-reviewer-checkpoint-1",
             "minimum_sequence": 1,
+            "previous_checkpoint_sha256": None,
             "authority_allowed_signers_sha256": authority_signers_sha256,
             "issued_utc": "2026-12-05T12:55:00Z", "valid_until_utc": "2026-12-06T12:55:00Z",
         }

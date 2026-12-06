@@ -253,7 +253,7 @@ def _read_status_checkpoint(
                                 parse_constant=lambda value: (_ for _ in ()).throw(RetentionError(value)))
     except (UnicodeDecodeError, json.JSONDecodeError, RetentionError) as exc:
         raise RetentionError("reviewer authorization status checkpoint must be unambiguous UTF-8 JSON") from exc
-    fields = {"schema_version", "checkpoint_id", "minimum_sequence", "authority_allowed_signers_sha256",
+    fields = {"schema_version", "checkpoint_id", "minimum_sequence", "previous_checkpoint_sha256", "authority_allowed_signers_sha256",
               "issued_utc", "valid_until_utc"}
     if not isinstance(checkpoint, dict) or set(checkpoint) != fields:
         raise RetentionError("reviewer authorization status checkpoint fields do not match schema version 1")
@@ -263,6 +263,9 @@ def _read_status_checkpoint(
         raise RetentionError("reviewer authorization status checkpoint_id must be nonempty")
     if type(checkpoint["minimum_sequence"]) is not int or checkpoint["minimum_sequence"] < 1:
         raise RetentionError("reviewer authorization checkpoint minimum_sequence must be a positive integer")
+    previous_digest = checkpoint["previous_checkpoint_sha256"]
+    if previous_digest is not None and (not isinstance(previous_digest, str) or not SHA256_RE.fullmatch(previous_digest)):
+        raise RetentionError("checkpoint previous_checkpoint_sha256 must be null or lowercase SHA-256")
     policy_sha256 = checkpoint["authority_allowed_signers_sha256"]
     if not isinstance(policy_sha256, str) or not SHA256_RE.fullmatch(policy_sha256):
         raise RetentionError("checkpoint authority allowed-signers digest must be lowercase SHA-256")
@@ -290,6 +293,7 @@ def _read_status_checkpoint(
         "checkpoint_sha256": actual_sha256,
         "checkpoint_id": checkpoint["checkpoint_id"],
         "checkpoint_minimum_sequence": str(checkpoint["minimum_sequence"]),
+        "checkpoint_previous_sha256": previous_digest or "",
         "checkpoint_authority_allowed_signers_sha256": policy_sha256,
         "checkpoint_signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "checkpoint_approver_principal": principal,

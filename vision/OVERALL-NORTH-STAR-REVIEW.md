@@ -377,7 +377,11 @@ Signed review verification also consumes a separately operator-governed, SHA-256
 
 ### 6.70 Require separately configured approval for status checkpoints
 
-In progress: checkpoint bytes now require a detached OpenSSH signature under `worldos-reviewer-authorization-status-checkpoint-v1`. The signature is checked against its own SHA-256-pinned allowed-signers policy and a configured principal distinct from the qualification authority. The report binds the exact checkpoint, signature, and approver-policy digests and records the configured principal; tests cover valid signatures, changed bytes, same-principal rejection, and policy reuse rejection. Local acceptance passed 141 release tests and 77 production tests; all 163 source pins and the draft-only claims gate passed. This verifies key possession and exact-byte binding only. It does not establish real-world role separation, identity, or authority over checkpoint policy. Hosted validation is pending.
+In progress: checkpoint bytes now require a detached OpenSSH signature under `worldos-reviewer-authorization-status-checkpoint-v1`. The signature is checked against its own SHA-256-pinned allowed-signers policy and a configured principal distinct from the qualification authority. The report binds the exact checkpoint, signature, and approver-policy digests and records the configured principal; tests cover valid signatures, changed bytes, same-principal rejection, and policy reuse rejection. Local acceptance passed 141 release tests and 77 production tests; all 163 source pins and the draft-only claims gate passed. Hosted run `47633961189` has passed Platform Acceptance and Governance; PostgreSQL integration is still in progress. This verifies key possession and exact-byte binding only. It does not establish real-world role separation, identity, or authority over checkpoint policy.
+
+### 6.71 Chain reviewer status checkpoint revisions
+
+Each status checkpoint now binds the digest of its exact predecessor; the genesis checkpoint uses `null`. The private operator utility `verify_reviewer_checkpoint_chain.py` requires an externally governed digest for its manifest and checks every checkpoint byte digest, predecessor link, separately pinned approver policy, detached signature, authority-policy pin, validity interval, and nondecreasing sequence floor. Five deterministic regressions cover valid linked revisions, a broken link, a lowered floor, an invalid signature, and an incorrect manifest pin. Local release and production acceptance passed 146 and 77 tests; all 166 source pins and the draft-only claims gate passed. The tool reports `authority_latest_sequence_verified: false` and `approver_identity_or_role_verified: false`: it checks only the supplied chain and configured key evidence, not whether the history is complete or reflects the authority's actual latest state. Hosted validation is pending.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -509,7 +513,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `2e54db35aa0a66f8d27ee6664a88da9932bb852d3cc24aec555343db7a2b838a` | `selected_sections_read` |
+| `deploy/releases/README.md` | `7cf814aea4f139b7833397fce80174dfec6683153bc31b64735c139aa18c3fcb` | `complete_source_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
@@ -601,7 +605,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
 | `deploy/releases/telemetry-reviewer-authorization-credential.template.json` | `c8f590540864e0058a96602d9ab44c6e2c2a4ddcd26d749ce882721d6d0718e5` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `fa75b147e1d830dec56524da32f34e897df1da8f333c3ed53265c51a18a3b8ff` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `cebc9115fc1d63faf49bef34f2aba0cf8779b89968a5d30429a8bfdc0ac4a87d` | `complete_source_read` |
 | `deploy/releases/verify_telemetry_retention.py` | `46622455ecb9f0bd837bef8e95286acbd3441ab4a61cac0d7b0d5c5ee7403c16` | `complete_source_read` |
 | `.github/workflows/verify-monitoring-artifact.yml` | `2d2c2eb7a6ffa3cf9f8fcb9e76e4937941e955b4fdab41a98dd280d66fdcfeb4` | `complete_source_read` |
 | `deploy/production/verify_monitoring_reconciliation_artifact.py` | `273f2cc919ed06749c43e05ddf70f66aa8eeef39aa960c94a816f192d7960c5e` | `complete_source_read` |
@@ -611,9 +615,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
 | `deploy/releases/verify_monitoring_evidence_retention.py` | `ed326ce56d5f111f242b5b87c1411cb98a43bc775abd2cdb848116b6863c4f0b` | `complete_source_read` |
-| `deploy/releases/reviewer_authorization.py` | `ea54515124d2013037e21b56459f148c4ef6183f484d2e812a6501da9a24a330` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `800587e6d024a4dfad4e01084eea373a8117b90a3c881d153f4dd950b7d8a6b8` | `complete_source_read` |
+| `deploy/releases/reviewer_authorization.py` | `1489449042e1daf9de47dc3e3ba677d27f90d1fddb88843bc57c4cb3d93ad4f3` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `df6deadb01783c63dfca1a42a1776f5a0cd223bff39e52f8a2c0acb521a4465b` | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-credential.template.json` | `402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-status.template.json` | `862243774a8b04d905c08a4e5a3fefc3bf869848d5bdbc1fdb037540cdb252f4` | `complete_source_read` |
-| `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `814d1a2339d8e52c708e80fe5b4fc3cc10983e97b0836b66446b2a28b4264872` | `complete_source_read` |
+| `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `52fce6b56c70f72a21f55e79288009107763936a2c62f96773f97bf8b0810f28` | `complete_source_read` |
+| `deploy/releases/verify_reviewer_checkpoint_chain.py` | `eabbd863ceeb214629dc7bf04a2c5c45f0177569b886e8903baf140f572f64c7` | `complete_source_read` |
+| `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `d3aabe21c9a597952c34081a94f89d3aa0f32a0c47e56cc0dd00e7881a8db43c` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2c06299c91701dc7d7ee1a9427f2ad0d4c703fdab718d298e3895e15143de576` | `complete_source_read` |

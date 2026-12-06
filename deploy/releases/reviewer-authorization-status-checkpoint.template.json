@@ -2,6 +2,7 @@
   "schema_version": 1,
   "checkpoint_id": null,
   "minimum_sequence": null,
+  "previous_checkpoint_sha256": null,
   "authority_allowed_signers_sha256": null,
   "issued_utc": null,
   "valid_until_utc": null
