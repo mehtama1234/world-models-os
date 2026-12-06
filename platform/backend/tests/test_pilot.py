@@ -19,6 +19,16 @@ def post(api, path, payload):
     return response.json()
 
 
+def reseal_pilot_receipt(value):
+    keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction",
+            "baseline_comparisons", "target_status")
+    core = {key: value[key] for key in keys if key in value}
+    report_sha = db.digest(core)
+    report = {**core, "sha256": report_sha}
+    artifact_sha = db.digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
+    return {**report, "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
+
+
 def protocol(api, jobs=("bad", "good"), conditions=1, population=1, hours_target=.30):
     batches = []
     for job in jobs:
@@ -344,6 +354,26 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
     ledger = export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)
     assert ledger["pilot_ref"] == pilot["pilot_id"]
 
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["jobs"][0]["audit"]["verdict"] = "RELEASE"
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="field audit verdict disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    risky_job = next(job for job in forged["jobs"] if job["job"] == "risky")
+    observation = next(iter(risky_job["audit"]["observations"].values()))
+    observation["failed"] = False
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="field failure disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["collection_complete"] = False
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="collection-complete flag disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
 
 def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
     spec = protocol(api, jobs=("receipt-contract",))
@@ -364,30 +394,20 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
 
     # A party able to reseal a modified receipt must still not be able to make
     # the offline exporter accept eligibility that contradicts the saved jobs.
-    keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction",
-            "baseline_comparisons", "target_status")
-
-    def reseal(value):
-        core = {key: value[key] for key in keys}
-        report_sha = db.digest(core)
-        report = {**core, "sha256": report_sha}
-        artifact_sha = db.digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
-        return {**report, "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
-
-    forged = reseal(receipt)
+    forged = reseal_pilot_receipt(receipt)
     with pytest.raises(ValueError, match="eligibility disagrees"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     forged["hours_reduction"] = .5
     forged["baseline_comparisons"]["Checklist"]["hours_reduction"] = .5
-    forged = reseal(forged)
+    forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="hours reduction disagrees"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     forged["target_status"] = "MET_IN_PILOT"
-    forged = reseal(forged)
+    forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="target status disagrees"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
@@ -405,12 +425,12 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
     for tamper, error in score_tampering:
         forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
         tamper(forged["scores"])
-        forged = reseal(forged)
+        forged = reseal_pilot_receipt(forged)
         with pytest.raises(ValueError, match=error):
             export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     forged["baseline_comparisons"]["Checklist"]["unvalidated_metric"] = 0
-    forged = reseal(forged)
+    forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="unexpected fields"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)

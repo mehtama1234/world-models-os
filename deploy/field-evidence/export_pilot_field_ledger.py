@@ -80,6 +80,67 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
             raise ValueError("saved comparison summary has invalid arm action")
         return verdict == "HOLD" and action["action"] == "RELEASE"
 
+    max_field_failure_rate = protocol.get("max_field_failure_rate")
+    if (isinstance(max_field_failure_rate, bool)
+            or not isinstance(max_field_failure_rate, (int, float))
+            or not 0 <= max_field_failure_rate < 1):
+        raise ValueError("saved pilot has an invalid field-failure threshold")
+    metric = pilot.get("metric")
+    if metric not in ("double_pick", "pick_success"):
+        raise ValueError("saved pilot has an unsupported field metric")
+
+    field_verdicts = []
+    for row in jobs:
+        if not isinstance(row, dict):
+            raise ValueError("saved comparison summary has invalid job evidence")
+        sample = row.get("sample")
+        population = row.get("frame_size")
+        audit = row.get("audit")
+        observations = audit.get("observations") if isinstance(audit, dict) else None
+        if (not isinstance(sample, list) or not sample
+                or not all(isinstance(ref, str) and ref for ref in sample)
+                or type(population) is not int or population < len(sample)
+                or not isinstance(observations, dict)):
+            raise ValueError("saved field audit does not match its frozen sample")
+        if not set(observations).issubset(sample):
+            raise ValueError("saved observation is outside its frozen sample")
+        failures = 0
+        for run_ref, observation in observations.items():
+            if (not isinstance(observation, dict) or observation.get("physical_run_ref") != run_ref
+                    or not isinstance(observation.get("failed"), bool)
+                    or not isinstance(observation.get("intervened"), bool)):
+                raise ValueError("saved field audit has invalid observation evidence")
+            if metric == "double_pick":
+                items_lifted = observation.get("items_lifted")
+                if type(items_lifted) is not int:
+                    raise ValueError("saved field audit has invalid observation evidence")
+                derived_failure = items_lifted != 1
+            else:
+                pick_succeeded = observation.get("pick_succeeded")
+                if not isinstance(pick_succeeded, bool):
+                    raise ValueError("saved field audit has invalid observation evidence")
+                derived_failure = not pick_succeeded
+            derived_failure = bool(derived_failure or observation["intervened"])
+            if observation["failed"] != derived_failure:
+                raise ValueError("saved field failure disagrees with observation measurements")
+            failures += derived_failure
+        received = len(observations)
+        lower = failures / population
+        upper = (failures + population - received) / population
+        complete = received == len(sample)
+        verdict = "UNKNOWN"
+        if complete:
+            if lower > max_field_failure_rate:
+                verdict = "HOLD"
+            elif upper <= max_field_failure_rate:
+                verdict = "RELEASE"
+        expected_audit = {"failures": failures, "received": received,
+                          "estimated_field_rate": failures / received if complete else None,
+                          "field_rate_bounds": [lower, upper], "verdict": verdict}
+        if any(not _json_equal(audit.get(key), value) for key, value in expected_audit.items()):
+            raise ValueError("saved field audit verdict disagrees with observations")
+        field_verdicts.append(verdict)
+
     def is_finished(row: Any) -> bool:
         results = row.get("results") if isinstance(row, dict) else None
         return isinstance(results, dict) and all(
@@ -87,11 +148,11 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
             for name in strategies
         )
 
-    finished = report.get("collection_complete") is True and all(is_finished(row) for row in jobs)
-    ready = sum(isinstance(row, dict) and isinstance(row.get("audit"), dict)
-                and row["audit"].get("verdict") == "RELEASE" for row in jobs)
-    bad = sum(isinstance(row, dict) and isinstance(row.get("audit"), dict)
-              and row["audit"].get("verdict") == "HOLD" for row in jobs)
+    finished = all(is_finished(row) for row in jobs)
+    if not _json_equal(report.get("collection_complete"), finished):
+        raise ValueError("saved collection-complete flag disagrees with arm actions")
+    ready = sum(verdict == "RELEASE" for verdict in field_verdicts)
+    bad = sum(verdict == "HOLD" for verdict in field_verdicts)
     adjudicated = finished and ready + bad == len(jobs)
     strata: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in jobs:

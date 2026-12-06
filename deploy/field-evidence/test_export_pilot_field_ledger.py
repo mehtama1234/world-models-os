@@ -16,11 +16,12 @@ def digest(value):
 
 def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     pilot_id = "pilot_fixture"
-    protocol = {"sample_size": len(sample), "max_miss_rate": .1, "hours_reduction_target": .3,
+    protocol = {"sample_size": len(sample), "max_field_failure_rate": .2,
+                "max_miss_rate": .1, "hours_reduction_target": .3,
                 "site": "site-a", "task_family": "bin-picking", "batches": [
         {"template_id": "template-a", "field_frame": list(sample),
          "site": "site-a", "task_family": "bin-picking"}]}
-    pilot = {"pilot_id": pilot_id, "protocol": protocol, "miss_cost": 10,
+    pilot = {"pilot_id": pilot_id, "protocol": protocol, "metric": "double_pick", "miss_cost": 10,
         "unnecessary_hold_cost": 1, "hours_reduction_target": .3,
         "jobs": [{"job": "site-a", "template_id": "template-a", "sample": list(sample),
                   "sample_size": len(sample), "frame_size": len(sample),
@@ -28,9 +29,15 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     observations = {
         ref: {"pilot_id": pilot_id, "physical_run_ref": ref, "episode_manifest_id": "episode_manifest_1",
               "episode_manifest_sha256": "a" * 64, "study_ref": pilot_id, "trial_ref": ref,
-              "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED"}
+              "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED", "failed": False,
+              "items_lifted": 1, "intervened": False}
         for ref in observed
     }
+    received = len(observations)
+    field_complete = received == len(sample)
+    lower = 0 / len(sample)
+    upper = (len(sample) - received) / len(sample)
+    verdict = "RELEASE" if field_complete and upper <= .2 else "UNKNOWN"
     strategies = ("WorldOS", "Checklist", "Frozen gap")
     results = {name: {"action": "PENDING", "pairs": 0, "time_overrun": False,
                       "costs": {field: {"total": None} for field in
@@ -38,12 +45,17 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
                for name in strategies}
     scores = {name: {"physical_hours": None, "cycle_seconds": None, "reset_seconds": None,
                      "operator_seconds": None, "inference_usd": None, "pairs": 0, "misses": None,
-                     "miss_denominator": 0, "unnecessary_holds": None, "hold_denominator": 0,
+                     "miss_denominator": 0, "unnecessary_holds": None,
+                     "hold_denominator": 1 if field_complete else 0,
                      "unnecessary_hold_rate": None, "miss_rate": None, "loss": None}
               for name in strategies}
     core = {"pilot": pilot, "jobs": [{"job": "site-a", "site": "site-a", "task_family": "bin-picking",
-                                       "results": results, "audit": {"verdict": "UNKNOWN",
-                                       "observations": observations, "received": len(observations)}}],
+                                       "sample": list(sample), "frame_size": len(sample),
+                                       "results": results, "audit": {"verdict": verdict,
+                                       "observations": observations, "failures": 0,
+                                       "received": received,
+                                       "estimated_field_rate": 0 / received if field_complete else None,
+                                       "field_rate_bounds": [lower, upper]}}],
         "collection_complete": False, "scores": scores, "hours_reduction": None,
         "target_status": "INSUFFICIENT_EVIDENCE"}
     report_sha = digest(core)

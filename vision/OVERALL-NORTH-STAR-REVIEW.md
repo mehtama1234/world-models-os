@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `d3000ba9ffcd094f6bb151050612afb1f15af3082b5b77c4498911c79acca5b6` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `eeb7946398e57fd4f904b11658dd3efa6563046510da8fed2e410d88af8623e5` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `4b90ed7d95663ee33c04f4c55b264631e74c81368db2c78bf37d4860a1399a8c` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `bbd40223f06ee0dbb05c84629e2178e1aa9a5f7a533b86756329b231b8471005` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -515,12 +515,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `31c8cc2e10178d46102d282d1dc0f833cbe0ecdfa1aef7ce90ff08ab296c5a74` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `7c1ca51a745b5124ce5380579137abe0840367d3aeadda3bced38e286e7e8368` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `5fce750b1bf1adfc1120bb22e273499685b3a00825a4e40f8d5523df4d4387d0` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `ea5ca2b11b97be62d3adbd174f7fa05836fbcc20d97a18c47d8375699c257ed1` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `4f15c4134bc1c71d00564df8ce872fb756b8e22c97ea01f70a29e0b2204997c2` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `b048aa1317cd0b5aeeea928a45d627af2efe8bd6901ee1e940c3255f7e8ebe91` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -805,4 +805,9 @@ The exporter previously skipped all score and target checks when a saved receipt
 
 ### 6.110 Reject unrecognized pilot score summary fields
 
-The exporter now verifies the complete known score-card key set and rejects missing or extra score fields instead of silently ignoring unvalidated values. When comparison summaries are present, it also requires the expected baseline and per-stratum fields. This keeps future or malformed fields from appearing alongside a verified receipt without a corresponding offline verification rule. Backend acceptance reseals reports with unknown score and comparison fields and confirms that the exporter rejects them. The focused suite passes (19 tests); the backend suite passes (290 passed, 8 skipped), all 113 field-evidence tests and eight labs pass, and source-pin and draft-only claims gates pass. Hosted validation awaits this milestone's push and CI run.
+The exporter now verifies the complete known score-card key set and rejects missing or extra score fields instead of silently ignoring unvalidated values. When comparison summaries are present, it also requires the expected baseline and per-stratum fields. This keeps future or malformed fields from appearing alongside a verified receipt without a corresponding offline verification rule. Backend acceptance reseals reports with unknown score and comparison fields and confirms that the exporter rejects them. The focused suite passes (19 tests); the backend suite passes (290 passed, 8 skipped), all 113 field-evidence tests and eight labs pass, and source-pin and draft-only claims gates pass. Hosted run `47678186851` on exact commit `bfdc85e9f8722ff13b470171e49ecada206fda63` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU gates. Post-run verifier `47679278099` passed and preserved artifact `16000276390` (archive digest `sha256:40b53043f71998071015d5431fc3086dab2c1e324a2c087b8e015020f875ab8f`, expiring 2027-03-06).
+
+
+### 6.111 Recompute pilot field verdicts from saved observations
+
+The offline exporter currently recomputes score cards and target status from the saved `audit.verdict`, but that verdict and the report's `collection_complete` flag are also operator-controlled receipt fields. Derive failure counts, finite field-rate bounds, `HOLD`/`RELEASE`/`UNKNOWN`, and collection completion from each frozen sample, saved observation outcomes, arm actions, and the protocol threshold. Reject a validly resealed receipt whose audit verdict or completion flag disagrees. Keep the boundary explicit: this checks consistency of saved unsigned observations, not the identity of the recorder or physical truth.
