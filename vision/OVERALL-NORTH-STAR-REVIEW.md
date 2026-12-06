@@ -285,7 +285,11 @@ The disposable stack stops the webhook receiver before inducing a malformed-CA m
 
 ### 6.48 Verify Alertmanager notification continuity across restart
 
-Extend the disposable acceptance to restart Alertmanager while a worker TLS alert remains active, then verify the active alert reaches the test receiver once and resolves once after recovery. Preserve the configured persistent volume and report whether notification state survives restart. This remains synthetic same-host behavior and does not establish production availability or human response.
+The disposable acceptance restarts Alertmanager while a Prometheus-evaluated monitor-unavailable alert is firing. It waits for Alertmanager to rejoin Prometheus, verifies the named `alertmanager_data` volume preserves notification state without a duplicate firing event, restores the exact worker CA bytes, and observes one resolved notification. Full local Docker acceptance passed; the production and release unit suites also passed. This validates a same-host synthetic restart path only; it does not establish production availability, notification receipt, or human response.
+
+### 6.49 Emit a redacted alert-lifecycle evidence report
+
+Add a deterministic operator-facing receipt for the synthetic alert delivery, retry, deduplication, recovery, and restart acceptance. Bind it to exact source files, source commit, hosted workflow run when available, event counts, and explicit synthetic scope. Keep external destination reliability, production operation, and human response `UNKNOWN`.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -447,12 +451,12 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_tls_metrics.py` | `09d9d21d8d6d815ec28ebbfb407b62e9317268998ce105a5595e715b57e5e5cb` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.yml` | `bfeed8fffb60fef38c2412f3dfdbe88ead9e79afe96a4568c1c2f06f3eca3d42` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `a3895c1ce3992bc9d035cd19739bd720c885b4b176726f342ec8648d1d93cd96` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `a121f5e6ee17b8956502b8e8a27e637d8286deab4fbd750ff3845b3877ac679c` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `256313fd25aff16086a0ed2b5aae8a558cde1fd14628ed648379aa2cabff1036` | `complete_source_read` |
+| `deploy/production/README.md` | `a4a1e182a7e7adef2aebd040604c480dfc70261655d493560939c0ae5d9f41c7` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |

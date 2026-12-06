@@ -861,5 +861,44 @@ wait_receiver_alert(
 )
 print("PASS Alertmanager suppressed repeats for a sustained alert and delivered a fresh firing/resolved pair after recovery")
 
+restart_firing_baseline = len(receiver_alerts(unavailable_alert, "firing"))
+restart_resolved_baseline = len(receiver_alerts(unavailable_alert, "resolved"))
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(
+    b"intentionally malformed disposable worker CA across Alertmanager restart\n"
+)
+assert "worldos_worker_tls_certificate_monitor_status 0" in api_metrics()
+wait_prometheus_alert(unavailable_alert, True)
+wait_receiver_alert(unavailable_alert, "firing", restart_firing_baseline)
+restarted = subprocess.run(
+    [*compose_command, "restart", "alertmanager"],
+    capture_output=True, text=True, check=False,
+)
+assert restarted.returncode == 0, restarted.stderr[-500:]
+alertmanager_ready = (
+    "import json, urllib.request; "
+    "data=json.load(urllib.request.urlopen('http://prometheus:9090/api/v1/alertmanagers', timeout=3)); "
+    "active=data.get('data', {}).get('activeAlertmanagers', []); "
+    "print('UP' if any('alertmanager:9093' in a.get('url', '') for a in active) else 'WAIT')"
+)
+for _ in range(30):
+    result = subprocess.run(
+        [*compose_command, "exec", "-T", "api", "python", "-c", alertmanager_ready],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode == 0 and result.stdout.strip() == "UP":
+        break
+    time.sleep(1)
+else:
+    raise AssertionError("Alertmanager did not rejoin Prometheus after restart: " + result.stderr[-500:])
+time.sleep(3)
+assert len(receiver_alerts(unavailable_alert, "firing")) == restart_firing_baseline + 1, (
+    "Alertmanager duplicated the active notification after restart"
+)
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(original_worker_ca)
+assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
+wait_prometheus_alert(unavailable_alert, False)
+wait_receiver_alert(unavailable_alert, "resolved", restart_resolved_baseline)
+print("PASS Alertmanager restart preserved the active alert notification state and delivered one resolved event after recovery")
+
 print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY
