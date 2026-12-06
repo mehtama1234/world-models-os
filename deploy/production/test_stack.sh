@@ -614,15 +614,27 @@ print("PASS worker TLS material alert reached the webhook receiver without certi
 
 now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 ends = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 60))
-test_alert = [{
-    "labels": {"alertname": "WorldOSAcceptanceNotification", "severity": "ticket"},
-    "annotations": {"summary": "WorldOS production notification smoke test"},
-    "startsAt": now,
-    "endsAt": ends,
-}]
+synthetic_tls_alerts = [
+    {
+        "labels": {
+            "alertname": "WorldOSWorkerTLSCertificateMonitorUnavailable",
+            "job": "worldos-api", "severity": "ticket",
+        },
+        "annotations": {"summary": "Synthetic worker TLS monitor unavailable acceptance"},
+        "startsAt": now, "endsAt": ends,
+    },
+    {
+        "labels": {
+            "alertname": "WorldOSWorkerTLSCertificateRenewalRequired",
+            "job": "worldos-api", "bundle": "gateway_client", "severity": "ticket",
+        },
+        "annotations": {"summary": "Synthetic worker TLS renewal acceptance"},
+        "startsAt": now, "endsAt": ends,
+    },
+]
 fire_alert = (
     "import json, urllib.request; "
-    f"payload=json.loads({json.dumps(test_alert)!r}); "
+    f"payload=json.loads({json.dumps(synthetic_tls_alerts)!r}); "
     "request=urllib.request.Request('http://alertmanager:9093/api/v2/alerts', "
     "data=json.dumps(payload).encode(), headers={'Content-Type':'application/json'}, method='POST'); "
     "urllib.request.urlopen(request, timeout=4).read()"
@@ -632,10 +644,24 @@ sent = subprocess.run(
     capture_output=True, text=True, check=False,
 )
 assert sent.returncode == 0, sent.stderr[-500:]
+expected_tls_delivery_names = {
+    "WorldOSWorkerTLSCertificateMonitorUnavailable",
+    "WorldOSWorkerTLSCertificateRenewalRequired",
+}
 for _ in range(30):
     logs = subprocess.run(["docker", "logs", os.environ["WORLDOS_TEST_RECEIVER"]],
                           capture_output=True, text=True, check=False)
-    if "WORLDOS_ALERT_WEBHOOK_RECEIVED" in logs.stdout:
+    delivered_tls_names = set()
+    for line in logs.stdout.splitlines():
+        if "WORLDOS_ALERT_WEBHOOK_RECEIVED " not in line:
+            continue
+        payload = json.loads(line.split("WORLDOS_ALERT_WEBHOOK_RECEIVED ", 1)[1])
+        delivered_tls_names.update(
+            alert.get("labels", {}).get("alertname")
+            for alert in payload.get("alerts", [])
+            if alert.get("labels", {}).get("alertname") in expected_tls_delivery_names
+        )
+    if expected_tls_delivery_names.issubset(delivered_tls_names):
         break
     time.sleep(1)
 else:
@@ -644,7 +670,29 @@ else:
          "--file", os.environ["WORLDOS_COMPOSE_FILE"], "logs", "--no-color", "alertmanager"],
         capture_output=True, text=True, check=False,
     )
-    raise AssertionError("Alertmanager did not deliver the smoke alert to the webhook receiver: " + logs.stdout[-1500:])
+    raise AssertionError("Alertmanager did not deliver each worker TLS alert type to the test receiver: " + logs.stdout[-1500:])
+for alert_name in expected_tls_delivery_names:
+    delivered = []
+    for line in logs.stdout.splitlines():
+        if "WORLDOS_ALERT_WEBHOOK_RECEIVED " not in line:
+            continue
+        payload = json.loads(line.split("WORLDOS_ALERT_WEBHOOK_RECEIVED ", 1)[1])
+        delivered.extend(
+            alert for alert in payload.get("alerts", [])
+            if alert.get("labels", {}).get("alertname") == alert_name
+        )
+    assert len(delivered) == 1, f"expected exactly one {alert_name} test delivery, found {len(delivered)}"
+    alert = delivered[0]
+    assert alert.get("labels", {}).get("job") == "worldos-api", alert
+    assert alert.get("labels", {}).get("severity") == "ticket", alert
+    assert set(alert.get("labels", {})) <= {"alertname", "job", "bundle", "severity"}, alert
+    alert_text = json.dumps(alert, sort_keys=True)
+    for secret_or_identity in (
+        api_token, metrics_token, "BEGIN CERTIFICATE", "PRIVATE KEY",
+        "WorldOS acceptance gateway", "WorldOS acceptance gateway rotated",
+    ):
+        assert secret_or_identity not in alert_text, f"{alert_name} exposed sensitive material"
+print("PASS Alertmanager test receiver delivered the synthetic monitor-unavailable and renewal-required alert types with bounded labels")
 
 print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY

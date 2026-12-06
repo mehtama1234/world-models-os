@@ -265,7 +265,7 @@ Production preflight schema v6 requires `WORLDOS_ALERTMANAGER_ALLOWED_HOSTS` and
 
 ### 6.43 Verify every worker TLS alert type at the test receiver
 
-The runtime worker TLS monitor has fixed alerts for unavailable certificate reads, entry into the configured renewal window, and visible material changes. Prometheus rule fixtures verify alert firing, while the production Docker stack currently verifies end-to-end test-receiver delivery for material change. Extend disposable acceptance to observe each alert type through the running Prometheus and Alertmanager path, checking fixed labels and ensuring no certificate or credential data leaves the monitor. This remains synthetic routing evidence and does not establish a production destination, delivery, or human response.
+The runtime worker TLS monitor has fixed alerts for unavailable certificate reads, entry into the configured renewal window, and visible material changes. Pinned Prometheus fixtures verify each rule fires. The production Docker stack verifies a real mounted-material change from the API metric through Prometheus and Alertmanager to the test receiver; it also injects synthetic monitor-unavailable and renewal-required envelopes into Alertmanager and verifies their fixed labels and redaction at that receiver. These two envelopes test routing, not Prometheus evaluation or the complete production alert path for those conditions. This remains synthetic evidence and does not establish destination approval, production delivery, or human response.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -427,12 +427,12 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_tls_metrics.py` | `09d9d21d8d6d815ec28ebbfb407b62e9317268998ce105a5595e715b57e5e5cb` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.yml` | `bfeed8fffb60fef38c2412f3dfdbe88ead9e79afe96a4568c1c2f06f3eca3d42` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `4c6e4d512bbc9403faf7a8390987921060a7cb695d8bea737206b6ed3580ee51` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `c187ca1b05061a5cc93322fdb7a85a41d0a45d299aac090117ef9b31727cfdb3` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `72c11e1959989576c7a9c398c66c848c045b6900f37d6feaedfe8036547f7ef3` | `complete_source_read` |
+| `deploy/production/README.md` | `c2e0c865c60a01f91497b9272b5ffbe090c853d674171ae74cbb5b58c868a39b` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
