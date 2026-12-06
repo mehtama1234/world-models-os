@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -305,11 +306,12 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         operator_report_path.chmod(0o600)
 
         review_module = importlib.import_module("retention_review")
+        reviewed_at = datetime.now(timezone.utc)
         assertion = review_module.prepare_assertion(
             original / "retention-record.json", operator_report_path,
-            reviewer_principal="independent-reviewer",
+            reviewer_principal="retention-e2e-reviewer",
             outcome="ACCEPT", review_note="Reviewed the independently rechecked capture.",
-            reviewed_utc=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            reviewed_utc=reviewed_at.isoformat().replace("+00:00", "Z"),
             qualification_ref="credential:test-reviewer",
             qualification_policy_sha256="f" * 64, conflict_check_ref="conflict-check:test",
             provider_recheck_report_path=provider_report,
@@ -318,6 +320,41 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertEqual(assertion_data["outcome"], "ACCEPT")
         self.assertEqual(assertion_data["provider_recheck_report_sha256"],
                          hashlib.sha256(provider_report.read_bytes()).hexdigest())
+
+        assertion_path = self.parent / "cli-retention-review.json"
+        assertion_path.write_bytes(assertion)
+        assertion_path.chmod(0o600)
+        review_key, review_signers = self.case.packet_case._make_key("retention-e2e-reviewer")
+        signature_path = self.case.packet_case._sign(
+            assertion, review_key, review_module.NAMESPACE, "s3-integration-review",
+        )
+        authorization = {
+            "credential": "credential.json", "credential_signature": "credential.json.sig",
+            "authority_allowed_signers": "authority.allowed_signers", "authority_principal": "qualification-authority",
+            "authority_allowed_signers_sha256": "1" * 64, "checkpoint": "checkpoint.json",
+            "checkpoint_sha256": "2" * 64, "checkpoint_signature": "checkpoint.json.sig",
+            "checkpoint_allowed_signers": "checkpoint.allowed_signers", "checkpoint_principal": "checkpoint-approver",
+            "checkpoint_allowed_signers_sha256": "3" * 64, "checkpoint_history": "checkpoint-history.json",
+            "checkpoint_history_sha256": "4" * 64, "status_history": "status-history.json",
+            "status_history_sha256": "5" * 64, "status": "status.json", "status_signature": "status.json.sig",
+        }
+        with patch.object(review_module, "verify_reviewer_credential", return_value={
+            "credential_sha256": "6" * 64, "status_sha256": "7" * 64,
+            "status_sequence": "4", "checkpoint_sha256": "8" * 64,
+        }):
+            verified = review_module.verify_signed_review(
+                self.case.bundle, original / "retrieved-economics-evidence.zip",
+                original / "retention-record.json", original, operator_report_path,
+                assertion_path, signature_path, review_signers,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+                review_allowed_signers_sha256=hashlib.sha256(review_signers.read_bytes()).hexdigest(),
+                provider_recheck_report_path=provider_report, authorization=authorization,
+                now=reviewed_at,
+            )
+        self.assertEqual(verified["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
+        self.assertTrue(verified["provider_recheck_verified"])
+        self.assertEqual(verified["provider_recheck_report_sha256"], assertion_data["provider_recheck_report_sha256"])
 
     def test_independent_recheck_rejects_same_caller(self):
         original = self.parent / "same-caller-original"
