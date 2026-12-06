@@ -306,8 +306,11 @@ The release `PASS` command must also include all seven monitoring-attestation ar
   --runtime-monitoring-observation-signature /secure/evidence/runtime-monitoring-observation-record.json.sig \
   --runtime-monitoring-observation-allowed-signers /secure/policy/runtime-monitoring-observers \
   --runtime-monitoring-observation-principal runtime-observer \
-  --runtime-monitoring-observation-allowed-signers-sha256 GOVERNED_RUNTIME_OBSERVER_ALLOWLIST_SHA256
+  --runtime-monitoring-observation-allowed-signers-sha256 GOVERNED_RUNTIME_OBSERVER_ALLOWLIST_SHA256 \
+  --monitoring-tls-report /secure/evidence/production-config-preflight.monitoring-api-tls.json
 ```
+
+The release `PASS` verifier requires the exact TLS preflight report digest under `checks.private_telemetry_and_alerting.evidence`. It binds the report's deployment reference to the dual-signed alert-delivery packet, source commit and immutable image digest to the release record, and overlay/config digests to the reviewed repository files. It also checks that both named monitoring APIs require client certificates and that client/server CA digests differ. This verifies report consistency and staged configuration only: the report is operator supplied, and live endpoint identity remains `UNKNOWN` until separately collected and reviewed.
 
 ### Bind signed observations to runtime monitoring state
 

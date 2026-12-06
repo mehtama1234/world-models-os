@@ -37,6 +37,8 @@ INPUTS = {
     "monitoring_server_ca": "WORLDOS_MONITORING_SERVER_CA_SOURCE",
 }
 SERVICE_NAMES = {"prometheus": "prometheus", "alertmanager": "alertmanager"}
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+IMAGE_DIGEST_RE = re.compile(r"@(?P<digest>sha256:[0-9a-f]{64})$")
 
 
 def _protected_file(env: dict[str, str], variable: str) -> Path:
@@ -146,6 +148,15 @@ def validate_config(env: dict[str, str], *, min_validity_seconds: int = 604800) 
     reviewed_overlay = Path(__file__).with_name("compose.monitoring-mtls.yaml.example")
     if overlay.read_bytes() != reviewed_overlay.read_bytes():
         raise ValueError("WORLDOS_MONITORING_MTLS_OVERLAY_FILE must match the reviewed monitoring mTLS overlay exactly")
+    deployment_ref = env.get("WORLDOS_DEPLOYMENT_REF", "").strip()
+    source_commit = env.get("WORLDOS_SOURCE_COMMIT", "").strip()
+    image_match = IMAGE_DIGEST_RE.search(env.get("WORLDOS_API_IMAGE", "").strip())
+    if not deployment_ref:
+        raise ValueError("WORLDOS_DEPLOYMENT_REF is required when monitoring mTLS is enabled")
+    if not COMMIT_RE.fullmatch(source_commit):
+        raise ValueError("WORLDOS_SOURCE_COMMIT must be a full lowercase Git commit SHA")
+    if image_match is None:
+        raise ValueError("WORLDOS_API_IMAGE must be an immutable digest-pinned image reference")
     files = {key: _protected_file(env, variable) for key, variable in INPUTS.items()}
     prometheus_template = Path(__file__).with_name("prometheus.mtls.yml.example")
     if files["prometheus_mtls_config"].read_bytes() != prometheus_template.read_bytes():
@@ -183,7 +194,15 @@ def validate_config(env: dict[str, str], *, min_validity_seconds: int = 604800) 
     if resolved.returncode:
         raise ValueError("Docker Compose rejected the monitoring mTLS overlay or a configured secret source")
     return {
-        "schema_version": 1, "decision": "PASS",
+        "schema_version": 2, "decision": "PASS",
+        "deployment": {"deployment_ref": deployment_ref, "source_commit": source_commit,
+                       "image_digest": image_match.group("digest")},
+        "reviewed_compose_overlay_sha256": hashlib.sha256(reviewed_overlay.read_bytes()).hexdigest(),
+        "reviewed_config_sha256": {
+            "prometheus_web_config": hashlib.sha256(files["prometheus_web_config"].read_bytes()).hexdigest(),
+            "prometheus_mtls_config": hashlib.sha256(files["prometheus_mtls_config"].read_bytes()).hexdigest(),
+            "alertmanager_web_config": hashlib.sha256(files["alertmanager_web_config"].read_bytes()).hexdigest(),
+        },
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "services": {service: {"server_certificate_sha256": fingerprints[service],
                                 "server_name": service, "client_certificate_required": True}

@@ -321,7 +321,7 @@ Each production delivery receipt now binds an opaque rule-evaluation evidence re
 
 ### 6.57 Bind monitoring source TLS evidence to release acceptance
 
-Require the exact operator TLS preflight report as release evidence and cross-check its certificate fingerprints, named service endpoints, required client authentication, CA bundle digests, and reviewed Compose model against the declared deployment. Keep endpoint identity `UNKNOWN` until live handshake evidence is collected; configuration alone must not satisfy a runtime observation.
+The monitoring TLS preflight report is now schema v2 and binds operator-supplied deployment reference, source commit, and immutable API image digest to the exact reviewed Compose overlay, Prometheus mTLS config, and Prometheus/Alertmanager web profiles. Release `PASS` requires the report digest in private telemetry evidence, checks the deployment binding against the release commit/image and signed alert-delivery deployment reference, validates certificate fingerprints, named endpoints, required client authentication, distinct CA digests, and recomputes all reviewed config digests from the checkout. Local startup still refuses to treat config as live identity: `runtime_identity=UNKNOWN` and `assertions_authenticated=false`. Deterministic acceptance and hosted CI must pass before completion; no production TLS material or endpoint handshake evidence has been supplied.
 
 ### 6.58 Collect authenticated runtime monitoring observations
 
@@ -454,12 +454,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `dfff149e402a2aeb799021b9bd5a7cbc4f5b62ac6364f787d0735b187b0bd4d1` | `selected_sections_read` |
+| `deploy/releases/README.md` | `d4f645993770d410c8c848fad35e2e543cb561bb0d8112eb5246df82ee4646d2` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `4f9f11eb40dfc5609817f70f48fe3aeddd557ba5d80215975b90dbb0dfefec6c` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `75ba1f443fe989049d32b358320eb58d8f921b8d0b582abd74b8ff5937cda3b5` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `ef23c9d34cfb8a8dd78a3058f348ef635f8f4f040da36a6d748eccb44220f09a` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `bc8c7adcd2914a165c162c4fced93972b8814777581996a9a875030ef08807f1` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -509,7 +509,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `a794bbc0eeb63114229fb71cc76331e27126f7ed049c39683700346c166fdcf4` | `complete_source_read` |
+| `deploy/production/README.md` | `25d2e32f583637e668a7976f68b2f00a6234f85bf0e4124a9589af33ea28bce4` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
@@ -519,11 +519,11 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/prometheus-web.yml.example` | `9ad2f1d33aae0cbe549d36d1fca07d678121d601bfc4448e7f406908aa711ac4` | `complete_source_read` |
 | `deploy/production/alertmanager-web.yml.example` | `21e9369eff62e2d3d7977a2818e05ccb402a15360106b7b847b2e177a0ab57c7` | `complete_source_read` |
 | `deploy/production/prometheus.mtls.yml.example` | `5b50c0d024798d8b0d833dda09b7336d0f583c7361298572324910deaba2f627` | `complete_source_read` |
-| `deploy/production/verify_monitoring_api_tls.py` | `bb9105c0fefe849a606e06a6b448bd2f54843d3f6a3be238a53c47724da46dee` | `complete_source_read` |
-| `deploy/production/test_verify_monitoring_api_tls.py` | `2ca1af6875c25282da473e6a3582dd13c51d9af58ef6df6c9bd122ba84c979ba` | `complete_source_read` |
+| `deploy/production/verify_monitoring_api_tls.py` | `4dcbe9a13b33386381c45fcbcde560b24cbfe837cd3ac9aaca2679be13a04789` | `complete_source_read` |
+| `deploy/production/test_verify_monitoring_api_tls.py` | `e6a6471baae89a78d2894b47d3acae36dc906eeefebecf862803f2f273c6c20d` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `82fcbba73432cb01c6ce0191f5a22677a40abce7ada44662cff27f07899aa5e0` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `23cba0fdf8b2e889dca5c2daa129fb4f5919dba184fdb10d2ea857f0c8829492` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |

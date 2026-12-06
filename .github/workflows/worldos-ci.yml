@@ -257,6 +257,8 @@ jobs:
       - name: Validate monitoring API mTLS Compose overlay
         env:
           WORLDOS_API_IMAGE: registry.example/worldos@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          WORLDOS_DEPLOYMENT_REF: deployment://ci/worldos-mtls-model
+          WORLDOS_SOURCE_COMMIT: ${{ github.sha }}
           WORLDOS_REVIEWER_OIDC_ISSUER: https://identity.example.invalid/
           WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL: https://identity.example.invalid/introspect
           WORLDOS_REVIEWER_OIDC_CLIENT_ID: worldos-ci

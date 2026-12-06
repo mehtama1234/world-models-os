@@ -31,6 +31,9 @@ export WORLDOS_ALERTMANAGER_SERVER_CERT_SOURCE=/secure/worldos/alertmanager-serv
 export WORLDOS_ALERTMANAGER_SERVER_KEY_SOURCE=/secure/worldos/alertmanager-server.key
 export WORLDOS_MONITORING_CLIENT_CA_SOURCE=/secure/worldos/monitoring-client-ca.pem
 export WORLDOS_MONITORING_SERVER_CA_SOURCE=/secure/worldos/monitoring-server-ca.pem
+export WORLDOS_DEPLOYMENT_REF='deployment://operator/cluster-a/worldos-1'
+export WORLDOS_SOURCE_COMMIT='<full-reviewed-git-commit-sha>'
+export WORLDOS_API_IMAGE='registry.example/worldos@sha256:<reviewed-image-digest>'
 ```
 
 Then supply the overlay as the third `start.sh` argument (the second argument remains the optional worker mTLS overlay; use an empty string when omitting it):
@@ -41,7 +44,7 @@ bash deploy/production/start.sh \
   "" deploy/production/compose.monitoring-mtls.yaml.example
 ```
 
-The wrapper checks the protected input files, exact reviewed web/config profiles, server certificate purpose, SAN and CA chain, Prometheus client certificate purpose and CA chain, and resolved Compose syntax before it starts the stack. It writes a mode-0600 `production-config-preflight.monitoring-api-tls.json` sibling report with certificate and CA fingerprints. That report describes configured trust material only: running endpoint identity, client certificate issuance, trust-root ownership, runtime config state, and source truth remain `UNKNOWN`. The monitoring APIs have no host-published ports; an authorized collector must join the private monitoring network and present a certificate issued by the operator-managed client CA.
+The wrapper checks the protected input files, exact reviewed web/config profiles, server certificate purpose, SAN and CA chain, Prometheus client certificate purpose and CA chain, and resolved Compose syntax before it starts the stack. When the mTLS overlay is selected, set `WORLDOS_DEPLOYMENT_REF` to the operator's stable deployment reference, `WORLDOS_SOURCE_COMMIT` to the exact 40-character source commit, and `WORLDOS_API_IMAGE` to the immutable image reference; the preflight verifies that these deployment identifiers are present and digest-pinned. It writes a mode-0600 `production-config-preflight.monitoring-api-tls.json` sibling report with certificate and CA fingerprints, deployment binding, and digests of the reviewed overlay and TLS config profiles. That report describes configured trust material only: running endpoint identity, client certificate issuance, trust-root ownership, runtime config state, and source truth remain `UNKNOWN`. The monitoring APIs have no host-published ports; an authorized collector must join the private monitoring network and present a certificate issued by the operator-managed client CA.
 
 The database volume is local Docker storage. Configure encrypted off-host backup, retention, monitoring storage, TLS, identity, host firewall, and secret rotation under the deployment's own controls before production use. The Prometheus UI has no host port in this stack; inspect it through an approved private network if needed.
 

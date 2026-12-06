@@ -80,6 +80,12 @@ ALERTMANAGER_POLICY_SOURCES = {
 }
 ALERTMANAGER_REFERENCE_RECEIVER = "worldos-webhook"
 ALERTMANAGER_ALLOWLIST_STATUS = "HOSTNAME_MATCHED"
+MONITORING_TLS_FILES = {
+    "reviewed_compose_overlay_sha256": "deploy/production/compose.monitoring-mtls.yaml.example",
+    "prometheus_web_config": "deploy/production/prometheus-web.yml.example",
+    "prometheus_mtls_config": "deploy/production/prometheus.mtls.yml.example",
+    "alertmanager_web_config": "deploy/production/alertmanager-web.yml.example",
+}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -785,11 +791,62 @@ def verify_pass_runtime_monitoring_observation(
     return digest
 
 
+def verify_pass_monitoring_tls(record: dict[str, Any], report_path: Path) -> str:
+    """Bind the operator TLS preflight report to reviewed config and release identity."""
+    if report_path.is_symlink() or not report_path.is_file() or report_path.stat().st_size > 1024 * 1024:
+        raise ValueError("monitoring TLS preflight report must be a regular file no larger than 1 MiB")
+    raw = report_path.read_bytes()
+    try:
+        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("monitoring TLS preflight report is not unambiguous JSON") from exc
+    if (not isinstance(report, dict) or report.get("schema_version") != 2
+            or report.get("decision") != "PASS" or report.get("runtime_identity") != "UNKNOWN"
+            or report.get("assertions_authenticated") is not False):
+        raise ValueError("monitoring TLS report must be schema v2 PASS with unauthenticated UNKNOWN runtime identity")
+    deployment = report.get("deployment")
+    if (not isinstance(deployment, dict) or not isinstance(deployment.get("deployment_ref"), str)
+            or not deployment["deployment_ref"].strip()
+            or deployment.get("source_commit") != record.get("source_commit")
+            or deployment.get("image_digest") != record.get("image_digest")):
+        raise ValueError("monitoring TLS report deployment, source commit, and image digest must match the release")
+    overlay_path = Path(__file__).resolve().parents[2] / MONITORING_TLS_FILES["reviewed_compose_overlay_sha256"]
+    if report.get("reviewed_compose_overlay_sha256") != hashlib.sha256(overlay_path.read_bytes()).hexdigest():
+        raise ValueError("monitoring TLS report does not bind the reviewed Compose overlay")
+    reviewed_configs = report.get("reviewed_config_sha256")
+    expected_configs = {
+        key: hashlib.sha256((Path(__file__).resolve().parents[2] / relative).read_bytes()).hexdigest()
+        for key, relative in MONITORING_TLS_FILES.items() if key != "reviewed_compose_overlay_sha256"
+    }
+    if reviewed_configs != expected_configs:
+        raise ValueError("monitoring TLS report does not bind the reviewed web and Prometheus configs")
+    services = report.get("services")
+    if (not isinstance(services, dict) or set(services) != {"prometheus", "alertmanager"}
+            or any(not isinstance(services.get(name), dict)
+                   or services[name].get("server_name") != name
+                   or services[name].get("client_certificate_required") is not True
+                   or not EVIDENCE_SHA_RE.fullmatch(str(services[name].get("server_certificate_sha256", "")))
+                   for name in ("prometheus", "alertmanager"))):
+        raise ValueError("monitoring TLS report must include named Prometheus and Alertmanager endpoints requiring client certificates")
+    for field in ("client_ca_bundle_sha256", "server_ca_bundle_sha256",
+                  "prometheus_alertmanager_client_certificate_sha256"):
+        if not isinstance(report.get(field), str) or not EVIDENCE_SHA_RE.fullmatch(report[field]):
+            raise ValueError(f"monitoring TLS report {field} must be a lowercase SHA-256")
+    if report["client_ca_bundle_sha256"] == report["server_ca_bundle_sha256"]:
+        raise ValueError("monitoring TLS client and server CA bundle digests must be distinct")
+    digest = hashlib.sha256(raw).hexdigest()
+    evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin the monitoring TLS preflight report " + digest)
+    return digest
+
+
 def verify_pass_alert_delivery(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     operator_signature: Path, reviewer_signature: Path, allowed_signers: Path,
     allowed_signers_sha256: str, telemetry_report_path: Path, monitoring_report_path: Path,
-    runtime_monitoring_report_path: Path | None = None,
+    runtime_monitoring_report_path: Path | None = None, monitoring_tls_report_path: Path | None = None,
 ) -> str:
     """Verify dual signatures and exact redacted production alert receipt bytes."""
     if not EVIDENCE_SHA_RE.fullmatch(allowed_signers_sha256):
@@ -806,6 +863,13 @@ def verify_pass_alert_delivery(
         raise ValueError("alert delivery source commit does not match the release record")
     if report.get("image_digest") != record.get("image_digest"):
         raise ValueError("alert delivery image digest does not match the release record")
+    if monitoring_tls_report_path is None:
+        raise ValueError("verified monitoring TLS preflight report is required")
+    tls_raw = monitoring_tls_report_path.read_bytes()
+    tls_report = json.loads(tls_raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    if (not isinstance(tls_report, dict) or not isinstance(tls_report.get("deployment"), dict)
+            or tls_report["deployment"].get("deployment_ref") != report.get("deployment_ref")):
+        raise ValueError("monitoring TLS preflight deployment reference does not match alert delivery")
     if (telemetry_report_path.is_symlink() or not telemetry_report_path.is_file()
             or telemetry_report_path.stat().st_size > 1024 * 1024):
         raise ValueError("verified telemetry retention report must be a regular file no larger than 1 MiB")
@@ -1031,6 +1095,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runtime-monitoring-observation-allowed-signers", type=Path, help="governed runtime observer allowlist")
     parser.add_argument("--runtime-monitoring-observation-principal", help="expected runtime observer principal")
     parser.add_argument("--runtime-monitoring-observation-allowed-signers-sha256", help="expected digest of runtime observer allowlist")
+    parser.add_argument("--monitoring-tls-report", type=Path, help="operator monitoring mTLS preflight report bound to the release deployment")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -1104,6 +1169,9 @@ def main(argv: list[str] | None = None) -> int:
                                            args.runtime_monitoring_observation_allowed_signers_sha256)):
             print("ERROR: signed runtime monitoring observation, report output, signature, allowed signers, principal, and signer-policy digest are required for a PASS decision", file=sys.stderr)
             return 1
+        if args.monitoring_tls_report is None:
+            print("ERROR: --monitoring-tls-report is required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -1154,12 +1222,14 @@ def main(argv: list[str] | None = None) -> int:
                 args.runtime_monitoring_observation_principal,
                 args.monitoring_attestation_report_out,
             )
+            verify_pass_monitoring_tls(record, args.monitoring_tls_report)
             verify_pass_alert_delivery(
                 record, args.alert_delivery_record, args.alert_delivery_evidence_root,
                 args.alert_delivery_report_out, args.alert_delivery_operator_signature,
                 args.alert_delivery_reviewer_signature, args.alert_delivery_allowed_signers,
                 args.alert_delivery_allowed_signers_sha256, args.telemetry_retention_report_out,
                 args.monitoring_attestation_report_out, args.runtime_monitoring_observation_report_out,
+                args.monitoring_tls_report,
             )
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)

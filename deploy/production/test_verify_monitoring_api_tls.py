@@ -20,7 +20,12 @@ class MonitoringAPITLSTests(unittest.TestCase):
         os.chmod(self.secret_dir, 0o700)
         self.overlay = self.root / "compose.monitoring-mtls.yaml"
         self.overlay.write_bytes(Path(__file__).with_name("compose.monitoring-mtls.yaml.example").read_bytes())
-        self.env = {"WORLDOS_MONITORING_MTLS_OVERLAY_FILE": str(self.overlay)}
+        self.env = {
+            "WORLDOS_MONITORING_MTLS_OVERLAY_FILE": str(self.overlay),
+            "WORLDOS_DEPLOYMENT_REF": "deployment://test/worldos-1",
+            "WORLDOS_SOURCE_COMMIT": "a" * 40,
+            "WORLDOS_API_IMAGE": "registry.example/worldos@sha256:" + "b" * 64,
+        }
         for name, variable in INPUTS.items():
             path = self.secret_dir / name
             if name == "prometheus_web_config":
@@ -47,6 +52,10 @@ class MonitoringAPITLSTests(unittest.TestCase):
              patch("verify_monitoring_api_tls.subprocess.run", return_value=SimpleNamespace(returncode=0)):
             report = validate_config(self.env)
         self.assertEqual(report["decision"], "PASS")
+        self.assertEqual(report["schema_version"], 2)
+        self.assertEqual(report["deployment"]["source_commit"], "a" * 40)
+        self.assertEqual(report["deployment"]["image_digest"], "sha256:" + "b" * 64)
+        self.assertEqual(len(report["reviewed_compose_overlay_sha256"]), 64)
         self.assertTrue(report["services"]["prometheus"]["client_certificate_required"])
         self.assertEqual(report["services"]["alertmanager"]["server_name"], "alertmanager")
         self.assertEqual(report["runtime_identity"], "UNKNOWN")
@@ -66,6 +75,14 @@ class MonitoringAPITLSTests(unittest.TestCase):
         self.overlay.write_text("services: {}\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "match the reviewed monitoring mTLS overlay"):
             validate_config(self.env)
+
+    def test_requires_deployment_identity_and_digest_pinned_image(self):
+        env = dict(self.env, WORLDOS_SOURCE_COMMIT="short")
+        with self.assertRaisesRegex(ValueError, "full lowercase Git commit SHA"):
+            validate_config(env)
+        env = dict(self.env, WORLDOS_API_IMAGE="registry.example/worldos:latest")
+        with self.assertRaisesRegex(ValueError, "immutable digest-pinned image reference"):
+            validate_config(env)
 
     def test_client_and_server_roots_must_be_separate(self):
         client_ca = Path(self.env["WORLDOS_MONITORING_CLIENT_CA_SOURCE"])

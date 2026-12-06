@@ -17,6 +17,7 @@ from validate_record import (ALERTMANAGER_ALLOWLIST_STATUS, ALERTMANAGER_POLICY_
                              WORKER_TLS_MONITORING_SOURCES, _unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
                              verify_pass_recovery, verify_production_config_report)
+from validate_record import verify_pass_monitoring_tls
 from validate_record import verify_pass_worker_acceptance
 from validate_record import verify_pass_alert_delivery, verify_pass_monitoring_attestation
 from validate_record import verify_pass_runtime_monitoring_observation
@@ -29,6 +30,48 @@ TEMPLATE = Path(__file__).with_name("record.template.json")
 class ReleaseRecordTests(unittest.TestCase):
     def setUp(self):
         self.record = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+
+    def monitoring_tls_report(self, deployment_ref="prod-eu-7"):
+        root = Path(__file__).resolve().parents[2]
+        files = {
+            "reviewed_compose_overlay_sha256": "deploy/production/compose.monitoring-mtls.yaml.example",
+            "prometheus_web_config": "deploy/production/prometheus-web.yml.example",
+            "prometheus_mtls_config": "deploy/production/prometheus.mtls.yml.example",
+            "alertmanager_web_config": "deploy/production/alertmanager-web.yml.example",
+        }
+        return {
+            "schema_version": 2, "decision": "PASS", "runtime_identity": "UNKNOWN",
+            "assertions_authenticated": False,
+            "deployment": {"deployment_ref": deployment_ref, "source_commit": self.record["source_commit"],
+                           "image_digest": self.record["image_digest"]},
+            "reviewed_compose_overlay_sha256": hashlib.sha256((root / files["reviewed_compose_overlay_sha256"]).read_bytes()).hexdigest(),
+            "reviewed_config_sha256": {
+                name: hashlib.sha256((root / path).read_bytes()).hexdigest()
+                for name, path in files.items() if name != "reviewed_compose_overlay_sha256"
+            },
+            "services": {name: {"server_name": name, "client_certificate_required": True,
+                                "server_certificate_sha256": fingerprint}
+                         for name, fingerprint in (("prometheus", "d" * 64), ("alertmanager", "e" * 64))},
+            "client_ca_bundle_sha256": "a" * 64, "server_ca_bundle_sha256": "b" * 64,
+            "prometheus_alertmanager_client_certificate_sha256": "c" * 64,
+        }
+
+    def test_monitoring_tls_preflight_report_binds_reviewed_sources_and_release(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = self.monitoring_tls_report()
+            report_path = root / "tls.json"
+            raw = json.dumps(report, sort_keys=True).encode()
+            report_path.write_bytes(raw)
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://deployment/monitoring-tls", "sha256": hashlib.sha256(raw).hexdigest()}
+            ]
+            self.assertEqual(verify_pass_monitoring_tls(self.record, report_path), hashlib.sha256(raw).hexdigest())
+            report["reviewed_compose_overlay_sha256"] = "0" * 64
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "reviewed Compose overlay"):
+                verify_pass_monitoring_tls(self.record, report_path)
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
@@ -237,6 +280,8 @@ class ReleaseRecordTests(unittest.TestCase):
             monitoring_path.write_bytes(monitoring_raw)
             runtime_path = root / "runtime-report.json"
             runtime_path.write_bytes(runtime_raw)
+            tls_path = root / "monitoring-tls-report.json"
+            tls_path.write_text(json.dumps({"deployment": {"deployment_ref": "prod-eu-7"}}), encoding="utf-8")
             output = root / "alert-report.json"
             policy_mismatch = json.loads(json.dumps(report))
             policy_mismatch["retention"]["policy_ref"] = "policy://wrong"
@@ -246,7 +291,7 @@ class ReleaseRecordTests(unittest.TestCase):
                     verify_pass_alert_delivery(
                         self.record, root / "packet.json", root, root / "policy-mismatch.json",
                         root / "operator.sig", root / "reviewer.sig", signers,
-                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path, runtime_path,
+                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path, runtime_path, tls_path,
                     )
             short_coverage = {**telemetry, "coverage_end_utc": "2026-12-04T10:20:00Z"}
             telemetry_path.write_text(json.dumps(short_coverage), encoding="utf-8")
@@ -256,7 +301,7 @@ class ReleaseRecordTests(unittest.TestCase):
                     verify_pass_alert_delivery(
                         self.record, root / "packet.json", root, root / "coverage-mismatch.json",
                         root / "operator.sig", root / "reviewer.sig", signers,
-                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path, runtime_path,
+                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path, runtime_path, tls_path,
                     )
             telemetry_path.write_bytes(telemetry_raw)
             config_mismatch = json.loads(json.dumps(report))
@@ -267,16 +312,26 @@ class ReleaseRecordTests(unittest.TestCase):
                     verify_pass_alert_delivery(
                         self.record, root / "packet.json", root, root / "config-mismatch.json",
                         root / "operator.sig", root / "reviewer.sig", signers,
-                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path, runtime_path,
+                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path, runtime_path, tls_path,
                     )
             with patch("validate_record.verify_alert_delivery_packet", return_value=(report, packet_digest)):
                 digest = verify_pass_alert_delivery(
                     self.record, root / "packet.json", root, output, root / "operator.sig",
                     root / "reviewer.sig", signers, hashlib.sha256(signers.read_bytes()).hexdigest(),
-                    telemetry_path, monitoring_path, runtime_path,
+                    telemetry_path, monitoring_path, runtime_path, tls_path,
                 )
             self.assertEqual(digest, report_digest)
             self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), report_digest)
+            mismatched_tls_path = root / "monitoring-tls-mismatch.json"
+            mismatched_tls_path.write_text(json.dumps({"deployment": {"deployment_ref": "other-deployment"}}), encoding="utf-8")
+            with patch("validate_record.verify_alert_delivery_packet", return_value=(report, packet_digest)):
+                with self.assertRaisesRegex(ValueError, "TLS preflight deployment reference"):
+                    verify_pass_alert_delivery(
+                        self.record, root / "packet.json", root, root / "tls-mismatch-alert.json",
+                        root / "operator.sig", root / "reviewer.sig", signers,
+                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path, monitoring_path,
+                        runtime_path, mismatched_tls_path,
+                    )
 
     def test_release_alert_delivery_rejects_image_mismatch(self):
         self.test_pass_requires_all_checks_and_evidence()
@@ -425,6 +480,21 @@ class ReleaseRecordTests(unittest.TestCase):
                 result = validate_record_main(args)
             self.assertEqual(result, 1)
             self.assertIn("signed runtime monitoring observation", error.getvalue())
+            runtime_options = {
+                "--runtime-monitoring-observation-record": "runtime.json",
+                "--runtime-monitoring-observation-report-out": "runtime-report.json",
+                "--runtime-monitoring-observation-signature": "runtime.sig",
+                "--runtime-monitoring-observation-allowed-signers": "runtime-signers",
+                "--runtime-monitoring-observation-principal": "observer",
+                "--runtime-monitoring-observation-allowed-signers-sha256": "e" * 64,
+            }
+            for flag, name in runtime_options.items():
+                args.extend((flag, str(root / name)))
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main(args)
+            self.assertEqual(result, 1)
+            self.assertIn("--monitoring-tls-report is required", error.getvalue())
 
     def test_pass_requires_all_checks_and_evidence(self):
         self.record["decision"] = "PASS"
