@@ -57,6 +57,35 @@ python3 deploy/economics/verify_packet.py verify \
 
 The verification report binds the input bytes, deterministic reconciliation output, source exports, packet signature, review assertion, and both policy pins. It always sets source authenticity, reviewer identity, reviewer qualification, independent economic verification, and off-host retention to `false`. OpenSSH signatures establish key possession and byte binding only. The reviewer is an operator-declared principal; separate keys do not prove different people, qualification, or freedom from conflicts. An incomplete or synthetic record stays `UNKNOWN` or `SYNTHETIC_EXAMPLE`, respectively.
 
+## Export and restore a portable evidence bundle
+
+The packet references source paths relative to the governed evidence root. Export a self-contained archive only into a private directory that is part of the approved evidence store. It includes the exact measurement, source files, signed packet, both signer policies and signatures, review assertion, deterministic reconciliation, verification report, and a SHA-256 member manifest. The archive uses fixed ZIP metadata, stores files without compression, has mode `0600`, and refuses overwrite.
+
+```sh
+python3 deploy/economics/evidence_bundle.py export \
+  --packet /secure/worldos/economics/packet.json \
+  --measurement /secure/worldos/economics/measurement.json \
+  --evidence-root /secure/worldos/economics/source-files \
+  --packet-signature /secure/worldos/economics/packet.json.sig \
+  --preparer-allowed-signers /secure/worldos/economics/preparer-allowed-signers \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --review-assertion /secure/worldos/economics/review-assertion.json \
+  --review-signature /secure/worldos/economics/review-assertion.json.sig \
+  --reviewer-allowed-signers /secure/worldos/economics/reviewer-allowed-signers \
+  --reviewer-allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --output /secure/worldos/economics/portable-evidence.zip
+```
+
+After moving the archive through governed storage, verify the retrieved bytes with the **out-of-band** SHA-256 pins for the preparer and reviewer policies. The archive carries the policy files and their recorded hashes, but its contents cannot establish that those keys or policies are trusted. The verifier rejects duplicate, missing, unexpected, traversal, symlink, compressed, oversized, or digest-mismatched members; it extracts the bytes into a temporary private directory and reruns the packet verifier. Its report always leaves off-host retention false. Save the printed archive digest and verification report alongside any separately governed storage receipt.
+
+```sh
+python3 deploy/economics/evidence_bundle.py verify \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --report-out /secure/worldos/economics/bundle-verification.json
+```
+
 Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
 inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit
 allocation rule, complete cost and attempt inventories, and a complete receipt
