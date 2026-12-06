@@ -153,6 +153,26 @@ class PilotFieldLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "field audit has unexpected fields"):
             export(raw, saved)
 
+    def test_rejects_unrecognized_job_and_arm_result_fields(self):
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["jobs"][0]["operator_override"] = "release"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "pilot job 0 has unexpected fields"):
+            export(raw, saved)
+
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["jobs"][0]["results"]["WorldOS"]["operator_override"] = "release"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "arm result with unexpected fields"):
+            export(raw, saved)
+
+    def test_rejects_unknown_arm_strategy(self):
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["jobs"][0]["results"]["Experimental"] = saved["jobs"][0]["results"]["WorldOS"]
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "unexpected result strategy set"):
+            export(raw, saved)
+
 
 
     def test_accepts_and_binds_a_batch_specific_sample_size(self):

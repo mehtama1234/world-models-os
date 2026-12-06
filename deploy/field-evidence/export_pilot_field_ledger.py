@@ -34,6 +34,13 @@ PILOT_FIELD_MEASUREMENT_FIELDS = frozenset({
 PILOT_FIELD_AUDIT_FIELDS = frozenset({
     "observations", "failures", "received", "estimated_field_rate", "field_rate_bounds", "verdict",
 })
+PILOT_FIELD_JOB_FIELDS = frozenset({
+    "job", "template_id", "arms", "suggested_arm_order", "sample", "sample_size", "site",
+    "task_family", "frame_size", "results", "audit",
+})
+PILOT_FIELD_ARM_RESULT_FIELDS = frozenset({
+    "study_id", "action", "pairs", "costs", "decision_delay_seconds", "observations", "time_overrun",
+})
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -413,6 +420,14 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
     for position, (result_job, frozen_job, batch) in enumerate(zip(pilot_jobs, frozen_jobs, protocol_batches, strict=True)):
         if not isinstance(result_job, dict) or not isinstance(frozen_job, dict) or not isinstance(batch, dict):
             raise ValueError(f"pilot job {position} must be an object")
+        if set(result_job) - PILOT_FIELD_JOB_FIELDS:
+            raise ValueError(f"pilot job {position} has unexpected fields")
+        results = result_job.get("results")
+        if not isinstance(results, dict) or set(results) != {"WorldOS", "Checklist", "Frozen gap"}:
+            raise ValueError(f"pilot job {position} has an unexpected result strategy set")
+        if any(not isinstance(arm, dict) or set(arm) - PILOT_FIELD_ARM_RESULT_FIELDS
+               for arm in results.values()):
+            raise ValueError(f"pilot job {position} has an arm result with unexpected fields")
         job_ref = result_job.get("job")
         if not isinstance(job_ref, str) or job_ref != frozen_job.get("job") or job_ref in seen_jobs:
             raise ValueError(f"pilot job {position} has an invalid or duplicate job reference")
