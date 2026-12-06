@@ -75,6 +75,7 @@ class ExportPickingTrialFrameTests(unittest.TestCase):
                 self.assertEqual(main(), 2)
             self.assertFalse(frame_path.exists())
             self.assertEqual(assignments_path.read_bytes(), b"preserve existing artifact")
+            self.assertEqual(list(root.glob(".worldos-artifact-*.tmp")), [])
 
     def test_cleanup_sync_error_does_not_hide_second_output_collision(self):
         import os
@@ -92,7 +93,7 @@ class ExportPickingTrialFrameTests(unittest.TestCase):
             def fail_cleanup_sync(fd):
                 nonlocal calls
                 calls += 1
-                if calls == 3:
+                if calls == 5:
                     raise OSError("injected cleanup directory fsync failure")
                 return real_fsync(fd)
 
@@ -108,6 +109,7 @@ class ExportPickingTrialFrameTests(unittest.TestCase):
             self.assertIn("injected cleanup directory fsync failure", stderr.getvalue())
             self.assertFalse(frame_path.exists())
             self.assertEqual(assignments_path.read_bytes(), b"preserve existing artifact")
+            self.assertEqual(list(root.glob(".worldos-artifact-*.tmp")), [])
 
     def test_exports_deterministic_byte_bound_frame_and_assignments(self):
         first = export(board_fixture())

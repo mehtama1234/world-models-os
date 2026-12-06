@@ -504,16 +504,16 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `bf207ca802a5eb7d9d9d04dd2bf9ae8bd4ae96d6e044bba2adcf8bb11cd3a053` | `complete_source_read` |
 | `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `d2917e976ea7dcff5de9727d07ba3e63c1ba83582822c64d06324f1665dcf97a` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `8a479cdb611a6b966afae860710a084381012058fea58d274b62a8df2e425661` | `complete_source_read` |
-| `deploy/field-evidence/test_export_picking_trial_frame.py` | `8ed4530a79d64bee036f8f1feb2874244aa9ef8742b77ba83d5a03c916e7ad4d` | `complete_source_read` |
+| `deploy/field-evidence/test_export_picking_trial_frame.py` | `cf3aac42cd6b72325cc5cd460668b52dea4ef4c089a13eefd26c16a04f7d5628` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `8749ced2ad69869c0b69812ce16030a19dd89a7c0886676baf251c01f2a82d8f` | `complete_source_read` |
-| `deploy/field-evidence/secure_file_paths.py` | `de4c90cd4130c6b1a35cf390a5ea03b9874d080633ededec20ea4ccc3aa25e9f` | `complete_source_read` |
+| `deploy/field-evidence/secure_file_paths.py` | `33be8923a0b8c155883888b1c314384ad4c610d69c509c44c95847837b0e14da` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `b044feb5b081b487ed4bde7becd37b9c8fc4e43f4912fcb4a373ceee333590fd` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `65fb441ab2b12ba3d7d2fbd641864ea4541d882518057176f6d9f4529e390e64` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `010e480231ba130cb8f5d4215e853a6cb7d0ea774f95039de6b4449a3ef179d1` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `ac2e2a77b52297d465c1dfb472e6919c4ae8e78574565c04626322894a58d9f3` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `40a79189cc6d9789b56b199d5925209bcce1996d1440eceaef11c15cdb9a615f` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `957d6cbd4397ab513ed81823894bbe5ec2293e0e49c2c6ee2d17d1923831be10` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -727,8 +727,12 @@ The shared exclusive writer flushes and synchronizes mode-0600 artifact bytes be
 
 ### 6.93 Remove new artifacts after durable-write failures
 
-If a private evidence write or its durability sync fails, the writer attempts descriptor-relative cleanup and re-syncs the parent directory. Before unlinking, it checks that the path still names the inode it created, preserving a replacement file. Regressions inject file and directory `fsync` failures and check cleanup while keeping the original I/O error visible. Implementation commit `ac9f778cf7dcda46df0533edee769e22ddc909d0` passed all required hosted gates in run `47657742386`; post-run artifact verifier `47658672844` passed. A follow-up exact-commit regression for replacement-inode preservation is in local commit `f2299ac` and awaits hosted validation. Cleanup is best effort if the filesystem also rejects unlink or directory sync; this does not prove external storage durability, provenance, or physical outcomes.
+If a private evidence write or its durability sync fails, the writer attempts descriptor-relative cleanup and re-syncs the parent directory. Before unlinking, it checks that the path still names the inode it created, preserving a replacement file. Regressions inject file and directory `fsync` failures and check cleanup while keeping the original I/O error visible. Implementation commit `ac9f778cf7dcda46df0533edee769e22ddc909d0` passed all required hosted gates in run `47657742386`; exact-commit replacement-inode coverage passed all required gates in `47658828269`, and artifact verifier `47659817665` passed. Cleanup is best effort if the filesystem also rejects unlink or directory sync; this does not prove external storage durability, provenance, or physical outcomes.
 
 ### 6.94 Preserve the primary paired-export error
 
-When a paired picking-frame export fails on its second output, cleanup of the first output may also fail during unlink or directory synchronization. The CLI now keeps the original second-output error visible and reports cleanup trouble as a warning. Regression coverage injects a cleanup directory-sync error after an existing-target collision and confirms the existing target remains unchanged. Operator instructions require inspecting the private output directory before retrying after such a warning. This does not improve evidence provenance or external storage durability; local validation is pending.
+When a paired picking-frame export fails on its second output, cleanup of the first output may also fail during unlink or directory synchronization. The CLI now keeps the original second-output error visible and reports cleanup trouble as a warning. Regression coverage injects a cleanup directory-sync error after an existing-target collision and confirms the existing target remains unchanged. Operator instructions require inspecting the private output directory before retrying after such a warning. The full local suite passes 106 tests; hosted run `47659466215` is still running. This does not improve evidence provenance or external storage durability.
+
+### 6.95 Atomically publish complete private evidence artifacts
+
+The shared output writer stages bytes in a random mode-0600 temporary file under the validated private directory, synchronizes it, then uses an exclusive hard link to publish the complete inode without overwriting a destination. It removes the temporary name and synchronizes the directory. Regressions check temporary-file cleanup after successful writes, sync failures, and paired-output collisions. The full field-evidence suite passes 106 tests; all source pins and the draft-only claims gate pass. Operator guidance explains that an abrupt crash before publication can leave a private temporary file with the `.worldos-artifact-*.tmp` pattern. This prevents partial final artifacts but does not establish source provenance or guarantee hardware/remote filesystem durability. Hosted validation is pending.

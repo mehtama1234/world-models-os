@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import stat
 from pathlib import Path
 
@@ -131,33 +132,66 @@ def write_private_file_exclusive(path: Path, content: bytes, label: str = "outpu
             raise ValueError(f"{label} directory must be owned by the current user and private mode-0700")
         if path.name in {"", ".", ".."}:
             raise ValueError(f"{label} path must name a new file")
-        try:
-            file_fd = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                              0o600, dir_fd=parent_fd)
-        except FileExistsError as exc:
-            raise ValueError(f"{label} already exists; refusing to overwrite") from exc
+        for _ in range(8):
+            temporary_name = f".worldos-artifact-{secrets.token_hex(12)}.tmp"
+            try:
+                file_fd = os.open(
+                    temporary_name,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                    0o600,
+                    dir_fd=parent_fd,
+                )
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise FileExistsError("could not allocate a unique private temporary artifact")
+
         created = os.fstat(file_fd)
         created_identity = (created.st_dev, created.st_ino)
+        published = False
         try:
             with os.fdopen(file_fd, "wb") as stream:
                 stream.write(content)
                 stream.flush()
                 os.fsync(stream.fileno())
+            try:
+                # A hard link publishes the fully written inode atomically and
+                # fails if the destination already exists; no partial final file
+                # is visible and no existing artifact is replaced.
+                os.link(
+                    temporary_name,
+                    path.name,
+                    src_dir_fd=parent_fd,
+                    dst_dir_fd=parent_fd,
+                    follow_symlinks=False,
+                )
+            except FileExistsError as exc:
+                raise ValueError(f"{label} already exists; refusing to overwrite") from exc
+            published = True
+            os.unlink(temporary_name, dir_fd=parent_fd)
             os.fsync(parent_fd)
         except BaseException:
-            # Do not leave a partial or unsuccessfully synced artifact behind.
-            # The directory is private, but still confirm the name resolves to
-            # the inode created above before unlinking it.
-            try:
-                current = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
-                if (stat.S_ISREG(current.st_mode)
-                        and (current.st_dev, current.st_ino) == created_identity):
-                    os.unlink(path.name, dir_fd=parent_fd)
+            removed = False
+            candidates = [(temporary_name, created_identity)]
+            if published:
+                candidates.append((path.name, created_identity))
+            for candidate, identity in candidates:
+                try:
+                    current = os.stat(candidate, dir_fd=parent_fd, follow_symlinks=False)
+                    if (stat.S_ISREG(current.st_mode)
+                            and (current.st_dev, current.st_ino) == identity):
+                        os.unlink(candidate, dir_fd=parent_fd)
+                        removed = True
+                except OSError:
+                    # Preserve the original write/sync failure. Cleanup is best
+                    # effort when the filesystem is already reporting I/O errors.
+                    pass
+            if removed:
+                try:
                     os.fsync(parent_fd)
-            except OSError:
-                # Preserve the original write/sync failure. Cleanup is best effort
-                # when the filesystem is already reporting I/O errors.
-                pass
+                except OSError:
+                    pass
             raise
     finally:
         os.close(parent_fd)

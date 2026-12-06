@@ -183,6 +183,7 @@ class VerifySourceFilesTests(unittest.TestCase):
         self.assertEqual(fsync.call_count, 2)
         self.assertEqual(output.read_bytes(), b"receipt")
         self.assertEqual(os.stat(output).st_mode & 0o777, 0o600)
+        self.assertEqual(list(self.base.glob(".worldos-artifact-*.tmp")), [])
         with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
             write_private_file_exclusive(output, b"replacement")
         self.assertEqual(output.read_bytes(), b"receipt")
@@ -218,6 +219,7 @@ class VerifySourceFilesTests(unittest.TestCase):
                         write_private_file_exclusive(output, b"partial receipt")
                 self.assertFalse(output.exists())
                 self.assertEqual(calls, failing_call + 1)
+                self.assertEqual(list(self.base.glob(".worldos-artifact-*.tmp")), [])
 
         output = self.base / "sync-failure-replaced.json"
         calls = 0
@@ -226,7 +228,6 @@ class VerifySourceFilesTests(unittest.TestCase):
             nonlocal calls
             calls += 1
             if calls == 1:
-                output.unlink()
                 output.write_bytes(b"replacement")
                 raise OSError("injected fsync failure")
             return real_fsync(fd)
@@ -235,6 +236,7 @@ class VerifySourceFilesTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "injected fsync failure"):
                 write_private_file_exclusive(output, b"partial receipt")
         self.assertEqual(output.read_bytes(), b"replacement")
+        self.assertEqual(list(self.base.glob(".worldos-artifact-*.tmp")), [])
 
     def test_private_key_reader_rejects_permissive_and_changing_files(self):
         key = self.base / "auditor-key"
