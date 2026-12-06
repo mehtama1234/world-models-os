@@ -182,6 +182,8 @@ def _audit_trial_links(
             raise ValueError(f"episode audit report lacks verified source-receipt signature status for {trial}")
         if audit.get("receipt_signature_verified") is not True or audit.get("receipt_signer_identity_verified") is not False:
             raise ValueError(f"episode audit report signature scope is invalid for {trial}")
+        if audit.get("source_manifest_binding_verified") is not True:
+            raise ValueError(f"episode audit report lacks verified source-manifest binding for {trial}")
         if not isinstance(audit.get("receipt_signer_principal"), str) or not audit["receipt_signer_principal"].strip():
             raise ValueError(f"episode audit report signer principal is missing for {trial}")
         _digest(audit.get("episode_manifest_sha256"), f"episode audit report {trial}.episode_manifest_sha256")

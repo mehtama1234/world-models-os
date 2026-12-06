@@ -568,3 +568,6 @@ These are dependencies, not evidence of completion. Continue implementing and te
 
 
 **In progress locally — bind signed source receipts to episode metadata (6.76).** Added source-manifest and verification-receipt v2 with exact episode-binding fields while preserving v1 generic verification. The API response now carries the frozen binding metadata, and the signed receipt audit rejects mismatches. Updated operator guidance to distinguish metadata equality from source provenance or representative sampling. Field-evidence suite passed 82 tests; focused episode tests passed 24; full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile tests. Source pins and claims gate are being refreshed before commit; hosted validation has not run for this milestone. External evidence remains unverified and claims disabled.
+
+
+**In progress locally — require episode binding at trial reconciliation (6.77).** Reconciliation now requires the audit report's explicit `source_manifest_binding_verified=true` flag, with a regression proving false is rejected. Three focused suites passed 50 tests. Full acceptance, source-pin/claims refresh, and hosted CI follow-through are pending; claims remain disabled and physical evidence remains unverified.

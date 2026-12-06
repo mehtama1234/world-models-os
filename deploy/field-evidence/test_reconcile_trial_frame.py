@@ -154,6 +154,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
                 "receipt_signer_principal": "partner-source-verifier",
                 "receipt_allowed_signers_sha256": "e" * 64,
                 "receipt_signer_identity_verified": False,
+                "source_manifest_binding_verified": True,
                 "source_sha256": "c" * 64,
             }
             raw = _serialize(value)
@@ -245,6 +246,19 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "study reference does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_requires_episode_bound_source_manifest_audit(self):
+        self.prepare_episode_audit_links()
+        path = self.audit_root / "trial-001.json"
+        audit = json.loads(path.read_text())
+        audit["source_manifest_binding_verified"] = False
+        raw = _serialize(audit)
+        path.write_bytes(raw)
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "lacks verified source-manifest binding"):
             reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
 
     def test_keeps_source_verification_status_unverified(self):
