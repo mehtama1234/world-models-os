@@ -523,7 +523,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_verify_monitoring_api_tls.py` | `2ca1af6875c25282da473e6a3582dd13c51d9af58ef6df6c9bd122ba84c979ba` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `22fb2ca41995798be572f0b5b1a2737c35383675243b2094ef7f446cab8468a0` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `82fcbba73432cb01c6ce0191f5a22677a40abce7ada44662cff27f07899aa5e0` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |
