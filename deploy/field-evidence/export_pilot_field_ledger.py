@@ -59,6 +59,13 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         raise ValueError("saved comparison summary has an invalid miss tolerance")
     strategies = ("WorldOS", "Checklist", "Frozen gap")
     baselines = ("Checklist", "Frozen gap")
+    score_fields = {"physical_hours", "cycle_seconds", "reset_seconds", "operator_seconds", "inference_usd",
+                    "pairs", "misses", "miss_denominator", "unnecessary_holds", "hold_denominator",
+                    "unnecessary_hold_rate", "miss_rate", "loss"}
+    comparison_fields = {"hours_reduction", "worldos_within_miss_tolerance",
+                         "baseline_within_miss_tolerance", "strata", "eligible"}
+    if set(scores) != set(strategies):
+        raise ValueError("saved score card has an unexpected strategy set")
     if has_comparisons and set(comparisons) != set(baselines):
         raise ValueError("saved comparison summary has an unexpected baseline set")
 
@@ -100,6 +107,8 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         rate = misses / bad if adjudicated and bad else None
         expected_scores[name] = (misses if adjudicated else None, bad, rate)
         score = scores.get(name)
+        if not isinstance(score, dict) or set(score) != score_fields:
+            raise ValueError("saved score card has unexpected score fields")
         if not isinstance(score, dict) or any(not _json_equal(score.get(key), value) for key, value in zip(
                 ("misses", "miss_denominator", "miss_rate"), expected_scores[name], strict=True)):
             raise ValueError("saved score miss totals disagree with job evidence")
@@ -139,7 +148,9 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                                      "strata": strata_rows, "eligible": eligible}
         if has_comparisons:
             actual = comparisons[name]
-            if not isinstance(actual, dict) or any(not _json_equal(actual.get(key), value) for key, value in (
+            if not isinstance(actual, dict) or set(actual) != comparison_fields:
+                raise ValueError("saved baseline comparison has unexpected fields")
+            if any(not _json_equal(actual.get(key), value) for key, value in (
                     ("worldos_within_miss_tolerance", world_ok), ("baseline_within_miss_tolerance", base_ok),
                     ("strata", strata_rows), ("eligible", eligible))):
                 raise ValueError("saved baseline eligibility disagrees with job evidence")

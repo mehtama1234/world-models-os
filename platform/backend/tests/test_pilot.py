@@ -400,6 +400,7 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
         (lambda scores: scores["WorldOS"].update(unnecessary_hold_rate=.5),
          "unnecessary-hold score disagrees"),
         (lambda scores: scores["WorldOS"].update(loss=1), "score loss disagrees"),
+        (lambda scores: scores["WorldOS"].update(unvalidated_metric=0), "unexpected score fields"),
     )
     for tamper, error in score_tampering:
         forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
@@ -407,3 +408,9 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
         forged = reseal(forged)
         with pytest.raises(ValueError, match=error):
             export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["baseline_comparisons"]["Checklist"]["unvalidated_metric"] = 0
+    forged = reseal(forged)
+    with pytest.raises(ValueError, match="unexpected fields"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
