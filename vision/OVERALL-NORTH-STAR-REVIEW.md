@@ -327,9 +327,9 @@ The monitoring TLS preflight report is now schema v2 and binds operator-supplied
 
 `collect_runtime_monitoring.py` uses the deployment's observer client certificate to query Prometheus config/rules/runtime-info and Alertmanager status over mTLS. It requires exact Prometheus/Alertmanager DNS names and ports, checks the server chain and peer certificate fingerprints against the operator TLS preflight report, and verifies both CA bundle digests against that report before connecting. Every response is size-bounded and must have a successful JSON API shape; the mode-0600 output contains only HTTP status, response size/digest, peer fingerprint, deployment binding, and collection window. It also records hashes of Prometheus's loaded YAML config, a stable rule projection excluding dynamic evaluation state, and Alertmanager's loaded config string. Raw API bodies and projections are never retained. Release `PASS` now requires this exact report digest in private telemetry evidence, rechecks deployment and TLS-preflight linkage, validates the per-service response set, peer fingerprints, and collection window against the release window. The tool continues to report `runtime_identity=UNKNOWN` and `assertions_authenticated=false`: configured TLS roots and an operator-supplied preflight report do not authenticate root ownership, source-system truth, observer identity/qualification, or continuous runtime state. Deterministic tests cover strict endpoint naming, peer fingerprint matching, response validation, normalized loaded-state hashes, report bindings, redaction, and no-overwrite behavior; hosted validation is pending.
 
-### 6.59 Reconcile runtime rule semantics with staged rule bytes
+### 6.59 Reconcile runtime monitoring semantics with signed staged bytes
 
-Define a deterministic, versioned mapping from Prometheus's loaded-rule API response to the staged alert-rule source. Reject unsupported rule fields, duplicate or missing rule identities, and any semantic mismatch. Keep byte identity and semantic equivalence separate so API normalization cannot silently weaken release checks.
+The collector now computes canonical YAML hashes for loaded Prometheus and Alertmanager configuration and a versioned supported projection for loaded Prometheus rules. `verify_monitoring_semantics.py` recomputes semantic hashes from the exact three staged files whose byte digests are covered by the signature-verified monitoring attestation, then compares them with the mTLS collector's API projections. The YAML path rejects duplicate mapping keys, unsupported values/depth, inline secret-like fields, and URL user-info; the rule path rejects unknown fields, duplicate identities, and unsupported durations. A digest-only report binds the attestation and collection reports, TLS preflight, deployment, source, image, and each source-byte digest; release `PASS` requires its digest under private telemetry evidence. Tests verify semantic mismatch, source drift, unsupported fields, redaction, and report binding. The check establishes semantic consistency between declared staged source and API-returned projections only; API origin, trust-root ownership, observer qualification, and runtime identity remain unverified.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -401,6 +401,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
+| `deploy/monitoring_semantics.py` | `5f172be907f6b182db77ad35351f17fce326f7307fd88ca67d86498447f4237b` | `complete_source_read` |
+| `deploy/production/monitoring-tools.in` | `0969da99a0bc2a1b71ed50584560f4588a37567ac63af3ddbaf3c4617ca5621a` | `complete_source_read` |
+| `deploy/production/monitoring-tools.lock` | `99ed368fa87965d68930d8e9919ca47b6d89afcd6cd5348495d62ac2e399290e` | `complete_source_read` |
+| `deploy/production/test_monitoring_semantics.py` | `dcf2ffbf46942687e67c1e23145378b4a2a2fc581c3556eb8200e317a5ee373e` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_semantics.py` | `194f3d0c24af4b7f45e74f3de014e629dab786d95bf7a9a1ebb44bc9cb04a2ca` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_semantics.py` | `f18a93229e1a8cdceee65f18998f7016b73fb15d59accd2fbd952504a986eb70` | `complete_source_read` |
 | `AGENTS.md` | `fd9b953b7c6204152897cfff85c65d4dc48873fd65ae8c5f2b17f0f94a1a8f34` | `complete_source_read` |
 | `vision/NORTH-STAR-VISION.md` | `eb1cdb8d79b795e17e5516fbf56673fa777d750d356d531212397fd82194b195` | `complete_source_read` |
 | `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `2c3be4f38954aebfba61384afbd98f6547e166a973f8ffc8c21a0fcc2edf7c9c` | `complete_source_read` |
@@ -454,12 +460,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `460988011ff1abbb6db5d6a3fd31c60f439bf553585354b6a51dbe675e52943e` | `selected_sections_read` |
+| `deploy/releases/README.md` | `e43519018259fd5fb737c5dc5e9987ce1695afc289fdb9762f2ce550483d2edf` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `e420b76ce2c88b34c69ee27bcbac589d56f0de7d3a36d4af73779c4cadbe7817` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `b99a2e7a35c9c837c0afb6e0cecbea4ceb36a3ebce54c649d9b1cb7306fc29dc` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `ec1870adc1d295e5f4ac0c62eb7ec7ae1edbd5d30b02f0cc18917fbc2dd6755e` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `e0c4196be704ba74c6e4854539b4e4a4335b05928657e1b11594de9d2e04cd43` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -509,7 +515,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `78b4031768ef53d8adb926a1fc071360f221e8bce436765a618121314479bf7a` | `complete_source_read` |
+| `deploy/production/README.md` | `d53e745e0f5dca4eb8f44e97e2ce1835c8f3a49619132e694d7ce178243750fe` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
@@ -521,11 +527,11 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/prometheus.mtls.yml.example` | `5b50c0d024798d8b0d833dda09b7336d0f583c7361298572324910deaba2f627` | `complete_source_read` |
 | `deploy/production/verify_monitoring_api_tls.py` | `4dcbe9a13b33386381c45fcbcde560b24cbfe837cd3ac9aaca2679be13a04789` | `complete_source_read` |
 | `deploy/production/test_verify_monitoring_api_tls.py` | `e6a6471baae89a78d2894b47d3acae36dc906eeefebecf862803f2f273c6c20d` | `complete_source_read` |
-| `deploy/production/collect_runtime_monitoring.py` | `9b4d17b8554cfa874901272c1681423cf8f2fd98859d24855d51ed4bfae58ef5` | `complete_source_read` |
-| `deploy/production/test_collect_runtime_monitoring.py` | `1fc8068742446257c3de3b9a23083b71a5f378a090b88efb76db407987b299d6` | `complete_source_read` |
+| `deploy/production/collect_runtime_monitoring.py` | `c3ee2f5d2ae0b54760a854e7f245af70c06be3a22ea15319b67ca9b21801f3b2` | `complete_source_read` |
+| `deploy/production/test_collect_runtime_monitoring.py` | `e3d2b8747e19f32e6658833ec114343d754d4de1ae48beaf90e4781d7abb4d89` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `23cba0fdf8b2e889dca5c2daa129fb4f5919dba184fdb10d2ea857f0c8829492` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `4fecba5b41d7dd9bd1e1057ea1cd69063436829fc4ec93e94f3e7dbfe34d41fb` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |

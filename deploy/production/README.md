@@ -49,6 +49,7 @@ The wrapper checks the protected input files, exact reviewed web/config profiles
 Run the runtime collector only from an operator-approved host or temporary container with DNS/network access to the private `prometheus:9090` and `alertmanager:9093` endpoints. It verifies both CA bundles against the protected TLS preflight report, presents the collector's client cert, checks server names and peer certificate fingerprints, and reads only Prometheus config/rules/runtime status plus Alertmanager status. It retains response sizes, SHA-256 digests, HTTP outcomes, timestamps, peer fingerprints, and hashes of loaded config/rule projections; raw API responses and credentials are not written to the report:
 
 ```sh
+python -m pip install --require-hashes -r deploy/production/monitoring-tools.lock
 python3 deploy/production/collect_runtime_monitoring.py \
   --tls-preflight-report /secure/worldos/deployment/production-config-preflight.monitoring-api-tls.json \
   --server-ca-bundle /secure/worldos/monitoring-server-ca.pem \

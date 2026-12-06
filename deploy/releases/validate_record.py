@@ -914,6 +914,72 @@ def verify_pass_runtime_collection(record: dict[str, Any], collection_path: Path
     return digest
 
 
+def verify_pass_monitoring_semantics(record: dict[str, Any], semantics_path: Path,
+                                    attestation_path: Path, collection_path: Path) -> str:
+    """Bind a digest-only YAML reconciliation to signed sources and collected API data."""
+    semantics, semantics_raw = _read_json_report(semantics_path, "monitoring semantic reconciliation report")
+    attestation, attestation_raw = _read_json_report(attestation_path, "monitoring attestation report")
+    collection, collection_raw = _read_json_report(collection_path, "runtime collection report")
+    if (semantics.get("schema_version") != 1 or semantics.get("decision") != "PASS"
+            or semantics.get("components_reconciled") != 3
+            or semantics.get("assertions_authenticated") is not False):
+        raise ValueError("monitoring semantic reconciliation must be schema v1 PASS for all components")
+    if (attestation.get("decision") != "PASS" or attestation.get("signature_verified") is not True
+            or attestation.get("assertions_authenticated") is not False):
+        raise ValueError("monitoring semantics require the signature-verified config attestation report")
+    if (collection.get("decision") != "PASS" or collection.get("runtime_identity") != "UNKNOWN"
+            or collection.get("assertions_authenticated") is not False):
+        raise ValueError("monitoring semantics require a bounded runtime collection report")
+    for field, label in (("source_commit", "source commit"), ("image_digest", "image digest")):
+        if semantics.get(field) != record.get(field) or attestation.get(field) != semantics.get(field):
+            raise ValueError(f"monitoring semantic reconciliation {label} does not match the release")
+    if (not isinstance(collection.get("deployment"), dict)
+            or semantics.get("deployment_ref") != attestation.get("deployment_ref")
+            or collection["deployment"].get("deployment_ref") != semantics.get("deployment_ref")):
+        raise ValueError("monitoring semantic reconciliation deployment reference does not match attestation and collection")
+    if (semantics.get("monitoring_attestation_sha256") != attestation.get("record_sha256")
+            or semantics.get("monitoring_attestation_report_sha256") != hashlib.sha256(attestation_raw).hexdigest()):
+        raise ValueError("monitoring semantic reconciliation does not bind the exact signed attestation report")
+    if semantics.get("runtime_collection_report_sha256") != hashlib.sha256(collection_raw).hexdigest():
+        raise ValueError("monitoring semantic reconciliation does not bind the exact runtime collection report")
+    if semantics.get("tls_preflight_report_sha256") != collection.get("tls_preflight_report_sha256"):
+        raise ValueError("monitoring semantic reconciliation TLS preflight does not match runtime collection")
+    expected = {
+        "prometheus_config": "prometheus_config_sha256",
+        "alert_rules": "alert_rules_sha256",
+        "alertmanager_config": "alertmanager_config_sha256",
+    }
+    components = semantics.get("components")
+    if not isinstance(components, dict) or set(components) != set(expected):
+        raise ValueError("monitoring semantic reconciliation must include exactly all three config components")
+    for component, digest_field in expected.items():
+        item = components[component]
+        if (not isinstance(item, dict) or item.get("semantic_match") is not True
+                or item.get("source_bytes_sha256") != attestation.get(digest_field)
+                or not EVIDENCE_SHA_RE.fullmatch(str(item.get("source_semantic_sha256", "")))
+                or item.get("source_semantic_sha256") != item.get("loaded_semantic_sha256")):
+            raise ValueError(f"monitoring semantic reconciliation for {component} is invalid or mismatched")
+    digest = hashlib.sha256(semantics_raw).hexdigest()
+    evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin semantic reconciliation report " + digest)
+    return digest
+
+
+def _read_json_report(path: Path, label: str) -> tuple[dict[str, Any], bytes]:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
+        raise ValueError(f"{label} must be a regular file no larger than 1 MiB")
+    raw = path.read_bytes()
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                           parse_constant=lambda item: (_ for _ in ()).throw(ValueError(item)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"{label} must be unambiguous UTF-8 JSON") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return value, raw
+
+
 def verify_pass_alert_delivery(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     operator_signature: Path, reviewer_signature: Path, allowed_signers: Path,
@@ -1169,6 +1235,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runtime-monitoring-observation-allowed-signers-sha256", help="expected digest of runtime observer allowlist")
     parser.add_argument("--monitoring-tls-report", type=Path, help="operator monitoring mTLS preflight report bound to the release deployment")
     parser.add_argument("--runtime-monitoring-collection-report", type=Path, help="redacted bounded runtime mTLS API collection report")
+    parser.add_argument("--monitoring-semantics-report", type=Path, help="digest-only semantic reconciliation report for staged and loaded monitoring config")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -1248,6 +1315,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.runtime_monitoring_collection_report is None:
             print("ERROR: --runtime-monitoring-collection-report is required for a PASS decision", file=sys.stderr)
             return 1
+        if args.monitoring_semantics_report is None:
+            print("ERROR: --monitoring-semantics-report is required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -1301,6 +1371,9 @@ def main(argv: list[str] | None = None) -> int:
             verify_pass_monitoring_tls(record, args.monitoring_tls_report)
             verify_pass_runtime_collection(record, args.runtime_monitoring_collection_report,
                                            args.monitoring_tls_report)
+            verify_pass_monitoring_semantics(record, args.monitoring_semantics_report,
+                                             args.monitoring_attestation_report_out,
+                                             args.runtime_monitoring_collection_report)
             verify_pass_alert_delivery(
                 record, args.alert_delivery_record, args.alert_delivery_evidence_root,
                 args.alert_delivery_report_out, args.alert_delivery_operator_signature,

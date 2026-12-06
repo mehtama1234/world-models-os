@@ -17,6 +17,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+DEPLOY_ROOT = Path(__file__).resolve().parents[1]
+if str(DEPLOY_ROOT) not in sys.path:
+    sys.path.insert(0, str(DEPLOY_ROOT))
+from monitoring_semantics import loaded_rules_semantic_sha256, yaml_semantic_sha256
+
 MAX_REPORT_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -97,7 +102,7 @@ def _validate_preflight(report: Any, raw: bytes, server_ca: bytes, client_ca: by
             "services": services}
 
 
-def _decode_response(service: str, path: str, status: int, raw: bytes) -> str | None:
+def _decode_response(service: str, path: str, status: int, raw: bytes) -> tuple[str | None, str | None]:
     if status != 200:
         raise ValueError(f"{service} {path} returned HTTP {status}")
     payload = _load_json(raw, f"{service} {path} response")
@@ -110,7 +115,8 @@ def _decode_response(service: str, path: str, status: int, raw: bytes) -> str | 
         if path == "/api/v1/status/config":
             if not isinstance(data, dict) or not isinstance(data.get("yaml"), str) or not data["yaml"]:
                 raise ValueError("Prometheus config response is missing the loaded YAML")
-            return hashlib.sha256(data["yaml"].encode("utf-8")).hexdigest()
+            return (hashlib.sha256(data["yaml"].encode("utf-8")).hexdigest(),
+                    yaml_semantic_sha256(data["yaml"].encode("utf-8"), "loaded Prometheus config"))
         if path == "/api/v1/rules":
             groups = data.get("groups") if isinstance(data, dict) else None
             if not isinstance(groups, list):
@@ -127,8 +133,8 @@ def _decode_response(service: str, path: str, status: int, raw: bytes) -> str | 
                                                for rule in group["rules"]]})
             projection.sort(key=lambda group: (str(group.get("file", "")), str(group.get("name", ""))))
             canonical = json.dumps(projection, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-            return hashlib.sha256(canonical).hexdigest()
-        return None
+            return (hashlib.sha256(canonical).hexdigest(), loaded_rules_semantic_sha256(groups))
+        return (None, None)
     if path == "/api/v2/status":
         config = payload.get("config")
         if not isinstance(payload.get("versionInfo"), dict) or not isinstance(config, dict):
@@ -136,8 +142,9 @@ def _decode_response(service: str, path: str, status: int, raw: bytes) -> str | 
         original = config.get("original")
         if not isinstance(original, str) or not original:
             raise ValueError("Alertmanager status response is missing loaded config bytes")
-        return hashlib.sha256(original.encode("utf-8")).hexdigest()
-    return None
+        raw_config = original.encode("utf-8")
+        return (hashlib.sha256(raw_config).hexdigest(), yaml_semantic_sha256(raw_config, "loaded Alertmanager config"))
+    return (None, None)
 
 
 def _fetch(service: str, endpoint: str, context: ssl.SSLContext,
@@ -165,12 +172,13 @@ def _fetch(service: str, endpoint: str, context: ssl.SSLContext,
             raw = response.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ValueError(f"{service} {path} response exceeds the 2 MiB collection limit")
-            loaded_config_sha256 = _decode_response(service, path, response.status, raw)
+            loaded_config_sha256, semantic_sha256 = _decode_response(service, path, response.status, raw)
             result = {"path": path, "http_status": response.status,
                       "response_bytes": len(raw), "response_sha256": hashlib.sha256(raw).hexdigest(),
                       "peer_certificate_sha256": peer_sha256}
             if loaded_config_sha256:
                 result["loaded_config_sha256"] = loaded_config_sha256
+                result["semantic_sha256"] = semantic_sha256
             results.append(result)
             connection.close()
     finally:

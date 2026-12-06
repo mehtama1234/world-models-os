@@ -248,6 +248,7 @@ jobs:
 
       - name: Validate release acceptance record gate
         run: |
+          python -m pip install --require-hashes -r deploy/production/monitoring-tools.lock
           python3 -m unittest discover -s deploy/releases -p 'test_*.py'
           python3 deploy/releases/validate_record.py deploy/releases/record.template.json
 

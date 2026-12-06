@@ -96,7 +96,7 @@ class RuntimeMonitoringCollectorTests(unittest.TestCase):
         self.assertTrue(all(item["peer_certificate_sha256"] == hashlib.sha256(cert).hexdigest() for item in result))
         self.assertNotIn("data", json.dumps(result))
         self.assertTrue(all("response_sha256" in item for item in result))
-        self.assertTrue(all("loaded_config_sha256" in item for item in result[:2]))
+        self.assertTrue(all("loaded_config_sha256" in item and "semantic_sha256" in item for item in result[:2]))
 
     def test_fetch_rejects_peer_mismatch_and_non_reviewed_host(self):
         with self.assertRaisesRegex(ValueError, "endpoint must be https"):
@@ -122,14 +122,18 @@ class RuntimeMonitoringCollectorTests(unittest.TestCase):
     def test_loaded_hashes_extract_config_and_stable_rule_projection(self):
         loaded = _decode_response("prometheus", "/api/v1/status/config", 200,
                                   b'{"status":"success","data":{"yaml":"global:\\n  scrape_interval: 15s"}}')
-        self.assertEqual(loaded, hashlib.sha256(b"global:\n  scrape_interval: 15s").hexdigest())
+        self.assertEqual(loaded[0], hashlib.sha256(b"global:\n  scrape_interval: 15s").hexdigest())
+        self.assertEqual(len(loaded[1]), 64)
         rules_a = b'{"status":"success","data":{"groups":[{"name":"g","file":"rules.yml","rules":[{"type":"alerting","name":"A","query":"up == 0","state":"firing","lastEvaluation":"t1"}]}]}}'
         rules_b = b'{"status":"success","data":{"groups":[{"name":"g","file":"rules.yml","rules":[{"type":"alerting","name":"A","query":"up == 0","state":"inactive","lastEvaluation":"t2"}]}]}}'
-        self.assertEqual(_decode_response("prometheus", "/api/v1/rules", 200, rules_a),
-                         _decode_response("prometheus", "/api/v1/rules", 200, rules_b))
+        hashes_a = _decode_response("prometheus", "/api/v1/rules", 200, rules_a)
+        hashes_b = _decode_response("prometheus", "/api/v1/rules", 200, rules_b)
+        self.assertEqual(hashes_a[0], hashes_b[0])
+        self.assertEqual(hashes_a[1], hashes_b[1])
         alertmanager = _decode_response("alertmanager", "/api/v2/status", 200,
                                         b'{"versionInfo":{},"config":{"original":"route:\\n  receiver: null"}}')
-        self.assertEqual(alertmanager, hashlib.sha256(b"route:\n  receiver: null").hexdigest())
+        self.assertEqual(alertmanager[0], hashlib.sha256(b"route:\n  receiver: null").hexdigest())
+        self.assertEqual(len(alertmanager[1]), 64)
         with self.assertRaisesRegex(ValueError, "missing the loaded YAML"):
             _decode_response("prometheus", "/api/v1/status/config", 200,
                              b'{"status":"success","data":{}}')

@@ -17,7 +17,8 @@ from validate_record import (ALERTMANAGER_ALLOWLIST_STATUS, ALERTMANAGER_POLICY_
                              WORKER_TLS_MONITORING_SOURCES, _unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
                              verify_pass_recovery, verify_production_config_report)
-from validate_record import verify_pass_monitoring_tls, verify_pass_runtime_collection
+from validate_record import (verify_pass_monitoring_tls, verify_pass_runtime_collection,
+                             verify_pass_monitoring_semantics)
 from validate_record import verify_pass_worker_acceptance
 from validate_record import verify_pass_alert_delivery, verify_pass_monitoring_attestation
 from validate_record import verify_pass_runtime_monitoring_observation
@@ -125,6 +126,54 @@ class ReleaseRecordTests(unittest.TestCase):
             report_path.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "invalid or unbound prometheus API result"):
                 verify_pass_runtime_collection(self.record, report_path, tls_path)
+
+    def test_monitoring_semantics_report_binds_sources_collection_and_release(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            attestation = {
+                "decision": "PASS", "signature_verified": True, "assertions_authenticated": False,
+                "record_sha256": "a" * 64, "deployment_ref": "prod-eu-7",
+                "source_commit": self.record["source_commit"], "image_digest": self.record["image_digest"],
+                "prometheus_config_sha256": "b" * 64, "alert_rules_sha256": "c" * 64,
+                "alertmanager_config_sha256": "d" * 64,
+            }
+            attestation_path = root / "attestation.json"
+            attestation_path.write_text(json.dumps(attestation), encoding="utf-8")
+            collection = {"decision": "PASS", "runtime_identity": "UNKNOWN", "assertions_authenticated": False,
+                          "deployment": {"deployment_ref": "prod-eu-7"},
+                          "tls_preflight_report_sha256": "e" * 64}
+            collection_path = root / "collection.json"
+            collection_path.write_text(json.dumps(collection), encoding="utf-8")
+            semantics = {
+                "schema_version": 1, "decision": "PASS", "components_reconciled": 3,
+                "assertions_authenticated": False, "deployment_ref": "prod-eu-7",
+                "source_commit": self.record["source_commit"], "image_digest": self.record["image_digest"],
+                "monitoring_attestation_sha256": "a" * 64,
+                "monitoring_attestation_report_sha256": hashlib.sha256(attestation_path.read_bytes()).hexdigest(),
+                "runtime_collection_report_sha256": hashlib.sha256(collection_path.read_bytes()).hexdigest(),
+                "tls_preflight_report_sha256": "e" * 64,
+                "components": {
+                    name: {"source_bytes_sha256": byte_digest, "source_semantic_sha256": semantic,
+                           "loaded_semantic_sha256": semantic, "semantic_match": True}
+                    for name, byte_digest, semantic in (("prometheus_config", "b" * 64, "f" * 64),
+                                                        ("alert_rules", "c" * 64, "1" * 64),
+                                                        ("alertmanager_config", "d" * 64, "2" * 64))
+                },
+            }
+            semantics_path = root / "semantics.json"
+            raw = (json.dumps(semantics, sort_keys=True) + "\n").encode()
+            semantics_path.write_bytes(raw)
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://monitoring/semantics", "sha256": hashlib.sha256(raw).hexdigest()}
+            ]
+            self.assertEqual(verify_pass_monitoring_semantics(
+                self.record, semantics_path, attestation_path, collection_path,
+            ), hashlib.sha256(raw).hexdigest())
+            semantics["components"]["alert_rules"]["semantic_match"] = False
+            semantics_path.write_text(json.dumps(semantics), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "alert_rules is invalid or mismatched"):
+                verify_pass_monitoring_semantics(self.record, semantics_path, attestation_path, collection_path)
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
@@ -554,6 +603,12 @@ class ReleaseRecordTests(unittest.TestCase):
                 result = validate_record_main(args)
             self.assertEqual(result, 1)
             self.assertIn("--runtime-monitoring-collection-report is required", error.getvalue())
+            args.extend(("--runtime-monitoring-collection-report", str(root / "collection.json")))
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main(args)
+            self.assertEqual(result, 1)
+            self.assertIn("--monitoring-semantics-report is required", error.getvalue())
 
     def test_pass_requires_all_checks_and_evidence(self):
         self.record["decision"] = "PASS"

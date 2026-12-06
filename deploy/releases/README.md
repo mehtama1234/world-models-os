@@ -308,12 +308,30 @@ The release `PASS` command must also include all seven monitoring-attestation ar
   --runtime-monitoring-observation-principal runtime-observer \
   --runtime-monitoring-observation-allowed-signers-sha256 GOVERNED_RUNTIME_OBSERVER_ALLOWLIST_SHA256 \
   --monitoring-tls-report /secure/evidence/production-config-preflight.monitoring-api-tls.json \
-  --runtime-monitoring-collection-report /secure/evidence/runtime-monitoring-collection.json
+  --runtime-monitoring-collection-report /secure/evidence/runtime-monitoring-collection.json \
+  --monitoring-semantics-report /secure/evidence/monitoring-semantic-reconciliation.json
 ```
 
 The release `PASS` verifier requires the exact TLS preflight report digest under `checks.private_telemetry_and_alerting.evidence`. It binds the report's deployment reference to the dual-signed alert-delivery packet, source commit and immutable image digest to the release record, and overlay/config digests to the reviewed repository files. It also checks that both named monitoring APIs require client certificates and that client/server CA digests differ. This verifies report consistency and staged configuration only: the report is operator supplied, and live endpoint identity remains `UNKNOWN` until separately collected and reviewed.
 
 For mTLS runtime collection, add `--runtime-monitoring-collection-report` and pin its exact digest in the same private telemetry evidence list. The release gate binds it to the exact TLS preflight digest, deployment, release commit and image; requires bounded successful Prometheus and Alertmanager responses with matching peer certificate fingerprints; and confines its collection window to the declared release window. It validates response and loaded-state hashes only. The collector report is operator supplied and `assertions_authenticated` remains false; the separate signed observer packet and qualified review are still required.
+
+### Reconcile loaded monitoring semantics
+
+Install the pinned YAML parser and run the reconciler over the exact source bytes staged for the signed monitoring attestation plus the bounded API collection report:
+
+```sh
+python -m pip install --require-hashes -r deploy/production/monitoring-tools.lock
+python3 deploy/releases/verify_monitoring_semantics.py \
+  --monitoring-attestation-report /secure/evidence/monitoring-attestation-verification.json \
+  --runtime-collection-report /secure/evidence/runtime-monitoring-collection.json \
+  --prometheus-config /secure/evidence/monitoring-configs/prometheus.yml \
+  --alert-rules /secure/evidence/monitoring-configs/alert-rules.yml \
+  --alertmanager-config /secure/evidence/monitoring-configs/alertmanager.yml \
+  --report-out /secure/evidence/monitoring-semantic-reconciliation.json
+```
+
+The verifier checks the exact staged file digests against the signature-verified monitoring attestation report, parses only supported safe YAML, rejects duplicate keys, recursive aliases, unsupported types, inline secret-like values, and URL user-info, then compares canonical semantic hashes against the ephemeral loaded configuration and rule projections from the collector. It writes only component hashes and match results; source config and API payloads are never copied into the report. Unsupported syntax and any mismatch fail closed. Pin the reconciliation report digest under `checks.private_telemetry_and_alerting.evidence` and supply `--monitoring-semantics-report` to the release CLI. This demonstrates semantic consistency only; it does not prove API origin, trust-root ownership, observer qualification, or human review.
 
 ### Bind signed observations to runtime monitoring state
 
