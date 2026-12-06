@@ -45,13 +45,12 @@ def _json_equal(left: Any, right: Any) -> bool:
 
 def _verify_comparison_summary(report: dict[str, Any]) -> None:
     """Recompute miss and eligibility fields from the saved job audit and arm actions."""
-    if "baseline_comparisons" not in report:
-        return  # Older receipts predate the comparison summary.
+    has_comparisons = "baseline_comparisons" in report
     pilot = report.get("pilot")
     protocol = pilot.get("protocol") if isinstance(pilot, dict) else None
     jobs = report.get("jobs")
     scores = report.get("scores")
-    comparisons = report.get("baseline_comparisons")
+    comparisons = report.get("baseline_comparisons", {})
     if (not isinstance(protocol, dict) or not isinstance(jobs, list) or not isinstance(scores, dict)
             or not isinstance(comparisons, dict) or not isinstance(protocol.get("max_miss_rate"), (int, float))):
         raise ValueError("saved comparison summary lacks pilot evidence")
@@ -60,7 +59,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         raise ValueError("saved comparison summary has an invalid miss tolerance")
     strategies = ("WorldOS", "Checklist", "Frozen gap")
     baselines = ("Checklist", "Frozen gap")
-    if set(comparisons) != set(baselines):
+    if has_comparisons and set(comparisons) != set(baselines):
         raise ValueError("saved comparison summary has an unexpected baseline set")
 
     def arm_misses(row: dict[str, Any], name: str) -> bool:
@@ -105,6 +104,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                 ("misses", "miss_denominator", "miss_rate"), expected_scores[name], strict=True)):
             raise ValueError("saved score miss totals disagree with job evidence")
 
+    derived_comparisons: dict[str, dict[str, Any]] = {}
     for name in baselines:
         world_misses, world_denominator, world_rate = expected_scores["WorldOS"]
         base_misses, base_denominator, base_rate = expected_scores[name]
@@ -134,11 +134,15 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         pooled_ok = None if world_ok is None or base_ok is None else world_ok and base_ok
         eligible = False if pooled_ok is False or strata_ok is False else (
             None if pooled_ok is None or strata_ok is None else True)
-        actual = comparisons[name]
-        if not isinstance(actual, dict) or any(not _json_equal(actual.get(key), value) for key, value in (
-                ("worldos_within_miss_tolerance", world_ok), ("baseline_within_miss_tolerance", base_ok),
-                ("strata", strata_rows), ("eligible", eligible))):
-            raise ValueError("saved baseline eligibility disagrees with job evidence")
+        derived_comparisons[name] = {"worldos_within_miss_tolerance": world_ok,
+                                     "baseline_within_miss_tolerance": base_ok,
+                                     "strata": strata_rows, "eligible": eligible}
+        if has_comparisons:
+            actual = comparisons[name]
+            if not isinstance(actual, dict) or any(not _json_equal(actual.get(key), value) for key, value in (
+                    ("worldos_within_miss_tolerance", world_ok), ("baseline_within_miss_tolerance", base_ok),
+                    ("strata", strata_rows), ("eligible", eligible))):
+                raise ValueError("saved baseline eligibility disagrees with job evidence")
 
     # Recompute the time evidence and resulting pilot-level target decision too;
     # the saved summary and its receipt hash are both operator-controlled bytes.
@@ -210,7 +214,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         if baseline_hours and world_hours is not None:
             reduction = 1 - world_hours / baseline_hours
         reductions[name] = reduction
-        if not _json_equal(comparisons[name].get("hours_reduction"), reduction):
+        if has_comparisons and not _json_equal(comparisons[name].get("hours_reduction"), reduction):
             raise ValueError("saved hours reduction disagrees with job cost evidence")
     if not _json_equal(report.get("hours_reduction"), reductions["Checklist"]):
         raise ValueError("saved pilot hours reduction disagrees with job cost evidence")
@@ -220,8 +224,8 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         ready > 0
         and expected_scores["WorldOS"][2] is not None
         and all(reductions[name] is not None for name in baselines)
-        and all(comparisons[name].get("baseline_within_miss_tolerance") is not None for name in baselines)
-        and all(comparisons[name].get("eligible") is not None for name in baselines)
+        and all(derived_comparisons[name]["baseline_within_miss_tolerance"] is not None for name in baselines)
+        and all(derived_comparisons[name]["eligible"] is not None for name in baselines)
     )
     if comparisons_complete:
         within_budget = True
@@ -235,7 +239,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         target = pilot.get("hours_reduction_target")
         if isinstance(target, bool) or not isinstance(target, (int, float)):
             raise ValueError("saved pilot has an invalid hours-reduction target")
-        meets_target = all(comparisons[name].get("eligible") is True
+        meets_target = all(derived_comparisons[name]["eligible"] is True
                            and reductions[name] + 1e-12 >= target for name in baselines)
         target_status = "MET_IN_PILOT" if within_budget and meets_target else "NOT_MET_IN_PILOT"
     if report.get("target_status") != target_status:

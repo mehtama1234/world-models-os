@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `9ac9d52572a8f440df6563d9be3f2228ed1a31a30858ab57c585eac70fbc4543` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `d2713b2f8935b828016b71ef995a3d924bd3e3026185ee121cf11c6666772283` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `e59867a5f1f2d3d7dcd8530052871604c2e33e64739f06deb439f8cc7ab79dec` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `eeb7946398e57fd4f904b11658dd3efa6563046510da8fed2e410d88af8623e5` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -515,7 +515,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `7a25f0f593c50d56f524263bf9d412bfdf9a9ead6cb223ce513a856f783b4cbe` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `4f102cd1ad52fd8ae77b696ee3912cbcbbcf22b90a6eca159cb8796476cf1e2e` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0112a80d6487f773512f5c3417efa887e29cc8f357609a0f7b578cc1a4c4c03e` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9747fe786e24b3b8055d15e6d2a675782594923ae5e0b51c41f7c3e3bc96d049` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -795,4 +795,9 @@ The offline exporter now derives each arm's physical hours from saved cycle and 
 
 ### 6.108 Recompute the complete pilot score card offline
 
-The offline exporter already recalculates miss counts, rates, eligibility, physical hours, savings, and target status. The exporter now recomputes the remaining score card fields—cost totals, pair counts, unnecessary holds, hold denominators/rates, and weighted loss—from each arm's action, costs, and pair count, preserving unknown values until outcomes are adjudicated. Backend acceptance exports a fully adjudicated API report through the offline exporter and reseals altered cost, pair, hold, and loss values to confirm rejection. The focused suite passes (19 tests); the full backend suite passes (290 passed, 8 skipped), all 113 field-evidence tests pass, all eight labs pass, and source-pin plus draft-only claims gates pass. Hosted validation awaits this milestone's push and CI run. This is local consistency verification only; it cannot authenticate receipt inputs or validate the physical evidence behind them.
+The offline exporter already recalculates miss counts, rates, eligibility, physical hours, savings, and target status. The exporter now recomputes the remaining score card fields—cost totals, pair counts, unnecessary holds, hold denominators/rates, and weighted loss—from each arm's action, costs, and pair count, preserving unknown values until outcomes are adjudicated. Backend acceptance exports a fully adjudicated API report through the offline exporter and reseals altered cost, pair, hold, and loss values to confirm rejection. The focused suite passes (19 tests); the full backend suite passes (290 passed, 8 skipped), all 113 field-evidence tests pass, all eight labs pass, and source-pin plus draft-only claims gates pass. Hosted run `47675261245` on exact commit `489ce371c9ef9e2d9d4be02dd074d9961033ee3e` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU gates. Post-run verifier `47676301610` passed and preserved artifact `15998769209` (archive digest `sha256:f58c191e5aa5419bace504cdde9541871b0ab4f100d73258e0ff8d6f66a9fa95`, expiring 2027-03-06). This is local consistency verification only; it cannot authenticate receipt inputs or validate the physical evidence behind them.
+
+
+### 6.109 Validate legacy receipts without skipping recomputation
+
+The exporter previously skipped all score and target checks when a saved receipt lacked `baseline_comparisons`. That preserved legacy receipt export but left a resealed legacy-shaped report able to carry inconsistent scores or target status. The exporter now recomputes the full score card and derives baseline eligibility directly from saved job evidence even when the summary field is absent; it checks every derivable value before export. Add regressions for valid legacy-shaped reports, resealed false score values, and false `MET_IN_PILOT` status. Local validation and hosted follow-through are in progress. This establishes internal consistency of saved content, not the age or provenance of a legacy receipt.

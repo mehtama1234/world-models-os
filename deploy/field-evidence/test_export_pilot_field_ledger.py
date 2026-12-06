@@ -16,19 +16,35 @@ def digest(value):
 
 def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     pilot_id = "pilot_fixture"
-    pilot = {"pilot_id": pilot_id, "protocol": {"sample_size": len(sample), "batches": [
-        {"template_id": "template-a", "field_frame": list(sample)}]},
+    protocol = {"sample_size": len(sample), "max_miss_rate": .1, "hours_reduction_target": .3,
+                "site": "site-a", "task_family": "bin-picking", "batches": [
+        {"template_id": "template-a", "field_frame": list(sample),
+         "site": "site-a", "task_family": "bin-picking"}]}
+    pilot = {"pilot_id": pilot_id, "protocol": protocol, "miss_cost": 10,
+        "unnecessary_hold_cost": 1, "hours_reduction_target": .3,
         "jobs": [{"job": "site-a", "template_id": "template-a", "sample": list(sample),
-                  "sample_size": len(sample), "frame_size": len(sample)}]}
+                  "sample_size": len(sample), "frame_size": len(sample),
+                  "site": "site-a", "task_family": "bin-picking"}]}
     observations = {
         ref: {"pilot_id": pilot_id, "physical_run_ref": ref, "episode_manifest_id": "episode_manifest_1",
               "episode_manifest_sha256": "a" * 64, "study_ref": pilot_id, "trial_ref": ref,
               "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED"}
         for ref in observed
     }
-    core = {"pilot": pilot, "jobs": [{"job": "site-a", "audit": {
-        "observations": observations, "received": len(observations)}}],
-        "collection_complete": False, "scores": {}, "hours_reduction": None,
+    strategies = ("WorldOS", "Checklist", "Frozen gap")
+    results = {name: {"action": "PENDING", "pairs": 0, "time_overrun": False,
+                      "costs": {field: {"total": None} for field in
+                                ("cycle_seconds", "reset_seconds", "operator_seconds", "inference_usd")}}
+               for name in strategies}
+    scores = {name: {"physical_hours": None, "cycle_seconds": None, "reset_seconds": None,
+                     "operator_seconds": None, "inference_usd": None, "pairs": 0, "misses": None,
+                     "miss_denominator": 0, "unnecessary_holds": None, "hold_denominator": 0,
+                     "unnecessary_hold_rate": None, "miss_rate": None, "loss": None}
+              for name in strategies}
+    core = {"pilot": pilot, "jobs": [{"job": "site-a", "site": "site-a", "task_family": "bin-picking",
+                                       "results": results, "audit": {"verdict": "UNKNOWN",
+                                       "observations": observations, "received": len(observations)}}],
+        "collection_complete": False, "scores": scores, "hours_reduction": None,
         "target_status": "INSUFFICIENT_EVIDENCE"}
     report_sha = digest(core)
     report = {**core, "sha256": report_sha}
@@ -77,6 +93,15 @@ class PilotFieldLedgerTests(unittest.TestCase):
     def test_legacy_receipts_without_baseline_comparisons_still_export(self):
         raw, saved = receipt()
         self.assertEqual(export(raw, saved)["decision"], "EXPORTED_UNVERIFIED")
+        saved["scores"]["WorldOS"]["pairs"] = 1
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "pair count disagrees"):
+            export(raw, saved)
+        raw, saved = receipt()
+        saved["target_status"] = "MET_IN_PILOT"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "target status disagrees"):
+            export(raw, saved)
 
     def test_rejects_observation_outside_sample_and_duplicate_sample(self):
         raw, saved = receipt(sample=("run-a",), observed=("run-a",))
