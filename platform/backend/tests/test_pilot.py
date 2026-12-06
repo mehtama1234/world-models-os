@@ -2,6 +2,9 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app import db
+from app.routers.pilots import registry
+
 
 def post(api, path, payload):
     response = api.post(path, json=payload)
@@ -9,7 +12,7 @@ def post(api, path, payload):
     return response.json()
 
 
-def protocol(api, jobs=("bad", "good"), conditions=1, population=1):
+def protocol(api, jobs=("bad", "good"), conditions=1, population=1, hours_target=.30):
     batches = []
     for job in jobs:
         template = post(api, "picking/studies", {
@@ -28,7 +31,7 @@ def protocol(api, jobs=("bad", "good"), conditions=1, population=1):
             "privacy_review_ref": "operator privacy review ref",
             "retention_policy_ref": "operator retention policy ref",
             "frame_source": "test manifest", "batches": batches, "sample_size": 1,
-            "max_field_failure_rate": .2, "max_miss_rate": .1,
+            "max_field_failure_rate": .2, "max_miss_rate": .1, "hours_reduction_target": hours_target,
             "pair_cap": conditions, "max_test_seconds_per_arm": 100}
 
 
@@ -49,23 +52,27 @@ def run_arm(api, study_id, fails=False, cycle=10):
     return board
 
 
-@pytest.mark.parametrize("miss,frozen_gap_cycle,expected", [
-    (False, 10, "MET_IN_PILOT"),
-    (True, 10, "NOT_MET_IN_PILOT"),
-    (False, 6, "NOT_MET_IN_PILOT"),
+@pytest.mark.parametrize("miss,frozen_gap_cycle,hours_target,expected", [
+    (False, 10, .30, "MET_IN_PILOT"),
+    (True, 10, .30, "NOT_MET_IN_PILOT"),
+    (False, 6, .30, "NOT_MET_IN_PILOT"),
+    (False, 10, .50, "NOT_MET_IN_PILOT"),
 ])
-def test_compare_against_independent_census(api, miss, frozen_gap_cycle, expected):
-    spec = protocol(api)
+def test_compare_against_independent_census(api, miss, frozen_gap_cycle, hours_target, expected):
+    spec = protocol(api, hours_target=hours_target)
     missing_privacy = {**spec}
     missing_privacy.pop("privacy_review_ref")
     assert api.post("picking/pilots", json=missing_privacy).status_code == 422
     pilot = post(api, "picking/pilots", spec)
+    assert pilot["hours_reduction_target"] == hours_target
+    assert pilot["protocol"]["hours_reduction_target"] == hours_target
     assert pilot["data_handling"]["consent_status"] == "OPERATOR_REPORTED_UNVERIFIED"
     assert pilot["data_handling"]["retention_enforced_by_worldos"] is False
     assert "raw media is not accepted" in pilot["data_handling"]["stored_scope"]
     path = "picking/pilots/" + pilot["pilot_id"]
     assert post(api, "picking/pilots", spec) == pilot
     assert api.post("picking/pilots", json={**spec, "agreement_ref": "changed"}).status_code == 409
+    assert api.post("picking/pilots", json={**spec, "hours_reduction_target": .6}).status_code == 409
     assert api.post("picking/pilots", json={**spec, "pilot_key": "redraw"}).status_code == 409
     rows = api.get("picking/studies").json()
     assert len(rows) == 8 and sum(r["release_template"] for r in rows) == 2
@@ -133,6 +140,22 @@ def test_budget_order_chronology_and_incomplete_field_support(api):
     assert report["target_status"] == "INSUFFICIENT_EVIDENCE"
     assert report["baseline_comparisons"]["Checklist"]["eligible"] is None
     assert all(r["time_overrun"] for r in report["jobs"][0]["results"].values())
+
+
+def test_default_target_preserves_legacy_idempotency_and_is_frozen(api):
+    spec = protocol(api, jobs=("legacy-default",))
+    spec.pop("hours_reduction_target")
+    pilot = post(api, "picking/pilots", spec)
+    assert pilot["hours_reduction_target"] == .30
+    assert pilot["protocol"]["hours_reduction_target"] == .30
+    # Simulate the protocol digest written by versions before the target was explicit.
+    legacy_protocol = dict(pilot["protocol"])
+    legacy_protocol.pop("hours_reduction_target")
+    with db.engine.begin() as conn:
+        conn.execute(registry.update().where(registry.c.pilot_key == spec["pilot_key"])
+                     .values(protocol=db.digest(legacy_protocol)))
+    assert post(api, "picking/pilots", spec) == pilot
+    assert api.post("picking/pilots", json={**spec, "hours_reduction_target": .40}).status_code == 409
 
 
 def test_orders_choose_distinct_trials_under_identical_costs(api):

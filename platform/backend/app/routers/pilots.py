@@ -16,6 +16,7 @@ from .picking import (
 )
 
 router = APIRouter(prefix="/picking/pilots")
+DEFAULT_HOURS_REDUCTION_TARGET = 0.30
 registry = Table(
     "picking_pilots", db.meta,
     Column("pilot_key", String(180), primary_key=True),
@@ -42,6 +43,7 @@ class Protocol(Contract):
     max_miss_rate: float = Field(ge=0, lt=1)
     pair_cap: int = Field(ge=1, le=24, strict=True)
     max_test_seconds_per_arm: float = Field(gt=0, le=86400 * 48)
+    hours_reduction_target: float = Field(default=DEFAULT_HOURS_REDUCTION_TARGET, ge=0, lt=1)
     sample_size: int = Field(ge=1, le=1000, strict=True)
     batches: list[Batch] = Field(min_length=1, max_length=20)
 
@@ -61,11 +63,14 @@ class Protocol(Contract):
 def start(req: Protocol):
     spec = req.model_dump()
     signature = db.digest(spec)
+    legacy_signature = None
+    if req.hours_reduction_target == DEFAULT_HOURS_REDUCTION_TARGET:
+        legacy_signature = db.digest({key: value for key, value in spec.items() if key != "hours_reduction_target"})
     with db.engine.begin() as conn:
         insert_once(conn, registry, pilot_key=req.pilot_key, protocol=signature)
         saved = conn.execute(select(registry).where(registry.c.pilot_key == req.pilot_key)
                              .with_for_update()).mappings().one()
-        if saved["protocol"] != signature:
+        if saved["protocol"] != signature and saved["protocol"] != legacy_signature:
             raise HTTPException(409, "Pilot key already has a different frozen protocol")
         if saved["artifact"]:
             return db.get(conn, saved["artifact"], "pilot")
@@ -114,7 +119,7 @@ def start(req: Protocol):
                 "stored_scope": "Run identifiers and operator-reported scalar measurements; raw media is not accepted.",
                 "retention_enforced_by_worldos": False,
             },
-            "hours_reduction_target": 0.30, "version": 1,
+            "hours_reduction_target": req.hours_reduction_target, "version": 1,
             "frozen_at": datetime.now(UTC).isoformat(),
         })
         pid = frozen["pilot_id"]

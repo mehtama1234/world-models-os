@@ -19,6 +19,7 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
     "Consent record reference": "consent fixture", "Privacy review reference": "privacy fixture",
     "Retention policy reference": "retention fixture", "Production sampling frame source": "test frame",
     "Maximum field failure rate (%)": "20", "Agreed missed-regression tolerance (%)": "1",
+    "Minimum physical-hours reduction target (%)": "30",
     "Matched pairs per arm per batch": "1", "Physical seconds per arm per batch": "120",
     "Audit picks drawn per batch": "1", "Production run IDs, one per line": key,
   })) await page.getByLabel(label, {exact: true}).fill(value);
@@ -28,6 +29,8 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   const response = await create;
   expect(response.ok()).toBeTruthy();
   const pilot = await response.json();
+  expect(pilot.hours_reduction_target).toBe(0.3);
+  expect(pilot.protocol.hours_reduction_target).toBe(0.3);
   await expect(page.getByText(/insufficient evidence/i)).toBeVisible();
   await expect(page.getByRole("list", {name: "Baseline eligibility"})
     .getByText(/Checklist: WorldOS miss rate unknown; baseline miss rate unknown; comparison not yet assessable/)).toBeVisible();

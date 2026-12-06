@@ -14,10 +14,11 @@ type Job = {job: string; sample: string[]; frame_size: number; suggested_arm_ord
   audit: {observations: Record<string, unknown>; estimated_field_rate: number | null;
     field_rate_bounds: number[]; verdict: string}};
 type Report = {pilot: {pilot_id: string; metric: string; candidate: string; cell: string;
-  incumbent: string; miss_cost: number; unnecessary_hold_cost: number;
+  incumbent: string; miss_cost: number; unnecessary_hold_cost: number; hours_reduction_target: number;
   data_handling: {consent_status: string; consent_record_ref: string; privacy_review_ref: string;
     retention_policy_ref: string; stored_scope: string; retention_enforced_by_worldos: boolean};
   protocol: {pilot_key: string; site?: string; task_family?: string; max_miss_rate: number;
+    hours_reduction_target: number;
     max_field_failure_rate: number; agreement_ref: string; frame_source: string}};
   jobs: Job[]; collection_complete: boolean; target_status: string;
   scores: Record<string, Score>; hours_reduction: number | null;
@@ -57,6 +58,7 @@ export default function Pilot() {
       consent_record_ref: f.get("consent"), privacy_review_ref: f.get("privacy"),
       retention_policy_ref: f.get("retention"), frame_source: f.get("source"),
       max_field_failure_rate: Number(f.get("fieldRate")) / 100, max_miss_rate: Number(f.get("missRate")) / 100,
+      hours_reduction_target: Number(f.get("hoursTarget")) / 100,
       pair_cap: Number(f.get("cap")), max_test_seconds_per_arm: Number(f.get("seconds")),
       sample_size: Number(f.get("draw")),
       batches: Array.from({length: batches}, (_, i) => ({template_id: f.get("study" + i),
@@ -108,6 +110,7 @@ export default function Pilot() {
         <label>Production sampling frame source<input required name="source" maxLength={180}/></label>
         <label>Maximum field failure rate (%)<input required type="number" name="fieldRate" min="0" max="99.999" step="any"/></label>
         <label>Agreed missed-regression tolerance (%)<input required type="number" name="missRate" min="0" max="99.999" step="any"/></label>
+        <label>Minimum physical-hours reduction target (%)<input required type="number" name="hoursTarget" min="0" max="99.999" step="any" defaultValue="30"/></label>
         <label>Matched pairs per arm per batch<input required type="number" name="cap" min="1" max="24"/></label>
         <label>Physical seconds per arm per batch<input required type="number" name="seconds" min="0.001" step="any"/></label>
         <label>Audit picks drawn per batch<input required type="number" name="draw" min="1" max="1000"/></label>
@@ -131,7 +134,7 @@ export default function Pilot() {
         <p>{report.pilot.data_handling.stored_scope} Retention is not enforced by WorldOS.</p>
         <p>Field failure limit {rate(report.pilot.protocol.max_field_failure_rate)} · sampling frame {report.pilot.protocol.frame_source}.
           Missed-regression cost {report.pilot.miss_cost} · unnecessary-hold cost {report.pilot.unnecessary_hold_cost}.</p>
-        <p>30% physical-hour savings target against both baselines · {report.target_status.replaceAll("_", " ").toLowerCase()}.
+        <p>{rate(report.pilot.hours_reduction_target)} physical-hour savings target against both baselines · {report.target_status.replaceAll("_", " ").toLowerCase()}.
           Measured reduction versus checklist: {rate(report.baseline_comparisons.Checklist?.hours_reduction ?? report.hours_reduction)};
           versus frozen gap: {rate(report.baseline_comparisons["Frozen gap"]?.hours_reduction)}.
           Agreed miss tolerance: {rate(report.pilot.protocol.max_miss_rate)}.</p>

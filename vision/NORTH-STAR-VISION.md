@@ -19,7 +19,7 @@ D owns the release question. A proposes variations. C preserves the executable f
 
 ## How the platform earns the next investment
 
-Compare WorldOS, the team's checklist and a simple replay baseline at equal physical-test budgets. Predeclare the cost of a missed regression and of an unnecessary hold. Reserve independently sampled production trials for estimating field rates. Target a 30% reduction in physical-test hours at the partner's agreed miss tolerance. This is a proposed pilot target. The initial targeted pairs can identify disagreements and guide follow-up. Release confidence needs independent repetitions across representative conditions.
+Compare WorldOS, the team's checklist and a simple replay baseline at equal physical-test budgets. Predeclare the cost of a missed regression, an unnecessary hold, and the physical-hours reduction threshold (30% is the proposed default). Reserve independently sampled production trials for estimating field rates. The initial targeted pairs can identify disagreements and guide follow-up. Release confidence needs independent repetitions across representative conditions.
 
 Measure reset time, operator time and delay to a release decision alongside inference spend. If ordinary replay selects equally informative trials, use it. If reliable observations are the limiting input, invest in measurement first. The enduring asset is a history of what each model predicted, what physically happened, and which experiment resolved the disagreement.
 
