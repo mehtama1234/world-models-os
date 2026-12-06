@@ -73,6 +73,7 @@ class EconomicsRetentionTests(unittest.TestCase):
             "target_ref": "restore-target:test", "retrieved_bundle_sha256": record["bundle"]["sha256"],
             "started_utc": "2026-12-06T01:00:00Z", "completed_utc": "2026-12-06T01:01:00Z",
         }
+        record["operator"] = {"principal": "retention-operator", "observed_utc": "2026-12-06T00:00:00Z"}
         entries = []
         for kind, name, body in (
             ("provider_object_capture", "object.json", b"synthetic provider object capture"),
@@ -113,6 +114,7 @@ class EconomicsRetentionTests(unittest.TestCase):
         record["policy"] = {"minimum_retention_days": None, "access_policy_ref": None}
         record["restore"] = {"target_ref": None, "retrieved_bundle_sha256": None,
                              "started_utc": None, "completed_utc": None}
+        record["operator"] = {"principal": None, "observed_utc": None}
         record["evidence"] = []
         self.record_path.write_text(json.dumps(record))
         report = self._verify()

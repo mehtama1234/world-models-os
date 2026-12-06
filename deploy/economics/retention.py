@@ -127,7 +127,7 @@ def initialize_record(bundle_path: Path, output_path: Path, *,
         record = json.loads(template_path.read_text(encoding="utf-8"), object_pairs_hook=_pairs)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise RetentionError("retention record template is unavailable or invalid") from exc
-    if not isinstance(record, dict) or record.get("schema_version") != 1:
+    if not isinstance(record, dict) or record.get("schema_version") != 2:
         raise RetentionError("retention record template has an unsupported schema")
     record["bundle"] = {
         "sha256": verified["bundle_sha256"],
@@ -192,9 +192,9 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     )
     record, record_bytes = _read_record(record_path)
     top_fields = {"schema_version", "decision", "bundle", "object", "protection",
-                  "policy", "restore", "evidence", "assertions_authenticated", "provider_queried"}
-    if set(record) != top_fields or record.get("schema_version") != 1 or type(record.get("schema_version")) is not int:
-        raise RetentionError("retention record fields do not match schema version 1")
+                  "policy", "restore", "operator", "evidence", "assertions_authenticated", "provider_queried"}
+    if set(record) != top_fields or record.get("schema_version") != 2 or type(record.get("schema_version")) is not int:
+        raise RetentionError("retention record fields do not match schema version 2")
     if record.get("decision") != "NOT_RUN" or record.get("assertions_authenticated") is not False or record.get("provider_queried") is not False:
         raise RetentionError("input record must preserve NOT_RUN and unauthenticated provider scope")
     expected_bundle = {"sha256": bundle["bundle_sha256"], "size_bytes": bundle["bundle_size_bytes"],
@@ -204,18 +204,27 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     if record.get("bundle") != expected_bundle:
         raise RetentionError("record bundle binding does not match the verified archive")
 
-    obj, protection, policy, restore = (record.get("object"), record.get("protection"),
-                                        record.get("policy"), record.get("restore"))
+    obj, protection, policy, restore, operator = (record.get("object"), record.get("protection"),
+                                                  record.get("policy"), record.get("restore"),
+                                                  record.get("operator"))
     shapes = (
         (obj, {"provider_ref", "object_ref", "version_id", "sha256", "size_bytes"}, "object"),
         (protection, {"server_side_encrypted", "versioning_enabled", "lock_mode", "retain_until_utc", "observed_utc"}, "protection"),
         (policy, {"minimum_retention_days", "access_policy_ref"}, "policy"),
         (restore, {"target_ref", "retrieved_bundle_sha256", "started_utc", "completed_utc"}, "restore"),
+        (operator, {"principal", "observed_utc"}, "operator"),
     )
     for value, fields, label in shapes:
         if not isinstance(value, dict) or set(value) != fields:
             raise RetentionError(f"{label} fields do not match schema version 1")
     missing: list[str] = []
+    if not isinstance(operator["principal"], str) or not operator["principal"].strip():
+        missing.append("operator.principal")
+    operator_observed = None
+    if operator["observed_utc"] is None:
+        missing.append("operator.observed_utc")
+    else:
+        operator_observed = _utc(operator["observed_utc"], "operator.observed_utc")
     for field in ("provider_ref", "object_ref", "version_id"):
         if not isinstance(obj[field], str) or not obj[field].strip():
             missing.append(f"object.{field}")
@@ -247,6 +256,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         raise RetentionError("verification time must be timezone-aware")
     if observed and observed > current:
         raise RetentionError("retention observation is in the future")
+    if operator_observed and operator_observed > current:
+        raise RetentionError("operator observation is in the future")
     if not isinstance(protection["lock_mode"], str) or protection["lock_mode"] not in {"COMPLIANCE", "GOVERNANCE"}:
         missing.append("protection.lock_mode")
     if (type(policy["minimum_retention_days"]) is not int
@@ -294,12 +305,16 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         raise RetentionError("retention period has expired at verification time")
     missing = sorted(set(missing))
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "decision": "NOT_RUN" if missing else "READY_FOR_INDEPENDENT_REVIEW",
         "record_sha256": hashlib.sha256(record_bytes).hexdigest(),
         "bundle_sha256": bundle["bundle_sha256"],
         "bundle_size_bytes": expected_bundle["size_bytes"],
         "object_version_id": obj["version_id"],
+        "operator_principal": operator["principal"],
+        "operator_observed_utc": operator["observed_utc"],
+        "preparer_key_fingerprint": bundle["preparer_key_fingerprint"],
+        "packet_reviewer_key_fingerprint": bundle["packet_reviewer_key_fingerprint"],
         "retention_lock_mode": protection["lock_mode"],
         "minimum_retention_days": minimum_days,
         "missing": missing,

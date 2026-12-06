@@ -88,7 +88,7 @@ python3 deploy/economics/evidence_bundle.py verify \
 
 ## Record operator-managed retention and restore evidence
 
-`retention.py` prepares a mode-0600 `NOT_RUN` record bound to the verified archive's digest, size, packet, measurement status, and review outcome. After storing the archive, the operator can fill the object version, encryption/versioning/retention declarations, access-policy reference, restore interval, retrieved archive digest, and three local capture references (`provider_object_capture`, `access_policy_capture`, and `restore_capture`). Keep those capture files and the record in a private mode-0700 directory. This workflow verifies exact local bytes and the declared retention window; it never queries the storage provider and cannot authenticate the operator's assertions.
+`retention.py` prepares a mode-0600 schema-v2 `NOT_RUN` record bound to the verified archive's digest, size, packet, measurement status, and review outcome. After storing the archive, the operator can fill the operator principal, object version, encryption/versioning/retention declarations, access-policy reference, restore interval, retrieved archive digest, and three local capture references (`provider_object_capture`, `access_policy_capture`, and `restore_capture`). Keep those capture files and the record in a private mode-0700 directory. This workflow verifies exact local bytes and the declared retention window; it never queries the storage provider and cannot authenticate the operator's assertions.
 
 ```sh
 python3 deploy/economics/retention.py init \
@@ -110,6 +110,39 @@ python3 deploy/economics/retention.py verify \
 `READY_FOR_INDEPENDENT_REVIEW` means the archive and retrieved bytes match and the supplied record is complete, time-bounded, and internally consistent. It is not a verified remote backup: reports keep `provider_queried`, `assertions_authenticated`, `offhost_retention_verified`, reviewer identity, and reviewer qualification false. `NOT_RUN` indicates missing evidence. A provider must still be independently inspected and the reviewer must assess the captures and record under the organization's retention policy.
 
 Complete the initialized `retention-record.json` only from the organization's retention process. Set `object.sha256` and `object.size_bytes` to the uploaded archive values, and record the immutable provider version. Set `protection.observed_utc` to the declared observation time and `retain_until_utc` to the provider-declared expiry; verification checks that the expiry covers `policy.minimum_retention_days` and has not elapsed. Save bounded raw captures at the paths listed in `evidence` and record their SHA-256 values. Include exactly one capture for each required kind: `provider_object_capture`, `access_policy_capture`, and `restore_capture`. Finally, place the object retrieved from that version at `--restored-bundle`, and record its digest and restore start/completion times. A locally consistent record remains an operator assertion and does not establish that the provider actually retained or returned those bytes.
+
+Once verification returns `READY_FOR_INDEPENDENT_REVIEW`, prepare a separate assertion bound to the exact record and deterministic verification report. Sign it under `worldos-economics-retention-review-v1`, then verify it. The review must use a principal different from the recorded operator and a key different from both keys that signed the economics packet. `ACCEPT` is rejected for a `NOT_RUN` record. Configure and pin the retention reviewer's allowed-signers file out of band; the signature establishes key possession and exact-byte binding only, not human identity or qualification.
+
+```sh
+python3 deploy/economics/retention_review.py prepare \
+  --record /secure/worldos/economics/retention-record.json \
+  --report /secure/worldos/economics/retention-verification.json \
+  --reviewer-principal retention-reviewer \
+  --outcome ACCEPT \
+  --review-note 'Reviewed the provider captures and exact restored bundle digest.' \
+  --reviewed-utc 2026-12-06T21:00:00Z \
+  --assertion-out /secure/worldos/economics/retention-review.json
+
+ssh-keygen -Y sign -f /secure/worldos/economics/retention-reviewer.key \
+  -n worldos-economics-retention-review-v1 \
+  /secure/worldos/economics/retention-review.json
+
+python3 deploy/economics/retention_review.py verify \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --restored-bundle /secure/worldos/economics/retrieved/portable-evidence.zip \
+  --record /secure/worldos/economics/retention-record.json \
+  --evidence-root /secure/worldos/economics/retention-captures \
+  --report /secure/worldos/economics/retention-verification.json \
+  --assertion /secure/worldos/economics/retention-review.json \
+  --signature /secure/worldos/economics/retention-review.json.sig \
+  --allowed-signers /secure/worldos/economics/retention-reviewer-allowed-signers \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
+  --review-allowed-signers-sha256 RETENTION_REVIEWER_POLICY_SHA256 \
+  --report-out /secure/worldos/economics/signed-retention-review.json
+```
+
+The signed report records `review_signature_verified` while leaving `reviewer_identity_verified`, `reviewer_qualification_verified`, and `offhost_retention_verified` false. Production identity, provider custody, and qualified Meaning Review require external governance.
 
 Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
 inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit

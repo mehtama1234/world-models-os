@@ -1,0 +1,138 @@
+import hashlib
+import importlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+SPEC = importlib.util.spec_from_file_location("economics_retention_review", ROOT / "retention_review.py")
+review = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(review)
+
+
+class EconomicsRetentionReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.case = importlib.import_module("test_retention").EconomicsRetentionTests()
+        self.case.setUp()
+        self.addCleanup(self.case.doCleanups)
+        self.report_path = self.case.packet_case.root / "retention-verification.json"
+        self.assertion_path = self.case.packet_case.root / "retention-review.json"
+        self.signature_path = self.case.packet_case.root / "retention-review.json.sig"
+        self.final_report = self.case.packet_case.root / "signed-retention-review.json"
+        self.operator_report = self.case._verify(restored=self.case.restored)
+        self.report_bytes = (json.dumps(self.operator_report, sort_keys=True, indent=2) + "\n").encode()
+        self.report_path.write_bytes(self.report_bytes)
+        self.report_path.chmod(0o600)
+
+    def _prepare_and_sign(self, *, principal="retention-reviewer", key=None, signers=None,
+                          outcome="ACCEPT", note="I checked the versioned object and restore capture."):
+        case = self.case.packet_case
+        assertion = review.prepare_assertion(
+            self.case.record_path, self.report_path, reviewer_principal=principal,
+            outcome=outcome, review_note=note, reviewed_utc="2026-12-06T11:30:00Z",
+        )
+        self.assertion_path.write_bytes(assertion)
+        self.assertion_path.chmod(0o600)
+        if key is None or signers is None:
+            key, signers = case._make_key(principal)
+        self.signature_path = case._sign(assertion, key, review.NAMESPACE, "retention-review")
+        self.signers = signers
+        return assertion
+
+    def _verify(self):
+        case = self.case
+        return review.verify_signed_review(
+            case.bundle, case.restored, case.record_path, case.evidence_root,
+            self.report_path, self.assertion_path, self.signature_path, self.signers,
+            preparer_allowed_signers_sha256=case.preparer_sha,
+            reviewer_allowed_signers_sha256=case.reviewer_sha,
+            review_allowed_signers_sha256=hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+            now=case.now,
+        )
+
+    def test_signed_review_binds_record_and_deterministic_report(self):
+        self._prepare_and_sign()
+        result = self._verify()
+        self.assertEqual(result["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
+        self.assertTrue(result["review_signature_verified"])
+        self.assertFalse(result["reviewer_identity_verified"])
+        self.assertFalse(result["reviewer_qualification_verified"])
+        self.assertFalse(result["provider_queried"])
+        self.assertFalse(result["offhost_retention_verified"])
+
+    def test_rejects_accept_for_not_run_record(self):
+        report = {"schema_version": 2, "decision": "NOT_RUN",
+                  "record_sha256": hashlib.sha256(self.case.record_path.read_bytes()).hexdigest()}
+        self.report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+        with self.assertRaisesRegex(ValueError, "ACCEPT is permitted only"):
+            review.prepare_assertion(
+                self.case.record_path, self.report_path, reviewer_principal="retention-reviewer",
+                outcome="ACCEPT", review_note="not ready", reviewed_utc="2026-12-06T11:30:00Z",
+            )
+
+    def test_rejects_operator_self_review(self):
+        with self.assertRaisesRegex(ValueError, "differ from the declared operator"):
+            review.prepare_assertion(
+                self.case.record_path, self.report_path, reviewer_principal="retention-operator",
+                outcome="ACCEPT", review_note="self review", reviewed_utc="2026-12-06T11:30:00Z",
+            )
+
+    def test_rejects_changed_record_or_report_after_signing(self):
+        self._prepare_and_sign()
+        self.report_path.write_bytes(self.report_bytes + b" ")
+        self.report_path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "differs from the deterministic"):
+            self._verify()
+
+    def test_rejects_changed_retention_record_after_signing(self):
+        self._prepare_and_sign()
+        record = json.loads(self.case.record_path.read_text())
+        record["object"]["object_ref"] = "bucket/other-object.zip"
+        self.case.record_path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
+        with self.assertRaises(ValueError):
+            self._verify()
+
+    def test_rejects_reuse_of_economics_preparer_or_reviewer_key(self):
+        case = self.case.packet_case
+        self._prepare_and_sign(principal="independent-reviewer", key=case.reviewer_key,
+                               signers=case.reviewer_signers)
+        with self.assertRaisesRegex(ValueError, "key must differ"):
+            self._verify()
+
+    def test_rejects_signature_under_a_mismatched_policy_pin(self):
+        self._prepare_and_sign()
+        with self.assertRaisesRegex(ValueError, "policy does not match"):
+            review.verify_signed_review(
+                self.case.bundle, self.case.restored, self.case.record_path,
+                self.case.evidence_root, self.report_path, self.assertion_path,
+                self.signature_path, self.signers,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+                review_allowed_signers_sha256="0" * 64, now=self.case.now,
+            )
+
+    def test_cli_prepares_private_assertion_and_verifies_signed_review(self):
+        self._prepare_and_sign()
+        result_path = self.case.packet_case.root / "cli-review-report.json"
+        completed = subprocess.run([
+            sys.executable, str(ROOT / "retention_review.py"), "verify",
+            "--bundle", str(self.case.bundle), "--restored-bundle", str(self.case.restored),
+            "--record", str(self.case.record_path), "--evidence-root", str(self.case.evidence_root),
+            "--report", str(self.report_path), "--assertion", str(self.assertion_path),
+            "--signature", str(self.signature_path), "--allowed-signers", str(self.signers),
+            "--preparer-allowed-signers-sha256", self.case.preparer_sha,
+            "--reviewer-allowed-signers-sha256", self.case.reviewer_sha,
+            "--review-allowed-signers-sha256", hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+            "--report-out", str(result_path),
+        ], text=True, capture_output=True)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(json.loads(result_path.read_text())["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -377,6 +377,8 @@ def verify_bundle(
         "reviewer_identity_verified": False,
         "reviewer_qualification_verified": False,
         "offhost_retention_verified": False,
+        "preparer_key_fingerprint": verification["preparer"]["key_fingerprint"],
+        "packet_reviewer_key_fingerprint": verification["reviewer"]["key_fingerprint"],
         "restore_scope": SCOPE,
     }
 

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "decision": "NOT_RUN",
   "bundle": {
     "sha256": null,
@@ -31,6 +31,10 @@
     "retrieved_bundle_sha256": null,
     "started_utc": null,
     "completed_utc": null
+  },
+  "operator": {
+    "principal": null,
+    "observed_utc": null
   },
   "evidence": [],
   "assertions_authenticated": false,
