@@ -391,6 +391,10 @@ The signed monitoring-review verifier and production release `PASS` path now req
 
 Credential-status snapshots now include `previous_status_sha256`, with `null` only at genesis. `verify_reviewer_status_chain.py` requires an externally governed manifest digest and checks each status byte digest, authority signature, policy pin, strictly increasing sequence, predecessor link, validity window, and cumulative revocation set. The signed-review verifier and release `PASS` gate recompute the history and require its tip to match the exact current status and signature; the release record also pins the history manifest digest. Six focused regressions cover a valid chain, broken link, repeated sequence, removal of an earlier revocation, invalid signature, and manifest pin mismatch. Local acceptance passed 152 release tests and 77 production tests; all 168 source pins and the draft-only claims gate passed. This proves integrity of the supplied chain only, not its completeness or the authority's actual latest state. Hosted validation is pending.
 
+### 6.74 Anchor credential-status history in the independently signed checkpoint
+
+The reviewer status checkpoint now binds the exact status-history manifest digest, exact tip snapshot digest, and tip sequence in addition to its sequence floor and authority-key policy. Its signed, hash-linked history must preserve a nondecreasing status-tip sequence, and signed review verification requires the current checkpoint-chain tip to bind the exact status-history chain and current snapshot. Deterministic regressions cover exact binding and rejected manifest/tip mismatches and anchored sequence rollback. The signed report records all three anchor values. This independently anchors the supplied package under the configured checkpoint key; it does not prove the history is complete, that the key holder has an independent real-world role, or that the authority's latest status is represented. Meaning Review and production release remain `NOT_RUN` without actual externally governed packets.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -521,11 +525,11 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `fae0e465c77dde14f84bc86eeaf56f55ebb001a5eb9a23c5cd4e00e03b22da1b` | `complete_source_read` |
+| `deploy/releases/README.md` | `b5470cdd4e63bd9a27a45404373b4aa4734f9040879b79db25c30caae36804a3` | `complete_source_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `113bf10496cfc28ae090b5c21bc438151a3de7583a479727dd9a34d62654671a` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `2f37723fcc9b70f57c90616e2dfa418b0da5bf133ae78cb5206bb314e0f7b256` | `complete_source_read` |
 | `deploy/releases/test_validate_record.py` | `0e596d20dd53426c692dac9ee8646be1737d2fc449db4649204cb6efa61cc568` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
@@ -613,7 +617,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
 | `deploy/releases/telemetry-reviewer-authorization-credential.template.json` | `c8f590540864e0058a96602d9ab44c6e2c2a4ddcd26d749ce882721d6d0718e5` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `e1cb652a9ff82c6394ba8413344757aaaece5f744e96a9d73a2c2a365c165592` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `8fed720cb213d67f803b4d2e3e61588ba41090c743ca9d94572553698dfa30ad` | `complete_source_read` |
 | `deploy/releases/verify_telemetry_retention.py` | `46622455ecb9f0bd837bef8e95286acbd3441ab4a61cac0d7b0d5c5ee7403c16` | `complete_source_read` |
 | `.github/workflows/verify-monitoring-artifact.yml` | `2d2c2eb7a6ffa3cf9f8fcb9e76e4937941e955b4fdab41a98dd280d66fdcfeb4` | `complete_source_read` |
 | `deploy/production/verify_monitoring_reconciliation_artifact.py` | `273f2cc919ed06749c43e05ddf70f66aa8eeef39aa960c94a816f192d7960c5e` | `complete_source_read` |
@@ -622,15 +626,15 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | `5a305fee451fe762cc9a9b1a1901d2321041a56a97b6af5e6f3e3c4b75bb011d` | `complete_source_read` |
-| `deploy/releases/reviewer_authorization.py` | `e1f4f6c447827e54c0b721c37a1352adc6752f4d3a53d83b4ca7c30721b323a3` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `7788fa8fc6d1a71f90fa13f70b5af43c1c7a32524c1ed520a6cef5dc8cc0660f` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | `5d89462bf1dbd9ad3ec853ddff3368212bc492748d8d784820a65bd4198d1c77` | `complete_source_read` |
+| `deploy/releases/reviewer_authorization.py` | `b36bb8f96e2d63fce2028a98ebd8dfeff9b98eaa1fafeba95575239760fd10f4` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `f9f5a7186d290548b550581c2736c1424d9cc025e7c24576355eb64b25e7412a` | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-credential.template.json` | `402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-status.template.json` | `d91ca849df9a719ec13cdca58b320571f11d6d7dbcb4b3f9995f910893d34756` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_status_chain.py` | `5e2092397dda60b77293a646878270c4b08ad86a7edd54e8705933e8c29071bc` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_status_chain.py` | `7439636d70bdab898218f1c2914bf5a605e4376e81d9e230028531d3215a109b` | `complete_source_read` |
-| `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `52fce6b56c70f72a21f55e79288009107763936a2c62f96773f97bf8b0810f28` | `complete_source_read` |
-| `deploy/releases/verify_reviewer_checkpoint_chain.py` | `eabbd863ceeb214629dc7bf04a2c5c45f0177569b886e8903baf140f572f64c7` | `complete_source_read` |
-| `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `d3aabe21c9a597952c34081a94f89d3aa0f32a0c47e56cc0dd00e7881a8db43c` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `496e8a2029e50fe388766c2a8b55f2931f8d6bb89fbe2040911e83c233f22d17` | `complete_source_read` |
+| `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
+| `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
+| `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `be83f20b3032f13fb462b2b29e8da80e66aeb46cbc8b03dbd26e33416de80946` | `complete_source_read` |

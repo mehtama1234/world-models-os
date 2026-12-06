@@ -18,6 +18,14 @@ MAX_STATUS_VALIDITY = timedelta(hours=24)
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
+def verify_status_checkpoint_binding(checkpoint: dict[str, str], history: dict[str, Any], tip: dict[str, Any]) -> None:
+    """Require the independently signed checkpoint to anchor this exact history and status tip."""
+    if (checkpoint.get("checkpoint_status_history_manifest_sha256") != history.get("manifest_sha256")
+            or checkpoint.get("checkpoint_status_tip_sha256") != tip.get("status_sha256")
+            or checkpoint.get("checkpoint_status_tip_sequence") != str(tip.get("sequence"))):
+        raise RetentionError("reviewer authorization checkpoint does not bind the current status history tip")
+
+
 class RetentionError(ValueError):
     """Malformed or untrusted reviewer authorization declaration."""
 
@@ -134,6 +142,9 @@ def verify_reviewer_credential(
     latest = history["checkpoint_history"][-1]
     if (latest["checkpoint_sha256"] != status["checkpoint_sha256"]
             or str(latest["minimum_sequence"]) != status["checkpoint_minimum_sequence"]
+            or latest["status_history_manifest_sha256"] != status["checkpoint_status_history_manifest_sha256"]
+            or latest["status_tip_sha256"] != status["checkpoint_status_tip_sha256"]
+            or str(latest["status_tip_sequence"]) != status["checkpoint_status_tip_sequence"]
             or latest["approver_principal"] != status["checkpoint_approver_principal"]
             or latest["allowed_signers_sha256"] != status["checkpoint_allowed_signers_sha256"]
             or latest["authority_allowed_signers_sha256"] != status["checkpoint_authority_allowed_signers_sha256"]
@@ -149,6 +160,7 @@ def verify_reviewer_credential(
             or status_tip["authority_principal"] != authority_principal
             or status_tip["allowed_signers_sha256"] != authority_allowed_signers_sha256):
         raise RetentionError("reviewer status history tip does not match the current signed status snapshot")
+    verify_status_checkpoint_binding(status, status_history, status_tip)
     return {
         "credential_sha256": hashlib.sha256(raw).hexdigest(),
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
@@ -284,7 +296,7 @@ def _read_status_checkpoint(
     except (UnicodeDecodeError, json.JSONDecodeError, RetentionError) as exc:
         raise RetentionError("reviewer authorization status checkpoint must be unambiguous UTF-8 JSON") from exc
     fields = {"schema_version", "checkpoint_id", "minimum_sequence", "previous_checkpoint_sha256", "authority_allowed_signers_sha256",
-              "issued_utc", "valid_until_utc"}
+              "status_history_manifest_sha256", "status_tip_sha256", "status_tip_sequence", "issued_utc", "valid_until_utc"}
     if not isinstance(checkpoint, dict) or set(checkpoint) != fields:
         raise RetentionError("reviewer authorization status checkpoint fields do not match schema version 1")
     if type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1:
@@ -293,6 +305,13 @@ def _read_status_checkpoint(
         raise RetentionError("reviewer authorization status checkpoint_id must be nonempty")
     if type(checkpoint["minimum_sequence"]) is not int or checkpoint["minimum_sequence"] < 1:
         raise RetentionError("reviewer authorization checkpoint minimum_sequence must be a positive integer")
+    if (not isinstance(checkpoint["status_history_manifest_sha256"], str)
+            or not SHA256_RE.fullmatch(checkpoint["status_history_manifest_sha256"])
+            or not isinstance(checkpoint["status_tip_sha256"], str)
+            or not SHA256_RE.fullmatch(checkpoint["status_tip_sha256"])
+            or type(checkpoint["status_tip_sequence"]) is not int
+            or checkpoint["status_tip_sequence"] < 1):
+        raise RetentionError("reviewer authorization checkpoint status-history bindings are invalid")
     previous_digest = checkpoint["previous_checkpoint_sha256"]
     if previous_digest is not None and (not isinstance(previous_digest, str) or not SHA256_RE.fullmatch(previous_digest)):
         raise RetentionError("checkpoint previous_checkpoint_sha256 must be null or lowercase SHA-256")
@@ -323,6 +342,9 @@ def _read_status_checkpoint(
         "checkpoint_sha256": actual_sha256,
         "checkpoint_id": checkpoint["checkpoint_id"],
         "checkpoint_minimum_sequence": str(checkpoint["minimum_sequence"]),
+        "checkpoint_status_history_manifest_sha256": checkpoint["status_history_manifest_sha256"],
+        "checkpoint_status_tip_sha256": checkpoint["status_tip_sha256"],
+        "checkpoint_status_tip_sequence": str(checkpoint["status_tip_sequence"]),
         "checkpoint_previous_sha256": previous_digest or "",
         "checkpoint_authority_allowed_signers_sha256": policy_sha256,
         "checkpoint_signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),

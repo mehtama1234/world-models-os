@@ -234,6 +234,9 @@ class TelemetryRetentionTests(unittest.TestCase):
             "minimum_sequence": 1,
             "previous_checkpoint_sha256": None,
             "authority_allowed_signers_sha256": authority_signers_sha256,
+            "status_history_manifest_sha256": status_history_sha256,
+            "status_tip_sha256": hashlib.sha256(status_path.read_bytes()).hexdigest(),
+            "status_tip_sequence": status["sequence"],
             "issued_utc": "2026-12-05T12:55:00Z", "valid_until_utc": "2026-12-06T12:55:00Z",
         }
         checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
@@ -284,6 +287,9 @@ class TelemetryRetentionTests(unittest.TestCase):
             "reviewer_authorization_checkpoint_sha256": checkpoint_sha256,
             "reviewer_authorization_checkpoint_id": "telemetry-reviewer-checkpoint-1",
             "reviewer_authorization_checkpoint_minimum_sequence": 1,
+            "reviewer_authorization_checkpoint_status_history_manifest_sha256": status_history_sha256,
+            "reviewer_authorization_checkpoint_status_tip_sha256": hashlib.sha256(status_path.read_bytes()).hexdigest(),
+            "reviewer_authorization_checkpoint_status_tip_sequence": 1,
             "reviewer_authorization_checkpoint_authority_allowed_signers_sha256": authority_signers_sha256,
             "reviewer_authorization_checkpoint_signature_sha256": hashlib.sha256(checkpoint_signature.read_bytes()).hexdigest(),
             "reviewer_authorization_checkpoint_approver_principal": "checkpoint-approver",

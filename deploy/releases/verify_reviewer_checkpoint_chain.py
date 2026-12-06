@@ -71,6 +71,7 @@ def verify_chain(manifest_path: Path, expected_manifest_sha256: str, *, runner: 
     verified: list[dict[str, Any]] = []
     prior_digest: str | None = None
     prior_sequence = 0
+    prior_status_tip_sequence = 0
     prior_issued: datetime | None = None
     seen_ids: set[str] = set()
     for index, entry in enumerate(entries):
@@ -84,7 +85,8 @@ def verify_chain(manifest_path: Path, expected_manifest_sha256: str, *, runner: 
         checkpoint, raw = _json(checkpoint_path, MAX_CREDENTIAL_BYTES)
         if not isinstance(checkpoint, dict) or set(checkpoint) != {
                 "schema_version", "checkpoint_id", "minimum_sequence", "previous_checkpoint_sha256",
-                "authority_allowed_signers_sha256", "issued_utc", "valid_until_utc"}:
+                "authority_allowed_signers_sha256", "status_history_manifest_sha256",
+                "status_tip_sha256", "status_tip_sequence", "issued_utc", "valid_until_utc"}:
             raise RetentionError(f"checkpoint history entry {index} has invalid checkpoint fields")
         if type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1:
             raise RetentionError(f"checkpoint history entry {index} has an unsupported schema version")
@@ -97,6 +99,15 @@ def verify_chain(manifest_path: Path, expected_manifest_sha256: str, *, runner: 
             raise RetentionError(f"checkpoint history entry {index} has an invalid sequence floor")
         if checkpoint["minimum_sequence"] < prior_sequence:
             raise RetentionError(f"checkpoint history entry {index} lowers the accepted sequence floor")
+        if (not isinstance(checkpoint["status_history_manifest_sha256"], str)
+                or not SHA256_RE.fullmatch(checkpoint["status_history_manifest_sha256"])
+                or not isinstance(checkpoint["status_tip_sha256"], str)
+                or not SHA256_RE.fullmatch(checkpoint["status_tip_sha256"])
+                or type(checkpoint["status_tip_sequence"]) is not int
+                or checkpoint["status_tip_sequence"] < 1):
+            raise RetentionError(f"checkpoint history entry {index} has invalid credential-status history bindings")
+        if checkpoint["status_tip_sequence"] < prior_status_tip_sequence:
+            raise RetentionError(f"checkpoint history entry {index} lowers the anchored credential-status sequence")
         checkpoint_id = checkpoint["checkpoint_id"]
         if not isinstance(checkpoint_id, str) or not checkpoint_id.strip() or checkpoint_id in seen_ids:
             raise RetentionError(f"checkpoint history entry {index} has a missing or repeated ID")
@@ -133,10 +144,14 @@ def verify_chain(manifest_path: Path, expected_manifest_sha256: str, *, runner: 
             raise RetentionError(f"checkpoint history entry {index} signature verification failed")
         verified.append({"index": index, "checkpoint_id": checkpoint_id, "checkpoint_sha256": digest,
                          "previous_checkpoint_sha256": prior_digest, "minimum_sequence": checkpoint["minimum_sequence"],
+                         "status_history_manifest_sha256": checkpoint["status_history_manifest_sha256"],
+                         "status_tip_sha256": checkpoint["status_tip_sha256"],
+                         "status_tip_sequence": checkpoint["status_tip_sequence"],
                          "approver_principal": principal, "allowed_signers_sha256": policy,
                          "authority_allowed_signers_sha256": authority_policy,
                          "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest()})
-        prior_digest, prior_sequence, prior_issued = digest, checkpoint["minimum_sequence"], issued
+        prior_digest, prior_sequence, prior_status_tip_sequence, prior_issued = (
+            digest, checkpoint["minimum_sequence"], checkpoint["status_tip_sequence"], issued)
     return {"schema_version": 1, "history_id": manifest["history_id"], "manifest_sha256": manifest_digest,
             "checkpoint_count": len(verified),
             "chain_integrity_verified": True, "checkpoint_history": verified,

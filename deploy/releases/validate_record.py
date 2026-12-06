@@ -681,6 +681,9 @@ def verify_pass_telemetry_retention(
     report["reviewer_authorization_checkpoint_sha256"] = authorization["checkpoint_sha256"]
     report["reviewer_authorization_checkpoint_id"] = authorization["checkpoint_id"]
     report["reviewer_authorization_checkpoint_minimum_sequence"] = int(authorization["checkpoint_minimum_sequence"])
+    report["reviewer_authorization_checkpoint_status_history_manifest_sha256"] = authorization["checkpoint_status_history_manifest_sha256"]
+    report["reviewer_authorization_checkpoint_status_tip_sha256"] = authorization["checkpoint_status_tip_sha256"]
+    report["reviewer_authorization_checkpoint_status_tip_sequence"] = int(authorization["checkpoint_status_tip_sequence"])
     report["reviewer_authorization_checkpoint_authority_allowed_signers_sha256"] = authorization["checkpoint_authority_allowed_signers_sha256"]
     report["reviewer_authorization_checkpoint_signature_sha256"] = authorization["checkpoint_signature_sha256"]
     report["reviewer_authorization_checkpoint_approver_principal"] = authorization["checkpoint_approver_principal"]
