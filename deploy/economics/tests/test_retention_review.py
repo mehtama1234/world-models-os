@@ -64,7 +64,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             "provider_responses_authenticated": False,
             "reviewer_identity_verified": False,
             "reviewer_qualification_verified": False,
-            "scope": "synthetic test claim",
+            "scope": review.PROVIDER_RECHECK_SCOPE,
         }
         self.recheck_report_path.write_text(json.dumps(recheck_report, sort_keys=True, indent=2) + "\n")
         self.recheck_report_path.chmod(0o600)
@@ -169,6 +169,15 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 self.recheck_report_path.chmod(0o600)
                 with self.assertRaisesRegex(ValueError, "does not match the retention record object"):
                     self._verify()
+
+    def test_rejects_provider_recheck_scope_inflation(self):
+        self._prepare_and_sign(outcome="REJECT")
+        report = json.loads(self.recheck_report_path.read_text())
+        report["scope"] = "AWS identity and provider responses independently authenticated"
+        self.recheck_report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+        self.recheck_report_path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "does not bind a matching, offline-verified second capture"):
+            self._verify()
 
     def test_review_signature_binds_exact_provider_recheck_report(self):
         self._prepare_and_sign(outcome="REJECT")

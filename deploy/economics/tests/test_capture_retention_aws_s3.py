@@ -478,7 +478,7 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertFalse(verified["reviewer_qualification_verified"])
 
         tampered_recheck = json.loads(provider_report.read_text())
-        tampered_recheck["scope"] += "; altered after the reviewer signed"
+        tampered_recheck["original_capture_manifest_sha256"] = "0" * 64
         provider_report.write_text(json.dumps(tampered_recheck, sort_keys=True, indent=2) + "\n")
         provider_report.chmod(0o600)
         tampered_args = verify_args.copy()

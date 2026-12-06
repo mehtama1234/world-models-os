@@ -20,6 +20,9 @@ from reviewer_authorization import verify_reviewer_credential  # noqa: E402
 
 NAMESPACE = "worldos-economics-retention-review-v1"
 MAX_ASSERTION_BYTES = verify_packet.MAX_REVIEW_BYTES
+PROVIDER_RECHECK_SCOPE = (
+    "second AWS CLI profile capture; distinct caller claim and response consistency only"
+)
 PROVIDER_RECHECK_FIELDS = {
     "schema_version", "decision", "provider", "bucket", "key", "version_id",
     "source_bundle_sha256", "original_caller_arn", "recheck_caller_arn",
@@ -75,6 +78,7 @@ def _provider_recheck(path: Path, *, record: dict[str, Any],
     if (value.get("schema_version") != 1
             or value.get("decision") != "READY_FOR_INDEPENDENT_PROVIDER_RECHECK"
             or value.get("provider") != "aws-s3"
+            or value.get("scope") != PROVIDER_RECHECK_SCOPE
             or not isinstance(value.get("bucket"), str) or not value["bucket"]
             or not isinstance(value.get("key"), str) or not value["key"]
             or not isinstance(value.get("version_id"), str) or not value["version_id"]
