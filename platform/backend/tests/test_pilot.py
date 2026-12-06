@@ -406,6 +406,12 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["jobs"][0]["audit"]["operator_override"] = "release"
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="field audit has unexpected fields"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     forged["collection_complete"] = False
     forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="collection-complete flag disagrees"):

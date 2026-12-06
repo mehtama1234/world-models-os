@@ -31,6 +31,9 @@ PILOT_FIELD_MEASUREMENT_FIELDS = frozenset({
     "reset_seconds", "operator_seconds", "inference_usd", "pick_succeeded", "physical_run_ref",
     "episode_manifest_id", "operator", "measured_at", "items_lifted", "cycle_seconds", "intervened",
 })
+PILOT_FIELD_AUDIT_FIELDS = frozenset({
+    "observations", "failures", "received", "estimated_field_rate", "field_rate_bounds", "verdict",
+})
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -140,6 +143,8 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                 or type(population) is not int or population < len(sample)
                 or not isinstance(observations, dict)):
             raise ValueError("saved field audit does not match its frozen sample")
+        if set(audit) != PILOT_FIELD_AUDIT_FIELDS:
+            raise ValueError("saved field audit has unexpected fields")
         if not set(observations).issubset(sample):
             raise ValueError("saved observation is outside its frozen sample")
         failures = 0

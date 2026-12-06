@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `4bfbbacab7614580bc4a7e6b0832a9d554839f8c3d649a03b0dbd3f682fedd6e` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `36293a397e7ef7cdaeef3f93eb1c43fa007060308745b01ff4ed5561cf7764ac` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `8bcf81a03ab2c20c097c6d617752c954719682735aa80f7ed056ae3e4b30d087` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `70183c7db32b74b3332ed47eb7dbfa13cf9718a9fcaca3a758ecab8999331bcb` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -515,12 +515,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `81610d637596b75f676591fdbb655029a0e554a3d1765c5c9b60d0e20ae5ce73` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `1eeaf87b2de5cabb669b70ee2dce10fb48ca9dad26387f04cce47f42382ab30a` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `a5b300fabb26f0876343f9ea58112d18f425b4a95f564b07b74150302be4da33` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `3df6dff295a1ff37e54d509318ae7a05333b1d638cb6b51aeecc7e3204f87397` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `22d48550323c03a1fbdd3bba1f0293def5874f3345defc791a27c1b157782064` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `76ddac4ec647b200cd3d6c2fc6ec8ba49d61342addc84957a47c16694242a42f` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -822,3 +822,7 @@ The exporter recomputes each API observation's nested `field_obs` artifact ID an
 ### 6.114 Bind pilot observations to the frozen candidate
 
 The exporter now checks any saved `pilot_id` and candidate revision against the frozen parent pilot, and requires the known operator-reported field-sample basis when present. A regression changes the candidate and recomputes both nested observation and outer receipt hashes; export still rejects the mismatch. This semantic binding was tested with 6.113 in the same focused and backend suites. Hosted run `47684463686` on `21ff4ba64fc242431024f1ed19b36b102ea27eac` passed all three required gates, and verifier `47686045044` passed for that exact run. Monitoring artifact `16002448603` has archive SHA-256 `91893f1dbb18f514b3f2046d63f8b26d8ff567cb1194eb508bb35097e9255d9d`; binding artifact `16003221970` has archive SHA-256 `422cd48d4656e78baaa70bd12d99114a4c937c66bfd0869610cb936266e538f2`. These synthetic receipts do not authenticate source reports or operators and do not establish field truth, production identity, or off-host retention. Claims remain draft-only.
+
+### 6.115 Reject unrecognized pilot field-audit fields offline
+
+The exporter now recomputes known field-audit counts, rate bounds, and verdicts, but the saved `audit` object can still carry unrecognized keys. Require its exact known field set before export and reject unknown fields in a correctly resealed API report. Add a fixture regression and document the closed audit shape. This prevents unreviewed audit claims from appearing in an exported ledger; unsigned receipt provenance remains unverified.
