@@ -27,6 +27,38 @@ EPISODE_AUDIT_INDEX_SCHEMA = "worldos-field-evidence-trial-episode-audit-index/v
 EPISODE_AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v2"
 
 
+def validate_episode_audit_contract(audit: Any, label: str) -> None:
+    """Require the exact evidence scope promised by the v2 local audit report."""
+    if (
+        not isinstance(audit, dict)
+        or audit.get("schema") != EPISODE_AUDIT_SCHEMA
+        or audit.get("decision") != "PASS"
+    ):
+        raise ValueError(f"{label} is not a passing local source-receipt audit")
+    if audit.get("source_hash_status") != "OPERATOR_SUPPLIED_UNVERIFIED":
+        raise ValueError(f"{label} source trust status is unexpected")
+    if audit.get("receipt_content_status") != "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY":
+        raise ValueError(f"{label} lacks verified source-receipt signature status")
+    if (
+        audit.get("receipt_signature_verified") is not True
+        or audit.get("receipt_signer_identity_verified") is not False
+    ):
+        raise ValueError(f"{label} signature scope is invalid")
+    if audit.get("source_manifest_binding_verified") is not True:
+        raise ValueError(f"{label} lacks verified source-manifest binding")
+    principal = audit.get("receipt_signer_principal")
+    if not isinstance(principal, str) or not principal.strip():
+        raise ValueError(f"{label} signer principal is missing")
+    for field in (
+        "episode_manifest_sha256",
+        "receipt_sha256",
+        "receipt_signature_sha256",
+        "receipt_allowed_signers_sha256",
+        "source_sha256",
+    ):
+        _digest(audit.get(field), f"{label}.{field}")
+
+
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     value: dict[str, Any] = {}
     for key, item in pairs:
@@ -168,29 +200,13 @@ def _audit_trial_links(
         if hashlib.sha256(report_bytes).hexdigest() != report_sha256:
             raise ValueError(f"episode audit report bytes do not match the indexed digest for {trial}")
         audit = _parse_object(report_bytes, f"episode audit report for {trial}")
-        if audit.get("schema") != EPISODE_AUDIT_SCHEMA or audit.get("decision") != "PASS":
-            raise ValueError(f"episode audit report for {trial} is not a passing local source-receipt audit")
+        validate_episode_audit_contract(audit, f"episode audit report for {trial}")
         if audit.get("episode_manifest_id") != episode_id:
             raise ValueError(f"episode audit report manifest ID does not match the index for {trial}")
         if audit.get("study_ref") != study_ref:
             raise ValueError(f"episode audit report study reference does not match the frozen frame for {trial}")
         if audit.get("trial_ref") != trial:
             raise ValueError(f"episode audit report trial reference does not match the frozen assignment for {trial}")
-        if audit.get("source_hash_status") != "OPERATOR_SUPPLIED_UNVERIFIED":
-            raise ValueError(f"episode audit report source trust status is unexpected for {trial}")
-        if audit.get("receipt_content_status") != "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY":
-            raise ValueError(f"episode audit report lacks verified source-receipt signature status for {trial}")
-        if audit.get("receipt_signature_verified") is not True or audit.get("receipt_signer_identity_verified") is not False:
-            raise ValueError(f"episode audit report signature scope is invalid for {trial}")
-        if audit.get("source_manifest_binding_verified") is not True:
-            raise ValueError(f"episode audit report lacks verified source-manifest binding for {trial}")
-        if not isinstance(audit.get("receipt_signer_principal"), str) or not audit["receipt_signer_principal"].strip():
-            raise ValueError(f"episode audit report signer principal is missing for {trial}")
-        _digest(audit.get("episode_manifest_sha256"), f"episode audit report {trial}.episode_manifest_sha256")
-        _digest(audit.get("receipt_sha256"), f"episode audit report {trial}.receipt_sha256")
-        _digest(audit.get("receipt_signature_sha256"), f"episode audit report {trial}.receipt_signature_sha256")
-        _digest(audit.get("receipt_allowed_signers_sha256"), f"episode audit report {trial}.receipt_allowed_signers_sha256")
-        _digest(audit.get("source_sha256"), f"episode audit report {trial}.source_sha256")
         seen_episode_ids.add(episode_id)
         linked[trial] = {"episode_manifest_id": episode_id, "audit_report_sha256": report_sha256}
     missing = sorted(required_trials - set(linked))

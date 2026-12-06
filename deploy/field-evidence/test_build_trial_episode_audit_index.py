@@ -38,6 +38,17 @@ class BuildTrialEpisodeAuditIndexTests(unittest.TestCase):
         path.write_text(json.dumps({
             "schema": "worldos-episode-source-receipt-audit/v2",
             "decision": "PASS",
+            "source_manifest_binding_verified": True,
+            "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+            "receipt_content_status": "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY",
+            "receipt_signature_verified": True,
+            "receipt_signer_identity_verified": False,
+            "receipt_signer_principal": "partner-source-verifier",
+            "receipt_sha256": "b" * 64,
+            "receipt_signature_sha256": "d" * 64,
+            "receipt_allowed_signers_sha256": "e" * 64,
+            "episode_manifest_sha256": "f" * 64,
+            "source_sha256": "c" * 64,
             "study_ref": "study-1",
             "trial_ref": trial,
             "episode_manifest_id": episode,
@@ -51,6 +62,23 @@ class BuildTrialEpisodeAuditIndexTests(unittest.TestCase):
         for item in index["audits"]:
             report = self.audit_root / item["audit_report_path"]
             self.assertEqual(item["audit_report_sha256"], hashlib.sha256(report.read_bytes()).hexdigest())
+
+    def test_rejects_unbound_episode_audit(self):
+        self.write_audit("trial-1", "episode_manifest_1", "a.json")
+        path = self.audit_root / "a.json"
+        report = json.loads(path.read_text())
+        report["source_manifest_binding_verified"] = False
+        path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "lacks verified source-manifest binding"):
+            build_index(self.ledger, self.audit_root)
+
+    def test_rejects_episode_audit_without_verified_receipt_signature(self):
+        path = self.write_audit("trial-1", "episode_manifest_1", "a.json")
+        report = json.loads(path.read_text())
+        report["receipt_signature_verified"] = False
+        path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "signature scope is invalid"):
+            build_index(self.ledger, self.audit_root)
 
     def test_missing_evaluable_audit_fails(self):
         (self.audit_root / "nested/b.json").unlink()

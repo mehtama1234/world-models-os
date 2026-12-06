@@ -13,7 +13,7 @@ from typing import Any
 
 from build_trial_episode_audit_index import _audit_files, _unique_object
 from export_pilot_field_ledger import LEDGER_SCHEMA as PILOT_LEDGER_SCHEMA
-from reconcile_trial_frame import EPISODE_AUDIT_SCHEMA, _read_beneath, _serialize
+from reconcile_trial_frame import _read_beneath, _serialize, validate_episode_audit_contract
 
 
 INDEX_SCHEMA = "worldos-field-evidence-pilot-episode-audit-index/v1"
@@ -123,8 +123,7 @@ def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
             report = json.loads(raw, object_pairs_hook=_unique_object)
         except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
             raise ValueError(f"episode audit report {relative} is not valid unambiguous JSON: {exc}") from exc
-        if not isinstance(report, dict) or report.get("schema") != EPISODE_AUDIT_SCHEMA or report.get("decision") != "PASS":
-            raise ValueError(f"episode audit report {relative} is not a passing local source audit")
+        validate_episode_audit_contract(report, f"episode audit report {relative}")
         if report.get("study_ref") != pilot_ref:
             continue
         run_ref = report.get("trial_ref")

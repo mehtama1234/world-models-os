@@ -32,6 +32,12 @@ def linked_row(ref="run-a", episode="episode_manifest_a", source="a" * 64):
 
 def audit(ref="run-a", episode="episode_manifest_a", source="a" * 64):
     return {"schema": "worldos-episode-source-receipt-audit/v2", "decision": "PASS",
+            "source_manifest_binding_verified": True, "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+            "receipt_content_status": "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY",
+            "receipt_signature_verified": True, "receipt_signer_identity_verified": False,
+            "receipt_signer_principal": "partner-source-verifier",
+            "receipt_sha256": "b" * 64, "receipt_signature_sha256": "d" * 64,
+            "receipt_allowed_signers_sha256": "e" * 64,
             "study_ref": "pilot_fixture", "trial_ref": ref, "episode_manifest_id": episode,
             "episode_manifest_sha256": "f" * 64, "source_sha256": source}
 
@@ -89,6 +95,16 @@ class PilotEpisodeAuditIndexTests(unittest.TestCase):
         self.assertEqual(result["decision"], "PASS")
         with self.assertRaisesRegex(ValueError, "missing local source audits"):
             self.build([linked_row()], [])
+
+    def test_rejects_unbound_episode_audit(self):
+        report = audit() | {"source_manifest_binding_verified": False}
+        with self.assertRaisesRegex(ValueError, "lacks verified source-manifest binding"):
+            self.build([linked_row()], [report])
+
+    def test_rejects_episode_audit_without_verified_receipt_signature(self):
+        report = audit() | {"receipt_signature_verified": False}
+        with self.assertRaisesRegex(ValueError, "signature scope is invalid"):
+            self.build([linked_row()], [report])
 
     def test_rejects_mismatched_manifest_source_and_unlinked_audit(self):
         with self.assertRaisesRegex(ValueError, "different manifest"):

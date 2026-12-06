@@ -57,6 +57,13 @@ def make_bundle(root, linked=True):
     ledger_path.write_bytes(serialize_ledger(ledger))
     if linked:
         audit_report = {"schema": "worldos-episode-source-receipt-audit/v2", "decision": "PASS",
+                        "source_manifest_binding_verified": True,
+                        "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
+                        "receipt_content_status": "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY",
+                        "receipt_signature_verified": True, "receipt_signer_identity_verified": False,
+                        "receipt_signer_principal": "partner-source-verifier",
+                        "receipt_sha256": "b" * 64, "receipt_signature_sha256": "d" * 64,
+                        "receipt_allowed_signers_sha256": "e" * 64,
                         "study_ref": "pilot_fixture", "trial_ref": "run-a",
                         "episode_manifest_id": "episode_manifest_1", "episode_manifest_sha256": "a" * 64,
                         "source_sha256": "a" * 64}

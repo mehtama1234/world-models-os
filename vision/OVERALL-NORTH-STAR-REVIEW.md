@@ -492,17 +492,17 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
-| `deploy/field-evidence/reconcile_trial_frame.py` | `39a2f7648842d88256f7c5e7706654c38c35894477d2441107f1714dc021f081` | `complete_source_read` |
+| `deploy/field-evidence/reconcile_trial_frame.py` | `69014aa25c8288e978b3cee3f840c6b3d14dab7b9c56138fafd8cb0e35b74cfd` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `f5e316420b4e3691ea581bfecaa7f9b02030e60f2839f1fe1c0df156a9c3f635` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
 | `deploy/field-evidence/export_pilot_field_ledger.py` | `5a2abbf7e12c478a4d180b4340f14a1b768e330e3ab71bd686c01c7a5c8f0616` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `187cfe63bdd3017105772793646639e29253d6b72fadd985b9f014679674708c` | `complete_source_read` |
-| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `3a60ca41b7dcf747a49fdb9e6949deb5abe7ac6507d3692e10f4f5bcff167e4b` | `complete_source_read` |
-| `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `c14a2484e58ba383a80275975223e1f3e990c980ff17e2a6a2d6bae10834ccf3` | `complete_source_read` |
+| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `68aa37ded458cba66793323c881512074e9d41b3be207e637923a854fe0490af` | `complete_source_read` |
+| `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `bd7e15bf711b04a051fe396d2a8c38b3797417dc23cc257b576535841dd87182` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `8ddf303e2dfc54fd4dedf168f4651551f73379a46fb32de35bb406c2990152f7` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `09aa4a61007773d36f9f92cc2c3afaf1f5a067aa16a8e3f81a5f7022569cf9a3` | `complete_source_read` |
-| `deploy/field-evidence/build_trial_episode_audit_index.py` | `acce92204db3354f09427341e84f67bc9608a8ad072e48e9d30d0a736d85c610` | `complete_source_read` |
-| `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `e151637e5965a668e89ae4bf8f35cbd5fb87241df82a73ea2615a356bb43fb09` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `c8774c473849f4a7bd7ffceb3f34f217fd0d6d8c3a3680e73df1b8fea9e34bcf` | `complete_source_read` |
+| `deploy/field-evidence/build_trial_episode_audit_index.py` | `a90e7c5e9c5a91a741b89fa1b28398cb5da48cff227a2494b526e60477008007` | `complete_source_read` |
+| `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `5aca56d6c59b99f24240845eb09b26231b588ddd3869bb249a4318faa1ac8721` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `79f1f36f058bdde7c16f466a3f83b3a80cdaef806d5171bda5ec618025fe10b1` | `complete_source_read` |
@@ -510,7 +510,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `6673f273b7208912ef87af3818fc6562f233168b82e9fc43da1736f2963974fb` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `27c054dbd766e75607e4abaf6e3a062b667d142644673665a311fb71d908c988` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `6bc4aadeb40b12905e55c9704fdb522702a929d264e6e7f2715b87865dfb9479` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -641,7 +641,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `5a2dade3f7601152418fbe8ea9c0400f8f6c7d7ee27a8e0d2c4e97e472cbc68a` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `f8e5b13a2ea3aaba5fede358a79624794722400d69eb79cb16be576370848812` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -656,4 +656,14 @@ Trial reconciliation now refuses an audit report unless it explicitly carries `s
 
 ### 6.78 Version the episode-bound audit contract
 
-The local audit report schema has advanced from v1 to v2 because it now requires and reports the source-manifest binding result. Both episode-audit index builders and trial reconciliation use the shared v2 schema, so a legacy v1 packet cannot bypass the new binding requirement. A regression confirms v1 is rejected; the complete field-evidence suite passed 84 tests. Hosted CI run `47640862407` is pending on commit `f4fb7ed65d824d1c5c051f1e74186c119cf74123`. The upgrade labels contract shape only; it cannot authenticate a supplied response or prove source origin or physical outcomes.
+The local audit report schema has advanced from v1 to v2 because it now requires and reports the source-manifest binding result. Both episode-audit index builders and trial reconciliation use the shared v2 schema, so a legacy v1 packet cannot bypass the new binding requirement. A regression confirms v1 is rejected; the complete field-evidence suite passed 84 tests. Hosted CI follow-through for the combined evidence changes is pending on the current main workflow. The upgrade labels contract shape only; it cannot authenticate a supplied response or prove source origin or physical outcomes.
+
+
+### 6.79 Require episode binding at every audit-index boundary
+
+Trial reconciliation already required the v2 `source_manifest_binding_verified=true` field, but both trial and pilot index builders accepted a v2 report without checking it. The builders now reject missing or false binding status before including audit digests; the pilot bundle verifier inherits this check by rebuilding the index. Regressions cover false binding in both builders, and the complete field-evidence suite passes 86 tests. This closes a pilot-path bypass in the signed local bundle flow. It verifies a claimed deterministic audit result only; it cannot authenticate the saved API response, signer identity, source origin, or physical outcome. Hosted CI is pending on the current main workflow; claims remain disabled.
+
+
+### 6.80 Require signed-audit scope in both index builders
+
+The shared v2 audit contract validator now requires more than a PASS label and source-manifest binding flag. Trial and pilot index builders also require the expected operator-unverified source status, configured-key signature verification, signer identity remaining false, a nonempty configured principal, and valid receipt, signature, policy, episode-manifest, and source digests. Trial reconciliation uses the same validator, and the pilot bundle verifier inherits it through index rebuilding. Negative regressions cover unverified signatures and binding in both paths. The full field-evidence suite passes 88 tests; source pins and the draft-only claims gate pass. Hosted validation is pending for the current main checkpoint. The contract proves local consistency only; source origin, human signer identity, API authenticity, and physical outcomes remain unverified.

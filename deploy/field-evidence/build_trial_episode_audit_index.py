@@ -14,13 +14,13 @@ from typing import Any
 
 from reconcile_trial_frame import (
     EPISODE_AUDIT_INDEX_SCHEMA,
-    EPISODE_AUDIT_SCHEMA,
     LEDGER_SCHEMA,
     STATUSES,
     _load,
     _ref,
     _read_beneath,
     _serialize,
+    validate_episode_audit_contract,
 )
 
 
@@ -85,8 +85,7 @@ def build_index(ledger_path: Path, audit_root: Path) -> dict[str, Any]:
             raise ValueError(f"episode audit report {relative} is not valid unambiguous JSON: {exc}") from exc
         if not isinstance(report, dict):
             raise ValueError(f"episode audit report {relative} must be a JSON object")
-        if report.get("schema") != EPISODE_AUDIT_SCHEMA or report.get("decision") != "PASS":
-            raise ValueError(f"episode audit report {relative} is not a passing local audit")
+        validate_episode_audit_contract(report, f"episode audit report {relative}")
         if report.get("study_ref") != study_ref:
             continue
         trial_ref = _ref(report.get("trial_ref"), f"episode audit report {relative}.trial_ref")
