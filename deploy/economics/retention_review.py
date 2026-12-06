@@ -20,6 +20,15 @@ from reviewer_authorization import verify_reviewer_credential  # noqa: E402
 
 NAMESPACE = "worldos-economics-retention-review-v1"
 MAX_ASSERTION_BYTES = verify_packet.MAX_REVIEW_BYTES
+PROVIDER_RECHECK_FIELDS = {
+    "schema_version", "decision", "provider", "bucket", "key", "version_id",
+    "source_bundle_sha256", "original_caller_arn", "recheck_caller_arn",
+    "original_capture_manifest_sha256", "distinct_caller_principal_claimed",
+    "object_protection_matches", "public_access_policy_matches", "retrieved_bundle_matches",
+    "recheck_capture_manifest_sha256", "recheck_capture_offline_decision", "provider_rechecked",
+    "provider_responses_authenticated", "reviewer_identity_verified", "reviewer_qualification_verified",
+    "scope",
+}
 
 
 def _timestamp(value: Any, label: str) -> datetime:
@@ -42,13 +51,18 @@ def _provider_recheck(path: Path, *, record: dict[str, Any],
                      verification_report: dict[str, Any]) -> tuple[dict[str, Any], str]:
     raw = retention._read_regular(path, "independent provider recheck report", MAX_ASSERTION_BYTES)
     value = verify_packet._json_bytes(raw, "independent provider recheck report")
-    if not isinstance(value, dict) or raw != _canonical(value):
+    if (not isinstance(value, dict) or set(value) != PROVIDER_RECHECK_FIELDS
+            or raw != _canonical(value)):
         raise retention.RetentionError("provider recheck report must be a deterministic JSON object")
     digest = hashlib.sha256(raw).hexdigest()
     original = record.get("operator", {}).get("principal") if isinstance(record.get("operator"), dict) else None
     expected = verification_report.get("bundle_sha256")
     if (value.get("schema_version") != 1
             or value.get("decision") != "READY_FOR_INDEPENDENT_PROVIDER_RECHECK"
+            or value.get("provider") != "aws-s3"
+            or not isinstance(value.get("bucket"), str) or not value["bucket"]
+            or not isinstance(value.get("key"), str) or not value["key"]
+            or not isinstance(value.get("version_id"), str) or not value["version_id"]
             or value.get("source_bundle_sha256") != expected
             or value.get("original_caller_arn") != original
             or not isinstance(value.get("recheck_caller_arn"), str)

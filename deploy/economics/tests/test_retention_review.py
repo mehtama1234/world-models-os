@@ -38,6 +38,10 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
         recheck_report = {
             "schema_version": 1,
             "decision": "READY_FOR_INDEPENDENT_PROVIDER_RECHECK",
+            "provider": "aws-s3",
+            "bucket": "worldos-retention-test",
+            "key": "economics/portable.zip",
+            "version_id": "version-42",
             "source_bundle_sha256": self.operator_report["bundle_sha256"],
             "original_caller_arn": record["operator"]["principal"],
             "recheck_caller_arn": "arn:aws:sts::123456789012:assumed-role/independent-reviewer/session",
@@ -132,6 +136,15 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 conflict_check_ref="conflict-check:test",
                 provider_recheck_report_path=self.recheck_report_path,
             )
+
+    def test_rejects_unknown_provider_recheck_report_fields(self):
+        self._prepare_and_sign(outcome="REJECT")
+        report = json.loads(self.recheck_report_path.read_text())
+        report["unreviewed_extension"] = "must not be silently accepted"
+        self.recheck_report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+        self.recheck_report_path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "provider recheck report must be a deterministic JSON object"):
+            self._verify()
 
     def test_review_signature_binds_exact_provider_recheck_report(self):
         self._prepare_and_sign(outcome="REJECT")
