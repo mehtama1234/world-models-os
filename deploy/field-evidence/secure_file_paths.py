@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import stat
+import time
 from pathlib import Path
 
 
 MAX_READ_CHUNK = 1024 * 1024
+PRIVATE_ARTIFACT_TEMP = re.compile(r"^\.worldos-artifact-[0-9a-f]{24}\.tmp$")
 
 
 def _directory_fd(path: Path) -> int:
@@ -215,5 +218,45 @@ def unlink_private_file(path: Path, label: str = "output") -> None:
             raise ValueError(f"{label} must be a regular file")
         os.unlink(path.name, dir_fd=parent_fd)
         os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
+def inspect_private_artifact_temps(
+    directory: Path, minimum_age_seconds: int, now: float | None = None
+) -> list[dict[str, object]]:
+    """List recognized artifact staging files without changing the directory."""
+    if type(minimum_age_seconds) is not int or minimum_age_seconds < 0:
+        raise ValueError("minimum artifact age must be a nonnegative integer")
+    parent_fd = _directory_fd(directory)
+    try:
+        metadata = os.fstat(parent_fd)
+        if (not stat.S_ISDIR(metadata.st_mode) or stat.S_IMODE(metadata.st_mode) & 0o077
+                or metadata.st_uid != os.geteuid()):
+            raise ValueError("artifact directory must be owned by the current user and private mode-0700")
+        current_time = time.time() if now is None else now
+        findings: list[dict[str, object]] = []
+        for name in sorted(os.listdir(parent_fd)):
+            if not PRIVATE_ARTIFACT_TEMP.fullmatch(name):
+                continue
+            item = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+            age_seconds = max(0, int(current_time - item.st_mtime))
+            safe = (
+                stat.S_ISREG(item.st_mode)
+                and item.st_uid == os.geteuid()
+                and not (stat.S_IMODE(item.st_mode) & 0o077)
+            )
+            status = (
+                "STALE_CANDIDATE" if safe and age_seconds >= minimum_age_seconds
+                else "RECENT" if safe
+                else "UNSAFE"
+            )
+            findings.append({
+                "name": name,
+                "status": status,
+                "size_bytes": item.st_size if stat.S_ISREG(item.st_mode) else None,
+                "age_seconds": age_seconds,
+            })
+        return findings
     finally:
         os.close(parent_fd)
