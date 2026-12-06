@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ddecbf6e759f5ea6df6b3ae7659c9073f0c0091ab5f7f55d7a53ffead75c8c23` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `04b44aa2a8c91470aca4eeca665a1d05412a42afb9a1d6320e93a021a82e2054` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -723,8 +723,8 @@ Local kernels no longer appear as zero-cost workers. Inventory and route receipt
 
 ### 6.92 Durably sync private field-evidence outputs
 
-The shared exclusive writer flushes and synchronizes mode-0600 artifact bytes before synchronizing the parent directory and returning. Paired-output cleanup synchronizes the directory after unlinking a partially created artifact. The focused field-evidence suite passes 104 tests. Commit `192dc90c259f81ea15ec45d7961e899957dd457b` passed all three required hosted gates in run `47656282760`. Operator documentation describes the crash-durability boundary and filesystem limitations. These calls improve local crash consistency only where the filesystem honors `fsync`; they do not establish partner provenance, source truth, or physical outcomes.
+The shared exclusive writer flushes and synchronizes mode-0600 artifact bytes before synchronizing the parent directory and returning. Paired-output cleanup synchronizes the directory after unlinking a partially created artifact. The focused field-evidence suite passes 104 tests. Commit `192dc90c259f81ea15ec45d7961e899957dd457b` passed all three required hosted gates in run `47656282760`; artifact verifier `47657470838` passed. Operator documentation describes the crash-durability boundary and filesystem limitations. These calls improve local crash consistency only where the filesystem honors `fsync`; they do not establish partner provenance, source truth, or physical outcomes.
 
 ### 6.93 Remove new artifacts after durable-write failures
 
-If a private evidence write or its durability sync fails, the writer now attempts descriptor-relative cleanup and re-syncs the parent directory. Before unlinking, it checks that the path still names the inode it created, preserving a replacement file. Regressions inject file and directory `fsync` failures and check cleanup while keeping the original I/O error visible. The cleanup remains best effort when the filesystem also rejects unlink or directory sync; it does not prove external storage durability, provenance, or physical outcomes. Local validation and hosted acceptance are pending.
+If a private evidence write or its durability sync fails, the writer attempts descriptor-relative cleanup and re-syncs the parent directory. Before unlinking, it checks that the path still names the inode it created, preserving a replacement file. Regressions inject file and directory `fsync` failures and check cleanup while keeping the original I/O error visible. Implementation commit `ac9f778cf7dcda46df0533edee769e22ddc909d0` passed all required hosted gates in run `47657742386`; post-run artifact verifier `47658672844` passed. A follow-up exact-commit regression for replacement-inode preservation is in local commit `f2299ac` and awaits hosted validation. Cleanup is best effort if the filesystem also rejects unlink or directory sync; this does not prove external storage durability, provenance, or physical outcomes.
