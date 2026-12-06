@@ -16,7 +16,7 @@ from verify_source_files import BOUND_RECEIPT_SCHEMA, RECEIPT_SCHEMA, verify_sou
 from episode_audit_attestation import sign_report
 
 
-AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v2"
+AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v3"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_EPISODE_BYTES = 4 * 1024 * 1024
 MAX_RECEIPT_BYTES = 64 * 1024 * 1024
@@ -68,9 +68,9 @@ def audit_link(
     allowed_signers_path: Path,
     principal: str,
     allowed_signers_sha256: str,
-    auditor_signing_key: Path | None = None,
-    auditor_principal: str | None = None,
-    auditor_allowed_signers_sha256: str | None = None,
+    auditor_signing_key: Path,
+    auditor_principal: str,
+    auditor_allowed_signers_sha256: str,
 ) -> dict[str, Any]:
     _, episode = _load_object(episode_path, MAX_EPISODE_BYTES, "episode response")
     receipt_bytes, receipt = _load_object(receipt_path, MAX_RECEIPT_BYTES, "source verification receipt")
@@ -171,11 +171,7 @@ def audit_link(
         "verified_file_count": receipt["verified_file_count"],
         "scope": "The supplied episode response, signed local receipt, manifest, and local source bytes agree; the signature proves configured-key possession and exact receipt bytes only. This audit does not authenticate the API response, signer identity or role, governed reference, source origin, consent, privacy, retention, field validity, or population coverage.",
     }
-    if auditor_signing_key is not None:
-        if auditor_principal is None or auditor_allowed_signers_sha256 is None:
-            raise ValueError("auditor principal and pinned auditor allowed-signers digest are required")
-        return sign_report(report, auditor_signing_key, auditor_principal, auditor_allowed_signers_sha256)
-    return report
+    return sign_report(report, auditor_signing_key, auditor_principal, auditor_allowed_signers_sha256)
 
 
 def main(argv: list[str] | None = None) -> int:

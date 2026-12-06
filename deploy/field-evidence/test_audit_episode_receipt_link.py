@@ -83,6 +83,7 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
 
     def test_valid_inputs_produce_bounded_path_free_report(self):
         report = self.audit()
+        self.assertEqual(report["schema"], "worldos-episode-source-receipt-audit/v3")
         self.assertEqual(report["decision"], "PASS")
         self.assertEqual(report["study_ref"], "opaque-study-001")
         self.assertEqual(report["trial_ref"], "opaque-trial-001")
@@ -108,10 +109,12 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
     def test_receipt_signature_requires_configured_principal_and_policy_pin(self):
         with self.assertRaisesRegex(ValueError, "signature verification failed"):
             audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
-                       self.allowed_signers, "different-principal", self.allowed_signers_sha256)
+                       self.allowed_signers, "different-principal", self.allowed_signers_sha256,
+                       self.signing_key, "partner-source-verifier", self.auditor_policy_sha256)
         with self.assertRaisesRegex(ValueError, "does not match its pinned digest"):
             audit_link(self.episode, self.receipt, self.manifest, self.root, self.signature,
-                       self.allowed_signers, "partner-source-verifier", "f" * 64)
+                       self.allowed_signers, "partner-source-verifier", "f" * 64,
+                       self.signing_key, "partner-source-verifier", self.auditor_policy_sha256)
 
     def test_tampered_signature_fails_closed(self):
         self.signature.write_bytes(b"not a valid OpenSSH signature")

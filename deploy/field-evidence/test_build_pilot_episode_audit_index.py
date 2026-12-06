@@ -32,7 +32,7 @@ def linked_row(ref="run-a", episode="episode_manifest_a", source="a" * 64):
 
 
 def audit(ref="run-a", episode="episode_manifest_a", source="a" * 64):
-    return {"schema": "worldos-episode-source-receipt-audit/v2", "decision": "PASS",
+    return {"schema": "worldos-episode-source-receipt-audit/v3", "decision": "PASS",
             "source_manifest_binding_verified": True, "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
             "receipt_content_status": "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY",
             "receipt_signature_verified": True, "receipt_signer_identity_verified": False,

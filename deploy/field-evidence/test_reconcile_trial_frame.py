@@ -142,7 +142,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
             audits = audits[:1]
         for trial, episode_id in audits:
             value = {
-                "schema": "worldos-episode-source-receipt-audit/v2",
+                "schema": "worldos-episode-source-receipt-audit/v3",
                 "decision": "PASS",
                 "episode_manifest_id": episode_id,
                 "episode_manifest_sha256": "a" * 64,

@@ -38,7 +38,7 @@ class BuildTrialEpisodeAuditIndexTests(unittest.TestCase):
         path = self.audit_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         report = {
-            "schema": "worldos-episode-source-receipt-audit/v2",
+            "schema": "worldos-episode-source-receipt-audit/v3",
             "decision": "PASS",
             "source_manifest_binding_verified": True,
             "source_hash_status": "OPERATOR_SUPPLIED_UNVERIFIED",
@@ -92,6 +92,14 @@ class BuildTrialEpisodeAuditIndexTests(unittest.TestCase):
         report.pop("auditor_attestation")
         path.write_text(json.dumps(report), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "missing a supported auditor attestation"):
+            self.build_index()
+
+    def test_rejects_legacy_v2_audit_contract(self):
+        path = self.write_audit("trial-1", "episode_manifest_1", "a.json")
+        report = json.loads(path.read_text())
+        report["schema"] = "worldos-episode-source-receipt-audit/v2"
+        path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "not a passing local source-receipt audit"):
             self.build_index()
 
     def test_missing_evaluable_audit_fails(self):

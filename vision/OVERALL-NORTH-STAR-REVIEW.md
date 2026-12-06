@@ -492,27 +492,27 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/backend/requirements-prod.lock` | `dfb659297ab0bbb053111490fecc7b9ed252ee58a5622ebeb5d8ee45310c92cb` | `complete_source_read` |
 | `deploy/releases/python_lock_sbom.py` | `c0d12aeb2dd0d628c4e4e5d198244485b8afcb32ba40c3213bb8dbde1adbd96f` | `complete_source_read` |
 | `deploy/releases/reconcile_image_dependencies.py` | `1f93d033202e41b9f12ef991b891f87a7f0e78ba36f949dd6119fa78ef96fe0d` | `complete_source_read` |
-| `deploy/field-evidence/reconcile_trial_frame.py` | `63665c1db13e9dfb6bbd941ef64c95235c38a7d968a3454a867a1bbb45a61266` | `complete_source_read` |
+| `deploy/field-evidence/reconcile_trial_frame.py` | `f6b9327532b39e901a08ff80904f66d690e24cde1c867fbaf6339bfd0f33b8a9` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `f5e316420b4e3691ea581bfecaa7f9b02030e60f2839f1fe1c0df156a9c3f635` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
 | `deploy/field-evidence/export_pilot_field_ledger.py` | `5a2abbf7e12c478a4d180b4340f14a1b768e330e3ab71bd686c01c7a5c8f0616` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `187cfe63bdd3017105772793646639e29253d6b72fadd985b9f014679674708c` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `041e6011e260c44fe3089c9e8fcc829922a1587b789aac2191903518b6316143` | `complete_source_read` |
-| `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `53ef88d0b03246d5da12f5a834f585eadea7b6e1a57c08c79fe873f6429e72c3` | `complete_source_read` |
+| `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `aaf2e26ff3b0877b3aeadc90fb127beb1b9e841c2098c0ef26f43a11aaee3389` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `ca9b9d4f7c3985351a2712d14a8221fb409e77910510def040649f29de3319e3` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `1d47d086cd87615e0c4884ea03067d48b0eef7bee0ee36d570715146ccde5cb1` | `complete_source_read` |
 | `deploy/field-evidence/build_trial_episode_audit_index.py` | `e0a28779bdec7995ee976fde07e686cf754a6e035fcaf5bd57e4b8f2288deb42` | `complete_source_read` |
-| `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `8ce2555a695e1f3e4a497c083d89adff9f523dece36a98a62c8701aa794ea30e` | `complete_source_read` |
+| `deploy/field-evidence/test_build_trial_episode_audit_index.py` | `d2917e976ea7dcff5de9727d07ba3e63c1ba83582822c64d06324f1665dcf97a` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
-| `deploy/field-evidence/test_reconcile_trial_frame.py` | `954266b67634f0ee1bf7fa21a18a31dc005220fb154d26c786af746049dfb015` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `fc3161cb6c56148b5abb53724a0355d1a80e5877cfce324c102839b480434501` | `complete_source_read` |
+| `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `e91245efabb3e398c47fbee4b54d675f9da6ed027f5f306071b71e4a449d1caa` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `7ac00f8940ae1b0251998b0bdab5ae88bf7767167187b684402dfce3293293dc` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `5c007045a0a8e908f7b42789a464468ae5abeac485308731bf2847a7d57e4c78` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `e24809415d08b998c1c7cb18023d9d5c7115a2d8acdeabd53b62eb2ff2b87af2` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `96da3d1def50d16e78ded1f38d878822cf478cdf26fabf12e94b9f030c0f7848` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `12c754dd7319d5e6bfa84927ac56e86e2737ecda17b35da02e8fe495bd6c38ef` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a20fc95fd2c62dd693e540c70333173f14dfa522a5203b9306885199d1b52b06` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ca6263d01683f1eccf271285c4c59896ca74b8df64976c3858b6b59e1cb6edb1` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -673,4 +673,4 @@ The shared v2 audit contract validator now requires more than a PASS label and s
 
 ### 6.81 Require auditor-attested episode reports end to end
 
-Episode audit reports now carry a detached OpenSSH attestation over canonical report content and record the configured auditor principal and pinned allowed-signers digest. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification require and verify the attestation using the exact configured policy bytes. Local coverage rejects unsigned forged PASS reports, changed report content, wrong principals, and policy mismatches. The full field-evidence suite passes 91 tests and full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile checks. Hosted follow-through is pending. The attestation proves configured-key possession and exact report content only; it does not establish human signer identity or role, API-response authenticity, source origin, or physical outcomes. Claims remain disabled.
+Episode audit reports use schema v3 and require a detached OpenSSH attestation over canonical report content, recording the configured auditor principal and pinned allowed-signers digest. The producer cannot return an unsigned report. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification require and verify the attestation using the exact configured policy bytes. Local coverage rejects unsigned forged PASS reports, legacy v2 reports, changed report content, wrong principals, and policy mismatches. The full field-evidence suite passes 92 tests and full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile checks. Hosted follow-through for the initial implementation commit is pending. The attestation proves configured-key possession and exact report content only; it does not establish human signer identity or role, API-response authenticity, source origin, or physical outcomes. Claims remain disabled.
