@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a8bba8306f87e7f0d242c13bdfa8774cc2baf48d151492a22d941a599d0017d2` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `839efae15154325f27703a31d0c764ff30ac147c0802541ada3e4104049358b6` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -683,7 +683,7 @@ Audit report creation requires the auditor private key. Rechecking a saved repor
 
 ### 6.83 Create auditor reports with private, no-overwrite output
 
-The episode-audit CLI now creates reports only inside an existing mode-0700 directory, with mode-0600 output, exclusive creation, and no symlink following. A collision leaves the prior report unchanged. Regressions cover output permissions, overwrite refusal, symlink targets, and non-private directories; the complete field-evidence suite passes 94 tests. Operator instructions describe the required directory boundary. This protects local report handling but does not establish host identity, signer identity, evidence authenticity, or physical outcomes. Hosted validation is pending.
+The episode-audit CLI now creates reports only inside an existing mode-0700 directory, with mode-0600 output, exclusive creation, and no symlink following. A collision leaves the prior report unchanged. Regressions cover output permissions, overwrite refusal, symlink targets, and non-private directories; the complete field-evidence suite passes 94 tests. Operator instructions describe the required directory boundary. Commit `f3d6e755ec98e326e04d7f82e57cf1b1547f73eb` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and the source-pin/draft-only claims gates in hosted run `47649281448`; artifact verifier run `47649891391` passed. This protects local report handling but does not establish host identity, signer identity, evidence authenticity, or physical outcomes.
 
 
 ### 6.84 Protect auditor signing-key file use
