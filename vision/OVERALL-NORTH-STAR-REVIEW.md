@@ -361,7 +361,7 @@ The 6.64 packet now has an optional `ACCEPT`/`REJECT` review block. The verifier
 
 ### 6.66 Make reviewer authorization evidence machine-checkable
 
-Prepare an optional credential packet and verifier that bind a reviewer principal and key fingerprint to a separately governed qualification policy, review scope, and bounded validity window. Require an authority signature and exact policy/credential byte pins before the review assertion verifier can report that the credential signature is structurally valid. Do not claim real-world identity, professional qualification, independence, conflict-free judgment, or release approval from cryptographic verification alone. Preserve current `UNKNOWN`/`NOT_RUN` release and claims states until authorized external evidence and qualified human decisions are supplied.
+The verifier now requires an authority-signed credential whenever it binds an `ACCEPT` or `REJECT` retention review. The schema binds reviewer principal, exact reviewer allowed-signers digest, qualification reference/policy digest, a single `monitoring_evidence_retention` scope, and a validity window containing `reviewed_utc`. A separately pinned OpenSSH authority policy verifies exact credential bytes under its own namespace. The deterministic report carries the exact record, review signature, credential, credential-signature, and authority-policy digests and the authority principal. Disposable Ed25519 acceptance covers valid bindings, missing credentials, excess scope, expiry, tampered credential signatures, packet tampering, and retains reviewer identity/qualification and external assertions as false. The release suite passed 141 tests and production acceptance passed 77 tests; all 155 local source pins and the draft-only claims gate passed. This verifies declared authorization bytes and configured key possession only; it does not establish the authority's standing, a real person's identity, professional qualification, independence, or conflict-free judgment. Hosted CI and commit/push are pending.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -493,7 +493,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `93f08d34ffede40509fec67415309881b6a83b91b598e42c92a3f376dd69771e` | `selected_sections_read` |
+| `deploy/releases/README.md` | 375fce562a5537255b34d822113d58f41eb136853140f78630181e6d64410dfe | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
@@ -593,6 +593,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | `8568bfc6f7f6521bc7fc631730ccd6207c92401bdec6c114c13713cfcc8c9904` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `20a8fe5d947989bfcd4a7fcb1dec078bd7b9b1d10a846af8ed062e7ba5caa663` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | c07c69a5f9362f726f3b62e189901f97366e5c05eecab6e943e6c0f1245f275f | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | 3932f2e63fe62b14d07919ff5dcb3c9df6337d088d356df0fc39feb7a18e110a | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
+| `deploy/releases/reviewer-authorization-credential.template.json` | 402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e | `complete_source_read` |

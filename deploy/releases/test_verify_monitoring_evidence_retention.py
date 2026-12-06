@@ -14,6 +14,7 @@ from test_monitoring_evidence_bundle import MonitoringEvidenceBundleTests
 from verify_monitoring_evidence_retention import (
     RetentionError,
     REVIEW_SIGNATURE_NAMESPACE,
+    REVIEWER_AUTHORIZATION_NAMESPACE,
     initialize_record,
     main as retention_main,
     verify_record,
@@ -206,17 +207,105 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
             subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n",
                             REVIEW_SIGNATURE_NAMESPACE, str(packet_path)], check=True, capture_output=True)
             signature = Path(str(packet_path) + ".sig")
+            authority_key = root / "qualification-authority-key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(authority_key)],
+                           check=True, capture_output=True)
+            authority_public = Path(str(authority_key) + ".pub").read_text().split()
+            authority_signers = root / "qualification-authority-signers"
+            authority_signers.write_text(f"qualification-authority {authority_public[0]} {authority_public[1]}\n")
+            authority_digest = hashlib.sha256(authority_signers.read_bytes()).hexdigest()
+            valid_from = reviewed - timedelta(days=1)
+            valid_until = reviewed + timedelta(days=1)
+            credential = {
+                "schema_version": 1, "credential_id": "test-reviewer-credential-1",
+                "reviewer_principal": "reviewer-asserted",
+                "review_allowed_signers_sha256": allowed_signers_digest,
+                "qualification_ref": "opaque-qualification-record",
+                "qualification_policy_sha256": "f" * 64,
+                "scopes": ["monitoring_evidence_retention"],
+                "valid_from_utc": valid_from.isoformat().replace("+00:00", "Z"),
+                "valid_until_utc": valid_until.isoformat().replace("+00:00", "Z"),
+            }
+            credential_path = root / "reviewer-authorization.json"
+            credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
+                            REVIEWER_AUTHORIZATION_NAMESPACE, str(credential_path)], check=True, capture_output=True)
             report = verify_record(
                 bundle, packet_path, evidence, restored, review_signature=signature,
                 review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
                 review_allowed_signers_sha256=allowed_signers_digest,
+                reviewer_credential=credential_path,
+                reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                qualification_authority_allowed_signers=authority_signers,
+                qualification_authority_principal="qualification-authority",
+                qualification_authority_allowed_signers_sha256=authority_digest,
             )
             self.assertEqual(report["decision"], "SIGNED_REVIEW_ASSERTION_BOUND")
             self.assertTrue(report["review_signature_verified"])
+            self.assertEqual(report["record_sha256"], hashlib.sha256(packet_path.read_bytes()).hexdigest())
+            self.assertEqual(report["reviewer_principal"], "reviewer-asserted")
+            self.assertEqual(report["qualification_policy_sha256"], "f" * 64)
+            self.assertEqual(report["review_signature_sha256"], hashlib.sha256(signature.read_bytes()).hexdigest())
+            self.assertEqual(report["review_allowed_signers_sha256"], allowed_signers_digest)
+            self.assertTrue(report["reviewer_authorization_credential_signature_verified"])
+            self.assertEqual(report["reviewer_authorization_credential_sha256"],
+                             hashlib.sha256(credential_path.read_bytes()).hexdigest())
+            self.assertEqual(report["reviewer_authorization_signature_sha256"],
+                             hashlib.sha256(Path(str(credential_path) + ".sig").read_bytes()).hexdigest())
+            self.assertEqual(report["qualification_authority_allowed_signers_sha256"], authority_digest)
             self.assertFalse(report["reviewer_identity_verified"])
             self.assertFalse(report["reviewer_qualification_verified"])
             self.assertFalse(report["assertions_authenticated"])
             self.assertFalse(report["independent_review_authenticated"])
+            with self.assertRaisesRegex(RetentionError, "requires a reviewer authorization credential"):
+                verify_record(bundle, packet_path, evidence, restored,
+                              review_signature=signature, review_allowed_signers=allowed_signers,
+                              review_principal="reviewer-asserted",
+                              review_allowed_signers_sha256=allowed_signers_digest)
+            credential["scopes"] = ["unrelated_scope"]
+            credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+            with self.assertRaisesRegex(RetentionError, "scope must be monitoring_evidence_retention"):
+                verify_record(
+                    bundle, packet_path, evidence, restored, review_signature=signature,
+                    review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                    review_allowed_signers_sha256=allowed_signers_digest,
+                    reviewer_credential=credential_path,
+                    reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    qualification_authority_allowed_signers=authority_signers,
+                    qualification_authority_principal="qualification-authority",
+                    qualification_authority_allowed_signers_sha256=authority_digest,
+                )
+            credential["scopes"] = ["monitoring_evidence_retention"]
+            credential["valid_until_utc"] = (reviewed - timedelta(seconds=1)).isoformat().replace("+00:00", "Z")
+            credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+            with self.assertRaisesRegex(RetentionError, "outside the reviewer authorization credential validity window"):
+                verify_record(
+                    bundle, packet_path, evidence, restored, review_signature=signature,
+                    review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                    review_allowed_signers_sha256=allowed_signers_digest,
+                    reviewer_credential=credential_path,
+                    reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    qualification_authority_allowed_signers=authority_signers,
+                    qualification_authority_principal="qualification-authority",
+                    qualification_authority_allowed_signers_sha256=authority_digest,
+                )
+            credential["valid_until_utc"] = valid_until.isoformat().replace("+00:00", "Z")
+            credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+            credential["credential_id"] = "tampered-credential"
+            credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+            with self.assertRaisesRegex(RetentionError, "credential signature verification failed"):
+                verify_record(
+                    bundle, packet_path, evidence, restored, review_signature=signature,
+                    review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                    review_allowed_signers_sha256=allowed_signers_digest,
+                    reviewer_credential=credential_path,
+                    reviewer_credential_signature=Path(str(credential_path) + ".sig"),
+                    qualification_authority_allowed_signers=authority_signers,
+                    qualification_authority_principal="qualification-authority",
+                    qualification_authority_allowed_signers_sha256=authority_digest,
+                )
+            credential["credential_id"] = "test-reviewer-credential-1"
+            credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
             packet["object"]["object_ref"] = "changed-object-reference"
             packet_path.write_text(json.dumps(packet, sort_keys=True, indent=2) + "\n")
             with self.assertRaisesRegex(RetentionError, "signature verification failed"):

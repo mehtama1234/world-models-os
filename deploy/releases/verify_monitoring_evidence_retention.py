@@ -28,6 +28,9 @@ EVIDENCE_KINDS = {"provider_object_capture", "access_policy_capture", "restore_c
 MAX_EVIDENCE_FILE = 20 * 1024 * 1024
 MAX_EVIDENCE_TOTAL = 100 * 1024 * 1024
 REVIEW_SIGNATURE_NAMESPACE = "worldos-monitoring-evidence-retention-v1"
+REVIEWER_AUTHORIZATION_NAMESPACE = "worldos-reviewer-authorization-v1"
+MAX_CREDENTIAL_BYTES = 64 * 1024
+MAX_ALLOWED_SIGNERS_BYTES = 1024 * 1024
 
 
 class RetentionError(ValueError):
@@ -68,6 +71,83 @@ def _utc(value: Any, label: str) -> datetime | None:
     if parsed.utcoffset() != timedelta(0):
         raise RetentionError(f"{label} must be UTC")
     return parsed
+
+
+def _verify_reviewer_credential(
+    credential_path: Path, signature_path: Path, authority_allowed_signers: Path,
+    authority_principal: str, authority_allowed_signers_sha256: str,
+    *, reviewer_principal: str, reviewer_allowed_signers_sha256: str,
+    qualification_ref: str, qualification_policy_sha256: str, reviewed_utc: datetime,
+    runner: Any,
+) -> dict[str, str]:
+    """Verify a signed reviewer authorization credential and return its byte digest.
+
+    This checks declared credential bindings and key possession, not real-world
+    authority standing, reviewer identity, or professional qualification.
+    """
+    if credential_path.is_symlink() or not credential_path.is_file() or credential_path.stat().st_size > MAX_CREDENTIAL_BYTES:
+        raise RetentionError("reviewer authorization credential must be a regular file no larger than 64 KiB")
+    if signature_path.is_symlink() or not signature_path.is_file() or signature_path.stat().st_size > MAX_CREDENTIAL_BYTES:
+        raise RetentionError("reviewer authorization signature must be a regular file no larger than 64 KiB")
+    if (authority_allowed_signers.is_symlink() or not authority_allowed_signers.is_file()
+            or authority_allowed_signers.stat().st_size > MAX_ALLOWED_SIGNERS_BYTES):
+        raise RetentionError("qualification authority allowed-signers policy must be a regular file no larger than 1 MiB")
+    if not isinstance(authority_principal, str) or not authority_principal.strip():
+        raise RetentionError("qualification authority principal must be nonempty")
+    if not isinstance(authority_allowed_signers_sha256, str) or not SHA256_RE.fullmatch(authority_allowed_signers_sha256):
+        raise RetentionError("qualification authority allowlist digest must be lowercase SHA-256")
+    if hashlib.sha256(authority_allowed_signers.read_bytes()).hexdigest() != authority_allowed_signers_sha256:
+        raise RetentionError("qualification authority allowed-signers policy does not match its pinned digest")
+    raw = credential_path.read_bytes()
+    try:
+        credential = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                                parse_constant=lambda value: (_ for _ in ()).throw(RetentionError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, RetentionError) as exc:
+        raise RetentionError("reviewer authorization credential must be unambiguous UTF-8 JSON") from exc
+    fields = {"schema_version", "credential_id", "reviewer_principal", "review_allowed_signers_sha256",
+              "qualification_ref", "qualification_policy_sha256", "scopes", "valid_from_utc", "valid_until_utc"}
+    if not isinstance(credential, dict) or set(credential) != fields:
+        raise RetentionError("reviewer authorization credential fields do not match schema version 1")
+    if type(credential["schema_version"]) is not int or credential["schema_version"] != 1:
+        raise RetentionError("reviewer authorization credential schema_version must be 1")
+    for name in ("credential_id", "reviewer_principal", "qualification_ref"):
+        if not isinstance(credential[name], str) or not credential[name].strip():
+            raise RetentionError(f"reviewer authorization credential {name} must be nonempty")
+    for name in ("review_allowed_signers_sha256", "qualification_policy_sha256"):
+        if not isinstance(credential[name], str) or not SHA256_RE.fullmatch(credential[name]):
+            raise RetentionError(f"reviewer authorization credential {name} must be lowercase SHA-256")
+    if credential["reviewer_principal"] != reviewer_principal:
+        raise RetentionError("reviewer authorization credential principal does not match the review")
+    if credential["review_allowed_signers_sha256"] != reviewer_allowed_signers_sha256:
+        raise RetentionError("reviewer authorization credential does not bind the review signing policy")
+    if credential["qualification_ref"] != qualification_ref:
+        raise RetentionError("reviewer authorization credential does not bind the qualification reference")
+    if credential["qualification_policy_sha256"] != qualification_policy_sha256:
+        raise RetentionError("reviewer authorization credential does not bind the qualification policy digest")
+    if not isinstance(credential["scopes"], list) or credential["scopes"] != ["monitoring_evidence_retention"]:
+        raise RetentionError("reviewer authorization credential scope must be monitoring_evidence_retention only")
+    valid_from = _utc(credential["valid_from_utc"], "credential.valid_from_utc")
+    valid_until = _utc(credential["valid_until_utc"], "credential.valid_until_utc")
+    if valid_from is None or valid_until is None or valid_from >= valid_until:
+        raise RetentionError("reviewer authorization credential validity window is invalid")
+    if not (valid_from <= reviewed_utc < valid_until):
+        raise RetentionError("reviewed_utc is outside the reviewer authorization credential validity window")
+    try:
+        result = runner([
+            "ssh-keygen", "-Y", "verify", "-f", str(authority_allowed_signers.resolve()),
+            "-I", authority_principal, "-n", REVIEWER_AUTHORIZATION_NAMESPACE,
+            "-s", str(signature_path.resolve()),
+        ], check=False, capture_output=True, input=raw, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RetentionError(f"reviewer authorization signature verification failed: {type(exc).__name__}") from exc
+    if result.returncode:
+        raise RetentionError("reviewer authorization credential signature verification failed")
+    return {
+        "credential_sha256": hashlib.sha256(raw).hexdigest(),
+        "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
+        "authority_principal": authority_principal,
+        "authority_allowed_signers_sha256": authority_allowed_signers_sha256,
+    }
 
 
 def initialize_record(bundle_path: Path, output_path: Path) -> dict[str, Any]:
@@ -139,6 +219,11 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                   review_allowed_signers: Path | None = None,
                   review_principal: str | None = None,
                   review_allowed_signers_sha256: str | None = None,
+                  reviewer_credential: Path | None = None,
+                  reviewer_credential_signature: Path | None = None,
+                  qualification_authority_allowed_signers: Path | None = None,
+                  qualification_authority_principal: str | None = None,
+                  qualification_authority_allowed_signers_sha256: str | None = None,
                   runner: Any = subprocess.run) -> dict[str, Any]:
     bundle_report = verify_bundle(bundle_path)
     restored_digest: str | None = None
@@ -264,8 +349,18 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     supplied_signature_args = [item is not None for item in signature_args]
     if any(supplied_signature_args) and not all(supplied_signature_args):
         raise RetentionError("review signature verification requires signature, allowlist, principal, and allowlist digest")
+    credential_args = (reviewer_credential, reviewer_credential_signature,
+                       qualification_authority_allowed_signers,
+                       qualification_authority_principal,
+                       qualification_authority_allowed_signers_sha256)
+    if any(item is not None for item in credential_args) and not all(item is not None for item in credential_args):
+        raise RetentionError("reviewer authorization verification requires credential, signature, authority allowlist, authority principal, and authority allowlist digest")
+    if any(item is not None for item in credential_args) and not all(supplied_signature_args):
+        raise RetentionError("reviewer authorization credential cannot be checked without the signed review assertion")
     review_decision = review["decision"]
     review_signature_verified = False
+    reviewer_authorization_credential_verified = False
+    reviewer_authorization: dict[str, str] | None = None
     if not isinstance(review_decision, str) or review_decision not in {"NOT_RUN", "ACCEPT", "REJECT"}:
         raise RetentionError("review.decision must be NOT_RUN, ACCEPT, or REJECT")
     if review_decision == "NOT_RUN":
@@ -296,10 +391,11 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
             assert review_signature is not None and review_allowed_signers is not None and review_principal is not None
             if review_principal != review["reviewer_principal"]:
                 raise RetentionError("review principal does not match the packet assertion")
-            if review_signature.is_symlink() or not review_signature.is_file():
-                raise RetentionError("review signature must be a regular file")
-            if review_allowed_signers.is_symlink() or not review_allowed_signers.is_file():
-                raise RetentionError("review allowed-signers policy must be a regular file")
+            if review_signature.is_symlink() or not review_signature.is_file() or review_signature.stat().st_size > MAX_CREDENTIAL_BYTES:
+                raise RetentionError("review signature must be a regular file no larger than 64 KiB")
+            if (review_allowed_signers.is_symlink() or not review_allowed_signers.is_file()
+                    or review_allowed_signers.stat().st_size > MAX_ALLOWED_SIGNERS_BYTES):
+                raise RetentionError("review allowed-signers policy must be a regular file no larger than 1 MiB")
             allowlist_digest = hashlib.sha256(review_allowed_signers.read_bytes()).hexdigest()
             if allowlist_digest != review["allowed_signers_sha256"]:
                 raise RetentionError("review allowed-signers file does not match the packet's pinned digest")
@@ -314,6 +410,23 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
             if result.returncode:
                 raise RetentionError("review signature verification failed")
             review_signature_verified = True
+            if not all(item is not None for item in credential_args):
+                raise RetentionError("signed review requires a reviewer authorization credential, authority signature, pinned authority allowlist, and authority principal")
+            assert reviewer_credential is not None and reviewer_credential_signature is not None
+            assert qualification_authority_allowed_signers is not None
+            assert qualification_authority_principal is not None
+            assert qualification_authority_allowed_signers_sha256 is not None
+            assert reviewed is not None
+            reviewer_authorization = _verify_reviewer_credential(
+                reviewer_credential, reviewer_credential_signature,
+                qualification_authority_allowed_signers, qualification_authority_principal,
+                qualification_authority_allowed_signers_sha256,
+                reviewer_principal=review_principal,
+                reviewer_allowed_signers_sha256=review["allowed_signers_sha256"],
+                qualification_ref=review["qualification_ref"],
+                qualification_policy_sha256=review["qualification_policy_sha256"],
+                reviewed_utc=reviewed, runner=runner)
+            reviewer_authorization_credential_verified = True
         elif not any(f"review.{field}" in missing for field in (
                 "reviewer_principal", "qualification_ref", "qualification_policy_sha256",
                 "conflict_check_ref", "allowed_signers_sha256", "reviewed_utc")):
@@ -332,6 +445,7 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     return {
         "schema_version": 1,
         "decision": decision,
+        "record_sha256": hashlib.sha256(record_path.read_bytes()).hexdigest(),
         "source_commit": bundle_report["source_commit"],
         "repository": bundle_report["repository"],
         "source_workflow_run_id": bundle_report["source_workflow_run_id"],
@@ -342,7 +456,17 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         "bundle_sha256": bundle_report["bundle_sha256"],
         "missing": sorted(set(missing)),
         "review_decision": review_decision,
+        "reviewer_principal": review.get("reviewer_principal"),
+        "qualification_ref": review.get("qualification_ref"),
+        "qualification_policy_sha256": review.get("qualification_policy_sha256"),
         "review_signature_verified": review_signature_verified,
+        "review_signature_sha256": hashlib.sha256(review_signature.read_bytes()).hexdigest() if review_signature_verified and review_signature else None,
+        "review_allowed_signers_sha256": review.get("allowed_signers_sha256") if review_signature_verified else None,
+        "reviewer_authorization_credential_signature_verified": reviewer_authorization_credential_verified,
+        "reviewer_authorization_credential_sha256": reviewer_authorization["credential_sha256"] if reviewer_authorization else None,
+        "reviewer_authorization_signature_sha256": reviewer_authorization["signature_sha256"] if reviewer_authorization else None,
+        "qualification_authority_principal": reviewer_authorization["authority_principal"] if reviewer_authorization else None,
+        "qualification_authority_allowed_signers_sha256": reviewer_authorization["authority_allowed_signers_sha256"] if reviewer_authorization else None,
         "assertions_authenticated": False,
         "independent_review_authenticated": False,
         "production_identity_verified": False,
@@ -370,6 +494,11 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser.add_argument("--review-allowed-signers", type=Path)
     verify_parser.add_argument("--review-principal")
     verify_parser.add_argument("--review-allowed-signers-sha256")
+    verify_parser.add_argument("--reviewer-credential", type=Path)
+    verify_parser.add_argument("--reviewer-credential-signature", type=Path)
+    verify_parser.add_argument("--qualification-authority-allowed-signers", type=Path)
+    verify_parser.add_argument("--qualification-authority-principal")
+    verify_parser.add_argument("--qualification-authority-allowed-signers-sha256")
     args = parser.parse_args(argv)
     try:
         if args.command == "init":
@@ -384,6 +513,11 @@ def main(argv: list[str] | None = None) -> int:
                 review_allowed_signers=args.review_allowed_signers,
                 review_principal=args.review_principal,
                 review_allowed_signers_sha256=args.review_allowed_signers_sha256,
+                reviewer_credential=args.reviewer_credential,
+                reviewer_credential_signature=args.reviewer_credential_signature,
+                qualification_authority_allowed_signers=args.qualification_authority_allowed_signers,
+                qualification_authority_principal=args.qualification_authority_principal,
+                qualification_authority_allowed_signers_sha256=args.qualification_authority_allowed_signers_sha256,
             )
             raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode("utf-8")
             fd = os.open(args.report_out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)

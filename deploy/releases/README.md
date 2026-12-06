@@ -390,6 +390,17 @@ ssh-keygen -Y sign \
   /secure/worldos/monitoring-evidence/retention-record.json
 ```
 
+For a signed review, also obtain a qualification-authority-signed credential based on [`reviewer-authorization-credential.template.json`](reviewer-authorization-credential.template.json). The credential binds the reviewer principal, review-signers policy digest, qualification reference and policy digest, exact `monitoring_evidence_retention` scope, and validity window. The authority signs the exact credential bytes under a separate namespace:
+
+```bash
+ssh-keygen -Y sign \
+  -f /secure/worldos/qualification/authority-key \
+  -n worldos-reviewer-authorization-v1 \
+  /secure/worldos/review/reviewer-authorization.json
+```
+
+Use a separately governed qualification-authority allowlist and pin its SHA-256. The verifier checks that signature and all credential-to-review bindings, and requires the review time to fall inside the credential validity window. A valid credential signature shows only that a key in the supplied pinned allowlist signed these declarations. It does not authenticate the authority's standing, a real person's identity, professional qualification, reviewer independence, or conflict-free judgment.
+
 Re-run the verifier with the detached signature, pinned allowlist, and the same principal:
 
 ```bash
@@ -402,7 +413,12 @@ python3 deploy/releases/verify_monitoring_evidence_retention.py verify \
   --review-allowed-signers /secure/worldos/review/allowed_signers \
   --review-principal monitoring-reviewer \
   --review-allowed-signers-sha256 GOVERNED_ALLOWLIST_SHA256 \
+  --reviewer-credential /secure/worldos/review/reviewer-authorization.json \
+  --reviewer-credential-signature /secure/worldos/review/reviewer-authorization.json.sig \
+  --qualification-authority-allowed-signers /secure/worldos/qualification/authority_allowed_signers \
+  --qualification-authority-principal qualification-authority \
+  --qualification-authority-allowed-signers-sha256 GOVERNED_AUTHORITY_ALLOWLIST_SHA256 \
   --report-out /secure/worldos/monitoring-evidence/signed-retention-verification.json
 ```
 
-A valid signature can produce only `SIGNED_REVIEW_ASSERTION_BOUND` or `SIGNED_REJECTION_ASSERTION_BOUND`. It proves that the key named by the supplied allowlist signed these exact bytes. The verifier still reports `reviewer_identity_verified: false`, `reviewer_qualification_verified: false`, `assertions_authenticated: false`, and `offhost_retention_verified: false`. Qualification and conflict-check references remain signed assertions; the tool does not contact the qualification system or authenticate any human. No signature upgrades a release check or research claim.
+A signed review with a matching authorization credential can produce only `SIGNED_REVIEW_ASSERTION_BOUND` or `SIGNED_REJECTION_ASSERTION_BOUND`. The verifier reports the exact credential digest and whether its signature verified, while keeping `reviewer_identity_verified: false`, `reviewer_qualification_verified: false`, `assertions_authenticated: false`, and `offhost_retention_verified: false`. The authorization credential is a structurally checked, externally governed declaration; it is not proof of a person's identity or qualification. Conflict-check references remain signed assertions. No signature upgrades a release check or research claim.
