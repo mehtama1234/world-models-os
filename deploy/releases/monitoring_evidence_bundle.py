@@ -260,6 +260,8 @@ def verify_bundle(bundle_path: Path) -> dict[str, Any]:
         "source_workflow_run_id": manifest["source_workflow_run_id"],
         "verification_workflow_run_id": manifest["verification_workflow_run_id"],
         "github_artifact_id": manifest["github_artifact_id"],
+        "github_artifact_archive_sha256": manifest["github_artifact_archive_sha256"],
+        "github_artifact_expires_at": manifest["github_artifact_expires_at"],
         "member_count": len(MEMBERS),
         "assertions_authenticated": False,
         "production_identity_verified": False,

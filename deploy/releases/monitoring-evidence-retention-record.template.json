@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "decision": "NOT_RUN",
+  "bundle_source": {
+    "repository": null,
+    "source_commit": null,
+    "source_workflow_run_id": null,
+    "verification_workflow_run_id": null,
+    "github_artifact_id": null,
+    "github_artifact_archive_sha256": null,
+    "github_artifact_expires_at": null,
+    "bundle_sha256": null,
+    "bundle_size_bytes": null
+  },
+  "object": {
+    "provider_ref": null,
+    "object_ref": null,
+    "version_id": null,
+    "sha256": null,
+    "size_bytes": null
+  },
+  "protection": {
+    "server_side_encrypted": false,
+    "versioning_enabled": false,
+    "lock_mode": "NONE",
+    "retain_until_utc": null
+  },
+  "policy": {
+    "minimum_retention_days": null,
+    "access_policy_ref": null
+  },
+  "restore": {
+    "target_ref": null,
+    "retrieved_bundle_sha256": null,
+    "started_utc": null,
+    "completed_utc": null
+  },
+  "operator": {
+    "principal": null,
+    "observed_utc": null
+  },
+  "evidence": []
+}

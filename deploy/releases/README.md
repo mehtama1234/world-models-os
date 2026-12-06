@@ -351,3 +351,32 @@ python3 deploy/releases/verify_runtime_monitoring_observation.py \
 ```
 
 For release `PASS`, provide the `--runtime-monitoring-observation-*` packet, report, signature, principal, and digest-pinned allowlist arguments. Pin both packet and report digests under `checks.private_telemetry_and_alerting.evidence`. The observation window must contain the alert delivery window, and the observer must be distinct from the config attestor, alert operator, and reviewer. The source references and signed hash claims are structurally reconciled only: the signature proves allowed-key possession and exact packet bytes, not endpoint identity, source-system truth, observer identity, role qualification, or continuous runtime state. The verification report keeps `assertions_authenticated: false`; absent authorized source-system evidence, production runtime remains `NOT_RUN`.
+
+### Retain portable monitoring evidence outside GitHub
+
+The CI workflow produces a deterministic monitoring evidence ZIP and keeps it as a finite 90-day GitHub Actions artifact. For retention beyond that lifetime, the deployment owner must select an approved destination, access policy, encryption/versioning controls, and retention lock. GitHub artifact retention or a local copy is not operator-managed off-host retention.
+
+Before the GitHub artifact expires, retrieve the ZIP through the approved repository access path and verify its local contents. Create a private evidence workspace (`0700`) and initialize the operator packet; the initializer binds the exact bundle and GitHub run/artifact provenance and leaves the decision `NOT_RUN`:
+
+```bash
+install -d -m 0700 /secure/worldos/monitoring-evidence
+python3 deploy/releases/monitoring_evidence_bundle.py verify \
+  --bundle /secure/worldos/monitoring-evidence/monitoring-evidence.zip \
+  --report-out /secure/worldos/monitoring-evidence/local-bundle-verification.json
+python3 deploy/releases/verify_monitoring_evidence_retention.py init \
+  --bundle /secure/worldos/monitoring-evidence/monitoring-evidence.zip \
+  --record-out /secure/worldos/monitoring-evidence/retention-record.json
+```
+
+Copy that exact ZIP into the approved operator-managed destination using its governed upload process. Record the opaque provider, object, and immutable version references; exact stored digest and size; encryption, versioning, lock mode, retain-until time, minimum retention interval, and access-policy reference. Preserve privacy-reviewed provider and access-policy captures under a separate private evidence directory. Retrieve the named immutable object version into a separate empty restore directory, retain a minimized restore log, and run the verifier with both the source and retrieved ZIP:
+
+```bash
+python3 deploy/releases/verify_monitoring_evidence_retention.py verify \
+  --bundle /secure/worldos/monitoring-evidence/monitoring-evidence.zip \
+  --restored-bundle /secure/worldos/monitoring-evidence-restore/retrieved.zip \
+  --record /secure/worldos/monitoring-evidence/retention-record.json \
+  --evidence-root /secure/worldos/monitoring-evidence/provider-captures \
+  --report-out /secure/worldos/monitoring-evidence/retention-verification.json
+```
+
+The verifier recomputes the bundle's source/run/artifact bindings, checks the restored ZIP bytes against the source bytes, validates declared object digest/size and the minimum retention interval, and hashes each staged capture. It rejects traversal, symlinked evidence, duplicate evidence roles, altered bytes, and mismatched provenance. A complete packet yields `READY_FOR_INDEPENDENT_REVIEW`, never `PASS`; incomplete evidence remains `NOT_RUN`. Both reports always set `offhost_retention_verified: false`, `assertions_authenticated: false`, and `reviewer_identity_verified: false`. This tool does not contact or authenticate a storage provider, prove lock or access-policy enforcement, establish the operator or reviewer identity, or establish qualification. Only a qualified human can review the exact external artifacts and update the governed release evidence. Until then, retention and release checks remain `NOT_RUN`, and research claims remain draft-only.

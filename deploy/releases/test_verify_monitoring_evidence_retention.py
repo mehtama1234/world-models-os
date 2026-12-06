@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import stat
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from monitoring_evidence_bundle import BundleError, export_bundle
+from test_monitoring_evidence_bundle import MonitoringEvidenceBundleTests
+from verify_monitoring_evidence_retention import (
+    RetentionError,
+    initialize_record,
+    main as retention_main,
+    verify_record,
+)
+
+
+class MonitoringEvidenceRetentionTests(unittest.TestCase):
+    def _bundle(self, root: Path) -> Path:
+        fixture = MonitoringEvidenceBundleTests()
+        receipt, artifact, ci, record = fixture._inputs(root)
+        private = root / "bundle-output"
+        private.mkdir(mode=0o700)
+        private.chmod(0o700)
+        output = private / "monitoring-evidence.zip"
+        export_bundle(receipt_path=receipt, artifact_report_path=artifact,
+                      ci_report_path=ci, release_record_path=record, output_path=output)
+        return output
+
+    def _record(self, root: Path) -> tuple[Path, Path, Path]:
+        bundle = self._bundle(root)
+        restored_bundle = root / "restored-monitoring-evidence.zip"
+        restored_bundle.write_bytes(bundle.read_bytes())
+        packet_path = root / "retention-record.json"
+        initialize_record(bundle, packet_path)
+        packet = json.loads(packet_path.read_text())
+        digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+        observed = datetime.now(timezone.utc).replace(microsecond=0)
+        start = observed - timedelta(minutes=2)
+        end = observed - timedelta(minutes=1)
+        packet["object"] = {
+            "provider_ref": "provider:operator-selected", "object_ref": "opaque/object/ref",
+            "version_id": "opaque-version-17", "sha256": digest,
+            "size_bytes": bundle.stat().st_size,
+        }
+        packet["protection"] = {
+            "server_side_encrypted": True, "versioning_enabled": True,
+            "lock_mode": "COMPLIANCE", "retain_until_utc": (observed + timedelta(days=120)).isoformat().replace("+00:00", "Z"),
+        }
+        packet["policy"] = {"minimum_retention_days": 90, "access_policy_ref": "opaque-policy:worldos-evidence"}
+        packet["restore"] = {
+            "target_ref": "isolated-restore-target", "retrieved_bundle_sha256": digest,
+            "started_utc": start.isoformat().replace("+00:00", "Z"),
+            "completed_utc": end.isoformat().replace("+00:00", "Z"),
+        }
+        packet["operator"] = {"principal": "operator-asserted", "observed_utc": observed.isoformat().replace("+00:00", "Z")}
+        evidence_root = root / "evidence"
+        evidence_root.mkdir(mode=0o700)
+        for kind in ("provider_object_capture", "access_policy_capture", "restore_capture"):
+            path = evidence_root / f"{kind}.json"
+            payload = json.dumps({"synthetic_test_fixture": True, "kind": kind}, sort_keys=True).encode()
+            path.write_bytes(payload)
+            packet["evidence"].append({"kind": kind, "path": path.name, "sha256": hashlib.sha256(payload).hexdigest()})
+        packet_path.write_text(json.dumps(packet, sort_keys=True, indent=2) + "\n")
+        return bundle, restored_bundle, packet_path, evidence_root
+
+    def test_initializer_binds_exact_bundle_and_keeps_decision_not_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = self._bundle(root)
+            packet_path = root / "retention.json"
+            packet = initialize_record(bundle, packet_path)
+            self.assertEqual(packet["decision"], "NOT_RUN")
+            self.assertEqual(packet["bundle_source"]["bundle_sha256"], hashlib.sha256(bundle.read_bytes()).hexdigest())
+            self.assertEqual(packet["bundle_source"]["bundle_size_bytes"], bundle.stat().st_size)
+            report = verify_record(bundle, packet_path, root)
+            self.assertEqual(report["decision"], "NOT_RUN")
+            self.assertIn("object.object_ref", report["missing"])
+            self.assertFalse(report["offhost_retention_verified"])
+
+    def test_complete_external_assertion_packet_is_only_ready_for_human_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bundle, restored, packet, evidence = self._record(Path(directory))
+            report = verify_record(bundle, packet, evidence, restored)
+            self.assertEqual(report["decision"], "READY_FOR_INDEPENDENT_REVIEW")
+            self.assertFalse(report["assertions_authenticated"])
+            self.assertFalse(report["production_identity_verified"])
+            self.assertFalse(report["offhost_retention_verified"])
+            self.assertFalse(report["reviewer_identity_verified"])
+            self.assertEqual(len(report["evidence"]), 3)
+
+    def test_rejects_object_or_restore_digest_mismatch_and_short_retention(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet_path, evidence = self._record(root)
+            packet = json.loads(packet_path.read_text())
+            packet["object"]["sha256"] = "0" * 64
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+            packet["object"]["sha256"] = packet["bundle_source"]["bundle_sha256"]
+            packet["restore"]["retrieved_bundle_sha256"] = "1" * 64
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+            packet["restore"]["retrieved_bundle_sha256"] = packet["bundle_source"]["bundle_sha256"]
+            packet["protection"]["retain_until_utc"] = "2026-12-07T00:00:00Z"
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+
+    def test_rejects_expired_retention_and_future_observation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet_path, evidence = self._record(root)
+            packet = json.loads(packet_path.read_text())
+            packet["protection"]["retain_until_utc"] = "2000-01-01T00:00:00Z"
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+            packet["protection"]["retain_until_utc"] = "2027-12-06T00:00:00Z"
+            packet["operator"]["observed_utc"] = "2027-01-01T00:00:00Z"
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+
+    def test_rejects_tampered_or_symlinked_provider_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet_path, evidence = self._record(root)
+            first = evidence / "provider_object_capture.json"
+            first.write_text("tampered")
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+            first.unlink()
+            outside = root / "outside.json"
+            outside.write_text("private")
+            first.symlink_to(outside)
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+
+    def test_requires_private_evidence_root_and_not_run_input_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet_path, evidence = self._record(root)
+            evidence.chmod(0o755)
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+            evidence.chmod(0o700)
+            packet = json.loads(packet_path.read_text())
+            packet["decision"] = "PASS"
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaises(RetentionError):
+                verify_record(bundle, packet_path, evidence, restored)
+
+    def test_requires_the_retrieved_bundle_bytes_to_match(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bundle, restored, packet, evidence = self._record(Path(directory))
+            restored.write_bytes(b"not the original evidence bundle")
+            with self.assertRaises(BundleError):
+                verify_record(bundle, packet, evidence, restored)
+
+    def test_cli_initializes_and_verifies_private_no_overwrite_reports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet, evidence = self._record(root)
+            report = root / "retention-verification.json"
+            self.assertEqual(retention_main([
+                "verify", "--bundle", str(bundle), "--restored-bundle", str(restored),
+                "--record", str(packet), "--evidence-root", str(evidence), "--report-out", str(report),
+            ]), 0)
+            self.assertEqual(stat.S_IMODE(report.stat().st_mode), 0o600)
+            self.assertEqual(json.loads(report.read_text())["decision"], "READY_FOR_INDEPENDENT_REVIEW")
+            self.assertEqual(retention_main([
+                "verify", "--bundle", str(bundle), "--restored-bundle", str(restored),
+                "--record", str(packet), "--evidence-root", str(evidence), "--report-out", str(report),
+            ]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
