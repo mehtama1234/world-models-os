@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from verify_source_files import BOUND_RECEIPT_SCHEMA, RECEIPT_SCHEMA, verify_sources
-from episode_audit_attestation import sign_report
+from episode_audit_attestation import canonical_report, sign_report, verify_report
 
 
 AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v3"
@@ -59,7 +59,7 @@ def _required_hash(value: Any, field: str) -> str:
     return value
 
 
-def audit_link(
+def _audit_link_core(
     episode_path: Path,
     receipt_path: Path,
     manifest_path: Path,
@@ -68,9 +68,6 @@ def audit_link(
     allowed_signers_path: Path,
     principal: str,
     allowed_signers_sha256: str,
-    auditor_signing_key: Path,
-    auditor_principal: str,
-    auditor_allowed_signers_sha256: str,
 ) -> dict[str, Any]:
     _, episode = _load_object(episode_path, MAX_EPISODE_BYTES, "episode response")
     receipt_bytes, receipt = _load_object(receipt_path, MAX_RECEIPT_BYTES, "source verification receipt")
@@ -171,6 +168,24 @@ def audit_link(
         "verified_file_count": receipt["verified_file_count"],
         "scope": "The supplied episode response, signed local receipt, manifest, and local source bytes agree; the signature proves configured-key possession and exact receipt bytes only. This audit does not authenticate the API response, signer identity or role, governed reference, source origin, consent, privacy, retention, field validity, or population coverage.",
     }
+    return report
+
+
+def audit_link(
+    episode_path: Path,
+    receipt_path: Path,
+    manifest_path: Path,
+    evidence_root: Path,
+    signature_path: Path,
+    allowed_signers_path: Path,
+    principal: str,
+    allowed_signers_sha256: str,
+    auditor_signing_key: Path,
+    auditor_principal: str,
+    auditor_allowed_signers_sha256: str,
+) -> dict[str, Any]:
+    report = _audit_link_core(episode_path, receipt_path, manifest_path, evidence_root, signature_path,
+                              allowed_signers_path, principal, allowed_signers_sha256)
     return sign_report(report, auditor_signing_key, auditor_principal, auditor_allowed_signers_sha256)
 
 
@@ -187,21 +202,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allowed-signers", type=Path, required=True, help="governed receipt signer allowlist")
     parser.add_argument("--principal", required=True, help="configured principal expected in the receipt signature")
     parser.add_argument("--allowed-signers-sha256", required=True, help="governed SHA-256 of the receipt signer allowlist")
-    parser.add_argument("--auditor-signing-key", type=Path, required=True, help="private key for signing this report after verification")
+    parser.add_argument("--auditor-signing-key", type=Path, help="private key required only when creating a report")
+    parser.add_argument("--auditor-allowed-signers", type=Path, help="pinned auditor public-key policy required only when verifying a saved report")
     parser.add_argument("--auditor-principal", required=True, help="configured auditor principal recorded in the report signature")
     parser.add_argument("--auditor-allowed-signers-sha256", required=True, help="pinned digest of the downstream auditor allowlist")
     args = parser.parse_args(argv)
     try:
-        expected = _serialize(audit_link(args.episode, args.receipt, args.manifest, args.root,
-                                         args.signature, args.allowed_signers, args.principal,
-                                         args.allowed_signers_sha256, args.auditor_signing_key,
-                                         args.auditor_principal, args.auditor_allowed_signers_sha256))
         if args.create:
+            if args.auditor_signing_key is None:
+                raise ValueError("--create requires --auditor-signing-key")
+            expected = _serialize(audit_link(args.episode, args.receipt, args.manifest, args.root,
+                                             args.signature, args.allowed_signers, args.principal,
+                                             args.allowed_signers_sha256, args.auditor_signing_key,
+                                             args.auditor_principal, args.auditor_allowed_signers_sha256))
             args.create.write_bytes(expected)
             print(f"OK: wrote local episode/receipt audit to {args.create}")
         else:
-            observed = json.loads(args.verify.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
-            if _serialize(observed) != expected:
+            if args.auditor_allowed_signers is None:
+                raise ValueError("--verify requires --auditor-allowed-signers")
+            _, observed = _load_object(args.verify, MAX_AUDIT_BYTES, "saved episode audit")
+            verify_report(observed, args.auditor_allowed_signers, args.auditor_principal,
+                          args.auditor_allowed_signers_sha256)
+            expected = _audit_link_core(args.episode, args.receipt, args.manifest, args.root,
+                                        args.signature, args.allowed_signers, args.principal,
+                                        args.allowed_signers_sha256)
+            if canonical_report(observed) != _serialize(expected):
                 raise ValueError("saved audit does not match the current episode response and evidence bytes")
             print("OK: episode link, receipt digest, and source bytes agree")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:

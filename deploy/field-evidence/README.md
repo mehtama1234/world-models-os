@@ -72,12 +72,12 @@ python3 deploy/field-evidence/audit_episode_receipt_link.py \
   --allowed-signers /secure/governed/keys/source-verification-allowed_signers \
   --principal partner-source-verifier \
   --allowed-signers-sha256 GOVERNED_SOURCE_VERIFIER_ALLOWLIST_SHA256 \
-  --auditor-signing-key /secure/governed/keys/episode-audit-key \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
   --auditor-principal partner-source-auditor \
   --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256
 ```
 
-The audit report carries a detached OpenSSH attestation over its canonical JSON content in the `auditor_attestation` field. Downstream index and reconciliation verification of that attestation is being added; until that work lands, the signature is provenance metadata and consumers must not treat the report fields alone as authenticated.
+The audit report carries a detached OpenSSH attestation over its canonical JSON content in the `auditor_attestation` field. Creating a report requires the private auditor key. Rechecking a saved report uses only the public allowed-signers policy and does not require access to that private key. Trial and pilot index builders, reconciliation, and pilot-bundle verification also verify the attestation against the configured auditor principal and pinned policy digest.
 
 The audit requires the API response to retain its explicit unverified/not-fetched statuses, binds the exact local receipt bytes to the recorded receipt digest, verifies the detached signature against the pinned allowlist and principal, reruns source-byte verification, and checks for exactly one matching source digest. Its deterministic v3 report contains a required auditor attestation and no local file paths or source content, carries the checked episode binding, and labels its result `LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY`. This verifies configured-key possession and exact receipt bytes only; configured principal strings do not establish real identities or roles. The response, receipt, and allowlist can still be supplied or governed incorrectly, and the tool does not authenticate WorldOS, a governed reference, source origin, immutable storage, consent/privacy/retention, or sampling representativeness. Keep the output inside the partner's governed boundary. The API continues to report `OPERATOR_SUPPLIED_UNVERIFIED` and `NOT_FETCHED`; neither the signature nor audit upgrades trust or establishes field evidence.
 

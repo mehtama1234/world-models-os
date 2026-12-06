@@ -506,13 +506,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `e91245efabb3e398c47fbee4b54d675f9da6ed027f5f306071b71e4a449d1caa` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `32c34971e132925731fb03fbc7c55c7b77bacf98bb8f6c3583981e9fcc50971e` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `7ac00f8940ae1b0251998b0bdab5ae88bf7767167187b684402dfce3293293dc` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `e24809415d08b998c1c7cb18023d9d5c7115a2d8acdeabd53b62eb2ff2b87af2` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `d13d0f5aa4a923e45570076cf6ba2c64eb74a2901dad789bdcef406c44b36ecc` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `12c754dd7319d5e6bfa84927ac56e86e2737ecda17b35da02e8fe495bd6c38ef` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `12bb3cecf76cb4f0f78aeb33bb172863603b5a797ccd8949c49e04ce299e2b0d` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ca6263d01683f1eccf271285c4c59896ca74b8df64976c3858b6b59e1cb6edb1` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a7bd8036018eebf05173339e0ec14a3e81d517db7eaf02ac51a0709eea73ffce` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -673,4 +673,9 @@ The shared v2 audit contract validator now requires more than a PASS label and s
 
 ### 6.81 Require auditor-attested episode reports end to end
 
-Episode audit reports use schema v3 and require a detached OpenSSH attestation over canonical report content, recording the configured auditor principal and pinned allowed-signers digest. The producer cannot return an unsigned report. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification require and verify the attestation using the exact configured policy bytes. Local coverage rejects unsigned forged PASS reports, legacy v2 reports, changed report content, wrong principals, and policy mismatches. The full field-evidence suite passes 92 tests and full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile checks. Hosted follow-through for the initial implementation commit is pending. The attestation proves configured-key possession and exact report content only; it does not establish human signer identity or role, API-response authenticity, source origin, or physical outcomes. Claims remain disabled.
+Episode audit reports use schema v3 and require a detached OpenSSH attestation over canonical report content, recording the configured auditor principal and pinned allowed-signers digest. The producer cannot return an unsigned report. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification require and verify the attestation using the exact configured policy bytes. Local coverage rejects unsigned forged PASS reports, legacy v2 reports, changed report content, wrong principals, and policy mismatches. The full field-evidence suite passes 92 tests and full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile checks. Initial implementation commit `609b891ddc4d6188c493f660d70284809dbcac1a` passed hosted run `47645351562` and post-run verifier `47646223986`; the stricter schema-v3 commit `93fc374c8b20bcb91ec2b7a446eb2dc4d35a4687` remains in hosted validation. The attestation proves configured-key possession and exact report content only; it does not establish human signer identity or role, API-response authenticity, source origin, or physical outcomes. Claims remain disabled.
+
+
+### 6.82 Verify audit reports without private-key access
+
+Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. A regression removes the signing key after report creation and still verifies the report. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. Hosted validation is pending.

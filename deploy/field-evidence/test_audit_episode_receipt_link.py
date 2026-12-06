@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from audit_episode_receipt_link import audit_link, _serialize
+from audit_episode_receipt_link import audit_link, main, _serialize
 from episode_audit_attestation import verify_report
 from verify_source_files import verify_sources
 
@@ -142,6 +142,20 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
             verify_report(report, self.allowed_signers, "different-principal", self.auditor_policy_sha256)
         with self.assertRaisesRegex(ValueError, "configured pin"):
             verify_report(report, self.allowed_signers, "partner-source-verifier", "f" * 64)
+
+    def test_cli_verifies_saved_report_without_auditor_private_key(self):
+        output = self.base / "episode-audit.json"
+        common = ["--episode", str(self.episode), "--receipt", str(self.receipt),
+                  "--manifest", str(self.manifest), "--root", str(self.root),
+                  "--signature", str(self.signature), "--allowed-signers", str(self.allowed_signers),
+                  "--principal", "partner-source-verifier", "--allowed-signers-sha256", self.allowed_signers_sha256,
+                  "--auditor-principal", "partner-source-verifier",
+                  "--auditor-allowed-signers-sha256", self.auditor_policy_sha256]
+        self.assertEqual(main(["--create", str(output), *common,
+                               "--auditor-signing-key", str(self.signing_key)]), 0)
+        self.signing_key.unlink()
+        self.assertEqual(main(["--verify", str(output), *common,
+                               "--auditor-allowed-signers", str(self.allowed_signers)]), 0)
 
     def test_only_explicit_unverified_link_status_is_accepted(self):
         self.write_episode(source_verification_receipt_content_status="FETCHED")
