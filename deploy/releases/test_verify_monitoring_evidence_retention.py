@@ -233,6 +233,7 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
             status_path = root / "reviewer-authorization-status.json"
             status = {
                 "schema_version": 1, "status_id": "reviewer-status-test-1", "sequence": 1,
+                "previous_status_sha256": None,
                 "issued_utc": (reviewed - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
                 "valid_until_utc": (reviewed + timedelta(hours=23)).isoformat().replace("+00:00", "Z"),
                 "revoked_credentials": [],
@@ -242,6 +243,17 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                             "worldos-reviewer-authorization-status-v1", str(status_path)],
                            check=True, capture_output=True)
             status_signature = Path(str(status_path) + ".sig")
+            status_history_path = root / "reviewer-status-history.json"
+            status_history_path.write_text(json.dumps({
+                "schema_version": 1, "history_id": "reviewer-status-history-test-1",
+                "qualification_authority_principal": "qualification-authority",
+                "statuses": [{"status": status_path.name, "signature": status_signature.name,
+                              "allowed_signers": authority_signers.name,
+                              "principal": "qualification-authority",
+                              "allowed_signers_sha256": authority_digest,
+                              "expected_sha256": hashlib.sha256(status_path.read_bytes()).hexdigest()}],
+            }, sort_keys=True, indent=2) + "\n")
+            status_history_sha256 = hashlib.sha256(status_history_path.read_bytes()).hexdigest()
             checkpoint_key = root / "checkpoint-approver-key"
             subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(checkpoint_key)],
                            check=True, capture_output=True)
@@ -294,6 +306,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                 reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                 reviewer_authorization_checkpoint_history=checkpoint_history_path,
                 reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                reviewer_authorization_status_history=status_history_path,
+                reviewer_authorization_status_history_sha256=status_history_sha256,
                 reviewer_authorization_status=status_path,
                 reviewer_authorization_status_signature=status_signature,
                 qualification_authority_allowed_signers=authority_signers,
@@ -316,6 +330,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
             self.assertEqual(report["reviewer_authorization_status_id"], "reviewer-status-test-1")
             self.assertEqual(report["reviewer_authorization_checkpoint_history_manifest_sha256"], checkpoint_history_sha256)
             self.assertEqual(report["reviewer_authorization_checkpoint_history_count"], 1)
+            self.assertEqual(report["reviewer_authorization_status_history_manifest_sha256"], status_history_sha256)
+            self.assertEqual(report["reviewer_authorization_status_history_count"], 1)
             self.assertEqual(report["reviewer_authorization_status_sequence"], 1)
             self.assertEqual(report["reviewer_authorization_checkpoint_id"], "reviewer-checkpoint-test-1")
             self.assertEqual(report["reviewer_authorization_checkpoint_minimum_sequence"], 1)
@@ -344,6 +360,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -365,6 +383,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=authority_digest,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -389,6 +409,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -418,6 +440,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -447,6 +471,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -482,6 +508,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=revoked_path,
                     reviewer_authorization_status_signature=Path(str(revoked_path) + ".sig"),
                     qualification_authority_allowed_signers=authority_signers,
@@ -510,6 +538,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=stale_path,
                     reviewer_authorization_status_signature=Path(str(stale_path) + ".sig"),
                     qualification_authority_allowed_signers=authority_signers,
@@ -539,6 +569,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=overlong_path,
                     reviewer_authorization_status_signature=Path(str(overlong_path) + ".sig"),
                     qualification_authority_allowed_signers=authority_signers,
@@ -567,6 +599,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -591,6 +625,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,
@@ -616,6 +652,8 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                     reviewer_authorization_checkpoint_allowed_signers_sha256=checkpoint_signers_sha256,
                     reviewer_authorization_checkpoint_history=checkpoint_history_path,
                     reviewer_authorization_checkpoint_history_sha256=checkpoint_history_sha256,
+                    reviewer_authorization_status_history=status_history_path,
+                    reviewer_authorization_status_history_sha256=status_history_sha256,
                     reviewer_authorization_status=status_path,
                     reviewer_authorization_status_signature=status_signature,
                     qualification_authority_allowed_signers=authority_signers,

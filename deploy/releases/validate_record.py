@@ -617,6 +617,7 @@ def verify_pass_telemetry_retention(
     reviewer_status_checkpoint_signature: Path, reviewer_status_checkpoint_allowed_signers: Path,
     reviewer_status_checkpoint_principal: str, reviewer_status_checkpoint_allowed_signers_sha256: str,
     reviewer_status_checkpoint_history: Path, reviewer_status_checkpoint_history_sha256: str,
+    reviewer_status_history: Path, reviewer_status_history_sha256: str,
     reviewer_status: Path, reviewer_status_signature: Path,
     qualification_authority_allowed_signers: Path, qualification_authority_principal: str,
     qualification_authority_allowed_signers_sha256: str,
@@ -652,6 +653,7 @@ def verify_pass_telemetry_retention(
             reviewer_status_checkpoint_signature, reviewer_status_checkpoint_allowed_signers,
             reviewer_status_checkpoint_principal, reviewer_status_checkpoint_allowed_signers_sha256,
             reviewer_status_checkpoint_history, reviewer_status_checkpoint_history_sha256,
+            reviewer_status_history, reviewer_status_history_sha256,
             reviewer_status, reviewer_status_signature,
             reviewer_principal=principal,
             reviewer_allowed_signers_sha256=allowed_signers_sha256,
@@ -686,6 +688,8 @@ def verify_pass_telemetry_retention(
     report["reviewer_authorization_checkpoint_signature_verified"] = True
     report["reviewer_authorization_checkpoint_history_manifest_sha256"] = authorization["checkpoint_history_manifest_sha256"]
     report["reviewer_authorization_checkpoint_history_count"] = int(authorization["checkpoint_history_count"])
+    report["reviewer_authorization_status_history_manifest_sha256"] = authorization["status_history_manifest_sha256"]
+    report["reviewer_authorization_status_history_count"] = int(authorization["status_history_count"])
     report["reviewer_identity_verified"] = False
     report["reviewer_qualification_verified"] = False
     report["assertions_authenticated"] = False
@@ -707,6 +711,10 @@ def verify_pass_telemetry_retention(
     if not any(isinstance(item, dict) and item.get("sha256") == history_digest for item in evidence):
         raise ValueError("private_telemetry_and_alerting evidence must pin the reviewer checkpoint history manifest "
                          + history_digest)
+    status_history_digest = authorization["status_history_manifest_sha256"]
+    if not any(isinstance(item, dict) and item.get("sha256") == status_history_digest for item in evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin the reviewer status history manifest "
+                         + status_history_digest)
     try:
         with report_path.open("xb") as stream:
             stream.write(output)
@@ -1277,6 +1285,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--telemetry-reviewer-status-checkpoint-allowed-signers-sha256", help="expected SHA-256 of checkpoint approver policy")
     parser.add_argument("--telemetry-reviewer-status-checkpoint-history", type=Path, help="externally pinned history manifest for reviewer status checkpoints")
     parser.add_argument("--telemetry-reviewer-status-checkpoint-history-sha256", help="governed SHA-256 of checkpoint history manifest")
+    parser.add_argument("--telemetry-reviewer-status-history", type=Path, help="externally pinned history manifest for reviewer credential status snapshots")
+    parser.add_argument("--telemetry-reviewer-status-history-sha256", help="governed SHA-256 of reviewer status history manifest")
     parser.add_argument("--telemetry-qualification-authority-allowed-signers", type=Path, help="pinned allowed-signers policy for telemetry reviewer credentials")
     parser.add_argument("--telemetry-qualification-authority-principal", help="qualification authority principal expected in the credential signature")
     parser.add_argument("--telemetry-qualification-authority-allowed-signers-sha256", help="expected SHA-256 of the qualification authority policy")
@@ -1361,6 +1371,8 @@ def main(argv: list[str] | None = None) -> int:
                                            args.telemetry_reviewer_status_checkpoint_allowed_signers_sha256,
                                            args.telemetry_reviewer_status_checkpoint_history,
                                            args.telemetry_reviewer_status_checkpoint_history_sha256,
+                                           args.telemetry_reviewer_status_history,
+                                           args.telemetry_reviewer_status_history_sha256,
                                            args.telemetry_reviewer_status, args.telemetry_reviewer_status_signature,
                                            args.telemetry_qualification_authority_allowed_signers,
                                            args.telemetry_qualification_authority_principal,
@@ -1441,6 +1453,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.telemetry_reviewer_status_checkpoint_allowed_signers_sha256,
                 args.telemetry_reviewer_status_checkpoint_history,
                 args.telemetry_reviewer_status_checkpoint_history_sha256,
+                args.telemetry_reviewer_status_history,
+                args.telemetry_reviewer_status_history_sha256,
                 args.telemetry_reviewer_status, args.telemetry_reviewer_status_signature,
                 args.telemetry_qualification_authority_allowed_signers,
                 args.telemetry_qualification_authority_principal,

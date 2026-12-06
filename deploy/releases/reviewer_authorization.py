@@ -52,6 +52,7 @@ def verify_reviewer_credential(
     checkpoint_signature_path: Path, checkpoint_allowed_signers: Path,
     checkpoint_principal: str, checkpoint_allowed_signers_sha256: str,
     checkpoint_history_path: Path, checkpoint_history_sha256: str,
+    status_history_path: Path, status_history_sha256: str,
     status_path: Path, status_signature_path: Path,
     *, reviewer_principal: str, reviewer_allowed_signers_sha256: str,
     qualification_ref: str, qualification_policy_sha256: str, reviewed_utc: datetime,
@@ -138,6 +139,16 @@ def verify_reviewer_credential(
             or latest["authority_allowed_signers_sha256"] != status["checkpoint_authority_allowed_signers_sha256"]
             or latest["signature_sha256"] != status["checkpoint_signature_sha256"]):
         raise RetentionError("checkpoint history tip does not match the current signed checkpoint")
+    from verify_reviewer_status_chain import verify_status_chain
+    status_history = verify_status_chain(status_history_path, status_history_sha256, runner=runner)
+    status_tip = status_history["status_history"][-1]
+    if (status_tip["status_sha256"] != status["status_sha256"]
+            or status_tip["signature_sha256"] != status["status_signature_sha256"]
+            or str(status_tip["sequence"]) != status["status_sequence"]
+            or status_tip["status_id"] != status["status_id"]
+            or status_tip["authority_principal"] != authority_principal
+            or status_tip["allowed_signers_sha256"] != authority_allowed_signers_sha256):
+        raise RetentionError("reviewer status history tip does not match the current signed status snapshot")
     return {
         "credential_sha256": hashlib.sha256(raw).hexdigest(),
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
@@ -146,6 +157,8 @@ def verify_reviewer_credential(
         **status,
         "checkpoint_history_manifest_sha256": history["manifest_sha256"],
         "checkpoint_history_count": str(history["checkpoint_count"]),
+        "status_history_manifest_sha256": status_history["manifest_sha256"],
+        "status_history_count": str(status_history["status_count"]),
     }
 
 
@@ -174,7 +187,7 @@ def _verify_status_snapshot(
                             parse_constant=lambda value: (_ for _ in ()).throw(RetentionError(value)))
     except (UnicodeDecodeError, json.JSONDecodeError, RetentionError) as exc:
         raise RetentionError("reviewer authorization status must be unambiguous UTF-8 JSON") from exc
-    fields = {"schema_version", "status_id", "sequence", "issued_utc", "valid_until_utc", "revoked_credentials"}
+    fields = {"schema_version", "status_id", "sequence", "previous_status_sha256", "issued_utc", "valid_until_utc", "revoked_credentials"}
     if not isinstance(status, dict) or set(status) != fields:
         raise RetentionError("reviewer authorization status fields do not match schema version 1")
     if type(status["schema_version"]) is not int or status["schema_version"] != 1:
@@ -183,6 +196,9 @@ def _verify_status_snapshot(
         raise RetentionError("reviewer authorization status_id must be nonempty")
     if type(status["sequence"]) is not int or status["sequence"] < 1:
         raise RetentionError("reviewer authorization status sequence must be a positive integer")
+    previous_digest = status["previous_status_sha256"]
+    if previous_digest is not None and (not isinstance(previous_digest, str) or not SHA256_RE.fullmatch(previous_digest)):
+        raise RetentionError("status previous_status_sha256 must be null or lowercase SHA-256")
     issued = _utc(status["issued_utc"], "status.issued_utc")
     valid_until = _utc(status["valid_until_utc"], "status.valid_until_utc")
     if issued is None or valid_until is None or issued >= valid_until:
@@ -227,6 +243,7 @@ def _verify_status_snapshot(
         "status_signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "status_id": status["status_id"],
         "status_sequence": str(status["sequence"]),
+        "status_previous_sha256": previous_digest or "",
         "status_issued_utc": status["issued_utc"],
         "status_valid_until_utc": status["valid_until_utc"],
         **checkpoint,

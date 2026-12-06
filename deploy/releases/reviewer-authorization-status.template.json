@@ -2,6 +2,7 @@
   "schema_version": 1,
   "status_id": null,
   "sequence": null,
+  "previous_status_sha256": null,
   "issued_utc": null,
   "valid_until_utc": null,
   "revoked_credentials": []

@@ -149,6 +149,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                   reviewer_authorization_checkpoint_allowed_signers_sha256: str | None = None,
                   reviewer_authorization_checkpoint_history: Path | None = None,
                   reviewer_authorization_checkpoint_history_sha256: str | None = None,
+                  reviewer_authorization_status_history: Path | None = None,
+                  reviewer_authorization_status_history_sha256: str | None = None,
                   reviewer_authorization_status: Path | None = None,
                   reviewer_authorization_status_signature: Path | None = None,
                   qualification_authority_allowed_signers: Path | None = None,
@@ -288,6 +290,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                        reviewer_authorization_checkpoint_allowed_signers_sha256,
                        reviewer_authorization_checkpoint_history,
                        reviewer_authorization_checkpoint_history_sha256,
+                       reviewer_authorization_status_history,
+                       reviewer_authorization_status_history_sha256,
                        reviewer_authorization_status, reviewer_authorization_status_signature,
                        qualification_authority_allowed_signers,
                        qualification_authority_principal,
@@ -360,6 +364,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
             assert reviewer_authorization_checkpoint_allowed_signers_sha256 is not None
             assert reviewer_authorization_checkpoint_history is not None
             assert reviewer_authorization_checkpoint_history_sha256 is not None
+            assert reviewer_authorization_status_history is not None
+            assert reviewer_authorization_status_history_sha256 is not None
             assert reviewer_authorization_status is not None and reviewer_authorization_status_signature is not None
             assert qualification_authority_allowed_signers is not None
             assert qualification_authority_principal is not None
@@ -376,6 +382,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
                 reviewer_authorization_checkpoint_allowed_signers_sha256,
                 reviewer_authorization_checkpoint_history,
                 reviewer_authorization_checkpoint_history_sha256,
+                reviewer_authorization_status_history,
+                reviewer_authorization_status_history_sha256,
                 reviewer_authorization_status, reviewer_authorization_status_signature,
                 reviewer_principal=review_principal,
                 reviewer_allowed_signers_sha256=review["allowed_signers_sha256"],
@@ -437,6 +445,8 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         "reviewer_authorization_checkpoint_signature_verified": reviewer_authorization is not None,
         "reviewer_authorization_checkpoint_history_manifest_sha256": reviewer_authorization.get("checkpoint_history_manifest_sha256") if reviewer_authorization else None,
         "reviewer_authorization_checkpoint_history_count": int(reviewer_authorization["checkpoint_history_count"]) if reviewer_authorization else None,
+        "reviewer_authorization_status_history_manifest_sha256": reviewer_authorization.get("status_history_manifest_sha256") if reviewer_authorization else None,
+        "reviewer_authorization_status_history_count": int(reviewer_authorization["status_history_count"]) if reviewer_authorization else None,
         "assertions_authenticated": False,
         "independent_review_authenticated": False,
         "production_identity_verified": False,
@@ -474,6 +484,8 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser.add_argument("--reviewer-authorization-checkpoint-allowed-signers-sha256")
     verify_parser.add_argument("--reviewer-authorization-checkpoint-history", type=Path)
     verify_parser.add_argument("--reviewer-authorization-checkpoint-history-sha256")
+    verify_parser.add_argument("--reviewer-authorization-status-history", type=Path)
+    verify_parser.add_argument("--reviewer-authorization-status-history-sha256")
     verify_parser.add_argument("--reviewer-authorization-status", type=Path)
     verify_parser.add_argument("--reviewer-authorization-status-signature", type=Path)
     verify_parser.add_argument("--qualification-authority-allowed-signers", type=Path)
@@ -503,6 +515,8 @@ def main(argv: list[str] | None = None) -> int:
                 reviewer_authorization_checkpoint_allowed_signers_sha256=args.reviewer_authorization_checkpoint_allowed_signers_sha256,
                 reviewer_authorization_checkpoint_history=args.reviewer_authorization_checkpoint_history,
                 reviewer_authorization_checkpoint_history_sha256=args.reviewer_authorization_checkpoint_history_sha256,
+                reviewer_authorization_status_history=args.reviewer_authorization_status_history,
+                reviewer_authorization_status_history_sha256=args.reviewer_authorization_status_history_sha256,
                 reviewer_authorization_status=args.reviewer_authorization_status,
                 reviewer_authorization_status_signature=args.reviewer_authorization_status_signature,
                 qualification_authority_allowed_signers=args.qualification_authority_allowed_signers,

@@ -208,6 +208,7 @@ class TelemetryRetentionTests(unittest.TestCase):
         status_path = self.root / "reviewer-status.json"
         status = {
             "schema_version": 1, "status_id": "telemetry-reviewer-status-1", "sequence": 1,
+            "previous_status_sha256": None,
             "issued_utc": "2026-12-05T12:55:00Z", "valid_until_utc": "2026-12-06T12:55:00Z",
             "revoked_credentials": [],
         }
@@ -216,6 +217,17 @@ class TelemetryRetentionTests(unittest.TestCase):
                         "worldos-reviewer-authorization-status-v1", str(status_path)],
                        check=True, capture_output=True, timeout=30)
         status_signature = Path(str(status_path) + ".sig")
+        status_history = self.root / "status-history.json"
+        status_history.write_text(json.dumps({
+            "schema_version": 1, "history_id": "telemetry-status-history-1",
+            "qualification_authority_principal": "qualification-authority",
+            "statuses": [{"status": status_path.name, "signature": status_signature.name,
+                          "allowed_signers": authority_signers.name,
+                          "principal": "qualification-authority",
+                          "allowed_signers_sha256": authority_signers_sha256,
+                          "expected_sha256": hashlib.sha256(status_path.read_bytes()).hexdigest()}],
+        }, sort_keys=True, indent=2) + "\n")
+        status_history_sha256 = hashlib.sha256(status_history.read_bytes()).hexdigest()
         checkpoint_path = self.root / "reviewer-status-checkpoint.json"
         checkpoint = {
             "schema_version": 1, "checkpoint_id": "telemetry-reviewer-checkpoint-1",
@@ -267,6 +279,8 @@ class TelemetryRetentionTests(unittest.TestCase):
             "reviewer_authorization_status_signature_sha256": hashlib.sha256(status_signature.read_bytes()).hexdigest(),
             "reviewer_authorization_status_id": "telemetry-reviewer-status-1",
             "reviewer_authorization_status_sequence": 1,
+            "reviewer_authorization_status_history_manifest_sha256": status_history_sha256,
+            "reviewer_authorization_status_history_count": 1,
             "reviewer_authorization_checkpoint_sha256": checkpoint_sha256,
             "reviewer_authorization_checkpoint_id": "telemetry-reviewer-checkpoint-1",
             "reviewer_authorization_checkpoint_minimum_sequence": 1,
@@ -292,12 +306,14 @@ class TelemetryRetentionTests(unittest.TestCase):
             {"ref": "evidence://release/telemetry-retention-packet", "sha256": hashlib.sha256(raw).hexdigest()},
             {"ref": "evidence://release/telemetry-retention-report", "sha256": report_digest},
             {"ref": "evidence://release/reviewer-checkpoint-history", "sha256": checkpoint_history_sha256},
+            {"ref": "evidence://release/reviewer-status-history", "sha256": status_history_sha256},
         ]}}}
         output = self.root / "verified-report.json"
         verification_args = (
             credential_path, credential_signature, checkpoint_path, checkpoint_sha256,
             checkpoint_signature, checkpoint_signers, "checkpoint-approver", checkpoint_signers_sha256,
             checkpoint_history, checkpoint_history_sha256,
+            status_history, status_history_sha256,
             status_path, status_signature,
             authority_signers, "qualification-authority", authority_signers_sha256,
         )
@@ -335,6 +351,16 @@ class TelemetryRetentionTests(unittest.TestCase):
                 unpinned_history_record, packet_path, self.evidence_root,
                 self.root / "unpinned-history-report.json", signature, signers,
                 "metrics-reviewer", signers_sha256, *verification_args, expected_retention="30d")
+        unpinned_status_history_record = json.loads(json.dumps(release_record))
+        unpinned_status_history_record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+            item for item in unpinned_status_history_record["checks"]["private_telemetry_and_alerting"]["evidence"]
+            if item["sha256"] != status_history_sha256
+        ]
+        with self.assertRaisesRegex(ValueError, "must pin the reviewer status history manifest"):
+            verify_pass_telemetry_retention(
+                unpinned_status_history_record, packet_path, self.evidence_root,
+                self.root / "unpinned-status-history-report.json", signature, signers,
+                "metrics-reviewer", signers_sha256, *verification_args, expected_retention="30d")
 
     def test_rejects_review_principal_mismatch(self):
         record = self.make_pass()
@@ -350,6 +376,7 @@ class TelemetryRetentionTests(unittest.TestCase):
                 self.root / "status-checkpoint.sig", self.root / "checkpoint-signers",
                 "checkpoint-approver", "f" * 64,
                 self.root / "history.json", "c" * 64,
+                self.root / "status-history.json", "b" * 64,
                 self.root / "status.json", self.root / "status.sig",
                 self.root / "authority-signers", "qualification-authority", "d" * 64,
                 expected_retention="30d")
