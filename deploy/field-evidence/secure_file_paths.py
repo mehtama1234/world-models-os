@@ -136,11 +136,29 @@ def write_private_file_exclusive(path: Path, content: bytes, label: str = "outpu
                               0o600, dir_fd=parent_fd)
         except FileExistsError as exc:
             raise ValueError(f"{label} already exists; refusing to overwrite") from exc
-        with os.fdopen(file_fd, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.fsync(parent_fd)
+        created = os.fstat(file_fd)
+        created_identity = (created.st_dev, created.st_ino)
+        try:
+            with os.fdopen(file_fd, "wb") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.fsync(parent_fd)
+        except BaseException:
+            # Do not leave a partial or unsuccessfully synced artifact behind.
+            # The directory is private, but still confirm the name resolves to
+            # the inode created above before unlinking it.
+            try:
+                current = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+                if (stat.S_ISREG(current.st_mode)
+                        and (current.st_dev, current.st_ino) == created_identity):
+                    os.unlink(path.name, dir_fd=parent_fd)
+                    os.fsync(parent_fd)
+            except OSError:
+                # Preserve the original write/sync failure. Cleanup is best effort
+                # when the filesystem is already reporting I/O errors.
+                pass
+            raise
     finally:
         os.close(parent_fd)
 

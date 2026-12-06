@@ -507,13 +507,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `675ae15e4536e6579737bef6f9aedf5774e58239fc5f9e32429de78a24717b8f` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `8749ced2ad69869c0b69812ce16030a19dd89a7c0886676baf251c01f2a82d8f` | `complete_source_read` |
-| `deploy/field-evidence/secure_file_paths.py` | `1b4e1b9f38fced476d1ba1852fb12e1467b03181351205d381a034d987f132dc` | `complete_source_read` |
+| `deploy/field-evidence/secure_file_paths.py` | `de4c90cd4130c6b1a35cf390a5ea03b9874d080633ededec20ea4ccc3aa25e9f` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `b044feb5b081b487ed4bde7becd37b9c8fc4e43f4912fcb4a373ceee333590fd` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `a0b974d36ccfed73f47fcc58415eb320fc34c79b3a1ce5f0c8b4f119b8d17200` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `270fe1fa64e044550eb1f72516be30ae63e7c5d4dac7a3a6c4555dcb704c82ac` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `932c13df972d1b3d384dca35c0386f23179566eebc1e4d767d934fdc3de4c446` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `a60fda787c97b8357dc24d8908365bcda9fb4b3b959391793ae4d2521267436c` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `6eca6fed9b0420e5a106e40ae2c56476c602d4c31364e6fee97f8cd1ecc735e3` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `c15c628c95f229796c6f08c7716fb4ae0a40031b35df0bf8fd0ff893608a56f0` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -723,4 +723,8 @@ Local kernels no longer appear as zero-cost workers. Inventory and route receipt
 
 ### 6.92 Durably sync private field-evidence outputs
 
-The shared exclusive writer flushes and synchronizes mode-0600 artifact bytes before synchronizing the parent directory and returning. Paired-output cleanup synchronizes the directory after unlinking a partially created artifact. The focused field-evidence suite passes 104 tests. Operator documentation describes the crash-durability boundary and filesystem limitations. These calls improve local crash consistency only where the filesystem honors `fsync`; they do not establish partner provenance, source truth, or physical outcomes. Hosted validation is pending.
+The shared exclusive writer flushes and synchronizes mode-0600 artifact bytes before synchronizing the parent directory and returning. Paired-output cleanup synchronizes the directory after unlinking a partially created artifact. The focused field-evidence suite passes 104 tests. Commit `192dc90c259f81ea15ec45d7961e899957dd457b` passed all three required hosted gates in run `47656282760`. Operator documentation describes the crash-durability boundary and filesystem limitations. These calls improve local crash consistency only where the filesystem honors `fsync`; they do not establish partner provenance, source truth, or physical outcomes.
+
+### 6.93 Remove new artifacts after durable-write failures
+
+If a private evidence write or its durability sync fails, the writer now attempts descriptor-relative cleanup and re-syncs the parent directory. Before unlinking, it checks that the path still names the inode it created, preserving a replacement file. Regressions inject file and directory `fsync` failures and check cleanup while keeping the original I/O error visible. The cleanup remains best effort when the filesystem also rejects unlink or directory sync; it does not prove external storage durability, provenance, or physical outcomes. Local validation and hosted acceptance are pending.

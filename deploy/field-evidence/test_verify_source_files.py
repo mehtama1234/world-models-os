@@ -199,6 +199,26 @@ class VerifySourceFilesTests(unittest.TestCase):
         self.assertEqual(fsync.call_count, 1)
         self.assertFalse(output.exists())
 
+    def test_private_output_sync_failures_remove_only_new_partial_artifact(self):
+        real_fsync = os.fsync
+        for failing_call in (1, 2):
+            with self.subTest(failing_call=failing_call):
+                output = self.base / f"sync-failure-{failing_call}.json"
+                calls = 0
+
+                def fail_once(fd):
+                    nonlocal calls
+                    calls += 1
+                    if calls == failing_call:
+                        raise OSError("injected fsync failure")
+                    return real_fsync(fd)
+
+                with patch("secure_file_paths.os.fsync", side_effect=fail_once):
+                    with self.assertRaisesRegex(OSError, "injected fsync failure"):
+                        write_private_file_exclusive(output, b"partial receipt")
+                self.assertFalse(output.exists())
+                self.assertEqual(calls, failing_call + 1)
+
     def test_private_key_reader_rejects_permissive_and_changing_files(self):
         key = self.base / "auditor-key"
         key.write_bytes(b"private-key")
