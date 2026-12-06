@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `11cb6010b85f844d7d9b23c742028a4079ab2a505142ed1d34bc1f1f56f33dc7` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a10922f315b200335a302ee9a105fa91a366c06bad442685274f2b08eb3869b4` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -814,4 +814,4 @@ The offline exporter independently derives observation failures from measured fi
 
 ### 6.112 Reject unrecognized pilot observation fields offline
 
-The offline pilot exporter recomputes failure flags and verdicts from known measurement fields but currently ignores additional fields in the saved observation object. Define the recognized observation field set and reject unknown fields before using the observation for the ledger; retain compatibility with older observations by allowing known optional metadata to be absent. Add a validly resealed receipt regression for an unknown observation field and update the operator guide. This closes an unreviewed-field gap in offline interpretation; the receipt remains unsigned and operator supplied.
+The offline pilot exporter now rejects unrecognized fields inside saved field observations before building the ledger, while retaining compatibility with older receipts that omit known optional metadata. Regressions add unknown fields to both a resealed fixture and an API-generated report. The focused suite passes (20 tests), the backend suite passes (290 passed, 8 skipped), all 114 field-evidence tests and eight labs pass, and source-pin plus draft-only claims gates pass. Hosted run `47681799563` on `08f79df9e1753e9345d28b9760be0d31e68b0e49` passed Zero-GPU, Platform Acceptance, and PostgreSQL Backup/Restore gates. Verifier `47683506488` confirmed monitoring artifact `16001822377` (archive SHA-256 `04c4c732222b716f4b6b5b87db40dcafeefcd4d3e32a9a292442118642d394ac`, expiring 2027-03-06) and binding artifact `16002187317` (archive SHA-256 `852d8f4432da45a961858eae90518ce9103e0751fba17599e0ab84e9ebbecf14`). The portable bundle SHA-256 is `a1972a1d54741a356bae307cb23168872e6d6560922f248a5f0d56bb13b4d434`. This preserves the integrity limits: saved assertions remain unauthenticated, production identity is unverified, and off-host retention is false; claims remain draft-only.
