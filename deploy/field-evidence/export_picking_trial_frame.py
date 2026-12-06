@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from secure_file_paths import read_bounded_regular_file
+
 
 FRAME_SCHEMA = "worldos-field-evidence-trial-frame/v1"
 ASSIGNMENTS_SCHEMA = "worldos-field-evidence-trial-assignments/v1"
@@ -138,9 +140,7 @@ def main() -> int:
     parser.add_argument("--assignments", required=True, type=Path, help="new assignments JSON output path")
     args = parser.parse_args()
     try:
-        raw = args.study_response.read_bytes()
-        if len(raw) > MAX_INPUT_BYTES:
-            raise ValueError(f"study response exceeds {MAX_INPUT_BYTES} bytes")
+        raw = read_bounded_regular_file(args.study_response, MAX_INPUT_BYTES, "saved study response")
         board = json.loads(raw, object_pairs_hook=_unique_object)
         frame, assignments = export(board)
         if args.frame == args.assignments:

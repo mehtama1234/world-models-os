@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from secure_file_paths import read_bounded_regular_file
+
 
 NAMESPACE = "worldos-episode-audit-attestation-v1"
 FIELD = "auditor_attestation"
@@ -76,11 +78,8 @@ def verify_report(report: dict[str, Any], allowed_signers: Path, principal: str,
     if envelope.get("allowed_signers_sha256") != policy_sha256:
         raise ValueError("episode audit attestation policy digest does not match configured pin")
     try:
-        info = allowed_signers.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
-            raise ValueError("episode audit allowed-signers policy must be a regular file no larger than 1 MiB")
-        policy = allowed_signers.read_bytes()
-    except OSError as exc:
+        policy = read_bounded_regular_file(allowed_signers, 1024 * 1024, "episode audit allowed-signers policy")
+    except (OSError, ValueError) as exc:
         raise ValueError("cannot read episode audit allowed-signers policy") from exc
     actual_policy_sha256 = hashlib.sha256(policy).hexdigest()
     if actual_policy_sha256 != policy_sha256:

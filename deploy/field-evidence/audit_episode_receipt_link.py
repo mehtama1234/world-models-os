@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -97,26 +98,30 @@ def _audit_link_core(
     if actual_receipt_sha256 != expected_receipt_sha256:
         raise ValueError("local receipt bytes do not match the episode's recorded receipt digest")
 
-    if signature_path.is_symlink() or not signature_path.is_file() or signature_path.stat().st_size > MAX_SIGNATURE_BYTES:
-        raise ValueError("receipt signature must be a regular file no larger than 64 KiB")
-    if (allowed_signers_path.is_symlink() or not allowed_signers_path.is_file()
-            or allowed_signers_path.stat().st_size > MAX_ALLOWED_SIGNERS_BYTES):
-        raise ValueError("receipt allowed-signers policy must be a regular file no larger than 1 MiB")
+    signature_bytes = read_bounded_regular_file(signature_path, MAX_SIGNATURE_BYTES, "receipt signature")
+    policy_bytes = read_bounded_regular_file(
+        allowed_signers_path, MAX_ALLOWED_SIGNERS_BYTES, "receipt allowed-signers policy"
+    )
     if not isinstance(principal, str) or not principal.strip():
         raise ValueError("receipt signer principal must be nonempty")
     if not isinstance(allowed_signers_sha256, str) or not SHA256.fullmatch(allowed_signers_sha256):
         raise ValueError("receipt allowed-signers digest must be lowercase SHA-256")
-    actual_policy_sha256 = hashlib.sha256(allowed_signers_path.read_bytes()).hexdigest()
+    actual_policy_sha256 = hashlib.sha256(policy_bytes).hexdigest()
     if actual_policy_sha256 != allowed_signers_sha256:
         raise ValueError("receipt allowed-signers policy does not match its pinned digest")
-    try:
-        verification = subprocess.run(
-            ["ssh-keygen", "-Y", "verify", "-f", str(allowed_signers_path.resolve()), "-I", principal,
-             "-n", SIGNATURE_NAMESPACE, "-s", str(signature_path.resolve())],
-            check=False, capture_output=True, input=receipt_bytes, timeout=60,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ValueError(f"receipt signature verification failed: {type(exc).__name__}") from exc
+    with tempfile.TemporaryDirectory(prefix="worldos-receipt-verify-") as directory:
+        policy_snapshot = Path(directory) / "allowed_signers"
+        signature_snapshot = Path(directory) / "receipt.sig"
+        policy_snapshot.write_bytes(policy_bytes)
+        signature_snapshot.write_bytes(signature_bytes)
+        try:
+            verification = subprocess.run(
+                ["ssh-keygen", "-Y", "verify", "-f", str(policy_snapshot), "-I", principal,
+                 "-n", SIGNATURE_NAMESPACE, "-s", str(signature_snapshot)],
+                check=False, capture_output=True, input=receipt_bytes, timeout=60,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"receipt signature verification failed: {type(exc).__name__}") from exc
     if verification.returncode:
         raise ValueError("source verification receipt signature verification failed")
 
@@ -160,7 +165,7 @@ def _audit_link_core(
         "receipt_sha256": actual_receipt_sha256,
         "receipt_content_status": "LOCALLY_RECOMPUTED_AND_SIGNATURE_VERIFIED_CONFIGURED_KEY",
         "receipt_signature_verified": True,
-        "receipt_signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
+        "receipt_signature_sha256": hashlib.sha256(signature_bytes).hexdigest(),
         "receipt_signer_principal": principal,
         "receipt_allowed_signers_sha256": actual_policy_sha256,
         "receipt_signer_identity_verified": False,
