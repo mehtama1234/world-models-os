@@ -1,0 +1,269 @@
+import copy
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import stat
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+SPEC = importlib.util.spec_from_file_location("economics_packet", ROOT / "verify_packet.py")
+packet_module = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(packet_module)
+
+
+class EconomicsPacketTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.evidence = self.root / "evidence"
+        self.evidence.mkdir()
+        (self.evidence / "invoice.csv").write_bytes(b"period,amount\n2026-01,12.00\n")
+        (self.evidence / "passport-a.json").write_bytes(b'{"id":"passport-a"}\n')
+        (self.evidence / "passport-b.json").write_bytes(b'{"id":"passport-b"}\n')
+        fixture = json.loads((ROOT / "fixtures/synthetic-complete.json").read_text(encoding="utf-8"))
+        self.measurement = copy.deepcopy(fixture)
+        self.measurement["cost_records"][0]["source_sha256"] = self._hash("invoice.csv")
+        self.measurement["receipts"][0]["evidence_sha256"] = self._hash("passport-a.json")
+        self.measurement["receipts"][1]["evidence_sha256"] = self._hash("passport-b.json")
+        self.measurement_bytes = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        self.packet_bytes, self.report_bytes, self.assertion_template = packet_module.build_packet(
+            self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
+        )
+        self.packet_path = self.root / "packet.json"
+        self.packet_path.write_bytes(self.packet_bytes)
+        self.preparer_key, self.preparer_signers = self._make_key("cost-preparer")
+        self.reviewer_key, self.reviewer_signers = self._make_key("independent-reviewer")
+        self.packet_signature = self._sign(self.packet_bytes, self.preparer_key,
+                                           packet_module.PACKET_NAMESPACE, "packet")
+
+    def _json_bytes(self, obj):
+        return (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+    def _hash(self, name):
+        return hashlib.sha256((self.evidence / name).read_bytes()).hexdigest()
+
+    def _make_key(self, principal):
+        private_key = self.root / f"{principal}.key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(private_key)], check=True)
+        public_fields = private_key.with_suffix(".key.pub").read_text(encoding="utf-8").split()
+        allowed_signers = self.root / f"{principal}.allowed_signers"
+        allowed_signers.write_text(f"{principal} {public_fields[0]} {public_fields[1]}\n", encoding="utf-8")
+        return private_key, allowed_signers
+
+    def _sign(self, content, private_key, namespace, name):
+        source = self.root / f"{name}.signed"
+        source.write_bytes(content)
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(private_key), "-n", namespace,
+                        str(source)], check=True, capture_output=True)
+        return Path(str(source) + ".sig")
+
+    def _review(self, *, reviewer="independent-reviewer", outcome="ACKNOWLEDGE_SYNTHETIC", key=None):
+        assertion = {
+            "schema_version": 1,
+            "packet_sha256": hashlib.sha256(self.packet_bytes).hexdigest(),
+            "reviewer_principal": reviewer,
+            "reviewed_utc": "2026-12-06T12:00:00Z",
+            "outcome": outcome,
+            "review_note": "Recomputed the normalized totals and checked the source-byte digests.",
+        }
+        raw = self._json_bytes(assertion)
+        review_path = self.root / "review.json"
+        review_path.write_bytes(raw)
+        signature = self._sign(raw, key or self.reviewer_key, packet_module.REVIEW_NAMESPACE, "review")
+        return raw, review_path, signature
+
+    def _verify(self, assertion_bytes, signature, *, reviewer_policy=None, reviewer_digest=None,
+                preparer_policy=None, preparer_digest=None):
+        reviewer_policy = reviewer_policy or self.reviewer_signers
+        preparer_policy = preparer_policy or self.preparer_signers
+        return packet_module.verify_packet(
+            self.packet_bytes, self.measurement_bytes, self.evidence,
+            packet_signature=self.packet_signature,
+            preparer_allowed_signers=preparer_policy,
+            preparer_allowed_signers_sha256=preparer_digest or hashlib.sha256(preparer_policy.read_bytes()).hexdigest(),
+            review_assertion_bytes=assertion_bytes,
+            review_signature=signature,
+            reviewer_allowed_signers=reviewer_policy,
+            reviewer_allowed_signers_sha256=reviewer_digest or hashlib.sha256(reviewer_policy.read_bytes()).hexdigest(),
+        )
+
+    def test_build_and_verify_signed_packet_with_distinct_keys(self):
+        assertion, _, signature = self._review()
+        report = self._verify(assertion, signature)
+        self.assertEqual(report["decision"], "SIGNED_ECONOMICS_REVIEW_PACKET_BOUND")
+        self.assertEqual(report["measurement_status"], "SYNTHETIC_EXAMPLE")
+        self.assertEqual(report["source_artifact_count"], 3)
+        self.assertNotEqual(report["preparer"]["key_fingerprint"], report["reviewer"]["key_fingerprint"])
+        self.assertTrue(report["reviewer_differs_from_preparer_claim"])
+        self.assertFalse(report["source_authenticity_verified"])
+        self.assertFalse(report["reviewer_identity_verified"])
+        self.assertFalse(report["reviewer_qualification_verified"])
+        self.assertFalse(report["economic_measurement_independently_verified"])
+
+    def test_cli_verifier_accepts_complete_separate_signature_workflow(self):
+        assertion_bytes, assertion_path, signature = self._review()
+        measurement = self.root / "cli-measurement.json"
+        measurement.write_bytes(self.measurement_bytes)
+        report_path = self.root / "verified-packet-report.json"
+        command = [sys.executable, str(ROOT / "verify_packet.py"), "verify",
+                   str(self.packet_path), str(measurement), "--evidence-root", str(self.evidence),
+                   "--packet-signature", str(self.packet_signature),
+                   "--preparer-allowed-signers", str(self.preparer_signers),
+                   "--preparer-allowed-signers-sha256", hashlib.sha256(self.preparer_signers.read_bytes()).hexdigest(),
+                   "--review-assertion", str(assertion_path), "--review-signature", str(signature),
+                   "--reviewer-allowed-signers", str(self.reviewer_signers),
+                   "--reviewer-allowed-signers-sha256", hashlib.sha256(self.reviewer_signers.read_bytes()).hexdigest(),
+                   "--report-out", str(report_path)]
+        result = subprocess.run(command, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["decision"], "SIGNED_ECONOMICS_REVIEW_PACKET_BOUND")
+        self.assertEqual(report["review_assertion_sha256"], hashlib.sha256(assertion_bytes).hexdigest())
+        self.assertEqual(stat.S_IMODE(report_path.stat().st_mode), 0o600)
+
+    def test_builder_requires_exact_source_inventory(self):
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "exactly cover"):
+            packet_module.build_packet(self.measurement_bytes, self._json_bytes(manifest),
+                                       self.evidence, "cost-preparer")
+
+    def test_builder_and_verifier_reject_symlinked_source_artifacts(self):
+        (self.evidence / "linked.csv").symlink_to(self.evidence / "invoice.csv")
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "linked.csv"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "without symlinks"):
+            packet_module.build_packet(self.measurement_bytes, self._json_bytes(manifest),
+                                       self.evidence, "cost-preparer")
+
+    def test_builder_rejects_source_path_traversal(self):
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "../invoice.csv"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "stay beneath"):
+            packet_module.build_packet(self.measurement_bytes, self._json_bytes(manifest),
+                                       self.evidence, "cost-preparer")
+
+    def test_rejects_changed_source_bytes(self):
+        assertion, _, signature = self._review()
+        (self.evidence / "invoice.csv").write_bytes(b"tampered\n")
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            self._verify(assertion, signature)
+
+    def test_rejects_same_reviewer_principal(self):
+        assertion, _, signature = self._review(reviewer="cost-preparer", key=self.preparer_key)
+        with self.assertRaisesRegex(ValueError, "must differ"):
+            self._verify(assertion, signature,
+                         reviewer_policy=self.preparer_signers)
+
+    def test_rejects_same_signing_key_under_different_principals(self):
+        alias = self.root / "reviewer-alias.allowed_signers"
+        public_fields = self.preparer_key.with_suffix(".key.pub").read_text(encoding="utf-8").split()
+        alias.write_text(f"independent-reviewer {public_fields[0]} {public_fields[1]}\n", encoding="utf-8")
+        assertion, _, signature = self._review(key=self.preparer_key)
+        with self.assertRaisesRegex(ValueError, "distinct public keys"):
+            self._verify(assertion, signature, reviewer_policy=alias)
+
+    def test_rejects_accepted_outcome_for_unknown_metric(self):
+        self.measurement["cost_sources_complete"] = False
+        self.measurement_bytes = self._json_bytes(self.measurement)
+        self.packet_bytes, self.report_bytes, _ = packet_module.build_packet(
+            self.measurement_bytes,
+            self._json_bytes({"schema_version": 1, "source_artifacts": [
+                {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+                {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+                {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+            ]}), self.evidence, "cost-preparer",
+        )
+        self.packet_signature = self._sign(self.packet_bytes, self.preparer_key,
+                                           packet_module.PACKET_NAMESPACE, "unknown-packet")
+        assertion, _, signature = self._review(outcome="ACCEPT")
+        with self.assertRaisesRegex(ValueError, "not permitted for measurement status UNKNOWN"):
+            self._verify(assertion, signature)
+
+    def test_accept_review_is_limited_to_ready_operator_evidence(self):
+        self.measurement["evidence_mode"] = "OPERATOR_EVIDENCE"
+        self.measurement_bytes = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        self.packet_bytes, _, _ = packet_module.build_packet(
+            self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
+        )
+        self.packet_signature = self._sign(self.packet_bytes, self.preparer_key,
+                                           packet_module.PACKET_NAMESPACE, "operator-packet")
+        assertion, _, signature = self._review(outcome="ACCEPT")
+        report = self._verify(assertion, signature)
+        self.assertEqual(report["measurement_status"], "READY_FOR_REVIEW")
+        self.assertEqual(report["review_outcome"], "ACCEPT")
+        self.assertFalse(report["economic_measurement_independently_verified"])
+
+    def test_cli_build_outputs_are_private_and_never_overwritten(self):
+        measurement = self.root / "measurement.json"
+        measurement.write_bytes(self.measurement_bytes)
+        manifest = self.root / "source-manifest.json"
+        manifest.write_bytes(self._json_bytes({"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}))
+        packet = self.root / "built-packet.json"
+        report = self.root / "built-report.json"
+        review = self.root / "built-review.json"
+        command = [sys.executable, str(ROOT / "verify_packet.py"), "build",
+                   str(measurement), str(manifest), "--evidence-root", str(self.evidence),
+                   "--preparer-principal", "cost-preparer", "--packet-out", str(packet),
+                   "--report-out", str(report), "--review-assertion-template-out", str(review)]
+        first = subprocess.run(command, text=True, capture_output=True)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(stat.S_IMODE(packet.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(report.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(review.stat().st_mode), 0o600)
+        original = packet.read_bytes()
+        second = subprocess.run(command, text=True, capture_output=True)
+        self.assertEqual(second.returncode, 2)
+        self.assertEqual(packet.read_bytes(), original)
+
+    def test_cli_build_preflights_all_outputs_before_writing(self):
+        measurement = self.root / "measurement-preflight.json"
+        measurement.write_bytes(self.measurement_bytes)
+        manifest = self.root / "source-manifest-preflight.json"
+        manifest.write_bytes(self._json_bytes({"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}))
+        packet = self.root / "preflight-packet.json"
+        report = self.root / "preflight-report.json"
+        review = self.root / "preflight-review.json"
+        review.write_text("preserve", encoding="utf-8")
+        command = [sys.executable, str(ROOT / "verify_packet.py"), "build",
+                   str(measurement), str(manifest), "--evidence-root", str(self.evidence),
+                   "--preparer-principal", "cost-preparer", "--packet-out", str(packet),
+                   "--report-out", str(report), "--review-assertion-template-out", str(review)]
+        result = subprocess.run(command, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(packet.exists())
+        self.assertFalse(report.exists())
+        self.assertEqual(review.read_text(encoding="utf-8"), "preserve")
+
+
+if __name__ == "__main__":
+    unittest.main()

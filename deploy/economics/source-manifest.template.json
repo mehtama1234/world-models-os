@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "source_artifacts": [
+    {
+      "source_ref": "REPLACE_WITH_EXACT_SOURCE_REF_FROM_MEASUREMENT_INPUT",
+      "path": "REPLACE_WITH_RELATIVE_FILE_PATH_BENEATH_EVIDENCE_ROOT"
+    }
+  ]
+}

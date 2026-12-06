@@ -12,6 +12,51 @@ evidence controls. Do not commit bills or customer records to this repository.
 
 The CLI reads at most 5 MiB from one regular, non-symlink file descriptor and rejects duplicate keys and non-standard JSON constants. `--output` creates a deterministic mode-0600 report atomically and refuses to overwrite an existing path. Invalid, oversized, symlinked, or non-regular inputs return `INVALID`; they do not produce a cost metric. These checks protect local file handling only and do not authenticate the records or their sources.
 
+## Build and review a byte-bound evidence packet
+
+For an operator measurement, keep the normalized input and original billing/passport source files in the deployment's governed evidence store. Do not put invoices, customer records, or credentials in this repository. Copy `source-manifest.template.json` into that store and add one entry for each unique `source_ref` and digest pair in `cost_records` and `receipts`. Paths are relative to the evidence root. The builder checks that the files are regular, do not traverse symlinks, match the hashes declared in the measurement, and exactly cover its source references.
+
+Build the deterministic packet, reconciliation report, and reviewer assertion template. All outputs are private mode `0600` and existing paths are refused:
+
+```sh
+python3 deploy/economics/verify_packet.py build \
+  /secure/worldos/economics/measurement.json \
+  /secure/worldos/economics/source-manifest.json \
+  --evidence-root /secure/worldos/economics/source-files \
+  --preparer-principal costs-preparer \
+  --packet-out /secure/worldos/economics/packet.json \
+  --report-out /secure/worldos/economics/reconciliation.json \
+  --review-assertion-template-out /secure/worldos/economics/review-assertion.json
+```
+
+The preparer signs the exact packet bytes with the `worldos-economics-packet-v1` namespace. A reviewer receives the packet, normalized input, reconciliation report, and source exports through governed channels, checks every total and scope link, fills the assertion template with reproduction notes and deviations, and signs it with the separate `worldos-economics-review-v1` namespace. Use distinct principals, public keys, and separately governed `allowed_signers` files. The verifier checks different principals and different signing-key fingerprints, as well as the exact SHA-256 pins of both signer policies.
+
+```sh
+ssh-keygen -Y sign -f /secure/worldos/economics/preparer-key \
+  -n worldos-economics-packet-v1 /secure/worldos/economics/packet.json
+ssh-keygen -Y sign -f /secure/worldos/economics/reviewer-key \
+  -n worldos-economics-review-v1 /secure/worldos/economics/review-assertion.json
+```
+
+Use review outcome `ACCEPT` only when reconciliation status is `READY_FOR_REVIEW`; use `ACKNOWLEDGE_UNKNOWN` for an incomplete measurement, `ACKNOWLEDGE_SYNTHETIC` for a synthetic fixture, and `REJECT` for any status. An `ACCEPT` records a signed review assertion over the packet; it does not issue a certified economic result.
+
+```sh
+python3 deploy/economics/verify_packet.py verify \
+  /secure/worldos/economics/packet.json \
+  /secure/worldos/economics/measurement.json \
+  --evidence-root /secure/worldos/economics/source-files \
+  --packet-signature /secure/worldos/economics/packet.json.sig \
+  --preparer-allowed-signers /secure/worldos/economics/preparer-allowed-signers \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --review-assertion /secure/worldos/economics/review-assertion.json \
+  --review-signature /secure/worldos/economics/review-assertion.json.sig \
+  --reviewer-allowed-signers /secure/worldos/economics/reviewer-allowed-signers \
+  --reviewer-allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --report-out /secure/worldos/economics/packet-verification.json
+```
+
+The verification report binds the input bytes, deterministic reconciliation output, source exports, packet signature, review assertion, and both policy pins. It always sets source authenticity, reviewer identity, reviewer qualification, independent economic verification, and off-host retention to `false`. OpenSSH signatures establish key possession and byte binding only. The reviewer is an operator-declared principal; separate keys do not prove different people, qualification, or freedom from conflicts. An incomplete or synthetic record stays `UNKNOWN` or `SYNTHETIC_EXAMPLE`, respectively.
+
 Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
 inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit
 allocation rule, complete cost and attempt inventories, and a complete receipt
