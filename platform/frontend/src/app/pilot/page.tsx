@@ -24,7 +24,11 @@ type Report = {pilot: {pilot_id: string; metric: string; candidate: string; cell
   jobs: Job[]; collection_complete: boolean; target_status: string;
   scores: Record<string, Score>; hours_reduction: number | null;
   baseline_comparisons: Record<string, {hours_reduction: number | null; eligible: boolean | null;
-    worldos_within_miss_tolerance: boolean | null; baseline_within_miss_tolerance: boolean | null}>};
+    worldos_within_miss_tolerance: boolean | null; baseline_within_miss_tolerance: boolean | null;
+    strata: {site: string; task_family: string; jobs: number; bad_jobs: number;
+      worldos_misses: number | null; worldos_miss_denominator: number;
+      worldos_miss_rate: number | null; baseline_misses: number | null;
+      baseline_miss_denominator: number; baseline_miss_rate: number | null; eligible: boolean | null}[]}>};
 const rate = (n: number | null) => n == null ? "Unknown" : (n * 100).toFixed(1) + "%";
 const quantity = (n: number | null) => n == null ? "Unknown" : Number(n.toPrecision(4)).toString();
 
@@ -151,6 +155,15 @@ export default function Pilot() {
           const assessment = comparison?.eligible == null ? "not yet assessable" : comparison.eligible ? "eligible" : "ineligible";
           return <li key={name}>{name}: WorldOS miss rate {state(comparison?.worldos_within_miss_tolerance)}; baseline miss rate {state(comparison?.baseline_within_miss_tolerance)}; comparison {assessment}.</li>;
         })}</ul>
+        <div className="tablewrap"><table><caption>Miss tolerance by frozen site and task family</caption>
+          <thead><tr><th>Baseline</th><th>Site</th><th>Task family</th><th>WorldOS misses / bad jobs</th><th>WorldOS rate</th>
+            <th>Baseline misses / bad jobs</th><th>Baseline rate</th><th>Eligible</th></tr></thead>
+          <tbody>{["Checklist", "Frozen gap"].flatMap(name => (report.baseline_comparisons[name]?.strata ?? []).map(row =>
+            <tr key={name + row.site + row.task_family}><td>{name}</td><td>{row.site}</td><td>{row.task_family}</td>
+              <td>{row.worldos_misses ?? "Unknown"} / {row.worldos_miss_denominator}</td><td>{rate(row.worldos_miss_rate)}</td>
+              <td>{row.baseline_misses ?? "Unknown"} / {row.baseline_miss_denominator}</td><td>{rate(row.baseline_miss_rate)}</td>
+              <td>{row.eligible == null ? "Unknown" : row.eligible ? "Eligible" : "Ineligible"}</td></tr>))}</tbody>
+        </table></div>
         <div className="tablewrap"><table><thead><tr><th>Order</th><th>Pairs</th><th>Physical hours</th><th>Misses / bad jobs</th>
           <th>Unnecessary holds / good jobs</th><th>Loss</th><th>Cycle seconds</th><th>Reset seconds</th><th>Operator seconds</th><th>Inference USD</th></tr></thead><tbody>
           {Object.entries(report.scores).map(([name, s]) => <tr key={name}><td>{name}</td><td>{s.pairs}</td>

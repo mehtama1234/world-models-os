@@ -517,15 +517,15 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `4ce69418f2cf7303a75eff442edfc1f0166edbc50e783fe049f89ffbb5e27326` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
-| `platform/backend/app/routers/pilots.py` | `37984f7d2e6affaeb7de091e69507e6fd4bb0d660a7283b34877314e1592869f` | `complete_source_read` |
+| `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `26e0bdef2b429bbd617b3859b5d72f454aa3376a98f33ff651f155f6a9ccc276` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `0e25a0106f4f2c332eccd3d13228caff8ac150701b78a75eaae8521569d1a73b` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
-| `platform/frontend/src/app/pilot/page.tsx` | `5edaa008acb35c78fa1659b7a5a84c5f178d80c520fc7ff70885613c833dfda5` | `complete_source_read` |
+| `platform/frontend/src/app/pilot/page.tsx` | `666727bfdbc6dd2d467873bbc5cb49eaca050f6163c3c30e6d4f4b1a56f9379b` | `complete_source_read` |
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
@@ -564,7 +564,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `aaaa0acb0219eb425cfdb79f29cfc28f57a012f23682ae7fb1ddcf3e7342f475` | `complete_source_read` |
-| `platform/README.md` | `8513e5c9b801bc4fa5af8b4c51c566a6bdcdae78a5fb2e36139345bb1a83a322` | `complete_source_read` |
+| `platform/README.md` | `b0281c90058d101a5e06e0ea45f2e62e005c561770cf066bb891057311054fb9` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
 | `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `98c974101d7585e970b1d0b153a0cbf918962e772b2f2767a0c4b66b0ede8a7f` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2427f26efbd5d2c400a59d9041e5697545f9ce547b68b6accaaef41a23374845` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -769,3 +769,7 @@ The pilot protocol now supports an optional frozen audit sample size for each jo
 ### 6.102 Preserve site and task-family strata in one pilot
 
 Each frozen pilot batch may now override the pilot-wide site and task-family defaults. The assigned comparison studies inherit that batch's stratum; its sampled field observation must bind to an episode manifest from the same site and task family. The sealed pilot report and deterministic field ledger retain the stratum alongside the per-batch sample count and frame denominator. Regressions cover cross-stratum protocols, inherited comparison metadata, mismatched manifest rejection, correct manifest binding, and altered ledger strata. This lets one pilot represent multiple declared strata without pooling their field-rate bounds. It cannot authenticate site ownership, make a partner frame representative, or support an unobserved site's outcome.
+
+### 6.103 Gate comparisons within each represented stratum
+
+The pilot report now groups jobs by their frozen effective site/task-family pair and reports per-arm miss counts, bad-job denominators, miss rates, and comparison eligibility. A baseline comparison is eligible only when both WorldOS and that baseline meet the agreed tolerance in the pooled result and every represented stratum; an absent or unadjudicated bad-job denominator remains unknown. The pilot's target decision uses this stricter eligibility. A deterministic regression demonstrates that one miss among eleven pooled bad jobs can meet a 10% pooled limit while the one-job risky stratum fails at 100%, correctly making the comparison ineligible. This detects within-pilot masking but does not establish representative sampling, external site identity, or outcomes beyond the registered jobs.

@@ -297,3 +297,36 @@ def test_pilot_frame_cannot_reuse_a_failed_picking_run(api):
     assert conflict.status_code == 409
     assert "already used" in conflict.json()["detail"]
     assert api.get("picking/pilots").json() == []
+
+
+def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
+    jobs = ("risky", *(f"safe-{i}" for i in range(10)), "good")
+    spec = protocol(api, jobs=jobs, hours_target=0)
+    for batch, job in zip(spec["batches"], jobs, strict=True):
+        batch.update(site="risky-site" if job == "risky" else "safe-site",
+                     task_family="risky-task" if job == "risky" else "safe-task")
+    pilot = post(api, "picking/pilots", spec)
+    path = "picking/pilots/" + pilot["pilot_id"]
+    for job in pilot["jobs"]:
+        for name, study_id in job["arms"].items():
+            if job["job"] == "risky":
+                fails = name != "WorldOS"
+            elif job["job"] == "good":
+                fails = False
+            else:
+                fails = True
+            run_arm(api, study_id, fails)
+    for job in pilot["jobs"]:
+        post(api, path + "/field", measurement(job["sample"][0], 2 if job["job"] != "good" else 1))
+
+    report = api.get(path).json()
+    comparison = report["baseline_comparisons"]["Checklist"]
+    assert report["scores"]["WorldOS"]["miss_rate"] == pytest.approx(1 / 11)
+    assert comparison["worldos_within_miss_tolerance"] is True
+    assert comparison["eligible"] is False
+    risky = next(row for row in comparison["strata"] if row["site"] == "risky-site")
+    safe = next(row for row in comparison["strata"] if row["site"] == "safe-site")
+    assert risky["worldos_misses"] == 1 and risky["worldos_miss_denominator"] == 1
+    assert risky["worldos_miss_rate"] == 1 and risky["eligible"] is False
+    assert safe["worldos_misses"] == 0 and safe["worldos_miss_denominator"] == 10
+    assert safe["eligible"] is True

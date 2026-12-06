@@ -225,6 +225,29 @@ def report(conn, pilot):
                         "miss_rate": missed / bad if adjudicated and bad else None,
                         "loss": missed * pilot["miss_cost"] + held * pilot["unnecessary_hold_cost"] if adjudicated else None}
     world = scores["WorldOS"]
+    # A pooled miss rate can conceal a failing site/task family. Keep the
+    # denominators and eligibility decision visible for every frozen stratum.
+    strata = {}
+    for job in jobs:
+        key = (job.get("site") or pilot["protocol"].get("site") or "UNKNOWN_SITE",
+               job.get("task_family") or pilot["protocol"].get("task_family") or "UNKNOWN_TASK_FAMILY")
+        strata.setdefault(key, []).append(job)
+    stratum_scores = {}
+    for key, rows in sorted(strata.items()):
+        stratum_bad = sum(row["audit"]["verdict"] == "HOLD" for row in rows)
+        stratum_ready = sum(row["audit"]["verdict"] == "RELEASE" for row in rows)
+        stratum_complete = finished and stratum_bad + stratum_ready == len(rows)
+        arms = {}
+        for strategy in STRATEGIES:
+            misses = sum(row["audit"]["verdict"] == "HOLD" and
+                         row["results"][strategy]["action"] == "RELEASE" for row in rows)
+            rate = misses / stratum_bad if stratum_complete and stratum_bad else None
+            arms[strategy] = {"misses": misses if stratum_complete else None,
+                              "miss_denominator": stratum_bad,
+                              "miss_rate": rate,
+                              "within_miss_tolerance": rate <= spec["max_miss_rate"] if rate is not None else None}
+        stratum_scores[key] = {"site": key[0], "task_family": key[1], "jobs": len(rows),
+                               "bad_jobs": stratum_bad, "arms": arms}
     baselines = {}
     for name in ("Checklist", "Frozen gap"):
         baseline = scores[name]
@@ -237,14 +260,34 @@ def report(conn, pilot):
         baseline_within_tolerance = (
             baseline["miss_rate"] <= spec["max_miss_rate"] if baseline["miss_rate"] is not None else None
         )
+        per_stratum = []
+        for stratum in stratum_scores.values():
+            world_arm = stratum["arms"]["WorldOS"]
+            baseline_arm = stratum["arms"][name]
+            world_ok = world_arm["within_miss_tolerance"]
+            baseline_ok = baseline_arm["within_miss_tolerance"]
+            per_stratum.append({"site": stratum["site"], "task_family": stratum["task_family"],
+                                "jobs": stratum["jobs"], "bad_jobs": stratum["bad_jobs"],
+                                "worldos_misses": world_arm["misses"],
+                                "worldos_miss_denominator": world_arm["miss_denominator"],
+                                "worldos_miss_rate": world_arm["miss_rate"],
+                                "baseline_misses": baseline_arm["misses"],
+                                "baseline_miss_denominator": baseline_arm["miss_denominator"],
+                                "baseline_miss_rate": baseline_arm["miss_rate"],
+                                "eligible": None if world_ok is None or baseline_ok is None else world_ok and baseline_ok})
+        stratum_eligibility = [row["eligible"] for row in per_stratum]
+        strata_eligible = (False if False in stratum_eligibility else
+                           None if any(value is None for value in stratum_eligibility) else True)
+        pooled_eligible = (None if world_within_tolerance is None or baseline_within_tolerance is None
+                           else world_within_tolerance and baseline_within_tolerance)
+        eligible = False if pooled_eligible is False or strata_eligible is False else (
+            None if pooled_eligible is None or strata_eligible is None else True)
         baselines[name] = {
             "hours_reduction": reduction,
             "worldos_within_miss_tolerance": world_within_tolerance,
             "baseline_within_miss_tolerance": baseline_within_tolerance,
-            "eligible": (
-                None if world_within_tolerance is None or baseline_within_tolerance is None
-                else world_within_tolerance and baseline_within_tolerance
-            ),
+            "strata": per_stratum,
+            "eligible": eligible,
         }
     # Keep the original field for existing clients; it is explicitly the Checklist comparison.
     savings = baselines["Checklist"]["hours_reduction"]
@@ -254,6 +297,7 @@ def report(conn, pilot):
         and world["miss_rate"] is not None
         and all(value["hours_reduction"] is not None for value in baselines.values())
         and all(value["baseline_within_miss_tolerance"] is not None for value in baselines.values())
+        and all(value["eligible"] is not None for value in baselines.values())
     )
     if comparisons_complete:
         within_budget = all(not r["time_overrun"] for j in jobs for r in j["results"].values())
