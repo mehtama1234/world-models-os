@@ -146,6 +146,20 @@ class PilotFieldLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "observation has unknown fields"):
             export(raw, saved)
 
+    def test_rejects_observation_statuses_that_upgrade_unverified_evidence(self):
+        status_fields = (
+            "source_hash_status", "source_verification_receipt_link_status",
+            "source_verification_receipt_content_status", "consent_status", "privacy_review_status",
+            "retention_status", "episode_manifest_binding_status", "field_validation_status",
+        )
+        for field in status_fields:
+            with self.subTest(field=field):
+                raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+                saved["jobs"][0]["audit"]["observations"]["run-a"][field] = "VERIFIED"
+                raw, saved = reseal(saved)
+                with self.assertRaisesRegex(ValueError, f"unrecognized {field}"):
+                    export(raw, saved)
+
     def test_rejects_unrecognized_field_audit_fields(self):
         raw, saved = receipt(sample=("run-a",), observed=("run-a",))
         saved["jobs"][0]["audit"]["operator_override"] = "release"

@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `7b08acaac266b3c5ca5e909a9086b1dcec50448496b4aed2f85ccdd5a220964f` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `01dc08a6858292767a61398d90150cf6052212437af16933d7bbb0c284f2fc09` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `2218677afc713fc96aaa1325c3b4a17e4fabdbf5e81133807a3abcaf18974212` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `2b10cd71d0bcfde0bd1a0bfb3a55840c6622f27b03116e475c5943ef2d41b2d1` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -515,7 +515,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `daaedd538bcc9c884ff7a60bbc9dd8ecb6bee38c8346a39104060c70b568bf6d` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `38553b5c1f7e7fa60677d63591badb145ebfb10740e678792bf773d604af729e` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `c41b6b49990d54202670b8fb4d1ce171ddb7f82dff9faccaeea2bba890cb41be` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2f6f8e01a13953b7a6a5ea11667c75486e0c752b0e143c429e41d0ca925cc09c` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -829,4 +829,8 @@ The exporter requires the exact known field-audit key set for observations, fail
 
 ### 6.116 Close pilot result-job and arm-result schemas offline
 
-The exporter now rejects extra keys on result jobs and arm results and requires exactly the WorldOS, Checklist, and Frozen gap strategy names. Correctly resealed fixture regressions cover unknown job and arm fields and an invented strategy. The API's saved result shape remains supported, including older receipts that omit optional frozen-job metadata. Local checks pass: 11 focused exporter tests, 12 pilot API tests, 290 backend tests (8 skipped), 117 field-evidence tests, eight labs, 176 source pins, and the draft-only claims gate. Commit `07e9fd98c59998b51b03dfd6e4e8e7b9f9435afd` is pushed; hosted run `47688490943` is in progress. This establishes receipt consistency only; unsigned operator assertions and physical outcomes remain unverified.
+The exporter now rejects extra keys on result jobs and arm results and requires exactly the WorldOS, Checklist, and Frozen gap strategy names. Correctly resealed fixture regressions cover unknown job and arm fields and an invented strategy. The API's saved result shape remains supported, including older receipts that omit optional frozen-job metadata. Local checks pass: 11 focused exporter tests, 12 pilot API tests, 290 backend tests (8 skipped), 117 field-evidence tests, eight labs, 176 source pins, and the draft-only claims gate. Commit `07e9fd98c59998b51b03dfd6e4e8e7b9f9435afd` passed all three required gates in hosted run `47688490943`; verifier `47689539808` passed on that run. Monitoring artifact `16003917847` has archive SHA-256 `456344a756b945e42b2d41696e7203be842265b4ab941d7e0739289260b3c6c8` and expires 2027-03-06; binding artifact `16004139375` has archive SHA-256 `c251df91be0963a7ea4b1a862d8d1ab00468962a7c2b45b90a0d700557843e2a`. The portable bundle SHA-256 is `692fcac93020c1a2ef06ba7aefd0270b0f95dcb18592559212109193bdd3271f`. The artifacts verify synthetic same-host reconciliation and byte linkage only; unsigned assertions do not establish operator identity, production identity, physical truth, or off-host retention.
+
+### 6.117 Preserve unverified status semantics in exported pilot evidence
+
+The offline ledger carries source, consent, retention, manifest-binding, and field-validation status labels from saved observations. A correctly resealed receipt could previously change such a label to an upgraded value such as `VERIFIED`, even though the exporter does not verify those underlying facts. The exporter now accepts only the API's explicit unverified status values when a status is present, while preserving compatibility with older receipts that omit optional status fields. Regressions replace each of the eight known status fields with `VERIFIED` in a correctly resealed observation and require rejection. Local checks pass: 12 focused exporter tests, 290 backend tests (8 skipped), 118 field-evidence tests, source-pin and draft-only claims gates. This prevents a local byte-consistency check from being presented as partner verification; source bytes, consent, privacy, retention, and field truth remain unverified. Hosted validation is pending.

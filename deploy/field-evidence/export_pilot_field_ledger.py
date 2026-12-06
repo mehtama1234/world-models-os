@@ -41,6 +41,18 @@ PILOT_FIELD_JOB_FIELDS = frozenset({
 PILOT_FIELD_ARM_RESULT_FIELDS = frozenset({
     "study_id", "action", "pairs", "costs", "decision_delay_seconds", "observations", "time_overrun",
 })
+PILOT_FIELD_STATUS_VALUES = {
+    "source_hash_status": frozenset({"OPERATOR_SUPPLIED_UNVERIFIED"}),
+    "source_verification_receipt_link_status": frozenset({"REFERENCE_RECORDED_UNVERIFIED", "NOT_PROVIDED"}),
+    "source_verification_receipt_content_status": frozenset({"NOT_FETCHED"}),
+    "consent_status": frozenset({"OPERATOR_REPORTED_UNVERIFIED"}),
+    "privacy_review_status": frozenset({"OPERATOR_REPORTED_UNVERIFIED"}),
+    "retention_status": frozenset({"OPERATOR_REPORTED_UNVERIFIED"}),
+    "episode_manifest_binding_status": frozenset({
+        "UNLINKED_RUN_REFERENCE_ONLY", "REFERENCE_MATCHED_SOURCE_UNVERIFIED",
+    }),
+    "field_validation_status": frozenset({"NOT_ESTABLISHED", "NOT_ESTABLISHED_BY_MANIFEST"}),
+}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -162,6 +174,10 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                 raise ValueError("saved field audit has invalid observation evidence")
             if set(observation) - PILOT_FIELD_OBSERVATION_FIELDS:
                 raise ValueError("saved field audit observation has unknown fields")
+            for field, allowed in PILOT_FIELD_STATUS_VALUES.items():
+                if field in observation and (not isinstance(observation[field], str)
+                                             or observation[field] not in allowed):
+                    raise ValueError(f"saved field observation has an unrecognized {field}")
             _verify_observation_artifact(observation, pilot["pilot_id"], pilot.get("candidate", ""))
             if metric == "double_pick":
                 items_lifted = observation.get("items_lifted")
