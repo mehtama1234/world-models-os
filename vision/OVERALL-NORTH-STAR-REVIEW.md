@@ -512,7 +512,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `932c13df972d1b3d384dca35c0386f23179566eebc1e4d767d934fdc3de4c446` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `65fb441ab2b12ba3d7d2fbd641864ea4541d882518057176f6d9f4529e390e64` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `a60fda787c97b8357dc24d8908365bcda9fb4b3b959391793ae4d2521267436c` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `c15c628c95f229796c6f08c7716fb4ae0a40031b35df0bf8fd0ff893608a56f0` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ddecbf6e759f5ea6df6b3ae7659c9073f0c0091ab5f7f55d7a53ffead75c8c23` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
