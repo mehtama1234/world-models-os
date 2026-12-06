@@ -445,6 +445,11 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertEqual(verified["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
         self.assertTrue(verified["provider_recheck_verified"])
         self.assertEqual(verified["provider_recheck_report_sha256"], assertion_data["provider_recheck_report_sha256"])
+        self.assertTrue(verified["reviewer_authorization_credential_signature_verified"])
+        self.assertEqual(verified["reviewer_authorization_status_sequence"], "1")
+        self.assertEqual(verified["reviewer_authorization_checkpoint_sha256"], authorization["checkpoint_sha256"])
+        self.assertFalse(verified["reviewer_identity_verified"])
+        self.assertFalse(verified["reviewer_qualification_verified"])
 
     def test_independent_recheck_rejects_same_caller(self):
         original = self.parent / "same-caller-original"

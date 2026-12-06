@@ -664,7 +664,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
-| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `6bd8562aee9af8bca40b263d9090f815b2f1254e0534e2bdaf20651f1e3c78c3` | `complete_source_read` |
+| `deploy/economics/tests/test_capture_retention_aws_s3.py` | `61ae7f264825c3cb3cd697b4d0d966d3b4aedc5c0d1a87f6a5181f5eccacf885` | `complete_source_read` |
 | `deploy/economics/capture_retention_aws_s3.py` | `3998c6bacd56d0b2e7c84abf9b761bb6b47366ce16e756ff2c66eb684bfe990c` | `complete_source_read` |
 
 
