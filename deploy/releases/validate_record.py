@@ -70,6 +70,7 @@ ALERTMANAGER_POLICY_SOURCES = {
     "acceptance_source_sha256": "deploy/production/test_stack.sh",
 }
 ALERTMANAGER_REFERENCE_RECEIVER = "worldos-webhook"
+ALERTMANAGER_ALLOWLIST_STATUS = "HOSTNAME_MATCHED"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -423,18 +424,18 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     }
     schema_version = report.get("schema_version") if isinstance(report, dict) else None
     expected_report_fields = base_report_fields
-    if schema_version in {3, 4, 5}:
+    if schema_version in {3, 4, 5, 6}:
         expected_report_fields |= {"worker_tls"}
-    if schema_version in {4, 5}:
+    if schema_version in {4, 5, 6}:
         expected_report_fields |= {"worker_tls_monitoring"}
-    if schema_version == 5:
+    if schema_version in {5, 6}:
         expected_report_fields |= {"alertmanager_policy"}
-    if not isinstance(report, dict) or schema_version not in {2, 3, 4, 5} or set(report) != expected_report_fields:
-        raise ValueError("production config report fields do not match schema version 2, 3, 4, or 5")
+    if not isinstance(report, dict) or schema_version not in {2, 3, 4, 5, 6} or set(report) != expected_report_fields:
+        raise ValueError("production config report fields do not match schema version 2, 3, 4, 5, or 6")
     if report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
         raise ValueError("production config report must be a supported PASS report")
     worker_tls = None
-    if schema_version in {3, 4, 5}:
+    if schema_version in {3, 4, 5, 6}:
         worker_tls = report["worker_tls"]
         if (not isinstance(worker_tls, dict)
                 or set(worker_tls) != {"minimum_certificate_validity_seconds", "certificate_profile_check"}):
@@ -448,7 +449,7 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                 or not 60 <= minimum_validity <= 31536000 or profile_check != "PASS"):
             raise ValueError("production config report worker TLS profile check must PASS within the validity bounds")
     worker_tls_monitoring = None
-    if schema_version in {4, 5}:
+    if schema_version in {4, 5, 6}:
         worker_tls_monitoring = report["worker_tls_monitoring"]
         monitoring_fields = {
             "configuration_status", "runtime_state", *WORKER_TLS_MONITORING_SOURCES,
@@ -471,12 +472,14 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                     or worker_tls_monitoring[field] != expected_digest):
                 raise ValueError(f"production config report worker TLS {field} does not match this source")
     alertmanager_policy = None
-    if schema_version == 5:
+    if schema_version in {5, 6}:
         alertmanager_policy = report["alertmanager_policy"]
         policy_fields = {
             "configuration_status", "runtime_state", *ALERTMANAGER_POLICY_SOURCES,
             "reference_receiver", "acceptance_delivery", "destination_state",
         }
+        if schema_version == 6:
+            policy_fields |= {"allowlist_status", "allowlisted_host_count", "normalized_allowlist_sha256"}
         if not isinstance(alertmanager_policy, dict) or set(alertmanager_policy) != policy_fields:
             raise ValueError("production config report Alertmanager policy fields are invalid")
         if (alertmanager_policy["configuration_status"] != "CONFIGURED_UNVERIFIED"
@@ -485,6 +488,14 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                 or alertmanager_policy["reference_receiver"] != ALERTMANAGER_REFERENCE_RECEIVER
                 or alertmanager_policy["acceptance_delivery"] != "SYNTHETIC_TEST_RECEIVER"):
             raise ValueError("production config report must preserve Alertmanager runtime and destination status as UNKNOWN")
+        if schema_version == 6:
+            allowlisted_host_count = alertmanager_policy["allowlisted_host_count"]
+            if (alertmanager_policy["allowlist_status"] != ALERTMANAGER_ALLOWLIST_STATUS
+                    or not isinstance(allowlisted_host_count, int) or isinstance(allowlisted_host_count, bool)
+                    or allowlisted_host_count < 1
+                    or not isinstance(alertmanager_policy["normalized_allowlist_sha256"], str)
+                    or not EVIDENCE_SHA_RE.fullmatch(alertmanager_policy["normalized_allowlist_sha256"])):
+                raise ValueError("production config report Alertmanager hostname allowlist summary is invalid")
         repository_root = Path(__file__).resolve().parents[2]
         for field, source in ALERTMANAGER_POLICY_SOURCES.items():
             expected_digest = hashlib.sha256((repository_root / source).read_bytes()).hexdigest()
@@ -563,11 +574,11 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         "external_egress_networks": len(networks), "resolved_compose_model_sha256": compose["sha256"],
         "prometheus_retention_time": retention, "off_host_telemetry_retention": "UNKNOWN",
     }
-    if schema_version in {3, 4, 5}:
+    if schema_version in {3, 4, 5, 6}:
         summary["worker_tls"] = worker_tls
-    if schema_version in {4, 5}:
+    if schema_version in {4, 5, 6}:
         summary["worker_tls_monitoring"] = worker_tls_monitoring
-    if schema_version == 5:
+    if schema_version in {5, 6}:
         summary["alertmanager_policy"] = alertmanager_policy
     summary_bytes = (json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(summary_bytes).hexdigest()

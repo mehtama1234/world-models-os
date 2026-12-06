@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pin_evidence import pin_file
 from verify_evidence import verify_pin
-from validate_record import (ALERTMANAGER_POLICY_SOURCES, ALERTMANAGER_REFERENCE_RECEIVER,
+from validate_record import (ALERTMANAGER_ALLOWLIST_STATUS, ALERTMANAGER_POLICY_SOURCES, ALERTMANAGER_REFERENCE_RECEIVER,
                              PRODUCTION_CONFIG_SCOPE, WORKER_TLS_ALERT_NAMES, WORKER_TLS_MONITORED_BUNDLES,
                              WORKER_TLS_MONITORING_SOURCES, _unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
@@ -685,7 +685,7 @@ class ReleaseRecordTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "worker TLS profile check must PASS"):
                 verify_production_config_report(self.record, report_path, root / "invalid-worker-tls.json")
 
-    def test_production_config_schema_five_binds_monitor_and_notification_sources(self):
+    def test_production_config_schema_six_binds_notification_allowlist_and_preserves_legacy(self):
         image_names = ("api", "postgres", "prometheus", "alertmanager")
         secret_names = ("api_token", "metrics_token", "postgres_password", "reviewer_oidc_client_secret",
                         "alertmanager_config", "alertmanager_webhook_url", "alertmanager_webhook_token")
@@ -709,10 +709,13 @@ class ReleaseRecordTests(unittest.TestCase):
             },
             "reference_receiver": ALERTMANAGER_REFERENCE_RECEIVER,
             "acceptance_delivery": "SYNTHETIC_TEST_RECEIVER",
+            "allowlist_status": ALERTMANAGER_ALLOWLIST_STATUS,
+            "allowlisted_host_count": 2,
+            "normalized_allowlist_sha256": "c" * 64,
             "destination_state": "UNKNOWN",
         }
         report = {
-            "schema_version": 5, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
+            "schema_version": 6, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
             "scope": PRODUCTION_CONFIG_SCOPE,
             "images": {name: {"reference": f"registry.example/{name}@sha256:{'a' * 64}", "digest_pinned": True} for name in image_names},
             "secret_files": {name: {"permission_check": "PASS", "file_mode": "0644"} for name in secret_names},
@@ -728,11 +731,11 @@ class ReleaseRecordTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            report_path, output_path = root / "production-config-v5.json", root / "verification-v5.json"
+            report_path, output_path = root / "production-config-v6.json", root / "verification-v6.json"
             raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(raw)
             summary = {
-                "schema_version": 5, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
+                "schema_version": 6, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
                 "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, off-host telemetry retention, and destination allowlists are not authenticated",
                 "destination_allowlists": "UNKNOWN", "digest_pinned_images": 4, "protected_secret_files": 7,
                 "https_browser_origins": 1, "external_egress_networks": 2,
@@ -743,14 +746,43 @@ class ReleaseRecordTests(unittest.TestCase):
             }
             summary_digest = hashlib.sha256((json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
             self.record["checks"]["production_identity_and_worker_security"]["evidence"] = [
-                {"ref": "evidence://release/production-config-v5-summary", "sha256": summary_digest}
+                {"ref": "evidence://release/production-config-v6-summary", "sha256": summary_digest}
             ]
             self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
-                {"ref": "evidence://release/production-config-v5", "sha256": hashlib.sha256(raw).hexdigest()}
+                {"ref": "evidence://release/production-config-v6", "sha256": hashlib.sha256(raw).hexdigest()}
             ]
             self.assertEqual(verify_production_config_report(self.record, report_path, output_path), summary_digest)
             self.assertEqual(json.loads(output_path.read_text()), summary)
-            legacy_v4 = {**report, "schema_version": 4}
+            legacy_v5 = {
+                **report,
+                "schema_version": 5,
+                "alertmanager_policy": {
+                    field: value for field, value in alertmanager_policy.items()
+                    if field not in {"allowlist_status", "allowlisted_host_count", "normalized_allowlist_sha256"}
+                },
+            }
+            legacy_v5_raw = (json.dumps(legacy_v5, sort_keys=True, indent=2) + "\n").encode()
+            report_path.write_bytes(legacy_v5_raw)
+            legacy_v5_summary = {
+                **summary,
+                "schema_version": 5,
+                "production_config_report_sha256": hashlib.sha256(legacy_v5_raw).hexdigest(),
+                "alertmanager_policy": legacy_v5["alertmanager_policy"],
+            }
+            legacy_v5_digest = hashlib.sha256(
+                (json.dumps(legacy_v5_summary, sort_keys=True, indent=2) + "\n").encode()
+            ).hexdigest()
+            self.record["checks"]["production_identity_and_worker_security"]["evidence"] = [
+                {"ref": "evidence://release/production-config-v5-summary", "sha256": legacy_v5_digest}
+            ]
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://release/production-config-v5", "sha256": hashlib.sha256(legacy_v5_raw).hexdigest()}
+            ]
+            self.assertEqual(
+                verify_production_config_report(self.record, report_path, root / "verification-v5.json"),
+                legacy_v5_digest,
+            )
+            legacy_v4 = {**legacy_v5, "schema_version": 4}
             del legacy_v4["alertmanager_policy"]
             legacy_raw = (json.dumps(legacy_v4, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(legacy_raw)
@@ -777,17 +809,21 @@ class ReleaseRecordTests(unittest.TestCase):
             report_path.write_bytes(raw)
             disabled_report = {
                 **report,
+                "schema_version": 4,
                 "worker_tls": {"minimum_certificate_validity_seconds": None, "certificate_profile_check": "NOT_CONFIGURED"},
                 "worker_tls_monitoring": {**monitoring, "configuration_status": "NOT_CONFIGURED"},
             }
+            del disabled_report["alertmanager_policy"]
             disabled_raw = (json.dumps(disabled_report, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(disabled_raw)
             disabled_summary = {
                 **summary,
+                "schema_version": 4,
                 "production_config_report_sha256": hashlib.sha256(disabled_raw).hexdigest(),
                 "worker_tls": disabled_report["worker_tls"],
                 "worker_tls_monitoring": disabled_report["worker_tls_monitoring"],
             }
+            del disabled_summary["alertmanager_policy"]
             disabled_digest = hashlib.sha256(
                 (json.dumps(disabled_summary, sort_keys=True, indent=2) + "\n").encode()
             ).hexdigest()

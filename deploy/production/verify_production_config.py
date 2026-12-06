@@ -77,6 +77,7 @@ ALERTMANAGER_POLICY_SOURCES = {
     "acceptance_source_sha256": "deploy/production/test_stack.sh",
 }
 ALERTMANAGER_REFERENCE_RECEIVER = "worldos-webhook"
+ALERTMANAGER_ALLOWED_HOSTS_ENV = "WORLDOS_ALERTMANAGER_ALLOWED_HOSTS"
 PEM_CERTIFICATE_PATTERN = re.compile(
     r"-----BEGIN CERTIFICATE-----\s+.*?-----END CERTIFICATE-----",
     re.DOTALL,
@@ -183,15 +184,15 @@ def _worker_tls_min_validity_seconds(env: dict[str, str]) -> int:
     return seconds
 
 
-def _validate_worker_allowed_hosts(raw: str) -> None:
+def _parse_exact_host_allowlist(raw: str, label: str) -> list[str]:
     hosts = [item.strip() for item in raw.split(",")]
     if not raw.strip() or any(not item for item in hosts):
-        raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} must list one or more exact worker hostnames")
+        raise ValueError(f"{label} must list one or more exact hostnames")
     normalized: set[str] = set()
     for host in hosts:
         candidate = host.rstrip(".").lower()
         if not candidate or any(char.isspace() for char in candidate) or "*" in candidate:
-            raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} must contain exact hostnames without wildcards")
+            raise ValueError(f"{label} must contain exact hostnames without wildcards")
         try:
             ipaddress.ip_address(candidate)
         except ValueError:
@@ -200,10 +201,15 @@ def _validate_worker_allowed_hosts(raw: str) -> None:
                 not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
                 for label in labels
             )):
-                raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} contains an invalid worker hostname")
+                raise ValueError(f"{label} contains an invalid hostname")
         if candidate in normalized:
-            raise ValueError(f"{WORKER_ALLOWED_HOSTS_ENV} must not contain duplicate hostnames")
+            raise ValueError(f"{label} must not contain duplicate hostnames")
         normalized.add(candidate)
+    return sorted(normalized)
+
+
+def _validate_worker_allowed_hosts(raw: str) -> None:
+    _parse_exact_host_allowlist(raw, WORKER_ALLOWED_HOSTS_ENV)
 
 
 def _validate_worker_tls_material(
@@ -276,10 +282,11 @@ def _openssl_x509_checkend(certificate: str, min_validity_seconds: int) -> None:
         raise ValueError("worker mutual TLS CA or gateway certificate expires before the configured validity window")
 
 
-def _https_url(value: str, label: str) -> None:
+def _https_url(value: str, label: str) -> str:
     parsed = urlsplit(value)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
         raise ValueError(f"{label} must be an HTTPS URL without user-info or a fragment")
+    return parsed.hostname.rstrip(".").lower()
 
 
 def _validate_browser_origins(env: dict[str, str]) -> int:
@@ -547,6 +554,7 @@ def validate_config(
     browser_origin_count = _validate_browser_origins(env)
     secrets: dict[str, dict[str, str]] = {}
     secret_values: dict[str, str] = {}
+    alertmanager_destination_host = None
     for label, variable in SECRET_FILES.items():
         path, item = _inspect_secret(env, label, variable)
         secrets[label] = item
@@ -559,10 +567,15 @@ def validate_config(
             if not _one_line(path, variable):
                 raise ValueError(f"{variable} must not be empty")
         elif label == "alertmanager_webhook_url":
-            _https_url(_one_line(path, variable), variable)
+            alertmanager_destination_host = _https_url(_one_line(path, variable), variable)
         elif label == "alertmanager_config":
             if not path.read_bytes().strip():
                 raise ValueError(f"{variable} must not be empty")
+    allowed_alertmanager_hosts = _parse_exact_host_allowlist(
+        env.get(ALERTMANAGER_ALLOWED_HOSTS_ENV, ""), ALERTMANAGER_ALLOWED_HOSTS_ENV,
+    )
+    if alertmanager_destination_host not in allowed_alertmanager_hosts:
+        raise ValueError(f"Alertmanager webhook hostname must match {ALERTMANAGER_ALLOWED_HOSTS_ENV}")
     if len(set(secret_values.values())) != len(secret_values):
         raise ValueError("API, metrics, and Alertmanager bearer credentials must all differ")
 
@@ -611,10 +624,13 @@ def validate_config(
         },
         "reference_receiver": ALERTMANAGER_REFERENCE_RECEIVER,
         "acceptance_delivery": "SYNTHETIC_TEST_RECEIVER",
+        "allowlist_status": "HOSTNAME_MATCHED",
+        "allowlisted_host_count": len(allowed_alertmanager_hosts),
+        "normalized_allowlist_sha256": hashlib.sha256(",".join(allowed_alertmanager_hosts).encode()).hexdigest(),
         "destination_state": "UNKNOWN",
     }
     return {
-        "schema_version": 5,
+        "schema_version": 6,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",

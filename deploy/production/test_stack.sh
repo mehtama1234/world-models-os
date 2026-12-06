@@ -26,6 +26,7 @@ export WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE="$secret_dir/reviewer-oidc-secre
 export WORLDOS_ALERTMANAGER_CONFIG_FILE="$secret_dir/alertmanager.yml"
 export WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE="$secret_dir/alertmanager-webhook-url"
 export WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE="$secret_dir/alertmanager-webhook-token"
+export WORLDOS_ALERTMANAGER_ALLOWED_HOSTS="alerts.example.invalid"
 export WORLDOS_ALERT_RULES_FILE="$secret_dir/worldos-alerts.yml"
 export WORLDOS_PROMETHEUS_CONFIG_FILE="$secret_dir/prometheus.yml"
 export WORLDOS_REVIEWER_OIDC_ISSUER="https://identity.example.invalid/"
@@ -232,7 +233,7 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as report_file:
     report = json.load(report_file)
-assert report["schema_version"] == 5, report
+assert report["schema_version"] == 6, report
 assert report["worker_tls"] == {
     "minimum_certificate_validity_seconds": 3600,
     "certificate_profile_check": "PASS",
@@ -254,6 +255,10 @@ assert policy["runtime_state"] == "UNKNOWN", policy
 assert policy["destination_state"] == "UNKNOWN", policy
 assert policy["reference_receiver"] == "worldos-webhook", policy
 assert policy["acceptance_delivery"] == "SYNTHETIC_TEST_RECEIVER", policy
+assert policy["allowlist_status"] == "HOSTNAME_MATCHED", policy
+assert policy["allowlisted_host_count"] == 1, policy
+assert len(policy["normalized_allowlist_sha256"]) == 64, policy
+assert policy["destination_state"] == "UNKNOWN", policy
 for field in ("reference_config_sha256", "acceptance_source_sha256"):
     assert len(policy[field]) == 64 and all(char in "0123456789abcdef" for char in policy[field]), policy
 print("PASS redacted production preflight records worker TLS profile and renewal window")

@@ -259,6 +259,10 @@ Production preflight schema v5 now carries hashes of the repository-owned Alertm
 
 The production preflight requires an HTTPS Alertmanager webhook URL but does not compare its hostname with an operator-managed allowlist. Add an explicit hostname policy check and carry only the redacted match result into release evidence. Keep network-level egress enforcement, destination reachability, delivery, operator receipt, and response `UNKNOWN` unless deployment evidence verifies them. A hostname match is a configuration check, not proof of a reachable or approved production route.
 
+### 6.42 Enforce and record the declared Alertmanager hostname match
+
+Production preflight schema v6 requires `WORLDOS_ALERTMANAGER_ALLOWED_HOSTS` and rejects a webhook host that is missing from the exact normalized list, as well as wildcard, malformed, or duplicate entries. It records the match status, count, and digest of normalized hostnames without exposing the host list in the report. Release validation preserves schemas 2–5 and structurally checks the schema-v6 summary. This is a declared-configuration check only; external egress enforcement, destination reachability, production delivery, and human response remain unknown.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -382,10 +386,10 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `6ca2ddb2fc92d00c879466bd8d0d4f08e82bf3b0122f5090eb2be19c926dfc0f` | `selected_sections_read` |
+| `deploy/releases/README.md` | `eb520b2170a1634afe22cbec9f36623ca38f4b3c20e6e5f3584c6c7d96e5ee35` | `selected_sections_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `ebec5fd2c6de120f1e889bcc7afe09fc2df7a2df56decae1277ff9a89344dc73` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `75b7a8b10d7924b05d88ea27c83e9360fdcb65cb21b6b201a1859376c6f11b90` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `0d16ef1b2c055294eec8b07bbfa5f3f9bffa6cfffaa55822048915fca0659282` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `e6eb9c3a0450446ed506497b1c382d080fb54aba7a40c2db165dd43f1d0f0ca9` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |
@@ -419,14 +423,14 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_tls_metrics.py` | `09d9d21d8d6d815ec28ebbfb407b62e9317268998ce105a5595e715b57e5e5cb` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.yml` | `bfeed8fffb60fef38c2412f3dfdbe88ead9e79afe96a4568c1c2f06f3eca3d42` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `b2c9ab8b162b81c3c2f52f34c178bb5234126afcf0e2d7dd893c2434efe142c8` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `4c6e4d512bbc9403faf7a8390987921060a7cb695d8bea737206b6ed3580ee51` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `dd2d405112618becd5c429c560163c681f3e5c2f0d8954139709bb0131c948a2` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `53bae0b1a9bf5efe58e412c55cf9f995c9af4ec0b73c40c2c8846f57e249fd1f` | `complete_source_read` |
-| `deploy/production/test_verify_production_config.py` | `607eec76e5b38f77c5d578f3f37d6996851ae4ec179bce5651e05ca5c373359c` | `complete_source_read` |
+| `deploy/production/README.md` | `72c11e1959989576c7a9c398c66c848c045b6900f37d6feaedfe8036547f7ef3` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
+| `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
 | `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `106c3fd119ca770bf10f0300f2784203d65ee4073c05c3c21c0f916f27b5a079` | `complete_source_read` |

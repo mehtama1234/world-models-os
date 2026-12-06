@@ -44,6 +44,7 @@ class ProductionConfigTests(unittest.TestCase):
             "WORLDOS_REVIEWER_OIDC_AUDIENCE": "worldos-review",
             "WORLDOS_ORIGINS": "https://worldos.example.invalid",
             "WORLDOS_METRICS_RETENTION": "30d",
+            "WORLDOS_ALERTMANAGER_ALLOWED_HOSTS": "alerts.example.invalid",
         }
         for label, variable in SECRET_FILES.items():
             path = self.secret_dir / label
@@ -122,7 +123,7 @@ class ProductionConfigTests(unittest.TestCase):
     def test_valid_config_passes_without_disclosing_secret_material(self):
         report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
-        self.assertEqual(report["schema_version"], 5)
+        self.assertEqual(report["schema_version"], 6)
         self.assertEqual(report["metrics_retention"], {
             "status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
             "storage": "named_local_volume", "off_host_retention": "UNKNOWN",
@@ -154,6 +155,9 @@ class ProductionConfigTests(unittest.TestCase):
         self.assertEqual(policy["destination_state"], "UNKNOWN")
         self.assertEqual(policy["reference_receiver"], "worldos-webhook")
         self.assertEqual(policy["acceptance_delivery"], "SYNTHETIC_TEST_RECEIVER")
+        self.assertEqual(policy["allowlist_status"], "HOSTNAME_MATCHED")
+        self.assertEqual(policy["allowlisted_host_count"], 1)
+        self.assertEqual(policy["normalized_allowlist_sha256"], hashlib.sha256(b"alerts.example.invalid").hexdigest())
         for field, source in (
             ("reference_config_sha256", "deploy/production/alertmanager.yml.example"),
             ("acceptance_source_sha256", "deploy/production/test_stack.sh"),
@@ -339,6 +343,23 @@ class ProductionConfigTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "must be an HTTPS URL"):
             self.run_config_check()
+
+    def test_alertmanager_webhook_requires_exact_host_allowlist_match(self):
+        self.env["WORLDOS_ALERTMANAGER_ALLOWED_HOSTS"] = "other.example.invalid"
+        with self.assertRaisesRegex(ValueError, "hostname must match WORLDOS_ALERTMANAGER_ALLOWED_HOSTS"):
+            self.run_config_check()
+        for value in ("", "*.example.invalid", "alerts.example.invalid,alerts.example.invalid", "bad host"):
+            with self.subTest(value=value):
+                self.env["WORLDOS_ALERTMANAGER_ALLOWED_HOSTS"] = value
+                with self.assertRaises(ValueError):
+                    self.run_config_check()
+        self.env["WORLDOS_ALERTMANAGER_ALLOWED_HOSTS"] = "ALERTS.example.invalid.,backup.example.invalid"
+        policy = self.run_config_check()["alertmanager_policy"]
+        self.assertEqual(policy["allowlisted_host_count"], 2)
+        self.assertEqual(
+            policy["normalized_allowlist_sha256"],
+            hashlib.sha256(b"alerts.example.invalid,backup.example.invalid").hexdigest(),
+        )
 
     def test_rejects_multiline_secret_values(self):
         Path(self.env["WORLDOS_POSTGRES_PASSWORD_FILE"]).write_text(
