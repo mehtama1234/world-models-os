@@ -1,12 +1,13 @@
 import hashlib
 import json
+import os
 import stat
 import subprocess
 from pathlib import Path
 import tempfile
 import unittest
 
-from audit_episode_receipt_link import audit_link, main, _serialize, _write_private_exclusive
+from audit_episode_receipt_link import audit_link, main, _load_object, _serialize, _write_private_exclusive
 from episode_audit_attestation import sign_report, verify_report
 from verify_source_files import verify_sources
 
@@ -213,6 +214,16 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         self.episode.write_text('{"manifest_sha256":"' + "a" * 64 + '","manifest_sha256":"' + "b" * 64 + '"}')
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
             self.audit()
+
+    def test_json_input_loader_rejects_symlinks_and_special_files(self):
+        linked_episode = self.base / "linked-episode.json"
+        linked_episode.symlink_to(self.episode)
+        with self.assertRaisesRegex(ValueError, "without symlink traversal"):
+            _load_object(linked_episode, 1024, "episode response")
+        fifo = self.base / "episode.pipe"
+        os.mkfifo(fifo)
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            _load_object(fifo, 1024, "episode response")
 
     def test_duplicate_matching_source_digest_is_ambiguous(self):
         value = json.loads(self.manifest.read_text())

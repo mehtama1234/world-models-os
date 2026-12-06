@@ -592,3 +592,6 @@ These are dependencies, not evidence of completion. Continue implementing and te
 
 
 **In progress locally — protect auditor signing-key file use (6.84).** Auditor report creation now requires an owned, regular key file with owner-only permissions and a size limit; it opens without following symlinks and stages a bounded snapshot in a private temporary directory for OpenSSH. It verifies the resulting signature against the exact pinned auditor policy before returning the report, rejecting keys absent from the policy. Regression coverage rejects permissive key modes, symlink inputs, and unlisted keys; the full field-evidence suite passes 96 tests. Operator guidance states this does not replace partner key custody or rotation. Hosted validation is pending, and no human identity or key-governance claim is inferred.
+
+
+**In progress locally — read audit JSON only from bounded regular files (6.85).** Episode responses, signed receipts, and saved audit reports now use bounded descriptor-based reads that reject symlink traversal and non-regular file types. Regressions cover linked files and FIFOs; the full field-evidence suite passes 97 tests. Operator instructions explain this limit. These local file checks do not authenticate file origin, operator identity, source truth, or physical outcomes. Hosted validation is pending.

@@ -506,13 +506,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/export_picking_trial_frame.py` | `ba13fe2943c77d4ee119997d1a2a83abb1c33b2006e23976b49ca6f599427365` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `63d3577bdcaa9a138493bf4d76b005b9be9a261c8c78cb4eac0e2c7ddeb8ab22` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
-| `deploy/field-evidence/audit_episode_receipt_link.py` | `9aa6cb8ba4c5bc0ce38d38e396b01e567db6cb1c20486f0d16fd25f223c4e3fd` | `complete_source_read` |
+| `deploy/field-evidence/audit_episode_receipt_link.py` | `290993c48a9268dd5b00c30af5e134d677967e413f28892f18711b73f2cef169` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `9898aece14844eda1a9c726e2befceb3b6fb052e7f4716474b698736a45acb66` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
-| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `dca381679ea6321f77c910ef51777cda5fc1edfe0939120e4f6a4fad5421f226` | `complete_source_read` |
+| `deploy/field-evidence/test_audit_episode_receipt_link.py` | `713be05b5e5f29d9c735114c1e06176b589520440addd22df5315b6f88a90c02` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `ca85650dae29acf416d2c36cc53ccc71d95da5fd0f83022b2a1c7ff1ac2c628b` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `2aefe8b1e3ede8398e79b6495862ed519d8bc375253c197472b57a991f9ee06c` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `26c1d6382ad4e9cdaecb93daa1cf619c5cc5e1a668e3ad0257954f0ef6238b5e` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `d6f088e9132f9b525e216d89563d25df6c52ec2d19eae89d4f01fdcabbcb086e` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `839efae15154325f27703a31d0c764ff30ac147c0802541ada3e4104049358b6` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `44a207e300431f429fa3efbcf43ec9a677e692e38d99f4d912e1bd1b798f2454` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -689,3 +689,8 @@ The episode-audit CLI now creates reports only inside an existing mode-0700 dire
 ### 6.84 Protect auditor signing-key file use
 
 Auditor report creation requires an owned regular private-key file with owner-only permissions and a bounded size. It opens without following symlinks, snapshots the key bytes, and stages that snapshot inside the signer’s private temporary directory before OpenSSH use. Report creation also verifies the resulting signature against the exact pinned auditor allowlist before writing; a key absent from that policy is rejected. Regressions reject permissive modes, symlink inputs, and unlisted signing keys; the complete field-evidence suite passes 96 tests. Operator guidance distinguishes this local file check from partner-managed key custody and rotation. Hosted validation is pending; no identity or key-governance claim is inferred.
+
+
+### 6.85 Read audit JSON only from bounded regular files
+
+Episode, receipt, and saved-report JSON loading now opens a bounded descriptor without following symlinks and rejects non-regular files. This avoids treating a FIFO, socket, directory, or linked target as a stable evidence input. Regressions cover symlink and FIFO inputs; the complete field-evidence suite passes 97 tests. Operator guidance explains the boundary. Local file type and byte checks still do not authenticate file origin, operator identity, source truth, or physical outcomes. Hosted validation is pending.

@@ -38,8 +38,19 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _load_object(path: Path, limit: int, label: str) -> tuple[bytes, dict[str, Any]]:
-    with path.open("rb") as stream:
-        raw = stream.read(limit + 1)
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"{label} must be a regular file")
+            if info.st_size > limit:
+                raise ValueError(f"{label} exceeds {limit} bytes")
+            raw = stream.read(limit + 1)
+    except ValueError:
+        raise
+    except OSError as exc:
+        raise ValueError(f"{label} must be a readable regular file without symlink traversal") from exc
     if len(raw) > limit:
         raise ValueError(f"{label} exceeds {limit} bytes")
     try:
