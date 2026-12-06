@@ -641,4 +641,4 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `35778b49fd7455392ef601cc2c734e8ed921212105197598320d9c818f7656b8` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `71d5f7b73a67ea34d470cbe3ff642da33db8b30facdf5440ac8510c3837cc72a` | `complete_source_read` |
