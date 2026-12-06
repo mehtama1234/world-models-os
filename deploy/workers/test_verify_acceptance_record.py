@@ -8,7 +8,7 @@ import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from verify_acceptance_record import CHECK_IDS, _read_record, validate_record
+from verify_acceptance_record import CHECK_IDS, _read_record, validate_record, verify_review_assertion
 
 
 class AcceptanceRecordTests(unittest.TestCase):
@@ -303,6 +303,24 @@ class AcceptanceRecordTests(unittest.TestCase):
         })
         with self.assertRaisesRegex(ValueError, "pre-review packet"):
             validate_record(record, self.root)
+
+    def test_review_assertion_cannot_precede_acceptance_window_end(self):
+        record = self.record()
+        record["review"]["operator_principal"] = "mesh-operator"
+        packet_bytes = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+        assertion = {
+            "schema_version": 1,
+            "packet_sha256": hashlib.sha256(packet_bytes).hexdigest(),
+            "reviewer_principal": "mesh-reviewer",
+            "reviewed_utc": "2025-12-31T23:59:59Z",
+            "outcome": "ACCEPT",
+        }
+        assertion_bytes = json.dumps(assertion, sort_keys=True, separators=(",", ":")).encode()
+        with self.assertRaisesRegex(ValueError, "must not precede the packet's acceptance window end"):
+            verify_review_assertion(
+                packet_bytes, assertion_bytes, self.root / "signature", self.root / "signers",
+                expected_allowed_signers_sha256="0" * 64,
+            )
 
 
 if __name__ == "__main__":

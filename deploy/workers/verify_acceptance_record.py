@@ -292,6 +292,13 @@ def verify_review_assertion(
         raise ValueError("reviewer_principal does not match the packet's reported independent reviewer")
     if not _utc(assertion["reviewed_utc"]):
         raise ValueError("reviewed_utc must be a UTC timestamp ending in Z")
+    scope = packet.get("scope")
+    window_end = scope.get("window_end_utc") if isinstance(scope, dict) else None
+    if _utc(window_end):
+        reviewed = datetime.fromisoformat(assertion["reviewed_utc"][:-1] + "+00:00")
+        ended = datetime.fromisoformat(window_end[:-1] + "+00:00")
+        if reviewed < ended:
+            raise ValueError("reviewed_utc must not precede the packet's acceptance window end")
     if not isinstance(assertion["outcome"], str) or assertion["outcome"] not in {"ACCEPT", "HOLD"}:
         raise ValueError("review assertion outcome must be ACCEPT or HOLD")
 
