@@ -263,6 +263,10 @@ The production preflight requires an HTTPS Alertmanager webhook URL but does not
 
 Production preflight schema v6 requires `WORLDOS_ALERTMANAGER_ALLOWED_HOSTS` and rejects a webhook host that is missing from the exact normalized list, as well as wildcard, malformed, or duplicate entries. It records the match status, count, and digest of normalized hostnames without exposing the host list in the report. Release validation preserves schemas 2–5 and structurally checks the schema-v6 summary. This is a declared-configuration check only; external egress enforcement, destination reachability, production delivery, and human response remain unknown.
 
+### 6.43 Verify every worker TLS alert type at the test receiver
+
+The runtime worker TLS monitor has fixed alerts for unavailable certificate reads, entry into the configured renewal window, and visible material changes. Prometheus rule fixtures verify alert firing, while the production Docker stack currently verifies end-to-end test-receiver delivery for material change. Extend disposable acceptance to observe each alert type through the running Prometheus and Alertmanager path, checking fixed labels and ensuring no certificate or credential data leaves the monitor. This remains synthetic routing evidence and does not establish a production destination, delivery, or human response.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
