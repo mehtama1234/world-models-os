@@ -269,7 +269,11 @@ The runtime worker TLS monitor has fixed alerts for unavailable certificate read
 
 ### 6.44 Verify worker TLS alert resolution at the test receiver
 
-The production Docker acceptance verifies a material-change alert firing through the disposable Prometheus and Alertmanager path, but it does not check the resolved notification after the original mounted bytes return. Extend acceptance to restore the exact file bytes, wait until Prometheus clears the condition, and verify a single resolved webhook event with no secret or certificate data. This remains synthetic same-host behavior and does not establish production response or operator action.
+The production Docker acceptance changes only trailing whitespace in its disposable worker CA file, verifies the authenticated material-change metric, and observes the one-minute Prometheus alert reach the Alertmanager test receiver. It then restores the exact original CA bytes, verifies the authenticated metric returns to zero and Prometheus no longer reports the alert, and observes exactly one resolved notification with the expected worker-CA label and no credential or certificate data. The disposable Alertmanager grouping interval is shortened to keep the same-host test bounded. This verifies synthetic repository-owned alert lifecycle behavior only; production secret propagation, destination approval, live delivery, and human response remain unknown.
+
+### 6.45 Exercise worker TLS alert conditions through runtime Prometheus evaluation
+
+The material-change alert traverses the authenticated runtime metric, Prometheus, Alertmanager, and test receiver. Monitor-unavailable and renewal-required currently have rule fixtures but their live receiver checks inject envelopes directly into Alertmanager. Extend disposable acceptance to induce each condition through the API's mounted-material monitor and verify Prometheus evaluation and delivery, with bounded labels and redaction. Preserve the synthetic scope and keep production receipt and human response unknown.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -431,12 +435,12 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_tls_metrics.py` | `09d9d21d8d6d815ec28ebbfb407b62e9317268998ce105a5595e715b57e5e5cb` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.yml` | `bfeed8fffb60fef38c2412f3dfdbe88ead9e79afe96a4568c1c2f06f3eca3d42` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `c187ca1b05061a5cc93322fdb7a85a41d0a45d299aac090117ef9b31727cfdb3` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `9532879c93fe2726ed2944a008a58c0988e99aeda884c87a1dc44d95f37f01f4` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `c2e0c865c60a01f91497b9272b5ffbe090c853d674171ae74cbb5b58c868a39b` | `complete_source_read` |
+| `deploy/production/README.md` | `6bfd90dc30f6ffa43aa137801bf9574eb13747509b639031564aa82034a18529` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
