@@ -367,9 +367,9 @@ The verifier now requires an authority-signed credential whenever it binds an `A
 
 The production off-host telemetry packet is now schema version 2. It requires qualification reference/policy and conflict-check references in addition to the reviewer principal and review time. Before a release `PASS`, the CLI also verifies an authority-signed credential with exact scope `private_telemetry_retention`, binding that reviewer principal, telemetry signer-policy digest, qualification reference/policy digest, and a validity interval containing the review time. The deterministic report records exact packet, reviewer signature, credential, credential signature, telemetry allowlist, authority allowlist, and authority principal. A live test uses disposable Ed25519 keys and confirms wrong-scope rejection and valid byte/policy bindings. This authenticates configured-key possession and declared authorization bytes only; `reviewer_identity_verified`, `reviewer_qualification_verified`, and `assertions_authenticated` stay false. Local acceptance passed 141 release tests and 77 production tests, all 161 source pins, and the draft-only claims gate. Commit `2a3400b6a2142dfc1da961bec3bc190bf2b29b21` passed all three required hosted gates in run `47628417469`; optional parity and image publication were skipped. The post-run verifier `47629243476` passed. Its 90-day artifact ID `15978813082` has digest `sha256:8a2c3e26a426c5a389574742d89b82960be9abd34689a5ca643454f152e4786f` and expires `2027-03-06T08:42:11Z`.
 
-### 6.68 Verify authorization credential revocation and rotation
+### 6.68 Reject revoked reviewer credentials at review time
 
-Add a signed, bounded authority status snapshot for revoked or superseded reviewer credentials. Bind its exact bytes and authority policy to the verification report; reject a credential revoked at the recorded review time or a status snapshot that does not cover that time. Keep all real-world identity, qualification, and independence claims unverified, and keep release checks `NOT_RUN` when status evidence is absent or expired.
+Signed retention reviews now require an authority-signed credential status snapshot with a positive sequence and a validity window covering the recorded review time. The verifier binds the snapshot and signature bytes into its deterministic report, rejects a credential revoked at or before that time, and limits snapshots to 24 hours. Regression coverage exercises valid status, revoked credential, stale status, and overlong validity. The authority's identity and standing, reviewer identity, qualification, independence, and actual review quality remain unverified. The sequence is recorded as signed metadata; without a governed high-water mark, this does not detect replay of an older still-valid snapshot. Release checks remain `NOT_RUN` absent the complete review evidence.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -501,12 +501,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `6e981f8f484f07042e18551dff52d7ccafed001cf105f09e70e2321c81b61fbd` | `selected_sections_read` |
+| `deploy/releases/README.md` | `ac21abce0bf8992f3c2bd1ea6b6f409554614ebf474275354ae91600b1511d18` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `93f47193bc2b03210bb1d6f02fc7ebdc007199d9d81fba2daddc9aab0b4d221d` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `2e58a67376939fb3bbe79c5faf31514f5b1e8fc5a1df77bb9517c149cd2367fc` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `e3cec706c07b7ebd4b737fc5712e8301edad918e1b0f034a291f2e6e2712e7e9` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `52fe0fd8f29c647a19252405b4af73a486096db8bf25fc6d81874cbea97b5cdb` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -593,7 +593,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
 | `deploy/releases/telemetry-reviewer-authorization-credential.template.json` | `c8f590540864e0058a96602d9ab44c6e2c2a4ddcd26d749ce882721d6d0718e5` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `f6f6beab65bc6b550d0e5c5f7f3093a25f642cda9a1a4583352d35f5561a3ca5` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `9404e69678e05046a0499b5608369e8d46f77bae74b3e4d0a8cdd1f38b9b4b3f` | `complete_source_read` |
 | `deploy/releases/verify_telemetry_retention.py` | `46622455ecb9f0bd837bef8e95286acbd3441ab4a61cac0d7b0d5c5ee7403c16` | `complete_source_read` |
 | `.github/workflows/verify-monitoring-artifact.yml` | `2d2c2eb7a6ffa3cf9f8fcb9e76e4937941e955b4fdab41a98dd280d66fdcfeb4` | `complete_source_read` |
 | `deploy/production/verify_monitoring_reconciliation_artifact.py` | `273f2cc919ed06749c43e05ddf70f66aa8eeef39aa960c94a816f192d7960c5e` | `complete_source_read` |
@@ -602,8 +602,9 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | `1ee0e1dfdf8a1911b6c1e652a3fc3811033f818b5a4f1952ff6c9c761a8d7d76` | `complete_source_read` |
-| `deploy/releases/reviewer_authorization.py` | `92d88f8b4ada6e83f44d59033170a481d5fcbd8b5f6b297f1f426c6f0357d8b4` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `afb275c9334b307c040f0718e8368c21e7fa469a3dac0257b4501d26f0345076` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | `988534c2ce3097f044e5eeb596782a7b48e9c8622f957e6907f3045b4563aad4` | `complete_source_read` |
+| `deploy/releases/reviewer_authorization.py` | `f656911ad8c1546e3596480852285df40db0cf37dff8a242c72b43a1fc3f89bf` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `7af9a80196d41aa10b236cffa59dee4ed20882c14070956cac2276f03820e9f9` | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-credential.template.json` | `402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e` | `complete_source_read` |
+| `deploy/releases/reviewer-authorization-status.template.json` | `862243774a8b04d905c08a4e5a3fefc3bf869848d5bdbc1fdb037540cdb252f4` | `complete_source_read` |

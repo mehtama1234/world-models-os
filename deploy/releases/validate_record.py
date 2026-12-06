@@ -613,6 +613,7 @@ def verify_pass_telemetry_retention(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     signature: Path, allowed_signers: Path, principal: str, allowed_signers_sha256: str,
     reviewer_credential: Path, reviewer_credential_signature: Path,
+    reviewer_status: Path, reviewer_status_signature: Path,
     qualification_authority_allowed_signers: Path, qualification_authority_principal: str,
     qualification_authority_allowed_signers_sha256: str,
     *, expected_retention: str,
@@ -643,6 +644,7 @@ def verify_pass_telemetry_retention(
             reviewer_credential, reviewer_credential_signature,
             qualification_authority_allowed_signers, qualification_authority_principal,
             qualification_authority_allowed_signers_sha256,
+            reviewer_status, reviewer_status_signature,
             reviewer_principal=principal,
             reviewer_allowed_signers_sha256=allowed_signers_sha256,
             qualification_ref=review["qualification_ref"],
@@ -662,6 +664,10 @@ def verify_pass_telemetry_retention(
     report["reviewer_authorization_signature_sha256"] = authorization["signature_sha256"]
     report["qualification_authority_principal"] = authorization["authority_principal"]
     report["qualification_authority_allowed_signers_sha256"] = authorization["authority_allowed_signers_sha256"]
+    report["reviewer_authorization_status_sha256"] = authorization["status_sha256"]
+    report["reviewer_authorization_status_signature_sha256"] = authorization["status_signature_sha256"]
+    report["reviewer_authorization_status_id"] = authorization["status_id"]
+    report["reviewer_authorization_status_sequence"] = int(authorization["status_sequence"])
     report["reviewer_identity_verified"] = False
     report["reviewer_qualification_verified"] = False
     report["assertions_authenticated"] = False
@@ -1239,6 +1245,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--telemetry-retention-allowed-signers-sha256", help="expected SHA-256 of the telemetry-review allowlist")
     parser.add_argument("--telemetry-reviewer-credential", type=Path, help="qualification-authority-signed telemetry reviewer credential")
     parser.add_argument("--telemetry-reviewer-credential-signature", type=Path, help="OpenSSH signature over the exact reviewer credential bytes")
+    parser.add_argument("--telemetry-reviewer-status", type=Path, help="qualification-authority-signed credential revocation status snapshot")
+    parser.add_argument("--telemetry-reviewer-status-signature", type=Path, help="OpenSSH signature over exact credential status snapshot bytes")
     parser.add_argument("--telemetry-qualification-authority-allowed-signers", type=Path, help="pinned allowed-signers policy for telemetry reviewer credentials")
     parser.add_argument("--telemetry-qualification-authority-principal", help="qualification authority principal expected in the credential signature")
     parser.add_argument("--telemetry-qualification-authority-allowed-signers-sha256", help="expected SHA-256 of the qualification authority policy")
@@ -1315,6 +1323,7 @@ def main(argv: list[str] | None = None) -> int:
                                            args.telemetry_retention_allowed_signers, args.telemetry_retention_principal,
                                            args.telemetry_retention_allowed_signers_sha256,
                                            args.telemetry_reviewer_credential, args.telemetry_reviewer_credential_signature,
+                                           args.telemetry_reviewer_status, args.telemetry_reviewer_status_signature,
                                            args.telemetry_qualification_authority_allowed_signers,
                                            args.telemetry_qualification_authority_principal,
                                            args.telemetry_qualification_authority_allowed_signers_sha256)):
@@ -1386,6 +1395,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.telemetry_retention_allowed_signers, args.telemetry_retention_principal,
                 args.telemetry_retention_allowed_signers_sha256,
                 args.telemetry_reviewer_credential, args.telemetry_reviewer_credential_signature,
+                args.telemetry_reviewer_status, args.telemetry_reviewer_status_signature,
                 args.telemetry_qualification_authority_allowed_signers,
                 args.telemetry_qualification_authority_principal,
                 args.telemetry_qualification_authority_allowed_signers_sha256,

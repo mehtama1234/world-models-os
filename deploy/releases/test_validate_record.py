@@ -534,6 +534,8 @@ class ReleaseRecordTests(unittest.TestCase):
                 "--telemetry-retention-allowed-signers-sha256": "a" * 64,
                 "--telemetry-reviewer-credential": "telemetry-reviewer-credential.json",
                 "--telemetry-reviewer-credential-signature": "telemetry-reviewer-credential.sig",
+                "--telemetry-reviewer-status": "telemetry-reviewer-status.json",
+                "--telemetry-reviewer-status-signature": "telemetry-reviewer-status.sig",
                 "--telemetry-qualification-authority-allowed-signers": "qualification-authority-signers",
                 "--telemetry-qualification-authority-principal": "qualification-authority",
                 "--telemetry-qualification-authority-allowed-signers-sha256": "d" * 64,

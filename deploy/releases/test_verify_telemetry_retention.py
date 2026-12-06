@@ -205,6 +205,17 @@ class TelemetryRetentionTests(unittest.TestCase):
                         "worldos-reviewer-authorization-v1", str(credential_path)],
                        check=True, capture_output=True, timeout=30)
         credential_signature = Path(str(credential_path) + ".sig")
+        status_path = self.root / "reviewer-status.json"
+        status = {
+            "schema_version": 1, "status_id": "telemetry-reviewer-status-1", "sequence": 1,
+            "issued_utc": "2026-12-05T12:55:00Z", "valid_until_utc": "2026-12-06T12:55:00Z",
+            "revoked_credentials": [],
+        }
+        status_path.write_text(json.dumps(status, sort_keys=True, indent=2) + "\n")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
+                        "worldos-reviewer-authorization-status-v1", str(status_path)],
+                       check=True, capture_output=True, timeout=30)
+        status_signature = Path(str(status_path) + ".sig")
         credential_bytes = credential_path.read_bytes()
 
         initial_report = validate_telemetry_retention_record(record, self.evidence_root,
@@ -220,6 +231,10 @@ class TelemetryRetentionTests(unittest.TestCase):
             "reviewer_authorization_signature_sha256": hashlib.sha256(credential_signature.read_bytes()).hexdigest(),
             "qualification_authority_principal": "qualification-authority",
             "qualification_authority_allowed_signers_sha256": authority_signers_sha256,
+            "reviewer_authorization_status_sha256": hashlib.sha256(status_path.read_bytes()).hexdigest(),
+            "reviewer_authorization_status_signature_sha256": hashlib.sha256(status_signature.read_bytes()).hexdigest(),
+            "reviewer_authorization_status_id": "telemetry-reviewer-status-1",
+            "reviewer_authorization_status_sequence": 1,
             "reviewer_identity_verified": False,
             "reviewer_qualification_verified": False,
         })
@@ -237,8 +252,8 @@ class TelemetryRetentionTests(unittest.TestCase):
         ]}}}
         output = self.root / "verified-report.json"
         verification_args = (
-            credential_path, credential_signature, authority_signers, "qualification-authority",
-            authority_signers_sha256,
+            credential_path, credential_signature, status_path, status_signature,
+            authority_signers, "qualification-authority", authority_signers_sha256,
         )
         credential["scopes"] = ["monitoring_evidence_retention"]
         credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
@@ -275,6 +290,7 @@ class TelemetryRetentionTests(unittest.TestCase):
                 packet, self.evidence_root, self.root / "out.json",
                 self.root / "signature", self.root / "signers", "wrong-reviewer", "a" * 64,
                 self.root / "credential.json", self.root / "credential.sig",
+                self.root / "status.json", self.root / "status.sig",
                 self.root / "authority-signers", "qualification-authority", "d" * 64,
                 expected_retention="30d")
 

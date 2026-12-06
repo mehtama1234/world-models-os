@@ -10,8 +10,10 @@ from pathlib import Path
 from typing import Any
 
 REVIEWER_AUTHORIZATION_NAMESPACE = "worldos-reviewer-authorization-v1"
+REVIEWER_AUTHORIZATION_STATUS_NAMESPACE = "worldos-reviewer-authorization-status-v1"
 MAX_CREDENTIAL_BYTES = 64 * 1024
 MAX_ALLOWED_SIGNERS_BYTES = 1024 * 1024
+MAX_STATUS_VALIDITY = timedelta(hours=24)
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -45,6 +47,7 @@ def _utc(value: Any, label: str) -> datetime | None:
 def verify_reviewer_credential(
     credential_path: Path, signature_path: Path, authority_allowed_signers: Path,
     authority_principal: str, authority_allowed_signers_sha256: str,
+    status_path: Path, status_signature_path: Path,
     *, reviewer_principal: str, reviewer_allowed_signers_sha256: str,
     qualification_ref: str, qualification_policy_sha256: str, reviewed_utc: datetime,
     runner: Any, required_scope: str = "monitoring_evidence_retention",
@@ -111,10 +114,86 @@ def verify_reviewer_credential(
         raise RetentionError(f"reviewer authorization signature verification failed: {type(exc).__name__}") from exc
     if result.returncode:
         raise RetentionError("reviewer authorization credential signature verification failed")
+    status = _verify_status_snapshot(
+        status_path, status_signature_path, authority_allowed_signers, authority_principal,
+        credential_id=credential["credential_id"], reviewed_utc=reviewed_utc, runner=runner,
+    )
     return {
         "credential_sha256": hashlib.sha256(raw).hexdigest(),
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "authority_principal": authority_principal,
         "authority_allowed_signers_sha256": authority_allowed_signers_sha256,
+        **status,
+    }
+
+
+def _verify_status_snapshot(
+    status_path: Path, signature_path: Path, authority_allowed_signers: Path,
+    authority_principal: str, *, credential_id: str, reviewed_utc: datetime,
+    runner: Any,
+) -> dict[str, str]:
+    if status_path.is_symlink() or not status_path.is_file() or status_path.stat().st_size > MAX_CREDENTIAL_BYTES:
+        raise RetentionError("reviewer authorization status snapshot must be a regular file no larger than 64 KiB")
+    if signature_path.is_symlink() or not signature_path.is_file() or signature_path.stat().st_size > MAX_CREDENTIAL_BYTES:
+        raise RetentionError("reviewer authorization status signature must be a regular file no larger than 64 KiB")
+    raw = status_path.read_bytes()
+    try:
+        status = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(RetentionError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, RetentionError) as exc:
+        raise RetentionError("reviewer authorization status must be unambiguous UTF-8 JSON") from exc
+    fields = {"schema_version", "status_id", "sequence", "issued_utc", "valid_until_utc", "revoked_credentials"}
+    if not isinstance(status, dict) or set(status) != fields:
+        raise RetentionError("reviewer authorization status fields do not match schema version 1")
+    if type(status["schema_version"]) is not int or status["schema_version"] != 1:
+        raise RetentionError("reviewer authorization status schema_version must be 1")
+    if not isinstance(status["status_id"], str) or not status["status_id"].strip():
+        raise RetentionError("reviewer authorization status_id must be nonempty")
+    if type(status["sequence"]) is not int or status["sequence"] < 1:
+        raise RetentionError("reviewer authorization status sequence must be a positive integer")
+    issued = _utc(status["issued_utc"], "status.issued_utc")
+    valid_until = _utc(status["valid_until_utc"], "status.valid_until_utc")
+    if issued is None or valid_until is None or issued >= valid_until:
+        raise RetentionError("reviewer authorization status validity window is invalid")
+    if valid_until - issued > MAX_STATUS_VALIDITY:
+        raise RetentionError("reviewer authorization status validity window exceeds 24 hours")
+    if not (issued <= reviewed_utc < valid_until):
+        raise RetentionError("reviewer authorization status snapshot does not cover reviewed_utc")
+    revoked = status["revoked_credentials"]
+    if not isinstance(revoked, list):
+        raise RetentionError("revoked_credentials must be an array")
+    seen: set[str] = set()
+    revoked_at_review: datetime | None = None
+    for item in revoked:
+        if not isinstance(item, dict) or set(item) != {"credential_id", "revoked_utc"}:
+            raise RetentionError("revoked credential entries must contain credential_id and revoked_utc only")
+        item_id = item["credential_id"]
+        if not isinstance(item_id, str) or not item_id.strip() or item_id in seen:
+            raise RetentionError("revoked credential identifiers must be nonempty and unique")
+        seen.add(item_id)
+        revoked_utc = _utc(item["revoked_utc"], "revoked_credential.revoked_utc")
+        if revoked_utc is None:
+            raise RetentionError("revocation time is required")
+        if item_id == credential_id:
+            revoked_at_review = revoked_utc
+    try:
+        result = runner([
+            "ssh-keygen", "-Y", "verify", "-f", str(authority_allowed_signers.resolve()),
+            "-I", authority_principal, "-n", REVIEWER_AUTHORIZATION_STATUS_NAMESPACE,
+            "-s", str(signature_path.resolve()),
+        ], check=False, capture_output=True, input=raw, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RetentionError(f"reviewer authorization status signature verification failed: {type(exc).__name__}") from exc
+    if result.returncode:
+        raise RetentionError("reviewer authorization status signature verification failed")
+    if revoked_at_review is not None and revoked_at_review <= reviewed_utc:
+        raise RetentionError("reviewer authorization credential was revoked at the recorded review time")
+    return {
+        "status_sha256": hashlib.sha256(raw).hexdigest(),
+        "status_signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
+        "status_id": status["status_id"],
+        "status_sequence": str(status["sequence"]),
+        "status_issued_utc": status["issued_utc"],
+        "status_valid_until_utc": status["valid_until_utc"],
     }
 
