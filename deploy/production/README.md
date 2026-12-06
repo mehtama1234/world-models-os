@@ -46,6 +46,20 @@ bash deploy/production/start.sh \
 
 The wrapper checks the protected input files, exact reviewed web/config profiles, server certificate purpose, SAN and CA chain, Prometheus client certificate purpose and CA chain, and resolved Compose syntax before it starts the stack. When the mTLS overlay is selected, set `WORLDOS_DEPLOYMENT_REF` to the operator's stable deployment reference, `WORLDOS_SOURCE_COMMIT` to the exact 40-character source commit, and `WORLDOS_API_IMAGE` to the immutable image reference; the preflight verifies that these deployment identifiers are present and digest-pinned. It writes a mode-0600 `production-config-preflight.monitoring-api-tls.json` sibling report with certificate and CA fingerprints, deployment binding, and digests of the reviewed overlay and TLS config profiles. That report describes configured trust material only: running endpoint identity, client certificate issuance, trust-root ownership, runtime config state, and source truth remain `UNKNOWN`. The monitoring APIs have no host-published ports; an authorized collector must join the private monitoring network and present a certificate issued by the operator-managed client CA.
 
+Run the runtime collector only from an operator-approved host or temporary container with DNS/network access to the private `prometheus:9090` and `alertmanager:9093` endpoints. It verifies both CA bundles against the protected TLS preflight report, presents the collector's client cert, checks server names and peer certificate fingerprints, and reads only Prometheus config/rules/runtime status plus Alertmanager status. It retains response sizes, SHA-256 digests, HTTP outcomes, timestamps, peer fingerprints, and hashes of loaded config/rule projections; raw API responses and credentials are not written to the report:
+
+```sh
+python3 deploy/production/collect_runtime_monitoring.py \
+  --tls-preflight-report /secure/worldos/deployment/production-config-preflight.monitoring-api-tls.json \
+  --server-ca-bundle /secure/worldos/monitoring-server-ca.pem \
+  --client-ca-bundle /secure/worldos/monitoring-client-ca.pem \
+  --client-cert /secure/worldos/runtime-observer-client.pem \
+  --client-key /secure/worldos/runtime-observer-client.key \
+  --report-out /secure/worldos/deployment/runtime-monitoring-collection.json
+```
+
+Protect the evidence directory with mode `0700` and the observer private key with mode `0600`. The report is bounded, mode `0600`, and refuses overwrite. TLS verifies the peer against supplied trust material and the exact fingerprints in the preflight report, but does not establish trust-root ownership, collector identity/qualification, source-system truth, or continuous process state. Accordingly, `runtime_identity` stays `UNKNOWN` and `assertions_authenticated` stays `false` until separately governed and reviewed.
+
 The database volume is local Docker storage. Configure encrypted off-host backup, retention, monitoring storage, TLS, identity, host firewall, and secret rotation under the deployment's own controls before production use. The Prometheus UI has no host port in this stack; inspect it through an approved private network if needed.
 
 ## Prepare secrets and images

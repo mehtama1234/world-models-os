@@ -17,7 +17,7 @@ from validate_record import (ALERTMANAGER_ALLOWLIST_STATUS, ALERTMANAGER_POLICY_
                              WORKER_TLS_MONITORING_SOURCES, _unique_object, main as validate_record_main, validate_record,
                              verify_pass_ci, verify_runtime_report, verify_pass_provenance,
                              verify_pass_recovery, verify_production_config_report)
-from validate_record import verify_pass_monitoring_tls
+from validate_record import verify_pass_monitoring_tls, verify_pass_runtime_collection
 from validate_record import verify_pass_worker_acceptance
 from validate_record import verify_pass_alert_delivery, verify_pass_monitoring_attestation
 from validate_record import verify_pass_runtime_monitoring_observation
@@ -56,6 +56,34 @@ class ReleaseRecordTests(unittest.TestCase):
             "prometheus_alertmanager_client_certificate_sha256": "c" * 64,
         }
 
+    def runtime_collection_report(self, tls_path):
+        tls_raw = tls_path.read_bytes()
+        return {
+            "schema_version": 1, "decision": "PASS", "runtime_identity": "UNKNOWN",
+            "assertions_authenticated": False,
+            "checked_from_utc": "2026-12-04T10:10:00Z", "checked_until_utc": "2026-12-04T10:10:30Z",
+            "deployment": {"deployment_ref": "prod-eu-7", "source_commit": self.record["source_commit"],
+                           "image_digest": self.record["image_digest"]},
+            "tls_preflight_report_sha256": hashlib.sha256(tls_raw).hexdigest(),
+            "services": {
+                "prometheus": [
+                    {"path": "/api/v1/status/config", "http_status": 200, "response_bytes": 100,
+                     "response_sha256": "f" * 64, "peer_certificate_sha256": "d" * 64,
+                     "loaded_config_sha256": "a" * 64},
+                    {"path": "/api/v1/rules", "http_status": 200, "response_bytes": 100,
+                     "response_sha256": "e" * 64, "peer_certificate_sha256": "d" * 64,
+                     "loaded_config_sha256": "b" * 64},
+                    {"path": "/api/v1/status/runtimeinfo", "http_status": 200, "response_bytes": 100,
+                     "response_sha256": "c" * 64, "peer_certificate_sha256": "d" * 64},
+                ],
+                "alertmanager": [
+                    {"path": "/api/v2/status", "http_status": 200, "response_bytes": 100,
+                     "response_sha256": "b" * 64, "peer_certificate_sha256": "e" * 64,
+                     "loaded_config_sha256": "c" * 64},
+                ],
+            },
+        }
+
     def test_monitoring_tls_preflight_report_binds_reviewed_sources_and_release(self):
         self.test_pass_requires_all_checks_and_evidence()
         with tempfile.TemporaryDirectory() as directory:
@@ -72,6 +100,31 @@ class ReleaseRecordTests(unittest.TestCase):
             report_path.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "reviewed Compose overlay"):
                 verify_pass_monitoring_tls(self.record, report_path)
+
+    def test_runtime_collection_binds_preflight_release_window_and_peer_identity(self):
+        self.test_pass_requires_all_checks_and_evidence()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tls_path = root / "tls.json"
+            tls_path.write_text(json.dumps(self.monitoring_tls_report()), encoding="utf-8")
+            report = self.runtime_collection_report(tls_path)
+            report_path = root / "collection.json"
+            raw = json.dumps(report, sort_keys=True).encode()
+            report_path.write_bytes(raw)
+            self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
+                {"ref": "evidence://monitoring/collection", "sha256": hashlib.sha256(raw).hexdigest()}
+            ]
+            self.assertEqual(verify_pass_runtime_collection(self.record, report_path, tls_path),
+                             hashlib.sha256(raw).hexdigest())
+            report["checked_from_utc"] = "2026-12-04T10:10:00"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must include UTC offsets"):
+                verify_pass_runtime_collection(self.record, report_path, tls_path)
+            report = self.runtime_collection_report(tls_path)
+            report["services"]["prometheus"][0]["peer_certificate_sha256"] = "0" * 64
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid or unbound prometheus API result"):
+                verify_pass_runtime_collection(self.record, report_path, tls_path)
 
     def test_template_is_valid_and_not_run(self):
         self.assertEqual(validate_record(self.record), [])
@@ -495,6 +548,12 @@ class ReleaseRecordTests(unittest.TestCase):
                 result = validate_record_main(args)
             self.assertEqual(result, 1)
             self.assertIn("--monitoring-tls-report is required", error.getvalue())
+            args.extend(("--monitoring-tls-report", str(root / "tls-report.json")))
+            error = io.StringIO()
+            with redirect_stderr(error):
+                result = validate_record_main(args)
+            self.assertEqual(result, 1)
+            self.assertIn("--runtime-monitoring-collection-report is required", error.getvalue())
 
     def test_pass_requires_all_checks_and_evidence(self):
         self.record["decision"] = "PASS"

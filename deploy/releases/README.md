@@ -307,10 +307,13 @@ The release `PASS` command must also include all seven monitoring-attestation ar
   --runtime-monitoring-observation-allowed-signers /secure/policy/runtime-monitoring-observers \
   --runtime-monitoring-observation-principal runtime-observer \
   --runtime-monitoring-observation-allowed-signers-sha256 GOVERNED_RUNTIME_OBSERVER_ALLOWLIST_SHA256 \
-  --monitoring-tls-report /secure/evidence/production-config-preflight.monitoring-api-tls.json
+  --monitoring-tls-report /secure/evidence/production-config-preflight.monitoring-api-tls.json \
+  --runtime-monitoring-collection-report /secure/evidence/runtime-monitoring-collection.json
 ```
 
 The release `PASS` verifier requires the exact TLS preflight report digest under `checks.private_telemetry_and_alerting.evidence`. It binds the report's deployment reference to the dual-signed alert-delivery packet, source commit and immutable image digest to the release record, and overlay/config digests to the reviewed repository files. It also checks that both named monitoring APIs require client certificates and that client/server CA digests differ. This verifies report consistency and staged configuration only: the report is operator supplied, and live endpoint identity remains `UNKNOWN` until separately collected and reviewed.
+
+For mTLS runtime collection, add `--runtime-monitoring-collection-report` and pin its exact digest in the same private telemetry evidence list. The release gate binds it to the exact TLS preflight digest, deployment, release commit and image; requires bounded successful Prometheus and Alertmanager responses with matching peer certificate fingerprints; and confines its collection window to the declared release window. It validates response and loaded-state hashes only. The collector report is operator supplied and `assertions_authenticated` remains false; the separate signed observer packet and qualified review are still required.
 
 ### Bind signed observations to runtime monitoring state
 

@@ -842,6 +842,78 @@ def verify_pass_monitoring_tls(record: dict[str, Any], report_path: Path) -> str
     return digest
 
 
+def verify_pass_runtime_collection(record: dict[str, Any], collection_path: Path,
+                                  monitoring_tls_report_path: Path) -> str:
+    """Bind a bounded API collection to the exact TLS preflight and release window."""
+    if collection_path.is_symlink() or not collection_path.is_file() or collection_path.stat().st_size > 1024 * 1024:
+        raise ValueError("runtime monitoring collection report must be a regular file no larger than 1 MiB")
+    raw = collection_path.read_bytes()
+    try:
+        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("runtime monitoring collection report is not unambiguous JSON") from exc
+    if (not isinstance(report, dict) or report.get("schema_version") != 1
+            or report.get("decision") != "PASS" or report.get("runtime_identity") != "UNKNOWN"
+            or report.get("assertions_authenticated") is not False):
+        raise ValueError("runtime collection report must be schema v1 PASS with unauthenticated UNKNOWN runtime identity")
+    deployment = report.get("deployment")
+    if (not isinstance(deployment, dict) or deployment.get("source_commit") != record.get("source_commit")
+            or deployment.get("image_digest") != record.get("image_digest")
+            or not isinstance(deployment.get("deployment_ref"), str) or not deployment["deployment_ref"].strip()):
+        raise ValueError("runtime collection deployment does not match the release record")
+    if monitoring_tls_report_path.is_symlink() or not monitoring_tls_report_path.is_file():
+        raise ValueError("monitoring TLS preflight report must remain a regular non-symlink file")
+    tls_raw = monitoring_tls_report_path.read_bytes()
+    if hashlib.sha256(tls_raw).hexdigest() != report.get("tls_preflight_report_sha256"):
+        raise ValueError("runtime collection must bind the exact TLS preflight report digest")
+    tls = json.loads(tls_raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    if (not isinstance(tls, dict) or not isinstance(tls.get("deployment"), dict)
+            or tls["deployment"].get("deployment_ref") != deployment["deployment_ref"]):
+        raise ValueError("runtime collection deployment reference does not match TLS preflight")
+    try:
+        start = datetime.fromisoformat(report["checked_from_utc"].replace("Z", "+00:00"))
+        end = datetime.fromisoformat(report["checked_until_utc"].replace("Z", "+00:00"))
+        release_start = datetime.fromisoformat(record["window_start_utc"].replace("Z", "+00:00"))
+        release_end = datetime.fromisoformat(record["window_end_utc"].replace("Z", "+00:00"))
+    except (KeyError, AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("runtime collection and release windows must be valid UTC timestamps") from exc
+    if any(value.tzinfo is None or value.utcoffset() is None
+           for value in (start, end, release_start, release_end)):
+        raise ValueError("runtime collection and release windows must include UTC offsets")
+    if start > end or (end - start).total_seconds() > 3600 or start < release_start or end > release_end:
+        raise ValueError("runtime collection window must fit inside the release window and last no more than one hour")
+    services = report.get("services")
+    if not isinstance(services, dict) or set(services) != {"prometheus", "alertmanager"}:
+        raise ValueError("runtime collection report must include Prometheus and Alertmanager")
+    expected_paths = {
+        "prometheus": {"/api/v1/status/config", "/api/v1/rules", "/api/v1/status/runtimeinfo"},
+        "alertmanager": {"/api/v2/status"},
+    }
+    for name, paths in expected_paths.items():
+        entries = services[name]
+        if (not isinstance(entries, list) or len(entries) != len(paths)
+                or {item.get("path") for item in entries if isinstance(item, dict)} != paths):
+            raise ValueError(f"runtime collection report is missing required {name} API responses")
+        expected_peer = tls.get("services", {}).get(name, {}).get("server_certificate_sha256")
+        for item in entries:
+            if (not isinstance(item, dict) or item.get("http_status") != 200
+                    or not isinstance(item.get("response_bytes"), int) or isinstance(item.get("response_bytes"), bool)
+                    or not 1 <= item["response_bytes"] <= 2 * 1024 * 1024
+                    or not isinstance(item.get("response_sha256"), str)
+                    or not EVIDENCE_SHA_RE.fullmatch(item["response_sha256"])
+                    or item.get("peer_certificate_sha256") != expected_peer):
+                raise ValueError(f"runtime collection contains an invalid or unbound {name} API result")
+            if item.get("path") in {"/api/v1/status/config", "/api/v1/rules", "/api/v2/status"}:
+                if not isinstance(item.get("loaded_config_sha256"), str) or not EVIDENCE_SHA_RE.fullmatch(item["loaded_config_sha256"]):
+                    raise ValueError(f"runtime collection is missing the loaded-state hash for {item.get('path')}")
+    digest = hashlib.sha256(raw).hexdigest()
+    evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin the runtime monitoring collection report " + digest)
+    return digest
+
+
 def verify_pass_alert_delivery(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     operator_signature: Path, reviewer_signature: Path, allowed_signers: Path,
@@ -1096,6 +1168,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runtime-monitoring-observation-principal", help="expected runtime observer principal")
     parser.add_argument("--runtime-monitoring-observation-allowed-signers-sha256", help="expected digest of runtime observer allowlist")
     parser.add_argument("--monitoring-tls-report", type=Path, help="operator monitoring mTLS preflight report bound to the release deployment")
+    parser.add_argument("--runtime-monitoring-collection-report", type=Path, help="redacted bounded runtime mTLS API collection report")
     args = parser.parse_args(argv)
     try:
         record = json.loads(args.record.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
@@ -1172,6 +1245,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.monitoring_tls_report is None:
             print("ERROR: --monitoring-tls-report is required for a PASS decision", file=sys.stderr)
             return 1
+        if args.runtime_monitoring_collection_report is None:
+            print("ERROR: --runtime-monitoring-collection-report is required for a PASS decision", file=sys.stderr)
+            return 1
         try:
             verify_runtime_report(record, args.runtime_report)
             verify_pass_ci(record, args.ci_report_out, token=os.environ.get("GITHUB_TOKEN"))
@@ -1223,6 +1299,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.monitoring_attestation_report_out,
             )
             verify_pass_monitoring_tls(record, args.monitoring_tls_report)
+            verify_pass_runtime_collection(record, args.runtime_monitoring_collection_report,
+                                           args.monitoring_tls_report)
             verify_pass_alert_delivery(
                 record, args.alert_delivery_record, args.alert_delivery_evidence_root,
                 args.alert_delivery_report_out, args.alert_delivery_operator_signature,
