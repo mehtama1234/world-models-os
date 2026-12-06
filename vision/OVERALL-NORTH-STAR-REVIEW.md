@@ -333,7 +333,11 @@ The collector computes semantic hashes for loaded Prometheus and Alertmanager co
 
 ### 6.60 Exercise semantic reconciliation against live monitoring APIs
 
-The production Docker acceptance now starts separate digest-pinned Prometheus and Alertmanager services on an internal-only network, creates disposable server/client CAs, and runs the existing mTLS collector and release reconciler from a dedicated observer container. The test compares all three actual loaded API projections against the exact staged config/rule bytes and leaves no raw responses or secret material in a report. This live exercise surfaced default expansion in Prometheus `/status/config` and Alertmanager `/status`; the parser now expands the supported defaults and strips Prometheus process runtime flags before comparison. The new case is integrated into `deploy/production/test_stack.sh`. The full local production stack acceptance passed, including its existing worker rotation, alert lifecycle and rollback checks. This remains a same-host synthetic control test: it does not prove production TLS trust ownership, observer identity, off-host operation, or field outcomes.
+The production Docker acceptance now starts separate digest-pinned Prometheus and Alertmanager services on an internal-only network, creates disposable server/client CAs, and runs the existing mTLS collector and release reconciler from a dedicated observer container. The test compares all three actual loaded API projections against the exact staged config/rule bytes and leaves no raw responses or secret material in a report. This live exercise surfaced default expansion in Prometheus `/status/config` and Alertmanager `/status`; the parser now expands the supported defaults and strips Prometheus process runtime flags before comparison. The new case is integrated into `deploy/production/test_stack.sh`. The full local production stack acceptance passed, including its existing worker rotation, alert lifecycle and rollback checks. Hosted run `47617709626` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU Labs & Findings Ledger on exact commit `6ee126e924855a31634cbe01b24eb57c74480363`. This remains a same-host synthetic control test: it does not prove production TLS trust ownership, observer identity, off-host operation, or field outcomes.
+
+### 6.61 Retain a run-bound live reconciliation receipt
+
+The disposable observer now emits only a minimal digest/status receipt bound to the repository, source commit, hosted run, acceptance script and observer image, exact staged component bytes and semantic matches, TLS preflight, pinned service images, API response digests/status/size, peer fingerprints, and collection window. Host-side validation checks the receipt against the expected commit/repository/run and rejects incomplete component or API evidence. Exclusive mode-0600 output under a private directory prevents overwrite; CI retains the run-specific artifact for 90 days. Local production/release unit suites and the standalone Docker live acceptance pass. Hosted validation is pending for the new artifact wiring. This record proves same-host synthetic API behavior only; it does not authenticate service identity, the source system, an observer's qualification, or a production/field outcome.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -411,7 +415,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_monitoring_semantics.py` | `77b07114949df74056df710c43f71698f5c8c7908c8ea1a301b01a8a2b23b6ad` | `complete_source_read` |
 | `deploy/releases/verify_monitoring_semantics.py` | `22ba271e7a4bd7495fcfbccc3f9dc3f0cf01b0fbf4e3adcdab649cebb7b4da6b` | `complete_source_read` |
 | `deploy/releases/test_verify_monitoring_semantics.py` | `f4ad3c02e22ee9f19a1a4e14cfa7e08ff095016dbf1a6a81411ce473b4baaf29` | `complete_source_read` |
-| `deploy/production/monitoring_live_reconciliation_acceptance.py` | `393878fe27a537ea6b90f92868ceddc5c670fe4a9628197b1385f45d724d0d45` | `complete_source_read` |
+| `deploy/production/monitoring_live_reconciliation_acceptance.py` | `770e0def14a24e2ec52f0c0c6760780dc277274141bdea67fac4f0501a3adc54` | `complete_source_read` |
 | `AGENTS.md` | `fd9b953b7c6204152897cfff85c65d4dc48873fd65ae8c5f2b17f0f94a1a8f34` | `complete_source_read` |
 | `vision/NORTH-STAR-VISION.md` | `eb1cdb8d79b795e17e5516fbf56673fa777d750d356d531212397fd82194b195` | `complete_source_read` |
 | `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `2c3be4f38954aebfba61384afbd98f6547e166a973f8ffc8c21a0fcc2edf7c9c` | `complete_source_read` |
@@ -520,7 +524,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `f2276602c832e98dae6e8d89c112368e38461bc73c78ac81595db6ab03657c38` | `complete_source_read` |
+| `deploy/production/README.md` | `1a286b3b2cc908394298f487627680175e0cc40ce5bb733815b229f2ea7a9020` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
@@ -536,7 +540,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_collect_runtime_monitoring.py` | `e3d2b8747e19f32e6658833ec114343d754d4de1ae48beaf90e4781d7abb4d89` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `4fecba5b41d7dd9bd1e1057ea1cd69063436829fc4ec93e94f3e7dbfe34d41fb` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `f4783b16b1f45ec0b3c4bc709a0c69fbd7e83b88361db8ca9bdb8b06aa3e66ef` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |

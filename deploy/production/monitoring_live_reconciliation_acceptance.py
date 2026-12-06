@@ -7,7 +7,9 @@ import json
 import os
 import shutil
 import ssl
+import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +22,63 @@ ALERTMANAGER_IMAGE = "prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a
 
 def run(args: list[str], *, check: bool = True, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, check=check, capture_output=True, text=True, timeout=timeout)
+
+
+def write_receipt(path: Path, raw: bytes) -> None:
+    if not path.is_absolute():
+        raise ValueError("live reconciliation receipt output must be an absolute path")
+    parent = path.parent.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or stat.S_ISLNK(parent.st_mode)
+            or stat.S_IMODE(parent.st_mode) & 0o077):
+        raise ValueError("live reconciliation receipt parent must be a real mode-0700 directory")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(raw)
+
+
+def validate_receipt(report: dict, *, source_commit: str, repository: str,
+                     workflow_run_id: int | None) -> None:
+    digest = lambda value: isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+    if (report.get("schema_version") != 1 or report.get("decision") != "PASS"
+            or report.get("source_commit") != source_commit or report.get("repository") != repository
+            or report.get("workflow_run_id") != workflow_run_id
+            or report.get("runtime_identity") != "UNKNOWN"
+            or report.get("assertions_authenticated") is not False
+            or report.get("components_reconciled") != 3
+            or report.get("scope") != "disposable same-host monitoring API acceptance; not production identity, source-system authentication, observer qualification, or field evidence"):
+        raise ValueError("live reconciliation receipt identity, decision, or scope is invalid")
+    if (not digest(report.get("tls_preflight_report_sha256"))
+            or not digest(report.get("observer_image_id", "").removeprefix("sha256:"))
+            or not digest(report.get("acceptance_script_sha256"))
+            or report.get("prometheus_image_ref") != PROMETHEUS_IMAGE
+            or report.get("alertmanager_image_ref") != ALERTMANAGER_IMAGE):
+        raise ValueError("live reconciliation receipt must bind TLS preflight and observer image digests")
+    components = report.get("components")
+    if not isinstance(components, dict) or set(components) != {"prometheus_config", "alert_rules", "alertmanager_config"}:
+        raise ValueError("live reconciliation receipt must contain exactly three components")
+    for component in components.values():
+        if (not isinstance(component, dict) or component.get("semantic_match") is not True
+                or not all(digest(component.get(field)) for field in
+                           ("source_bytes_sha256", "source_semantic_sha256", "loaded_semantic_sha256"))
+                or component["source_semantic_sha256"] != component["loaded_semantic_sha256"]):
+            raise ValueError("live reconciliation receipt contains an invalid component result")
+    expected_paths = {"prometheus": {"/api/v1/status/config", "/api/v1/rules", "/api/v1/status/runtimeinfo"},
+                      "alertmanager": {"/api/v2/status"}}
+    services = report.get("services")
+    if not isinstance(services, dict) or set(services) != set(expected_paths):
+        raise ValueError("live reconciliation receipt must contain both monitoring API services")
+    for service, paths in expected_paths.items():
+        item = services[service]
+        responses = item.get("responses") if isinstance(item, dict) else None
+        if (not isinstance(item, dict) or not digest(item.get("peer_certificate_sha256"))
+                or not isinstance(responses, list) or len(responses) != len(paths)
+                or {response.get("path") for response in responses} != paths):
+            raise ValueError(f"live reconciliation receipt is missing {service} response evidence")
+        for response in responses:
+            if (response.get("http_status") != 200 or not isinstance(response.get("response_bytes"), int)
+                    or not digest(response.get("response_sha256"))):
+                raise ValueError(f"live reconciliation receipt contains an invalid {service} response")
 
 
 def certs(root: Path) -> tuple[Path, Path, Path, Path, Path, Path]:
@@ -51,6 +110,48 @@ def certs(root: Path) -> tuple[Path, Path, Path, Path, Path, Path]:
 
 
 class LiveMonitoringReconciliationTests(unittest.TestCase):
+    def test_receipt_validation_rejects_identity_and_response_tampering(self):
+        digest = "a" * 64
+        report = {
+            "schema_version": 1, "decision": "PASS", "repository": "owner/repo",
+            "source_commit": "b" * 40, "workflow_run_id": 42, "runtime_identity": "UNKNOWN",
+            "assertions_authenticated": False, "components_reconciled": 3,
+            "scope": "disposable same-host monitoring API acceptance; not production identity, source-system authentication, observer qualification, or field evidence",
+            "tls_preflight_report_sha256": digest, "observer_image_id": "sha256:" + digest,
+            "acceptance_script_sha256": digest,
+            "prometheus_image_ref": PROMETHEUS_IMAGE, "alertmanager_image_ref": ALERTMANAGER_IMAGE,
+            "components": {name: {"semantic_match": True, "source_bytes_sha256": digest,
+                "source_semantic_sha256": digest, "loaded_semantic_sha256": digest}
+                for name in ("prometheus_config", "alert_rules", "alertmanager_config")},
+            "services": {
+                "prometheus": {"peer_certificate_sha256": digest, "responses": [
+                    {"path": path, "http_status": 200, "response_bytes": 10, "response_sha256": digest}
+                    for path in ("/api/v1/status/config", "/api/v1/rules", "/api/v1/status/runtimeinfo")]},
+                "alertmanager": {"peer_certificate_sha256": digest, "responses": [
+                    {"path": "/api/v2/status", "http_status": 200, "response_bytes": 10, "response_sha256": digest}]},
+            },
+        }
+        validate_receipt(report, source_commit="b" * 40, repository="owner/repo", workflow_run_id=42)
+        for field, value in (("workflow_run_id", 43), ("source_commit", "not-a-commit")):
+            changed = dict(report)
+            changed[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate_receipt(changed, source_commit="b" * 40, repository="owner/repo", workflow_run_id=42)
+        changed = json.loads(json.dumps(report))
+        changed["services"]["prometheus"]["responses"].pop()
+        with self.assertRaises(ValueError):
+            validate_receipt(changed, source_commit="b" * 40, repository="owner/repo", workflow_run_id=42)
+
+    def test_receipt_writer_protects_permissions_and_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory(prefix="worldos-monitoring-receipt-") as temporary:
+            root = Path(temporary)
+            os.chmod(root, 0o700)
+            output = root / "receipt.json"
+            write_receipt(output, b"{}\n")
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+            with self.assertRaises(FileExistsError):
+                write_receipt(output, b"replacement\n")
+
     def test_mtls_loaded_api_projections_match_exact_staged_files(self):
         if not shutil.which("docker") or not shutil.which("openssl"):
             self.fail("live monitoring acceptance requires Docker and OpenSSL")
@@ -61,6 +162,12 @@ class LiveMonitoringReconciliationTests(unittest.TestCase):
             suffix = hashlib.sha256(os.urandom(16)).hexdigest()[:10]
             network, prometheus, alertmanager = (f"worldos-monitoring-{suffix}-{name}" for name in ("net", "prom", "am"))
             observer_image = os.environ.get("WORLDOS_API_IMAGE", "worldos-api:acceptance")
+            observer_image_id = run(["docker", "image", "inspect", "--format", "{{.Id}}", observer_image]).stdout.strip()
+            source_commit = (os.environ.get("WORLDOS_SOURCE_COMMIT") or os.environ.get("GITHUB_SHA")
+                             or run(["git", "rev-parse", "HEAD"], timeout=10).stdout.strip())
+            repository = os.environ.get("GITHUB_REPOSITORY") or "local/workspace"
+            workflow_run = os.environ.get("GITHUB_RUN_ID", "")
+            workflow_run_id = int(workflow_run) if workflow_run.isdigit() else None
             started: list[str] = []
             server_ca, client_ca, client_cert, client_key, prom_cert, am_cert = certs(root)
             prom_config = root / "prometheus.yml"
@@ -117,7 +224,7 @@ class LiveMonitoringReconciliationTests(unittest.TestCase):
                     "server_ca_bundle_sha256": hashlib.sha256(server_ca.read_bytes()).hexdigest(),
                     "client_ca_bundle_sha256": hashlib.sha256(client_ca.read_bytes()).hexdigest(),
                     "deployment": {"deployment_ref": "deployment://disposable/live-monitoring",
-                                   "source_commit": "a" * 40, "image_digest": "sha256:" + "b" * 64},
+                                   "source_commit": source_commit, "image_digest": "sha256:" + "b" * 64},
                     "services": {name: {"server_name": name, "client_certificate_required": True,
                                          "server_certificate_sha256": fingerprints[name]}
                                  for name in fingerprints},
@@ -125,7 +232,7 @@ class LiveMonitoringReconciliationTests(unittest.TestCase):
                 preflight_path = root / "tls-preflight.json"
                 preflight_path.write_text(json.dumps(preflight))
                 os.chmod(preflight_path, 0o644)
-                observer_code = r'''import hashlib,json,sys
+                observer_code = r'''import hashlib,json,os,sys
 from pathlib import Path
 sys.path.insert(0,"/workspace/deploy")
 sys.path.insert(0,"/workspace/deploy/releases")
@@ -147,21 +254,48 @@ attestation={"schema_version":1,"decision":"PASS","signature_verified":True,
 attestation_raw=json.dumps(attestation,sort_keys=True).encode()
 collection_raw=json.dumps(collection,sort_keys=True).encode()
 report=reconcile(attestation,collection,files,attestation_raw,collection_raw)
-print(json.dumps({"components_reconciled":report["components_reconciled"],
- "semantic_matches":all(v["semantic_match"] for v in report["components"].values()),
- "runtime_identity":collection["runtime_identity"],
- "assertions_authenticated":report["assertions_authenticated"]},sort_keys=True))'''
+script_sha256=hashlib.sha256(Path("/workspace/deploy/production/monitoring_live_reconciliation_acceptance.py").read_bytes()).hexdigest()
+services={name:{"peer_certificate_sha256": next(item["peer_certificate_sha256"] for item in entries),
+ "responses":[{key:item[key] for key in ("path","http_status","response_bytes","response_sha256")}
+              for item in entries]} for name,entries in collection["services"].items()}
+receipt={"schema_version":1,"decision":"PASS","repository":os.environ.get("ACCEPTANCE_REPOSITORY","local/workspace"),
+ "source_commit":collection["deployment"]["source_commit"],
+ "workflow_run_id":int(os.environ["ACCEPTANCE_RUN_ID"]) if os.environ.get("ACCEPTANCE_RUN_ID","").isdigit() else None,
+ "observer_image_id":os.environ["ACCEPTANCE_OBSERVER_IMAGE_ID"],
+ "acceptance_script_sha256":script_sha256,
+ "prometheus_image_ref":os.environ["ACCEPTANCE_PROMETHEUS_IMAGE"],
+ "alertmanager_image_ref":os.environ["ACCEPTANCE_ALERTMANAGER_IMAGE"],
+ "tls_preflight_report_sha256":collection["tls_preflight_report_sha256"],
+ "collection_window":{"from_utc":collection["checked_from_utc"],"until_utc":collection["checked_until_utc"]},
+ "components":report["components"],"components_reconciled":report["components_reconciled"],
+ "services":services,"runtime_identity":collection["runtime_identity"],
+ "assertions_authenticated":report["assertions_authenticated"],
+ "scope":"disposable same-host monitoring API acceptance; not production identity, source-system authentication, observer qualification, or field evidence"}
+print(json.dumps(receipt,sort_keys=True))'''
+                receipt_env = {
+                    "ACCEPTANCE_REPOSITORY": repository,
+                    "ACCEPTANCE_RUN_ID": str(workflow_run_id or ""),
+                    "ACCEPTANCE_OBSERVER_IMAGE_ID": observer_image_id,
+                    "ACCEPTANCE_PROMETHEUS_IMAGE": PROMETHEUS_IMAGE,
+                    "ACCEPTANCE_ALERTMANAGER_IMAGE": ALERTMANAGER_IMAGE,
+                }
                 output = run(["docker", "run", "--rm", "--network", network,
                               "--user", f"{os.getuid()}:{os.getgid()}",
+                              *[part for key,value in receipt_env.items() for part in ("--env", f"{key}={value}")],
                               "--mount", f"type=bind,src={ROOT},dst=/workspace,readonly",
                               "--mount", f"type=bind,src={root},dst=/evidence,readonly",
                               "--entrypoint", "python", observer_image, "-c", observer_code], check=False, timeout=90)
                 self.assertEqual(output.returncode, 0, f"observer failed: {output.stderr[-4000:]}")
                 result = json.loads(output.stdout)
-                self.assertEqual(result["components_reconciled"], 3)
-                self.assertTrue(result["semantic_matches"])
-                self.assertFalse(result["assertions_authenticated"])
-                self.assertEqual(result["runtime_identity"], "UNKNOWN")
+                validate_receipt(result, source_commit=source_commit, repository=repository,
+                                 workflow_run_id=workflow_run_id)
+                receipt_raw = (json.dumps(result, sort_keys=True, indent=2) + "\n").encode()
+                output_env = os.environ.get("WORLDOS_MONITORING_SEMANTICS_ACCEPTANCE_REPORT_OUTPUT")
+                receipt_path = Path(output_env) if output_env else root / "live-reconciliation-receipt.json"
+                write_receipt(receipt_path, receipt_raw)
+                self.assertEqual(stat.S_IMODE(receipt_path.stat().st_mode), 0o600)
+                self.assertNotIn(b"WorldOSLiveReconciliation", receipt_raw)
+                self.assertNotIn(b"up == 0", receipt_raw)
             finally:
                 for name in (alertmanager, prometheus):
                     run(["docker", "rm", "--force", name], check=False)

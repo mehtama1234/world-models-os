@@ -81,7 +81,18 @@ jobs:
         env:
           WORLDOS_ROTATION_REPORT_OUTPUT: ${{ runner.temp }}/worldos-worker-rotation-${{ github.sha }}.json
           WORLDOS_ALERT_REPORT_OUTPUT: ${{ runner.temp }}/worldos-alert-lifecycle-${{ github.sha }}.json
-        run: bash deploy/production/test_stack.sh
+          WORLDOS_MONITORING_SEMANTICS_ACCEPTANCE_REPORT_OUTPUT: ${{ runner.temp }}/worldos-monitoring-acceptance-${{ github.sha }}-run-${{ github.run_id }}/report.json
+        run: |
+          mkdir -m 0700 "$RUNNER_TEMP/worldos-monitoring-acceptance-${GITHUB_SHA}-run-${GITHUB_RUN_ID}"
+          bash deploy/production/test_stack.sh
+
+      - name: Preserve live monitoring semantic acceptance receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: worldos-monitoring-acceptance-${{ github.sha }}-run-${{ github.run_id }}
+          path: ${{ runner.temp }}/worldos-monitoring-acceptance-${{ github.sha }}-run-${{ github.run_id }}/report.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Test worker rotation report validation
         run: python3 -m unittest discover -s deploy/production -p 'test_verify_worker_rotation_report.py'
