@@ -7,11 +7,16 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 from typing import Any
 
 import retention
 import verify_packet
+
+RELEASES = Path(__file__).resolve().parents[1] / "releases"
+sys.path.insert(0, str(RELEASES))
+from reviewer_authorization import verify_reviewer_credential  # noqa: E402
 
 NAMESPACE = "worldos-economics-retention-review-v1"
 MAX_ASSERTION_BYTES = verify_packet.MAX_REVIEW_BYTES
@@ -34,7 +39,9 @@ def _canonical(value: Any) -> bytes:
 
 
 def prepare_assertion(record_path: Path, report_path: Path, *, reviewer_principal: str,
-                      outcome: str, review_note: str, reviewed_utc: str) -> bytes:
+                      outcome: str, review_note: str, reviewed_utc: str,
+                      qualification_ref: str, qualification_policy_sha256: str,
+                      conflict_check_ref: str) -> bytes:
     record_raw = retention._read_regular(record_path, "retention record", retention.MAX_RECORD_BYTES)
     report_raw = retention._read_regular(report_path, "retention verification report", MAX_ASSERTION_BYTES)
     record = retention._decode_record(record_raw)
@@ -56,6 +63,12 @@ def prepare_assertion(record_path: Path, report_path: Path, *, reviewer_principa
         raise retention.RetentionError("ACCEPT is permitted only for READY_FOR_INDEPENDENT_REVIEW")
     if not isinstance(review_note, str) or not review_note.strip() or len(review_note.encode("utf-8")) > 4096:
         raise retention.RetentionError("review note must contain 1 to 4096 UTF-8 bytes")
+    if not isinstance(qualification_ref, str) or not qualification_ref.strip():
+        raise retention.RetentionError("qualification reference must be nonempty")
+    if not isinstance(qualification_policy_sha256, str) or not verify_packet.SHA256_RE.fullmatch(qualification_policy_sha256):
+        raise retention.RetentionError("qualification policy digest must be lowercase SHA-256")
+    if not isinstance(conflict_check_ref, str) or not conflict_check_ref.strip():
+        raise retention.RetentionError("conflict-check reference must be nonempty")
     reviewed = _timestamp(reviewed_utc, "reviewed_utc")
     operator_observed = report.get("operator_observed_utc")
     if operator_observed is None or reviewed < _timestamp(operator_observed, "operator_observed_utc"):
@@ -63,13 +76,16 @@ def prepare_assertion(record_path: Path, report_path: Path, *, reviewer_principa
     if reviewed > datetime.now(timezone.utc):
         raise retention.RetentionError("review timestamp cannot be in the future")
     assertion = {
-        "schema_version": 1,
+        "schema_version": 2,
         "retention_record_sha256": hashlib.sha256(record_raw).hexdigest(),
         "verification_report_sha256": hashlib.sha256(report_raw).hexdigest(),
         "reviewer_principal": reviewer_principal,
         "reviewed_utc": reviewed_utc,
         "outcome": outcome,
         "review_note": review_note,
+        "qualification_ref": qualification_ref,
+        "qualification_policy_sha256": qualification_policy_sha256,
+        "conflict_check_ref": conflict_check_ref,
     }
     return _canonical(assertion)
 
@@ -81,8 +97,10 @@ def verify_signed_review(bundle_path: Path, restored_bundle_path: Path | None,
                          preparer_allowed_signers_sha256: str,
                          reviewer_allowed_signers_sha256: str,
                          review_allowed_signers_sha256: str,
+                         authorization: dict[str, Any] | None = None,
                          ssh_keygen: str = "ssh-keygen",
-                         now: datetime | None = None) -> dict[str, Any]:
+                         now: datetime | None = None,
+                         authorization_runner: Any = subprocess.run) -> dict[str, Any]:
     verification = retention.verify_record(
         bundle_path, record_path, evidence_root, restored_bundle_path,
         preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
@@ -97,10 +115,11 @@ def verify_signed_review(bundle_path: Path, restored_bundle_path: Path | None,
     assertion_raw = verify_packet._read_file(assertion_path, "retention review assertion", MAX_ASSERTION_BYTES)
     assertion = verify_packet._json_bytes(assertion_raw, "retention review assertion")
     required = {"schema_version", "retention_record_sha256", "verification_report_sha256",
-                "reviewer_principal", "reviewed_utc", "outcome", "review_note"}
+                "reviewer_principal", "reviewed_utc", "outcome", "review_note",
+                "qualification_ref", "qualification_policy_sha256", "conflict_check_ref"}
     if (not isinstance(assertion, dict) or set(assertion) != required
-            or type(assertion.get("schema_version")) is not int or assertion.get("schema_version") != 1):
-        raise retention.RetentionError("retention review assertion fields do not match schema version 1")
+            or type(assertion.get("schema_version")) is not int or assertion.get("schema_version") != 2):
+        raise retention.RetentionError("retention review assertion fields do not match schema version 2")
     record_sha = hashlib.sha256(record_raw).hexdigest()
     report_sha = hashlib.sha256(supplied_report).hexdigest()
     if assertion["retention_record_sha256"] != record_sha:
@@ -123,6 +142,15 @@ def verify_signed_review(bundle_path: Path, restored_bundle_path: Path | None,
     note = assertion["review_note"]
     if not isinstance(note, str) or not note.strip() or len(note.encode("utf-8")) > 4096:
         raise retention.RetentionError("review note must contain 1 to 4096 UTF-8 bytes")
+    qualification_ref = assertion["qualification_ref"]
+    qualification_policy_sha256 = assertion["qualification_policy_sha256"]
+    conflict_check_ref = assertion["conflict_check_ref"]
+    if not isinstance(qualification_ref, str) or not qualification_ref.strip():
+        raise retention.RetentionError("qualification reference must be nonempty")
+    if not isinstance(qualification_policy_sha256, str) or not verify_packet.SHA256_RE.fullmatch(qualification_policy_sha256):
+        raise retention.RetentionError("qualification policy digest must be lowercase SHA-256")
+    if not isinstance(conflict_check_ref, str) or not conflict_check_ref.strip():
+        raise retention.RetentionError("conflict-check reference must be nonempty")
     signature = verify_packet._verify_signature(
         assertion_raw, signature_path, allowed_signers_path,
         review_allowed_signers_sha256, reviewer, NAMESPACE, ssh_keygen,
@@ -132,6 +160,40 @@ def verify_signed_review(bundle_path: Path, restored_bundle_path: Path | None,
         verification["packet_reviewer_key_fingerprint"],
     }:
         raise retention.RetentionError("retention reviewer key must differ from economics preparer and packet reviewer keys")
+    authorization_report: dict[str, Any] | None = None
+    if authorization is not None:
+        auth_fields = {
+            "credential", "credential_signature", "authority_allowed_signers", "authority_principal",
+            "authority_allowed_signers_sha256", "checkpoint", "checkpoint_sha256", "checkpoint_signature",
+            "checkpoint_allowed_signers", "checkpoint_principal", "checkpoint_allowed_signers_sha256",
+            "checkpoint_history", "checkpoint_history_sha256", "status_history", "status_history_sha256",
+            "status", "status_signature",
+        }
+        if not isinstance(authorization, dict) or set(authorization) != auth_fields:
+            raise retention.RetentionError("reviewer authorization inputs must be complete and match the signed status contract")
+        try:
+            authorization_report = verify_reviewer_credential(
+                Path(authorization["credential"]), Path(authorization["credential_signature"]),
+                Path(authorization["authority_allowed_signers"]), authorization["authority_principal"],
+                authorization["authority_allowed_signers_sha256"],
+                Path(authorization["checkpoint"]), authorization["checkpoint_sha256"],
+                Path(authorization["checkpoint_signature"]), Path(authorization["checkpoint_allowed_signers"]),
+                authorization["checkpoint_principal"], authorization["checkpoint_allowed_signers_sha256"],
+                Path(authorization["checkpoint_history"]), authorization["checkpoint_history_sha256"],
+                Path(authorization["status_history"]), authorization["status_history_sha256"],
+                Path(authorization["status"]), Path(authorization["status_signature"]),
+                reviewer_principal=reviewer,
+                reviewer_allowed_signers_sha256=review_allowed_signers_sha256,
+                qualification_ref=qualification_ref,
+                qualification_policy_sha256=qualification_policy_sha256,
+                reviewed_utc=reviewed,
+                runner=authorization_runner,
+                required_scope="economics_retention_review",
+            )
+        except ValueError as exc:
+            raise retention.RetentionError(f"reviewer authorization could not be verified: {exc}") from exc
+    elif outcome == "ACCEPT":
+        raise retention.RetentionError("ACCEPT requires a signed reviewer authorization credential and current status checkpoint")
     return {
         "schema_version": 1,
         "decision": "SIGNED_RETENTION_REVIEW_BOUND" if outcome == "ACCEPT" else "SIGNED_RETENTION_REJECTION_BOUND",
@@ -142,9 +204,17 @@ def verify_signed_review(bundle_path: Path, restored_bundle_path: Path | None,
         "reviewer_principal": reviewer,
         "reviewed_utc": assertion["reviewed_utc"],
         "review_outcome": outcome,
+        "qualification_ref": qualification_ref,
+        "qualification_policy_sha256": qualification_policy_sha256,
+        "conflict_check_ref": conflict_check_ref,
         "reviewer": signature,
         "review_note_sha256": hashlib.sha256(note.encode("utf-8")).hexdigest(),
         "review_signature_verified": True,
+        "reviewer_authorization_credential_signature_verified": authorization_report is not None,
+        "reviewer_authorization_credential_sha256": authorization_report["credential_sha256"] if authorization_report else None,
+        "reviewer_authorization_status_sha256": authorization_report["status_sha256"] if authorization_report else None,
+        "reviewer_authorization_status_sequence": authorization_report["status_sequence"] if authorization_report else None,
+        "reviewer_authorization_checkpoint_sha256": authorization_report["checkpoint_sha256"] if authorization_report else None,
         "reviewer_identity_verified": False,
         "reviewer_qualification_verified": False,
         "operator_identity_verified": False,
@@ -165,6 +235,9 @@ def main(argv: list[str] | None = None) -> int:
     prepare.add_argument("--outcome", choices=("ACCEPT", "REJECT"), required=True)
     prepare.add_argument("--review-note", required=True)
     prepare.add_argument("--reviewed-utc", required=True)
+    prepare.add_argument("--qualification-ref", required=True)
+    prepare.add_argument("--qualification-policy-sha256", required=True)
+    prepare.add_argument("--conflict-check-ref", required=True)
     prepare.add_argument("--assertion-out", type=Path, required=True)
     verify = commands.add_parser("verify", help="verify a separately signed retention review")
     for name in ("bundle", "record", "evidence-root", "report", "assertion", "signature", "allowed-signers"):
@@ -173,6 +246,17 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("--preparer-allowed-signers-sha256", required=True)
     verify.add_argument("--reviewer-allowed-signers-sha256", required=True)
     verify.add_argument("--review-allowed-signers-sha256", required=True)
+    for name in (
+        "reviewer-credential", "reviewer-credential-signature", "qualification-authority-allowed-signers",
+        "qualification-authority-principal", "qualification-authority-allowed-signers-sha256",
+        "reviewer-status-checkpoint", "reviewer-status-checkpoint-sha256",
+        "reviewer-status-checkpoint-signature", "reviewer-status-checkpoint-allowed-signers",
+        "reviewer-status-checkpoint-principal", "reviewer-status-checkpoint-allowed-signers-sha256",
+        "reviewer-status-checkpoint-history", "reviewer-status-checkpoint-history-sha256",
+        "reviewer-status-history", "reviewer-status-history-sha256", "reviewer-status",
+        "reviewer-status-signature",
+    ):
+        verify.add_argument(f"--{name}")
     verify.add_argument("--ssh-keygen", default="ssh-keygen")
     verify.add_argument("--report-out", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -181,16 +265,55 @@ def main(argv: list[str] | None = None) -> int:
             raw = prepare_assertion(
                 args.record, args.report, reviewer_principal=args.reviewer_principal,
                 outcome=args.outcome, review_note=args.review_note, reviewed_utc=args.reviewed_utc,
+                qualification_ref=args.qualification_ref,
+                qualification_policy_sha256=args.qualification_policy_sha256,
+                conflict_check_ref=args.conflict_check_ref,
             )
             retention._write_private_exclusive(args.assertion_out, raw)
             result = json.loads(raw)
         else:
+            auth_names = (
+                "reviewer_credential", "reviewer_credential_signature", "qualification_authority_allowed_signers",
+                "qualification_authority_principal", "qualification_authority_allowed_signers_sha256",
+                "reviewer_status_checkpoint", "reviewer_status_checkpoint_sha256",
+                "reviewer_status_checkpoint_signature", "reviewer_status_checkpoint_allowed_signers",
+                "reviewer_status_checkpoint_principal", "reviewer_status_checkpoint_allowed_signers_sha256",
+                "reviewer_status_checkpoint_history", "reviewer_status_checkpoint_history_sha256",
+                "reviewer_status_history", "reviewer_status_history_sha256", "reviewer_status",
+                "reviewer_status_signature",
+            )
+            auth_values = {name: getattr(args, name) for name in auth_names}
+            supplied_auth = [value is not None for value in auth_values.values()]
+            if any(supplied_auth) and not all(supplied_auth):
+                raise retention.RetentionError("reviewer authorization requires the complete credential, authority, checkpoint, and status-chain input set")
+            authorization = None
+            if all(supplied_auth):
+                authorization = {
+                    "credential": auth_values["reviewer_credential"],
+                    "credential_signature": auth_values["reviewer_credential_signature"],
+                    "authority_allowed_signers": auth_values["qualification_authority_allowed_signers"],
+                    "authority_principal": auth_values["qualification_authority_principal"],
+                    "authority_allowed_signers_sha256": auth_values["qualification_authority_allowed_signers_sha256"],
+                    "checkpoint": auth_values["reviewer_status_checkpoint"],
+                    "checkpoint_sha256": auth_values["reviewer_status_checkpoint_sha256"],
+                    "checkpoint_signature": auth_values["reviewer_status_checkpoint_signature"],
+                    "checkpoint_allowed_signers": auth_values["reviewer_status_checkpoint_allowed_signers"],
+                    "checkpoint_principal": auth_values["reviewer_status_checkpoint_principal"],
+                    "checkpoint_allowed_signers_sha256": auth_values["reviewer_status_checkpoint_allowed_signers_sha256"],
+                    "checkpoint_history": auth_values["reviewer_status_checkpoint_history"],
+                    "checkpoint_history_sha256": auth_values["reviewer_status_checkpoint_history_sha256"],
+                    "status_history": auth_values["reviewer_status_history"],
+                    "status_history_sha256": auth_values["reviewer_status_history_sha256"],
+                    "status": auth_values["reviewer_status"],
+                    "status_signature": auth_values["reviewer_status_signature"],
+                }
             result = verify_signed_review(
                 args.bundle, args.restored_bundle, args.record, args.evidence_root, args.report,
                 args.assertion, args.signature, args.allowed_signers,
                 preparer_allowed_signers_sha256=args.preparer_allowed_signers_sha256,
                 reviewer_allowed_signers_sha256=args.reviewer_allowed_signers_sha256,
                 review_allowed_signers_sha256=args.review_allowed_signers_sha256,
+                authorization=authorization,
                 ssh_keygen=args.ssh_keygen,
             )
             retention._write_private_exclusive(args.report_out, _canonical(result))

@@ -121,6 +121,9 @@ python3 deploy/economics/retention_review.py prepare \
   --outcome ACCEPT \
   --review-note 'Reviewed the provider captures and exact restored bundle digest.' \
   --reviewed-utc 2026-12-06T21:00:00Z \
+  --qualification-ref QUALIFICATION_RECORD_REFERENCE \
+  --qualification-policy-sha256 QUALIFICATION_POLICY_SHA256 \
+  --conflict-check-ref CONFLICT_CHECK_REFERENCE \
   --assertion-out /secure/worldos/economics/retention-review.json
 
 ssh-keygen -Y sign -f /secure/worldos/economics/retention-reviewer.key \
@@ -139,10 +142,27 @@ python3 deploy/economics/retention_review.py verify \
   --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
   --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
   --review-allowed-signers-sha256 RETENTION_REVIEWER_POLICY_SHA256 \
+  --reviewer-credential /secure/worldos/economics/reviewer-credential.json \
+  --reviewer-credential-signature /secure/worldos/economics/reviewer-credential.json.sig \
+  --qualification-authority-allowed-signers /secure/worldos/economics/qualification-authority.allowed_signers \
+  --qualification-authority-principal qualification-authority \
+  --qualification-authority-allowed-signers-sha256 AUTHORITY_POLICY_SHA256 \
+  --reviewer-status-checkpoint /secure/worldos/economics/reviewer-status-checkpoint.json \
+  --reviewer-status-checkpoint-sha256 CHECKPOINT_SHA256 \
+  --reviewer-status-checkpoint-signature /secure/worldos/economics/reviewer-status-checkpoint.json.sig \
+  --reviewer-status-checkpoint-allowed-signers /secure/worldos/economics/checkpoint-approver.allowed_signers \
+  --reviewer-status-checkpoint-principal checkpoint-approver \
+  --reviewer-status-checkpoint-allowed-signers-sha256 CHECKPOINT_POLICY_SHA256 \
+  --reviewer-status-checkpoint-history /secure/worldos/economics/checkpoint-history.json \
+  --reviewer-status-checkpoint-history-sha256 CHECKPOINT_HISTORY_SHA256 \
+  --reviewer-status-history /secure/worldos/economics/reviewer-status-history.json \
+  --reviewer-status-history-sha256 STATUS_HISTORY_SHA256 \
+  --reviewer-status /secure/worldos/economics/reviewer-status.json \
+  --reviewer-status-signature /secure/worldos/economics/reviewer-status.json.sig \
   --report-out /secure/worldos/economics/signed-retention-review.json
 ```
 
-The signed report records `review_signature_verified` while leaving `reviewer_identity_verified`, `reviewer_qualification_verified`, and `offhost_retention_verified` false. Production identity, provider custody, and qualified Meaning Review require external governance.
+`ACCEPT` requires the complete signed reviewer credential and current signed status/checkpoint chain, including the `economics_retention_review` scope. A `REJECT` assertion can be verified without that authorization chain. The signed report records the credential and status digests while leaving `reviewer_identity_verified`, `reviewer_qualification_verified`, and `offhost_retention_verified` false. Configured authority keys prove signature possession and chain consistency, not real-world identity, qualification, provider custody, or Meaning Review.
 
 Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
 inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit

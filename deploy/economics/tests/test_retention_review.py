@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -30,11 +31,14 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
         self.report_path.chmod(0o600)
 
     def _prepare_and_sign(self, *, principal="retention-reviewer", key=None, signers=None,
-                          outcome="ACCEPT", note="I checked the versioned object and restore capture."):
+                          outcome="REJECT", note="I checked the versioned object and restore capture."):
         case = self.case.packet_case
         assertion = review.prepare_assertion(
             self.case.record_path, self.report_path, reviewer_principal=principal,
             outcome=outcome, review_note=note, reviewed_utc="2026-12-06T11:30:00Z",
+            qualification_ref="credential:retention-reviewer",
+            qualification_policy_sha256="f" * 64,
+            conflict_check_ref="conflict-check:retention-2026-12-06",
         )
         self.assertion_path.write_bytes(assertion)
         self.assertion_path.chmod(0o600)
@@ -58,7 +62,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
     def test_signed_review_binds_record_and_deterministic_report(self):
         self._prepare_and_sign()
         result = self._verify()
-        self.assertEqual(result["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
+        self.assertEqual(result["decision"], "SIGNED_RETENTION_REJECTION_BOUND")
         self.assertTrue(result["review_signature_verified"])
         self.assertFalse(result["reviewer_identity_verified"])
         self.assertFalse(result["reviewer_qualification_verified"])
@@ -73,6 +77,9 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             review.prepare_assertion(
                 self.case.record_path, self.report_path, reviewer_principal="retention-reviewer",
                 outcome="ACCEPT", review_note="not ready", reviewed_utc="2026-12-06T11:30:00Z",
+                qualification_ref="credential:retention-reviewer",
+                qualification_policy_sha256="f" * 64,
+                conflict_check_ref="conflict-check:test",
             )
 
     def test_rejects_operator_self_review(self):
@@ -80,6 +87,9 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             review.prepare_assertion(
                 self.case.record_path, self.report_path, reviewer_principal="retention-operator",
                 outcome="ACCEPT", review_note="self review", reviewed_utc="2026-12-06T11:30:00Z",
+                qualification_ref="credential:retention-reviewer",
+                qualification_policy_sha256="f" * 64,
+                conflict_check_ref="conflict-check:test",
             )
 
     def test_rejects_changed_record_or_report_after_signing(self):
@@ -105,7 +115,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             self._verify()
 
     def test_rejects_signature_under_a_mismatched_policy_pin(self):
-        self._prepare_and_sign()
+        self._prepare_and_sign(outcome="ACCEPT")
         with self.assertRaisesRegex(ValueError, "policy does not match"):
             review.verify_signed_review(
                 self.case.bundle, self.case.restored, self.case.record_path,
@@ -114,6 +124,51 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
                 preparer_allowed_signers_sha256=self.case.preparer_sha,
                 reviewer_allowed_signers_sha256=self.case.reviewer_sha,
                 review_allowed_signers_sha256="0" * 64, now=self.case.now,
+            )
+
+    def test_binds_signed_reviewer_credential_and_current_status_chain(self):
+        self._prepare_and_sign(outcome="ACCEPT")
+        authorization = {
+            "credential": "credential.json", "credential_signature": "credential.json.sig",
+            "authority_allowed_signers": "authority.allowed_signers", "authority_principal": "qualification-authority",
+            "authority_allowed_signers_sha256": "1" * 64, "checkpoint": "checkpoint.json",
+            "checkpoint_sha256": "2" * 64, "checkpoint_signature": "checkpoint.json.sig",
+            "checkpoint_allowed_signers": "checkpoint.allowed_signers", "checkpoint_principal": "checkpoint-approver",
+            "checkpoint_allowed_signers_sha256": "3" * 64, "checkpoint_history": "checkpoint-history.json",
+            "checkpoint_history_sha256": "4" * 64, "status_history": "status-history.json",
+            "status_history_sha256": "5" * 64, "status": "status.json", "status_signature": "status.json.sig",
+        }
+        credential_report = {
+            "credential_sha256": "6" * 64, "status_sha256": "7" * 64,
+            "status_sequence": "4", "checkpoint_sha256": "8" * 64,
+        }
+        with patch.object(review, "verify_reviewer_credential", return_value=credential_report) as verifier:
+            result = review.verify_signed_review(
+                self.case.bundle, self.case.restored, self.case.record_path, self.case.evidence_root,
+                self.report_path, self.assertion_path, self.signature_path, self.signers,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+                review_allowed_signers_sha256=hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+                authorization=authorization, now=self.case.now,
+            )
+        self.assertTrue(result["reviewer_authorization_credential_signature_verified"])
+        self.assertEqual(result["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
+        self.assertEqual(result["reviewer_authorization_credential_sha256"], "6" * 64)
+        self.assertEqual(result["reviewer_authorization_status_sequence"], "4")
+        self.assertFalse(result["reviewer_qualification_verified"])
+        self.assertEqual(verifier.call_args.kwargs["required_scope"], "economics_retention_review")
+        self.assertEqual(verifier.call_args.kwargs["reviewer_principal"], "retention-reviewer")
+
+    def test_rejects_partial_reviewer_authorization_inputs(self):
+        self._prepare_and_sign(outcome="ACCEPT")
+        with self.assertRaisesRegex(ValueError, "inputs must be complete"):
+            review.verify_signed_review(
+                self.case.bundle, self.case.restored, self.case.record_path, self.case.evidence_root,
+                self.report_path, self.assertion_path, self.signature_path, self.signers,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+                review_allowed_signers_sha256=hashlib.sha256(self.signers.read_bytes()).hexdigest(),
+                authorization={}, now=self.case.now,
             )
 
     def test_cli_prepares_private_assertion_and_verifies_signed_review(self):
@@ -131,7 +186,7 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
             "--report-out", str(result_path),
         ], text=True, capture_output=True)
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(json.loads(result_path.read_text())["decision"], "SIGNED_RETENTION_REVIEW_BOUND")
+        self.assertEqual(json.loads(result_path.read_text())["decision"], "SIGNED_RETENTION_REJECTION_BOUND")
 
 
 if __name__ == "__main__":
