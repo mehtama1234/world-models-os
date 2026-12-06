@@ -512,7 +512,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `edb77b59ea4d5ddc55f98090173b163ec6d05a71568d1830f4bdbce67301b31a` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `a0b974d36ccfed73f47fcc58415eb320fc34c79b3a1ce5f0c8b4f119b8d17200` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `270fe1fa64e044550eb1f72516be30ae63e7c5d4dac7a3a6c4555dcb704c82ac` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |

@@ -194,7 +194,9 @@ class VerifySourceFilesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symlinked directories"):
             write_private_file_exclusive(alias / "receipt.json", b"receipt")
 
-        unlink_private_file(output)
+        with patch("secure_file_paths.os.fsync", wraps=os.fsync) as fsync:
+            unlink_private_file(output)
+        self.assertEqual(fsync.call_count, 1)
         self.assertFalse(output.exists())
 
     def test_private_key_reader_rejects_permissive_and_changing_files(self):
