@@ -571,3 +571,6 @@ These are dependencies, not evidence of completion. Continue implementing and te
 
 
 **In progress locally — require episode binding at trial reconciliation (6.77).** Reconciliation now requires the audit report's explicit `source_manifest_binding_verified=true` flag, with a regression proving false is rejected. Three focused suites passed 50 tests. Full acceptance, source-pin/claims refresh, and hosted CI follow-through are pending; claims remain disabled and physical evidence remains unverified.
+
+
+**In progress locally — version the episode-bound audit contract (6.78).** Bumped episode source-receipt audit reports to v2 and updated both index builders and reconciliation to consume that schema. Added a rejection regression for legacy v1 audit reports. The full field-evidence suite passed 84 tests; full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile tests. All 168 source pins and draft-only claims checks pass. Hosted CI follow-through is pending. Claims remain disabled and external evidence remains unverified.

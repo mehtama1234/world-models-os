@@ -31,7 +31,7 @@ def linked_row(ref="run-a", episode="episode_manifest_a", source="a" * 64):
 
 
 def audit(ref="run-a", episode="episode_manifest_a", source="a" * 64):
-    return {"schema": "worldos-episode-source-receipt-audit/v1", "decision": "PASS",
+    return {"schema": "worldos-episode-source-receipt-audit/v2", "decision": "PASS",
             "study_ref": "pilot_fixture", "trial_ref": ref, "episode_manifest_id": episode,
             "episode_manifest_sha256": "f" * 64, "source_sha256": source}
 

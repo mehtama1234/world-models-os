@@ -56,7 +56,7 @@ def make_bundle(root, linked=True):
     ledger = export(raw, saved)
     ledger_path.write_bytes(serialize_ledger(ledger))
     if linked:
-        audit_report = {"schema": "worldos-episode-source-receipt-audit/v1", "decision": "PASS",
+        audit_report = {"schema": "worldos-episode-source-receipt-audit/v2", "decision": "PASS",
                         "study_ref": "pilot_fixture", "trial_ref": "run-a",
                         "episode_manifest_id": "episode_manifest_1", "episode_manifest_sha256": "a" * 64,
                         "source_sha256": "a" * 64}

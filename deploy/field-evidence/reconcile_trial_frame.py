@@ -24,7 +24,7 @@ STATUSES = {"COMPLETED", "FAILED", "ABORTED", "MISSING", "EXCLUDED"}
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 MAX_REPORT_BYTES = 4 * 1024 * 1024
 EPISODE_AUDIT_INDEX_SCHEMA = "worldos-field-evidence-trial-episode-audit-index/v1"
-EPISODE_AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v1"
+EPISODE_AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v2"
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

@@ -36,7 +36,7 @@ class BuildTrialEpisodeAuditIndexTests(unittest.TestCase):
         path = self.audit_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({
-            "schema": "worldos-episode-source-receipt-audit/v1",
+            "schema": "worldos-episode-source-receipt-audit/v2",
             "decision": "PASS",
             "study_ref": "study-1",
             "trial_ref": trial,

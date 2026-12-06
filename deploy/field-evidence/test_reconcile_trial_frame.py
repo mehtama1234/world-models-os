@@ -140,7 +140,7 @@ class ReconcileTrialFrameTests(unittest.TestCase):
             audits = audits[:1]
         for trial, episode_id in audits:
             value = {
-                "schema": "worldos-episode-source-receipt-audit/v1",
+                "schema": "worldos-episode-source-receipt-audit/v2",
                 "decision": "PASS",
                 "episode_manifest_id": episode_id,
                 "episode_manifest_sha256": "a" * 64,
@@ -246,6 +246,19 @@ class ReconcileTrialFrameTests(unittest.TestCase):
         index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
         self.audit_index.write_text(json.dumps(index))
         with self.assertRaisesRegex(ValueError, "study reference does not match"):
+            reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
+
+    def test_rejects_legacy_unbound_audit_schema(self):
+        self.prepare_episode_audit_links()
+        path = self.audit_root / "trial-001.json"
+        audit = json.loads(path.read_text())
+        audit["schema"] = "worldos-episode-source-receipt-audit/v1"
+        raw = _serialize(audit)
+        path.write_bytes(raw)
+        index = json.loads(self.audit_index.read_text())
+        index["audits"][0]["audit_report_sha256"] = hashlib.sha256(raw).hexdigest()
+        self.audit_index.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "not a passing local source-receipt audit"):
             reconcile(self.frame, self.assignments, self.ledger, self.audit_index, self.audit_root)
 
     def test_requires_episode_bound_source_manifest_audit(self):

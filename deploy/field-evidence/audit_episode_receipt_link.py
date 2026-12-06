@@ -15,7 +15,7 @@ from typing import Any
 from verify_source_files import BOUND_RECEIPT_SCHEMA, RECEIPT_SCHEMA, verify_sources
 
 
-AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v1"
+AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v2"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_EPISODE_BYTES = 4 * 1024 * 1024
 MAX_RECEIPT_BYTES = 64 * 1024 * 1024
