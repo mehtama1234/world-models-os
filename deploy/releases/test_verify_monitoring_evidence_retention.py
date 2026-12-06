@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import stat
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,7 @@ from monitoring_evidence_bundle import BundleError, export_bundle
 from test_monitoring_evidence_bundle import MonitoringEvidenceBundleTests
 from verify_monitoring_evidence_retention import (
     RetentionError,
+    REVIEW_SIGNATURE_NAMESPACE,
     initialize_record,
     main as retention_main,
     verify_record,
@@ -178,6 +180,68 @@ class MonitoringEvidenceRetentionTests(unittest.TestCase):
                 "verify", "--bundle", str(bundle), "--restored-bundle", str(restored),
                 "--record", str(packet), "--evidence-root", str(evidence), "--report-out", str(report),
             ]), 2)
+
+    def test_signed_review_binds_exact_packet_and_remains_unauthenticated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet_path, evidence = self._record(root)
+            key = root / "review-key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                           check=True, capture_output=True)
+            public = Path(str(key) + ".pub").read_text().split()
+            allowed_signers = root / "allowed_signers"
+            allowed_signers.write_text(f"reviewer-asserted {public[0]} {public[1]}\n")
+            allowed_signers_digest = hashlib.sha256(allowed_signers.read_bytes()).hexdigest()
+            packet = json.loads(packet_path.read_text())
+            reviewed = datetime.now(timezone.utc).replace(microsecond=0)
+            packet["review"] = {
+                "decision": "ACCEPT", "reviewer_principal": "reviewer-asserted",
+                "qualification_ref": "opaque-qualification-record",
+                "qualification_policy_sha256": "f" * 64,
+                "conflict_check_ref": "opaque-conflict-check",
+                "allowed_signers_sha256": allowed_signers_digest,
+                "reviewed_utc": reviewed.isoformat().replace("+00:00", "Z"),
+            }
+            packet_path.write_text(json.dumps(packet, sort_keys=True, indent=2) + "\n")
+            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n",
+                            REVIEW_SIGNATURE_NAMESPACE, str(packet_path)], check=True, capture_output=True)
+            signature = Path(str(packet_path) + ".sig")
+            report = verify_record(
+                bundle, packet_path, evidence, restored, review_signature=signature,
+                review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                review_allowed_signers_sha256=allowed_signers_digest,
+            )
+            self.assertEqual(report["decision"], "SIGNED_REVIEW_ASSERTION_BOUND")
+            self.assertTrue(report["review_signature_verified"])
+            self.assertFalse(report["reviewer_identity_verified"])
+            self.assertFalse(report["reviewer_qualification_verified"])
+            self.assertFalse(report["assertions_authenticated"])
+            self.assertFalse(report["independent_review_authenticated"])
+            packet["object"]["object_ref"] = "changed-object-reference"
+            packet_path.write_text(json.dumps(packet, sort_keys=True, indent=2) + "\n")
+            with self.assertRaisesRegex(RetentionError, "signature verification failed"):
+                verify_record(
+                    bundle, packet_path, evidence, restored, review_signature=signature,
+                    review_allowed_signers=allowed_signers, review_principal="reviewer-asserted",
+                    review_allowed_signers_sha256=allowed_signers_digest,
+                )
+
+    def test_reviewer_must_differ_from_operator_and_match_allowlist_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, restored, packet_path, evidence = self._record(root)
+            packet = json.loads(packet_path.read_text())
+            packet["review"] = {
+                "decision": "ACCEPT", "reviewer_principal": packet["operator"]["principal"],
+                "qualification_ref": "opaque-qualification-record",
+                "qualification_policy_sha256": "f" * 64,
+                "conflict_check_ref": "opaque-conflict-check",
+                "allowed_signers_sha256": "a" * 64,
+                "reviewed_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+            }
+            packet_path.write_text(json.dumps(packet))
+            with self.assertRaisesRegex(RetentionError, "must differ"):
+                verify_record(bundle, packet_path, evidence, restored)
 
 
 if __name__ == "__main__":

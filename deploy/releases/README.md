@@ -380,3 +380,29 @@ python3 deploy/releases/verify_monitoring_evidence_retention.py verify \
 ```
 
 The verifier recomputes the bundle's source/run/artifact bindings, checks the restored ZIP bytes against the source bytes, validates declared object digest/size and the minimum retention interval, and hashes each staged capture. It rejects traversal, symlinked evidence, duplicate evidence roles, altered bytes, and mismatched provenance. A complete packet yields `READY_FOR_INDEPENDENT_REVIEW`, never `PASS`; incomplete evidence remains `NOT_RUN`. Both reports always set `offhost_retention_verified: false`, `assertions_authenticated: false`, and `reviewer_identity_verified: false`. This tool does not contact or authenticate a storage provider, prove lock or access-policy enforcement, establish the operator or reviewer identity, or establish qualification. Only a qualified human can review the exact external artifacts and update the governed release evidence. Until then, retention and release checks remain `NOT_RUN`, and research claims remain draft-only.
+
+The reviewer may record `ACCEPT` or `REJECT` in the packet's `review` block after completing the organization's qualification and conflict checks. The reviewer principal must differ from the operator principal. Pin the exact allowed-signers file digest in the packet, then sign the exact final JSON bytes:
+
+```bash
+ssh-keygen -Y sign \
+  -f /secure/worldos/review/monitoring-retention-review-key \
+  -n worldos-monitoring-evidence-retention-v1 \
+  /secure/worldos/monitoring-evidence/retention-record.json
+```
+
+Re-run the verifier with the detached signature, pinned allowlist, and the same principal:
+
+```bash
+python3 deploy/releases/verify_monitoring_evidence_retention.py verify \
+  --bundle /secure/worldos/monitoring-evidence/monitoring-evidence.zip \
+  --restored-bundle /secure/worldos/monitoring-evidence-restore/retrieved.zip \
+  --record /secure/worldos/monitoring-evidence/retention-record.json \
+  --evidence-root /secure/worldos/monitoring-evidence/provider-captures \
+  --review-signature /secure/worldos/monitoring-evidence/retention-record.json.sig \
+  --review-allowed-signers /secure/worldos/review/allowed_signers \
+  --review-principal monitoring-reviewer \
+  --review-allowed-signers-sha256 GOVERNED_ALLOWLIST_SHA256 \
+  --report-out /secure/worldos/monitoring-evidence/signed-retention-verification.json
+```
+
+A valid signature can produce only `SIGNED_REVIEW_ASSERTION_BOUND` or `SIGNED_REJECTION_ASSERTION_BOUND`. It proves that the key named by the supplied allowlist signed these exact bytes. The verifier still reports `reviewer_identity_verified: false`, `reviewer_qualification_verified: false`, `assertions_authenticated: false`, and `offhost_retention_verified: false`. Qualification and conflict-check references remain signed assertions; the tool does not contact the qualification system or authenticate any human. No signature upgrades a release check or research claim.

@@ -353,6 +353,12 @@ The `monitoring_evidence_bundle.py` utility exports the receipt, hosted artifact
 
 The operator runbook describes downloading before GitHub artifact expiry, verifying locally, copying to an approved destination, retrieving the exact immutable object version, and checking the restored ZIP. Its next work is to exercise that procedure with a real operator-controlled store and qualified reviewer; until then the packet is preparation, not external retention evidence.
 
+Hosted run `47623136480` passed all three required jobs on `84e8bfc144db6042d08def2f643bf0c1f9d690bb`; its exact-commit `workflow_run` verifier `47623954660` passed receipt/artifact validation, prepared-record creation, bundle preservation, and all cleanup steps. Artifact ID `15977105389` has GitHub-reported archive digest `sha256:337581927df3af4e9461d3508c5632d21a951d720648cbde8787ecaeeb3b6780` and expires `2027-03-06T07:39:45Z`. This still does not verify any operator-controlled destination or real reviewer.
+
+### 6.65 Bind a human retention review to the exact packet
+
+The 6.64 packet now has an optional `ACCEPT`/`REJECT` review block. The verifier can check a namespaced OpenSSH signature over the exact record bytes against an allowed-signers file whose SHA-256 is pinned in the record. It requires the reviewer principal to differ from the operator principal and records qualification-policy and conflict-check references. Tests use disposable Ed25519 keys and cover round-trip, packet tampering, reviewer/operator collision, allowlist digest, and `NOT_RUN` limits. A valid signature produces only `SIGNED_REVIEW_ASSERTION_BOUND` or `SIGNED_REJECTION_ASSERTION_BOUND`; it does not authenticate the person's identity, role, independence, or qualification. Off-host retention remains unverified, release decisions stay `NOT_RUN`, and claims remain disabled.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -483,7 +489,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `7f40afc22e05bb0daf4acc8e903dcb3889d2a36dcc52f5f1539d4e512cffa740` | `selected_sections_read` |
+| `deploy/releases/README.md` | `93f08d34ffede40509fec67415309881b6a83b91b598e42c92a3f376dd69771e` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
@@ -583,6 +589,6 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | `2aecefbd26e1df3faf6877aa2045aec0205903762dac1ecba820a0d8c42e4750` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `758f2477c9d6ad4ec2a56d392c1e9d831d6ec8c92a1d2ab52aaedb6b83b72c41` | `complete_source_read` |
-| `deploy/releases/monitoring-evidence-retention-record.template.json` | `acef64e1f699bdf2fe442158ec3933ce89d5cfdef4a8962370fa48f7653b3022` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | `8568bfc6f7f6521bc7fc631730ccd6207c92401bdec6c114c13713cfcc8c9904` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `20a8fe5d947989bfcd4a7fcb1dec078bd7b9b1d10a846af8ed062e7ba5caa663` | `complete_source_read` |
+| `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |

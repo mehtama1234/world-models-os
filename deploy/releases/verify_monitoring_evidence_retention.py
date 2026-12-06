@@ -9,6 +9,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
@@ -26,6 +27,7 @@ SOURCE_FIELDS = {
 EVIDENCE_KINDS = {"provider_object_capture", "access_policy_capture", "restore_capture"}
 MAX_EVIDENCE_FILE = 20 * 1024 * 1024
 MAX_EVIDENCE_TOTAL = 100 * 1024 * 1024
+REVIEW_SIGNATURE_NAMESPACE = "worldos-monitoring-evidence-retention-v1"
 
 
 class RetentionError(ValueError):
@@ -132,7 +134,12 @@ def _validate_evidence(rows: Any, root: Path) -> tuple[list[dict[str, str]], lis
 
 
 def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
-                  restored_bundle_path: Path | None = None) -> dict[str, Any]:
+                  restored_bundle_path: Path | None = None, *,
+                  review_signature: Path | None = None,
+                  review_allowed_signers: Path | None = None,
+                  review_principal: str | None = None,
+                  review_allowed_signers_sha256: str | None = None,
+                  runner: Any = subprocess.run) -> dict[str, Any]:
     bundle_report = verify_bundle(bundle_path)
     restored_digest: str | None = None
     if restored_bundle_path is None:
@@ -147,7 +154,7 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
             raise RetentionError("retrieved bundle bytes do not match the source bundle")
     record = _read_json(record_path)
     if set(record) != {"schema_version", "decision", "bundle_source", "object", "protection",
-                       "policy", "restore", "operator", "evidence"}:
+                       "policy", "restore", "operator", "review", "evidence"}:
         raise RetentionError("record fields do not match schema version 1")
     if type(record.get("schema_version")) is not int or record.get("schema_version") != 1 or record.get("decision") != "NOT_RUN":
         raise RetentionError("schema_version must be 1 and the record decision must stay NOT_RUN")
@@ -183,6 +190,11 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         raise RetentionError("restore fields do not match schema version 1")
     if not isinstance(operator, dict) or set(operator) != {"principal", "observed_utc"}:
         raise RetentionError("operator fields do not match schema version 1")
+    review = record.get("review")
+    review_fields = {"decision", "reviewer_principal", "qualification_ref", "qualification_policy_sha256",
+                     "conflict_check_ref", "allowed_signers_sha256", "reviewed_utc"}
+    if not isinstance(review, dict) or set(review) != review_fields:
+        raise RetentionError("review fields do not match schema version 1")
 
     for name in ("provider_ref", "object_ref", "version_id"):
         if not isinstance(obj[name], str) or not obj[name].strip():
@@ -247,11 +259,76 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
     if restore_end and restore_end > datetime.now(timezone.utc) + timedelta(minutes=1):
         raise RetentionError("restore completed_utc cannot be in the future")
 
+    signature_args = (review_signature, review_allowed_signers, review_principal,
+                      review_allowed_signers_sha256)
+    supplied_signature_args = [item is not None for item in signature_args]
+    if any(supplied_signature_args) and not all(supplied_signature_args):
+        raise RetentionError("review signature verification requires signature, allowlist, principal, and allowlist digest")
+    review_decision = review["decision"]
+    review_signature_verified = False
+    if not isinstance(review_decision, str) or review_decision not in {"NOT_RUN", "ACCEPT", "REJECT"}:
+        raise RetentionError("review.decision must be NOT_RUN, ACCEPT, or REJECT")
+    if review_decision == "NOT_RUN":
+        if any(review[name] is not None for name in review_fields - {"decision"}):
+            raise RetentionError("unrun review fields must remain null")
+        if any(supplied_signature_args):
+            raise RetentionError("a signature cannot be checked for a NOT_RUN review")
+    else:
+        for field in ("reviewer_principal", "qualification_ref", "conflict_check_ref"):
+            if not isinstance(review[field], str) or not review[field].strip():
+                missing.append(f"review.{field}")
+        for field in ("qualification_policy_sha256", "allowed_signers_sha256"):
+            if not isinstance(review[field], str) or not SHA256_RE.fullmatch(review[field]):
+                missing.append(f"review.{field}")
+        reviewed = _utc(review["reviewed_utc"], "review.reviewed_utc")
+        if reviewed is None:
+            missing.append("review.reviewed_utc")
+        elif reviewed > datetime.now(timezone.utc) + timedelta(minutes=1):
+            raise RetentionError("review.reviewed_utc cannot be in the future")
+        if review["reviewer_principal"] and operator["principal"] and review["reviewer_principal"] == operator["principal"]:
+            raise RetentionError("reviewer principal must differ from the operator principal")
+        if review_allowed_signers_sha256 is not None:
+            if not SHA256_RE.fullmatch(review_allowed_signers_sha256):
+                raise RetentionError("expected allowed-signers digest must be lowercase SHA-256")
+            if review["allowed_signers_sha256"] != review_allowed_signers_sha256:
+                raise RetentionError("review allowlist digest does not match the expected digest")
+        if all(supplied_signature_args) and not missing:
+            assert review_signature is not None and review_allowed_signers is not None and review_principal is not None
+            if review_principal != review["reviewer_principal"]:
+                raise RetentionError("review principal does not match the packet assertion")
+            if review_signature.is_symlink() or not review_signature.is_file():
+                raise RetentionError("review signature must be a regular file")
+            if review_allowed_signers.is_symlink() or not review_allowed_signers.is_file():
+                raise RetentionError("review allowed-signers policy must be a regular file")
+            allowlist_digest = hashlib.sha256(review_allowed_signers.read_bytes()).hexdigest()
+            if allowlist_digest != review["allowed_signers_sha256"]:
+                raise RetentionError("review allowed-signers file does not match the packet's pinned digest")
+            try:
+                result = runner([
+                    "ssh-keygen", "-Y", "verify", "-f", str(review_allowed_signers.resolve()),
+                    "-I", review_principal, "-n", REVIEW_SIGNATURE_NAMESPACE,
+                    "-s", str(review_signature.resolve()),
+                ], check=False, capture_output=True, input=record_path.read_bytes(), timeout=60)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise RetentionError(f"review signature verification failed: {type(exc).__name__}") from exc
+            if result.returncode:
+                raise RetentionError("review signature verification failed")
+            review_signature_verified = True
+        elif not any(f"review.{field}" in missing for field in (
+                "reviewer_principal", "qualification_ref", "qualification_policy_sha256",
+                "conflict_check_ref", "allowed_signers_sha256", "reviewed_utc")):
+            missing.append("review.signature_verification")
+
     normalized_evidence, missing_kinds = _validate_evidence(record["evidence"], evidence_root)
     missing.extend(f"evidence.{kind}" for kind in missing_kinds)
     if normalized_evidence and not operator["principal"]:
         missing.append("operator.principal")
-    decision = "READY_FOR_INDEPENDENT_REVIEW" if not missing else "NOT_RUN"
+    if missing:
+        decision = "NOT_RUN"
+    elif review_signature_verified:
+        decision = "SIGNED_REVIEW_ASSERTION_BOUND" if review_decision == "ACCEPT" else "SIGNED_REJECTION_ASSERTION_BOUND"
+    else:
+        decision = "READY_FOR_INDEPENDENT_REVIEW"
     return {
         "schema_version": 1,
         "decision": decision,
@@ -264,10 +341,14 @@ def verify_record(bundle_path: Path, record_path: Path, evidence_root: Path,
         "github_artifact_expires_at": bundle_report["github_artifact_expires_at"],
         "bundle_sha256": bundle_report["bundle_sha256"],
         "missing": sorted(set(missing)),
+        "review_decision": review_decision,
+        "review_signature_verified": review_signature_verified,
         "assertions_authenticated": False,
+        "independent_review_authenticated": False,
         "production_identity_verified": False,
         "offhost_retention_verified": False,
         "reviewer_identity_verified": False,
+        "reviewer_qualification_verified": False,
         "restore_scope": "packet consistency and local byte-for-byte bundle verification only",
         "evidence": normalized_evidence,
     }
@@ -285,6 +366,10 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser.add_argument("--record", type=Path, required=True)
     verify_parser.add_argument("--evidence-root", type=Path, required=True)
     verify_parser.add_argument("--report-out", type=Path, required=True)
+    verify_parser.add_argument("--review-signature", type=Path)
+    verify_parser.add_argument("--review-allowed-signers", type=Path)
+    verify_parser.add_argument("--review-principal")
+    verify_parser.add_argument("--review-allowed-signers-sha256")
     args = parser.parse_args(argv)
     try:
         if args.command == "init":
@@ -293,7 +378,13 @@ def main(argv: list[str] | None = None) -> int:
                       "bundle_sha256": record["bundle_source"]["bundle_sha256"],
                       "assertions_authenticated": False, "offhost_retention_verified": False}
         else:
-            report = verify_record(args.bundle, args.record, args.evidence_root, args.restored_bundle)
+            report = verify_record(
+                args.bundle, args.record, args.evidence_root, args.restored_bundle,
+                review_signature=args.review_signature,
+                review_allowed_signers=args.review_allowed_signers,
+                review_principal=args.review_principal,
+                review_allowed_signers_sha256=args.review_allowed_signers_sha256,
+            )
             raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode("utf-8")
             fd = os.open(args.report_out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
             with os.fdopen(fd, "wb") as stream:
