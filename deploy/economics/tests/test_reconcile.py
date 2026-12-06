@@ -1,6 +1,10 @@
 import importlib.util
 import json
 from pathlib import Path
+import stat
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +72,65 @@ class EconomicsReconcileTests(unittest.TestCase):
         first = reconcile_module.reconcile(record)
         second = reconcile_module.reconcile(reconcile_module.load_json(ROOT / "fixtures/synthetic-complete.json"))
         self.assertEqual(first["report_sha256"], second["report_sha256"])
+
+    def test_input_reader_rejects_symlinks_directories_and_oversized_files(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            target.write_text("{}", encoding="utf-8")
+            link = root / "linked.json"
+            link.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "regular non-symlink"):
+                reconcile_module.load_json(link)
+            with self.assertRaisesRegex(ValueError, "regular non-symlink"):
+                reconcile_module.load_json(root)
+            oversized = root / "oversized.json"
+            oversized.write_bytes(b" " * (reconcile_module.MAX_INPUT_BYTES + 1))
+            with self.assertRaisesRegex(ValueError, "exceeds the"):
+                reconcile_module.load_json(oversized)
+
+    def test_input_reader_rejects_nonstandard_and_deep_json(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            nonstandard = root / "nan.json"
+            nonstandard.write_text('{"amount":NaN}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid JSON constant"):
+                reconcile_module.load_json(nonstandard)
+            deeply_nested = root / "deep.json"
+            deeply_nested.write_text("[" * 10000 + "0" + "]" * 10000, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "valid bounded JSON"):
+                reconcile_module.load_json(deeply_nested)
+
+    def test_cli_report_is_private_deterministic_and_never_overwritten(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "report.json"
+            command = [sys.executable, str(ROOT / "reconcile.py"),
+                       str(ROOT / "fixtures/synthetic-complete.json"), "--output", str(output)]
+            first = subprocess.run(command, check=True, capture_output=True, text=True, timeout=30)
+            self.assertEqual(first.stdout, "")
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+            original = output.read_bytes()
+            second = subprocess.run(command, check=False, capture_output=True, text=True, timeout=30)
+            self.assertEqual(second.returncode, 2)
+            self.assertIn("refusing overwrite", second.stderr)
+            self.assertEqual(output.read_bytes(), original)
+
+    def test_cli_report_rejects_symlink_without_touching_target(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            target.write_text("preserve this\n", encoding="utf-8")
+            output = root / "report.json"
+            output.symlink_to(target)
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "reconcile.py"),
+                 str(ROOT / "fixtures/synthetic-complete.json"), "--output", str(output)],
+                check=False, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("refusing overwrite", result.stderr)
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve this\n")
 
 
 if __name__ == "__main__":

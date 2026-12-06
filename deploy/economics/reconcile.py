@@ -9,7 +9,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import secrets
+import stat
 import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -19,6 +22,8 @@ from typing import Any
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 STATUSES = {"ISSUED", "HOLD", "BLOCKED", "NOT_RUN", "FAILED"}
+MAX_INPUT_BYTES = 5 * 1024 * 1024
+MAX_REPORT_BYTES = 5 * 1024 * 1024
 
 
 def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -30,9 +35,82 @@ def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return obj
 
 
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _read_bounded_regular_file(path: Path, label: str, limit: int = MAX_INPUT_BYTES) -> bytes:
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    if nofollow is None:
+        raise ValueError("platform does not support race-safe input file verification")
+    try:
+        fd = os.open(path, os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0))
+    except OSError as exc:
+        raise ValueError(f"{label} must be a regular non-symlink file") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"{label} must be a regular non-symlink file")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            chunks = []
+            size = 0
+            while True:
+                chunk = stream.read(min(1024 * 1024, limit + 1 - size))
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > limit:
+                    raise ValueError(f"{label} exceeds the {limit} byte limit")
+                chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
 def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_pairs,
-                      parse_float=Decimal, parse_int=Decimal)
+    raw = _read_bounded_regular_file(path, "measurement input")
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                          parse_float=Decimal, parse_int=Decimal,
+                          parse_constant=_reject_constant)
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError("measurement input is not valid bounded JSON") from exc
+
+
+def write_report_exclusive(path: Path, content: bytes) -> None:
+    """Atomically create a private report without following or replacing a path."""
+    if len(content) > MAX_REPORT_BYTES:
+        raise ValueError(f"report exceeds the {MAX_REPORT_BYTES} byte limit")
+    directory_flag = getattr(os, "O_DIRECTORY", None)
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    if directory_flag is None or nofollow is None:
+        raise ValueError("platform does not support race-safe report creation")
+    parent_fd = os.open(path.parent, os.O_RDONLY | directory_flag)
+    temp_name = f".worldos-economics-{secrets.token_hex(16)}.tmp"
+    file_fd = None
+    try:
+        file_fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow,
+                          stat.S_IRUSR | stat.S_IWUSR, dir_fd=parent_fd)
+        with os.fdopen(file_fd, "wb") as stream:
+            file_fd = None
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temp_name, path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                    follow_symlinks=False)
+        except FileExistsError as exc:
+            raise ValueError("report output already exists; refusing overwrite") from exc
+        os.fsync(parent_fd)
+    finally:
+        if file_fd is not None:
+            os.close(file_fd)
+        try:
+            os.unlink(temp_name, dir_fd=parent_fd)
+        except FileNotFoundError:
+            pass
+        os.close(parent_fd)
 
 
 def _utc(value: Any) -> datetime | None:
@@ -196,11 +274,17 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = reconcile(load_json(args.input))
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         result = {"status": "INVALID", "errors": [str(exc)]}
     rendered = json.dumps(result, indent=2, sort_keys=True) + "\n"
-    if args.output: args.output.write_text(rendered, encoding="utf-8")
-    else: sys.stdout.write(rendered)
+    if args.output:
+        try:
+            write_report_exclusive(args.output, rendered.encode("utf-8"))
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"status": "INVALID", "errors": [str(exc)]}, sort_keys=True), file=sys.stderr)
+            return 2
+    else:
+        sys.stdout.write(rendered)
     return 2 if result.get("status") == "INVALID" else 0
 
 

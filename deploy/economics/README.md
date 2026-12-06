@@ -10,6 +10,8 @@ template as a starting point, replace every fixture value with source-backed
 operator records, and retain source exports under the deployment's governed
 evidence controls. Do not commit bills or customer records to this repository.
 
+The CLI reads at most 5 MiB from one regular, non-symlink file descriptor and rejects duplicate keys and non-standard JSON constants. `--output` creates a deterministic mode-0600 report atomically and refuses to overwrite an existing path. Invalid, oversized, symlinked, or non-regular inputs return `INVALID`; they do not produce a cost metric. These checks protect local file handling only and do not authenticate the records or their sources.
+
 Set `evidence_mode` to `OPERATOR_EVIDENCE` only for operator-supplied records, or `SYNTHETIC_FIXTURE` for examples. Complete synthetic records are labeled `SYNTHETIC_EXAMPLE` in the report and cannot be confused with a measurement. The tool requires actual-cost source references and SHA-256 fields, UTC periods
 inside the frozen measurement window, USD-normalized amounts with source currency, FX rate/date when applicable, and tax/discount treatment, an explicit
 allocation rule, complete cost and attempt inventories, and a complete receipt
