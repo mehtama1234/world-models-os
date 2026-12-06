@@ -277,7 +277,11 @@ The disposable Docker acceptance drives monitor-unavailable by making the mounte
 
 ### 6.46 Verify Alertmanager deduplication and recurrence after recovery
 
-The live acceptance verifies one firing and one resolved notification for each induced TLS condition. Extend it to hold an alert condition active across multiple disposable grouping intervals and prove Alertmanager does not duplicate the notification, then induce the same condition after recovery and verify it creates a new firing/resolved pair. Preserve production notification timing and keep these synthetic receiver checks separate from operational paging or response.
+The live acceptance holds monitor-unavailable active across multiple disposable one-second grouping intervals and verifies Alertmanager sends exactly one firing notification while it remains active. After exact CA-byte restoration and the resolved notification, acceptance induces the same malformed-CA condition again and verifies the receiver gets a new firing/resolved pair. The reference four-hour repeat interval is preserved; only the disposable grouping interval is shortened. This demonstrates same-host notification state behavior, not operational paging or response.
+
+### 6.47 Verify notification retry after receiver recovery
+
+The reference test receiver remains available throughout current acceptance. Extend the disposable stack test to make the receiver temporarily unavailable while a Prometheus-evaluated worker TLS alert fires, restore the receiver, and verify Alertmanager eventually delivers the still-active alert exactly once with the same bounded labels and redaction. Keep retry evidence synthetic and do not infer production destination reliability or operator receipt.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -439,12 +443,12 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_tls_metrics.py` | `09d9d21d8d6d815ec28ebbfb407b62e9317268998ce105a5595e715b57e5e5cb` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.yml` | `bfeed8fffb60fef38c2412f3dfdbe88ead9e79afe96a4568c1c2f06f3eca3d42` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `7541768bf1722c40c3994b8200997aafe288e3cd814cae866a74823f27cf7969` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `d3a90b1e8d9effce49028caed11df5fd2d66116d9fba88aafb5f9ab76dd6e6c1` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `a6684d3922f73296ce259a12cb8ba924bf7d8ead7b1363824163e1e7efa47f7b` | `complete_source_read` |
+| `deploy/production/README.md` | `375bcc8e7f7930988f3b0e2a1781ee5db3ada8dc4a34e305519a47f61527697f` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |

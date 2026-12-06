@@ -774,6 +774,11 @@ assert "worldos_worker_tls_certificate_monitor_status 0" in unavailable_metrics
 wait_prometheus_alert(unavailable_alert, True)
 unavailable_firing = wait_receiver_alert(unavailable_alert, "firing")
 assert unavailable_firing["labels"].get("bundle") is None, unavailable_firing
+unavailable_firing_count = len(receiver_alerts(unavailable_alert, "firing"))
+time.sleep(3)
+assert len(receiver_alerts(unavailable_alert, "firing")) == unavailable_firing_count, (
+    "Alertmanager duplicated a sustained monitor-unavailable notification across grouping intervals"
+)
 Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(original_worker_ca)
 assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
 wait_prometheus_alert(unavailable_alert, False)
@@ -816,6 +821,28 @@ wait_receiver_alert(
     "WorldOSWorkerTLSMaterialChanged", "resolved", material_resolved_baseline
 )
 print("PASS short-lived mounted CA drove renewal-required through Prometheus, Alertmanager, and resolved receiver notifications")
+
+unavailable_firing_baseline = len(receiver_alerts(unavailable_alert, "firing"))
+unavailable_resolved_baseline = len(receiver_alerts(unavailable_alert, "resolved"))
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(
+    b"intentionally malformed disposable worker CA recurrence\n"
+)
+assert "worldos_worker_tls_certificate_monitor_status 0" in api_metrics()
+wait_prometheus_alert(unavailable_alert, True)
+wait_receiver_alert(
+    unavailable_alert, "firing", unavailable_firing_baseline
+)
+time.sleep(3)
+assert len(receiver_alerts(unavailable_alert, "firing")) == unavailable_firing_baseline + 1, (
+    "Alertmanager duplicated the recurring monitor-unavailable notification"
+)
+Path(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"]).write_bytes(original_worker_ca)
+assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
+wait_prometheus_alert(unavailable_alert, False)
+wait_receiver_alert(
+    unavailable_alert, "resolved", unavailable_resolved_baseline
+)
+print("PASS Alertmanager suppressed repeats for a sustained alert and delivered a fresh firing/resolved pair after recovery")
 
 print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY
