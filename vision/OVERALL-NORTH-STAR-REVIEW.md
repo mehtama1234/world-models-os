@@ -517,16 +517,19 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
 | `deploy/field-evidence/README.md` | `4ce69418f2cf7303a75eff442edfc1f0166edbc50e783fe049f89ffbb5e27326` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
-| `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
+| `platform/backend/app/routers/pilots.py` | `f2bdc641b26c3de79f9a1f29d36862437ab049dcfff25ca4eabba2d94d42aa3a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `fb44d7b84815445602f0d7ab6a35acee2b3a1f068d5a6c8a918f4b562a6e3073` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
 | `platform/frontend/src/app/episodes/page.tsx` | `bdbf47bd422fab98189eb344ac56a101aaa5177d6e240b031757069df98f584e` | `complete_source_read` |
+| `platform/frontend/src/app/pilot/page.tsx` | `aa59c4c807fb0c4738bdae9e4ac97437ecd5be2cb7235313eb93264c58b86f87` | `complete_source_read` |
 | `platform/frontend/src/app/picking/page.tsx` | `20faa894c21843bc5063e34591fa2c6e530b730e7e295cdc84f7b9565f06c6f4` | `selected_sections_read` |
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
+| `platform/frontend/tests/pilot.spec.ts` | `60a6327595e8865be167828ecaf03926f491f9bd11bd6ce1ed85751fdaea7d78` | `complete_source_read` |
 | `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
 | `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
@@ -561,7 +564,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `aaaa0acb0219eb425cfdb79f29cfc28f57a012f23682ae7fb1ddcf3e7342f475` | `complete_source_read` |
-| `platform/README.md` | `9ecc227512c685ee6f93fb5f86501032e9055d50341f340043b3fae593e65d9e` | `complete_source_read` |
+| `platform/README.md` | `13ee38876b7332c7db535695fcbfcddde53bdde27e73da380299b480af1fc496` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
 | `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
@@ -646,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fe9d5a1f455800184bc9fcb084d9ce75324aae217864c7e3cd42d21204424818` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `38542f11138c281cedf011e690801b435b1c4db8c593c3af3ea27e10554ba9c6` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -745,8 +748,12 @@ Added a read-only CLI that scans only the recognized staging-file name pattern i
 
 ### 6.97 Bound private artifact staging inventories
 
-The staging-file inventory now limits findings to 1,000 by default, allows an explicit cap up to 10,000, and marks incomplete results with `truncated: true`; an entry that disappears during the scan is reported as `DISAPPEARED`. This bounds report size and makes partial output explicit. Focused regressions cover truncation and the configured cap; operator guidance says to check the flag before treating the report as complete. The full field-evidence suite passes 110 tests, source pins and the draft-only claims gate pass locally, and hosted validation is pending. The command remains read-only and does not claim that an old file is safe to remove.
+The staging-file inventory now limits findings to 1,000 by default, allows an explicit cap up to 10,000, and marks incomplete results with `truncated: true`; an entry that disappears during the scan is reported as `DISAPPEARED`. This bounds report size and makes partial output explicit. Focused regressions cover truncation and the configured cap; operator guidance says to check the flag before treating the report as complete. The full field-evidence suite passes 110 tests, and hosted run `47661570583` passed all required gates on exact commit `4a991ab136c57e761f8dd375bd7a5f40b0ccbe97`; post-run artifact verifier `47662995366` passed. The command remains read-only and does not claim that an old file is safe to remove.
 
 ### 6.98 Verify the artifact inventory CLI contract
 
 Added command-level regression coverage for the inventory's versioned JSON output, the `read_only` declaration, entry cap, `truncated` signal, and omission of the private directory path. The full field-evidence suite passes 111 tests; hosted validation and refreshed source pins are pending. This verifies the operator-facing local report shape only; it does not establish that a staging file is abandoned or safe to delete.
+
+### 6.99 Gate the pilot target against both baselines
+
+The prospective three-arm pilot now reports WorldOS physical-hour reduction against both the chronological Checklist and Frozen gap baselines. A `MET_IN_PILOT` result requires the proposed 30% reduction against each baseline, observed miss rates within the agreed tolerance for all three strategies, complete comparable timing, and every arm within its frozen time cap. The API retains the previous `hours_reduction` field as the explicitly labeled Checklist comparison and adds per-baseline reductions and eligibility, preserving `UNKNOWN` when evidence is incomplete. The cockpit displays both comparisons and whether each baseline is eligible. Backend regressions cover the case where Checklist shows savings but Frozen gap matches WorldOS, preventing the old false-positive path. Focused backend tests pass and the frontend production build passes; hosted validation is pending. This is a stronger synthetic decision rule, not evidence of physical savings or representative field performance.

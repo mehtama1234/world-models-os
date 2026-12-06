@@ -211,17 +211,47 @@ def report(conn, pilot):
                         "unnecessary_hold_rate": held / ready if adjudicated and ready else None,
                         "miss_rate": missed / bad if adjudicated and bad else None,
                         "loss": missed * pilot["miss_cost"] + held * pilot["unnecessary_hold_cost"] if adjudicated else None}
-    world, checklist = scores["WorldOS"], scores["Checklist"]
-    savings = None
-    if checklist["physical_hours"] and world["physical_hours"] is not None:
-        savings = 1 - world["physical_hours"] / checklist["physical_hours"]
+    world = scores["WorldOS"]
+    baselines = {}
+    for name in ("Checklist", "Frozen gap"):
+        baseline = scores[name]
+        reduction = None
+        if baseline["physical_hours"] and world["physical_hours"] is not None:
+            reduction = 1 - world["physical_hours"] / baseline["physical_hours"]
+        world_within_tolerance = (
+            world["miss_rate"] <= spec["max_miss_rate"] if world["miss_rate"] is not None else None
+        )
+        baseline_within_tolerance = (
+            baseline["miss_rate"] <= spec["max_miss_rate"] if baseline["miss_rate"] is not None else None
+        )
+        baselines[name] = {
+            "hours_reduction": reduction,
+            "worldos_within_miss_tolerance": world_within_tolerance,
+            "baseline_within_miss_tolerance": baseline_within_tolerance,
+            "eligible": (
+                None if world_within_tolerance is None or baseline_within_tolerance is None
+                else world_within_tolerance and baseline_within_tolerance
+            ),
+        }
+    # Keep the original field for existing clients; it is explicitly the Checklist comparison.
+    savings = baselines["Checklist"]["hours_reduction"]
     status = "INSUFFICIENT_EVIDENCE"
-    if savings is not None and ready and world["miss_rate"] is not None and checklist["miss_rate"] is not None:
+    comparisons_complete = (
+        ready
+        and world["miss_rate"] is not None
+        and all(value["hours_reduction"] is not None for value in baselines.values())
+        and all(value["baseline_within_miss_tolerance"] is not None for value in baselines.values())
+    )
+    if comparisons_complete:
         within_budget = all(not r["time_overrun"] for j in jobs for r in j["results"].values())
-        status = ("MET_IN_PILOT" if within_budget and savings + 1e-12 >= pilot["hours_reduction_target"] and
-                  max(world["miss_rate"], checklist["miss_rate"]) <= spec["max_miss_rate"] else "NOT_MET_IN_PILOT")
+        meets_target = all(
+            value["eligible"] and value["hours_reduction"] + 1e-12 >= pilot["hours_reduction_target"]
+            for value in baselines.values()
+        )
+        status = "MET_IN_PILOT" if within_budget and meets_target else "NOT_MET_IN_PILOT"
     output = {"pilot": pilot, "jobs": jobs, "collection_complete": finished,
-              "scores": scores, "hours_reduction": savings, "target_status": status}
+              "scores": scores, "hours_reduction": savings,
+              "baseline_comparisons": baselines, "target_status": status}
     return {**output, "sha256": db.digest(output)}
 
 

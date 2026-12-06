@@ -20,7 +20,9 @@ type Report = {pilot: {pilot_id: string; metric: string; candidate: string; cell
   protocol: {pilot_key: string; site?: string; task_family?: string; max_miss_rate: number;
     max_field_failure_rate: number; agreement_ref: string; frame_source: string}};
   jobs: Job[]; collection_complete: boolean; target_status: string;
-  scores: Record<string, Score>; hours_reduction: number | null};
+  scores: Record<string, Score>; hours_reduction: number | null;
+  baseline_comparisons: Record<string, {hours_reduction: number | null; eligible: boolean | null;
+    worldos_within_miss_tolerance: boolean | null; baseline_within_miss_tolerance: boolean | null}>};
 const rate = (n: number | null) => n == null ? "Unknown" : (n * 100).toFixed(1) + "%";
 const quantity = (n: number | null) => n == null ? "Unknown" : Number(n.toPrecision(4)).toString();
 
@@ -129,8 +131,16 @@ export default function Pilot() {
         <p>{report.pilot.data_handling.stored_scope} Retention is not enforced by WorldOS.</p>
         <p>Field failure limit {rate(report.pilot.protocol.max_field_failure_rate)} · sampling frame {report.pilot.protocol.frame_source}.
           Missed-regression cost {report.pilot.miss_cost} · unnecessary-hold cost {report.pilot.unnecessary_hold_cost}.</p>
-        <p>30% physical-hour savings target · {report.target_status.replaceAll("_", " ").toLowerCase()}.
-          Measured reduction versus checklist: {rate(report.hours_reduction)}. Agreed miss tolerance: {rate(report.pilot.protocol.max_miss_rate)}.</p>
+        <p>30% physical-hour savings target against both baselines · {report.target_status.replaceAll("_", " ").toLowerCase()}.
+          Measured reduction versus checklist: {rate(report.baseline_comparisons.Checklist?.hours_reduction ?? report.hours_reduction)};
+          versus frozen gap: {rate(report.baseline_comparisons["Frozen gap"]?.hours_reduction)}.
+          Agreed miss tolerance: {rate(report.pilot.protocol.max_miss_rate)}.</p>
+        <ul aria-label="Baseline eligibility">{["Checklist", "Frozen gap"].map(name => {
+          const comparison = report.baseline_comparisons[name];
+          const state = (value: boolean | null | undefined) => value == null ? "unknown" : value ? "within tolerance" : "outside tolerance";
+          const assessment = comparison?.eligible == null ? "not yet assessable" : comparison.eligible ? "eligible" : "ineligible";
+          return <li key={name}>{name}: WorldOS miss rate {state(comparison?.worldos_within_miss_tolerance)}; baseline miss rate {state(comparison?.baseline_within_miss_tolerance)}; comparison {assessment}.</li>;
+        })}</ul>
         <div className="tablewrap"><table><thead><tr><th>Order</th><th>Pairs</th><th>Physical hours</th><th>Misses / bad jobs</th>
           <th>Unnecessary holds / good jobs</th><th>Loss</th><th>Cycle seconds</th><th>Reset seconds</th><th>Operator seconds</th><th>Inference USD</th></tr></thead><tbody>
           {Object.entries(report.scores).map(([name, s]) => <tr key={name}><td>{name}</td><td>{s.pairs}</td>

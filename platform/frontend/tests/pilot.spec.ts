@@ -29,6 +29,8 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   expect(response.ok()).toBeTruthy();
   const pilot = await response.json();
   await expect(page.getByText(/insufficient evidence/i)).toBeVisible();
+  await expect(page.getByRole("list", {name: "Baseline eligibility"})
+    .getByText(/Checklist: WorldOS miss rate unknown; baseline miss rate unknown; comparison not yet assessable/)).toBeVisible();
   await page.getByRole("listitem").getByRole("link", {name: "WorldOS", exact: true}).click();
   await expect(page.getByText(/Pilot arm WorldOS/)).toBeVisible();
   await expect(page.getByLabel("Reset seconds")).toHaveAttribute("required", "");

@@ -49,8 +49,12 @@ def run_arm(api, study_id, fails=False, cycle=10):
     return board
 
 
-@pytest.mark.parametrize("miss,expected", [(False, "MET_IN_PILOT"), (True, "NOT_MET_IN_PILOT")])
-def test_compare_against_independent_census(api, miss, expected):
+@pytest.mark.parametrize("miss,frozen_gap_cycle,expected", [
+    (False, 10, "MET_IN_PILOT"),
+    (True, 10, "NOT_MET_IN_PILOT"),
+    (False, 6, "NOT_MET_IN_PILOT"),
+])
+def test_compare_against_independent_census(api, miss, frozen_gap_cycle, expected):
     spec = protocol(api)
     missing_privacy = {**spec}
     missing_privacy.pop("privacy_review_ref")
@@ -76,7 +80,8 @@ def test_compare_against_independent_census(api, miss, expected):
             url = f"picking/studies/{study_id}/trials/{trial}/observation"
             assert api.post(url, json=measurement(job["sample"][0])).status_code == 409
             bad = job["job"] == "bad" and not (miss and name == "WorldOS")
-            run_arm(api, study_id, bad, 6 if name == "WorldOS" else 10)
+            cycle = 6 if name == "WorldOS" else frozen_gap_cycle if name == "Frozen gap" else 10
+            run_arm(api, study_id, bad, cycle)
     for job in pilot["jobs"]:
         data = measurement(job["sample"][0], 2 if job["job"] == "bad" else 1)
         report = post(api, path + "/field", data)
@@ -84,6 +89,11 @@ def test_compare_against_independent_census(api, miss, expected):
         assert api.post(path + "/field", json={**data, "operator": "other"}).status_code == 409
     assert report["target_status"] == expected
     assert report["hours_reduction"] == pytest.approx(1 / 3)
+    assert report["baseline_comparisons"]["Checklist"]["hours_reduction"] == pytest.approx(1 / 3)
+    expected_gap_reduction = (1 / 3) if frozen_gap_cycle == 10 else 0
+    assert report["baseline_comparisons"]["Frozen gap"]["hours_reduction"] == pytest.approx(expected_gap_reduction)
+    assert report["baseline_comparisons"]["Frozen gap"]["eligible"] is (not miss)
+    assert report["baseline_comparisons"]["Checklist"]["eligible"] is (not miss)
     score = report["scores"]["WorldOS"]
     assert (score["miss_denominator"], score["hold_denominator"]) == (1, 1)
     assert score["loss"] == 10 * miss and score["miss_rate"] == int(miss)
@@ -121,6 +131,7 @@ def test_budget_order_chronology_and_incomplete_field_support(api):
     assert audit["field_rate_bounds"] == [0, .75]
     assert audit["estimated_field_rate"] == 0 and audit["verdict"] == "UNKNOWN"
     assert report["target_status"] == "INSUFFICIENT_EVIDENCE"
+    assert report["baseline_comparisons"]["Checklist"]["eligible"] is None
     assert all(r["time_overrun"] for r in report["jobs"][0]["results"].values())
 
 
