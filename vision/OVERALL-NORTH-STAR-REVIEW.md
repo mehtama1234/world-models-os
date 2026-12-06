@@ -247,6 +247,10 @@ The authenticated API metrics endpoint now exposes the earliest remaining validi
 
 Production configuration report schema v4 adds exact SHA-256 digests for the API's worker TLS monitor module, the Prometheus alert rules, and their rule-test file, alongside fixed monitored-bundle and alert-name lists. It records monitoring setup as `CONFIGURED_UNVERIFIED` or `NOT_CONFIGURED` and always preserves runtime state as `UNKNOWN`. The release verifier retains schema-v2/v3 compatibility and recomputes each v4 digest against the current checkout before carrying the pin into its deterministic summary. This makes a release packet identify the monitoring implementation it was prepared against. It does not show that a deployed API exports those metrics, that the host propagated new secret files, that Alertmanager can reach an approved destination, or that an operator received/responded to an alert.
 
+### 6.39 Bind Alertmanager notification policy into production and release evidence
+
+The reference production stack includes an Alertmanager route/configuration and acceptance currently demonstrates a synthetic alert reaching a test receiver. Production preflight and release evidence should identify the reviewed notification configuration and its test coverage as exact source-bound inputs, with configuration readiness explicitly unverified. Keep destination ownership and allowlisting, deployed credentials, live delivery, operator receipt/response, and production use `UNKNOWN` unless deployment-owned evidence verifies them. This prevents a successful test-receiver path from being mistaken for an approved or reachable operational destination.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
