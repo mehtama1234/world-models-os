@@ -98,11 +98,13 @@ class PilotFieldLedgerTests(unittest.TestCase):
     def test_accepts_and_binds_a_batch_specific_sample_size(self):
         raw, saved = receipt(sample=("run-a", "run-b"), observed=("run-a",))
         saved["pilot"]["protocol"]["sample_size"] = 1
-        saved["pilot"]["protocol"]["batches"][0]["sample_size"] = 2
-        saved["pilot"]["jobs"][0]["sample_size"] = 2
+        saved["pilot"]["protocol"]["batches"][0].update(
+            sample_size=2, site="site-a", task_family="bin-picking")
+        saved["pilot"]["jobs"][0].update(sample_size=2, site="site-a", task_family="bin-picking")
         raw, saved = reseal(saved)
         ledger = export(raw, saved)
         self.assertEqual(ledger["jobs"][0]["sample_size"], 2)
+        self.assertEqual(ledger["jobs"][0]["site"], "site-a")
 
         saved["pilot"]["jobs"][0]["sample_size"] = 1
         raw, saved = reseal(saved)
@@ -111,6 +113,18 @@ class PilotFieldLedgerTests(unittest.TestCase):
 
         raw, saved = receipt(sample=("run-a",), observed=("run-a",))
         saved["pilot"]["protocol"]["batches"][0]["sample_size"] = True
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "frozen field frame"):
+            export(raw, saved)
+
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["pilot"]["protocol"]["site"] = "north"
+        saved["pilot"]["protocol"]["task_family"] = "bin"
+        saved["pilot"]["protocol"]["batches"][0].update(site="south", task_family="shelf")
+        saved["pilot"]["jobs"][0].update(site="south", task_family="shelf")
+        raw, saved = reseal(saved)
+        self.assertEqual(export(raw, saved)["jobs"][0]["site"], "south")
+        saved["pilot"]["jobs"][0]["site"] = "north"
         raw, saved = reseal(saved)
         with self.assertRaisesRegex(ValueError, "frozen field frame"):
             export(raw, saved)

@@ -23,6 +23,8 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
     "Matched pairs per arm per batch": "1", "Physical seconds per arm per batch": "120",
     "Default audit picks per batch": "1", "Production run IDs, one per line": key,
   })) await page.getByLabel(label, {exact: true}).fill(value);
+  await page.getByLabel("Physical site ID for this batch (optional override)", {exact: true}).fill("batch-site");
+  await page.getByLabel("Task family for this batch (optional override)", {exact: true}).fill("shelf-picking");
   await page.getByLabel("Audit picks for this batch (optional override)", {exact: true}).fill("1");
   await page.getByLabel("Frozen study template").selectOption({label: key});
   const create = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/picking/pilots"));
@@ -33,6 +35,8 @@ test("freeze a comparison, open its assigned trial and seal the field audit", as
   expect(pilot.hours_reduction_target).toBe(0.3);
   expect(pilot.protocol.hours_reduction_target).toBe(0.3);
   expect(pilot.jobs[0].sample_size).toBe(1);
+  expect(pilot.jobs[0].site).toBe("batch-site");
+  expect(pilot.jobs[0].task_family).toBe("shelf-picking");
   await expect(page.getByText(/insufficient evidence/i)).toBeVisible();
   await expect(page.getByRole("list", {name: "Baseline eligibility"})
     .getByText(/Checklist: WorldOS miss rate unknown; baseline miss rate unknown; comparison not yet assessable/)).toBeVisible();

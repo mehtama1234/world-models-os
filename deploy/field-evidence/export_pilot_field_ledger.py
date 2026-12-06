@@ -94,11 +94,15 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"pilot job {job_ref} has an invalid frozen sample")
         frame = batch.get("field_frame")
         effective_sample_size = batch.get("sample_size") or sample_size
+        effective_site = batch.get("site") or pilot_protocol.get("site")
+        effective_task_family = batch.get("task_family") or pilot_protocol.get("task_family")
         if (frozen_job.get("template_id") != batch.get("template_id")
                 or not isinstance(frame, list) or not all(isinstance(x, str) and x for x in frame)
                 or len(frame) != len(set(frame)) or frozen_job.get("frame_size") != len(frame)
                 or type(effective_sample_size) is not int or effective_sample_size < 1
                 or frozen_job.get("sample_size", len(sample)) != effective_sample_size
+                or frozen_job.get("site") != effective_site
+                or frozen_job.get("task_family") != effective_task_family
                 or len(sample) != effective_sample_size or not set(sample).issubset(frame)):
             raise ValueError(f"pilot job {job_ref} does not match its frozen field frame")
         audit = result_job.get("audit")
@@ -137,7 +141,8 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
                 "episode_manifest_binding_status": observation.get("episode_manifest_binding_status"),
                 "field_validation_status": observation.get("field_validation_status"),
             })
-        rows.append({"job_ref": job_ref, "sample_size": len(sample), "opportunities": opportunities})
+        rows.append({"job_ref": job_ref, "site": effective_site, "task_family": effective_task_family,
+                     "sample_size": len(sample), "opportunities": opportunities})
 
     core = {
         "schema": LEDGER_SCHEMA,

@@ -29,6 +29,8 @@ class Batch(Contract):
     template_id: Label
     field_frame: list[Label] = Field(min_length=1, max_length=1000)
     sample_size: int | None = Field(default=None, ge=1, le=1000, strict=True)
+    site: Label | None = None
+    task_family: Label | None = None
 
 
 class Protocol(Contract):
@@ -80,6 +82,8 @@ def start(req: Protocol):
         scope = None
         for batch in req.batches:
             sample_size = batch.sample_size or req.sample_size
+            batch_site = batch.site or req.site
+            batch_task_family = batch.task_family or req.task_family
             source = db.get(conn, batch.template_id, "picking")
             rule = source.get("release_rule")
             if rule and rule.get("allowed_regressed_pairs") is not None:
@@ -94,10 +98,10 @@ def start(req: Protocol):
             arms = {}
             for strategy in rng.sample(STRATEGIES, len(STRATEGIES)):
                 fields = {k: source[k] for k in Study.model_fields if k in source}
-                if req.site is not None:
-                    fields["site"] = req.site
-                if req.task_family is not None:
-                    fields["task_family"] = req.task_family
+                if batch_site is not None:
+                    fields["site"] = batch_site
+                if batch_task_family is not None:
+                    fields["task_family"] = batch_task_family
                 fields["study_key"] = "pilot-" + db.digest([signature, batch.template_id, strategy])
                 arm = freeze_study(conn, Study(**fields), {
                     "strategy": strategy, "pair_cap": req.pair_cap, "pilot_key": req.pilot_key,
@@ -109,6 +113,7 @@ def start(req: Protocol):
                          "arms": arms, "suggested_arm_order": list(arms),
                          "sample": rng.sample(batch.field_frame, sample_size),
                          "sample_size": sample_size,
+                         "site": batch_site, "task_family": batch_task_family,
                          "frame_size": len(batch.field_frame)})
         frozen = db.save(conn, "pilot", "pilot_id", spec, {
             "protocol": spec, "jobs": jobs, "cell": scope[0], "metric": scope[2],
@@ -274,7 +279,8 @@ def field(pilot_id: str, req: Measurement):
     with db.engine.begin() as conn:
         pilot = db.get(conn, pilot_id, "pilot")
         ref = req.physical_run_ref
-        if not any(ref in job["sample"] for job in pilot["jobs"]):
+        job = next((job for job in pilot["jobs"] if ref in job["sample"]), None)
+        if job is None:
             raise HTTPException(422, "This opportunity was not drawn in the frozen field sample")
         if not datetime.fromisoformat(pilot["frozen_at"]) - timedelta(milliseconds=250) <= req.measured_at <= datetime.now(UTC) + timedelta(milliseconds=250):
             raise HTTPException(422, "Field observation time is outside the pilot window")
@@ -295,8 +301,8 @@ def field(pilot_id: str, req: Measurement):
             conn,
             manifest_id=req.episode_manifest_id,
             physical_run_ref=ref,
-            site=pilot["protocol"].get("site"),
-            task_family=pilot["protocol"].get("task_family"),
+            site=job.get("site", pilot["protocol"].get("site")),
+            task_family=job.get("task_family", pilot["protocol"].get("task_family")),
             policy_revision=pilot["candidate"],
             study_ref=pilot_id,
             trial_ref=ref,

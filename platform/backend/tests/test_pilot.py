@@ -184,6 +184,41 @@ def test_batch_sample_overrides_preserve_separate_frame_denominators(api):
     assert [row["audit"]["verdict"] for row in audits] == ["UNKNOWN", "UNKNOWN"]
 
 
+def test_batch_site_and_task_overrides_bind_episode_manifests(api):
+    spec = protocol(api, jobs=("north-job", "south-job"))
+    spec["batches"][0].update(site="north-cell", task_family="bin-picking")
+    spec["batches"][1].update(site="south-cell", task_family="shelf-picking")
+    pilot = post(api, "picking/pilots", spec)
+    assert [(job["site"], job["task_family"]) for job in pilot["jobs"]] == [
+        ("north-cell", "bin-picking"), ("south-cell", "shelf-picking")]
+    for job in pilot["jobs"]:
+        for study_id in job["arms"].values():
+            board = api.get("picking/studies/" + study_id).json()
+            assert (board["study"]["site"], board["study"]["task_family"]) == (
+                job["site"], job["task_family"])
+            run_arm(api, study_id)
+
+    job = pilot["jobs"][0]
+    ref = job["sample"][0]
+    recorded_at = datetime.now(UTC).isoformat()
+    manifest = {
+        "site": "wrong-cell", "task_family": "bin-picking", "episode_id": "wrong-stratum",
+        "source_episode_sha256": "a" * 64, "physical_run_ref": ref, "policy_revision": "v2",
+        "setup_id": "bin 0", "sampling_frame_ref": "frame-north", "recorded_at": recorded_at,
+        "consent_record_ref": "consent-north", "privacy_review_ref": "privacy-north",
+        "retention_policy_ref": "retention-north", "study_ref": pilot["pilot_id"], "trial_ref": ref,
+    }
+    wrong = post(api, "episodes", manifest)
+    path = "picking/pilots/" + pilot["pilot_id"] + "/field"
+    assert api.post(path, json={**measurement(ref), "episode_manifest_id": wrong["episode_manifest_id"]}).status_code == 422
+
+    manifest.update(site="north-cell", episode_id="right-stratum", source_episode_sha256="b" * 64)
+    correct = post(api, "episodes", manifest)
+    report = post(api, path, {**measurement(ref), "episode_manifest_id": correct["episode_manifest_id"]})
+    saved = report["jobs"][0]["audit"]["observations"][ref]
+    assert saved["episode_manifest_binding_status"] == "REFERENCE_MATCHED_SOURCE_UNVERIFIED"
+
+
 def test_orders_choose_distinct_trials_under_identical_costs(api):
     spec = protocol(api, jobs=("template",), conditions=3)
     old = api.get("picking/studies/" + spec["batches"][0]["template_id"]).json()["study"]

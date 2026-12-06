@@ -1239,6 +1239,10 @@ export interface components {
             field_frame: string[];
             /** Sample Size */
             sample_size?: number | null;
+            /** Site */
+            site?: string | null;
+            /** Task Family */
+            task_family?: string | null;
         };
         /** Bench */
         Bench: {

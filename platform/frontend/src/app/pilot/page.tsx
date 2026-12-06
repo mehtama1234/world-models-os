@@ -9,7 +9,8 @@ type Score = {physical_hours: number | null; pairs: number; misses: number | nul
   miss_denominator: number; hold_denominator: number; unnecessary_holds: number | null;
   reset_seconds: number | null; cycle_seconds: number | null;
   operator_seconds: number | null; inference_usd: number | null; loss: number | null};
-type Job = {job: string; sample: string[]; sample_size: number; frame_size: number; suggested_arm_order: string[];
+type Job = {job: string; site?: string; task_family?: string; sample: string[];
+  sample_size: number; frame_size: number; suggested_arm_order: string[];
   results: Record<string, {study_id: string; action: string; decision_delay_seconds: number | null; time_overrun: boolean}>;
   audit: {observations: Record<string, unknown>; estimated_field_rate: number | null;
     field_rate_bounds: number[]; verdict: string}};
@@ -63,6 +64,8 @@ export default function Pilot() {
       sample_size: Number(f.get("draw")),
       batches: Array.from({length: batches}, (_, i) => ({template_id: f.get("study" + i),
         ...(f.get("draw" + i) ? {sample_size: Number(f.get("draw" + i))} : {}),
+        ...(f.get("site" + i) ? {site: f.get("site" + i)} : {}),
+        ...(f.get("taskFamily" + i) ? {task_family: f.get("taskFamily" + i)} : {}),
         field_frame: String(f.get("frame" + i)).split(/\r?\n/).map(v => v.trim()).filter(Boolean)})),
     };
     void action.run(async () => {
@@ -120,6 +123,8 @@ export default function Pilot() {
         <label>Frozen study template<select required name={"study" + i} defaultValue="">
           <option value="">Choose a release study</option>{studies.map(s => <option key={s.artifact} value={s.artifact}>{s.study_key}</option>)}
         </select></label>
+        <label>Physical site ID for this batch (optional override)<input name={"site" + i} maxLength={180}/></label>
+        <label>Task family for this batch (optional override)<input name={"taskFamily" + i} maxLength={180}/></label>
         <label>Audit picks for this batch (optional override)<input type="number" name={"draw" + i} min="1" max="1000"/></label>
         <label>Production run IDs, one per line<textarea required name={"frame" + i}/></label>
       </fieldset>)}
@@ -161,6 +166,7 @@ export default function Pilot() {
           })}>Seal pilot report</button>{receipt && <a href={receipt}>Open sealed pilot report</a>}</div>
       </section>
       {report.jobs.map(j => <section className="panel" key={j.job}><h2>{j.job}</h2>
+        <p>Audit stratum: {j.site ?? report.pilot.protocol.site ?? "site unknown"} · {j.task_family ?? report.pilot.protocol.task_family ?? "task family unknown"}</p>
         <p>Run each arm in the suggested order. Each physical run needs its own evidence reference.</p>
         <ol>{j.suggested_arm_order.map(name => <li key={name}><a href={"/picking?study=" + j.results[name].study_id}>{name}</a>
           {" · "}{j.results[name].action} · freeze-to-decision seconds {quantity(j.results[name].decision_delay_seconds)}
