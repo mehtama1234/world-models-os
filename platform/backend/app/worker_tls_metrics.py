@@ -108,16 +108,23 @@ class WorkerTLSMetrics:
                         self._expiry_cache[bundle] = (digest, earliest)
                         expiries[bundle] = earliest
             status = 1
-            changed = int(
-                enabled
-                and self._startup_fingerprints is not None
-                and fingerprints != self._startup_fingerprints
-            )
+            changed = {
+                "worker_ca": int(
+                    enabled
+                    and self._startup_fingerprints is not None
+                    and fingerprints[0] != self._startup_fingerprints[0]
+                ),
+                "gateway_client": int(
+                    enabled
+                    and self._startup_fingerprints is not None
+                    and fingerprints[1:] != self._startup_fingerprints[1:]
+                ),
+            }
         except (OSError, ValueError, KeyError, ssl.SSLError):
             files = {name: "" for name in TLS_FILES}
             enabled = int(any(os.getenv(variable, "").strip() for variable in (*TLS_FILES.values(), KEY_FILE_ENV)))
             status = 0
-            changed = 0
+            changed = {bundle: 0 for bundle in TLS_FILES}
             expiries = {}
             window = DEFAULT_MIN_VALIDITY_SECONDS
 
@@ -130,10 +137,13 @@ class WorkerTLSMetrics:
             f"worldos_worker_tls_certificate_monitor_status {status}",
             "# HELP worldos_worker_tls_certificate_material_changed Whether mounted TLS file bytes differ from API process startup.",
             "# TYPE worldos_worker_tls_certificate_material_changed gauge",
-            f"worldos_worker_tls_certificate_material_changed {changed}",
             "# HELP worldos_worker_tls_certificate_validity_seconds Seconds until the earliest certificate in a mounted bundle expires.",
             "# TYPE worldos_worker_tls_certificate_validity_seconds gauge",
         ]
+        for bundle, value in sorted(changed.items()):
+            lines.append(
+                f'worldos_worker_tls_certificate_material_changed{{bundle="{bundle}"}} {value}'
+            )
         now = time.time()
         for bundle, expiry in sorted(expiries.items()):
             lines.append(

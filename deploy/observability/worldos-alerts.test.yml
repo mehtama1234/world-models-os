@@ -122,13 +122,14 @@ tests:
 
   - interval: 1m
     input_series:
-      - series: 'worldos_worker_tls_certificate_material_changed{job="worldos-api"}'
+      - series: 'worldos_worker_tls_certificate_material_changed{job="worldos-api",bundle="gateway_client"}'
         values: '1+0x4'
     alert_rule_test:
       - eval_time: 1m
         alertname: WorldOSWorkerTLSMaterialChanged
         exp_alerts:
           - exp_labels:
+              bundle: gateway_client
               job: worldos-api
               severity: ticket
             exp_annotations:

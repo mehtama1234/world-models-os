@@ -53,7 +53,7 @@ class WorkerTLSMetricsTests(unittest.TestCase):
             return_value={"notAfter": "Jan  1 00:00:00 2030 GMT"},
         ):
             report = self.metrics.render()
-        self.assertIn("worldos_worker_tls_certificate_material_changed 1", report)
+        self.assertIn('worldos_worker_tls_certificate_material_changed{bundle="gateway_client"} 1', report)
         self.assertNotIn("sha256", report)
         self.assertNotIn("Aw==", report)
 

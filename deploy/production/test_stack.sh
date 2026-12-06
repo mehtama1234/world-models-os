@@ -294,7 +294,8 @@ with urllib.request.urlopen(request, timeout=5) as response:
     metrics = response.read().decode("utf-8")
 assert "worldos_worker_tls_certificate_monitor_enabled 1" in metrics
 assert "worldos_worker_tls_certificate_monitor_status 1" in metrics
-assert "worldos_worker_tls_certificate_material_changed 0" in metrics
+for bundle in ("worker_ca", "gateway_client"):
+    assert f'worldos_worker_tls_certificate_material_changed{{bundle="{bundle}"}} 0' in metrics
 assert "worldos_worker_tls_certificate_renewal_window_seconds 3600" in metrics
 for bundle in ("worker_ca", "gateway_client"):
     prefix = f'worldos_worker_tls_certificate_validity_seconds{{bundle="{bundle}"}} '
@@ -529,6 +530,63 @@ connected = subprocess.run(
     capture_output=True, text=True, check=False,
 )
 assert connected.returncode == 0 and connected.stdout.strip() == "UP", connected.stderr[-500:]
+
+# Change only trailing whitespace in the disposable CA bundle. It remains a valid
+# trust anchor while exercising the real mounted-material alert path.
+with open(os.environ["WORLDOS_WORKER_TLS_CA_SOURCE"], "ab") as ca_bundle:
+    ca_bundle.write(b"\n")
+metrics_request = urllib.request.Request(
+    api + "/api/v1/metrics", headers={"Authorization": f"Bearer {metrics_token}"},
+)
+with urllib.request.urlopen(metrics_request, timeout=5) as response:
+    changed_metrics = response.read().decode("utf-8")
+assert 'worldos_worker_tls_certificate_material_changed{bundle="worker_ca"} 1' in changed_metrics
+
+tls_alert_query = (
+    "import json, urllib.request; "
+    "data=json.load(urllib.request.urlopen('http://prometheus:9090/api/v1/alerts', timeout=4)); "
+    "alerts=data.get('data', {}).get('alerts', []); "
+    "print('FIRING' if any(a.get('labels', {}).get('alertname') == 'WorldOSWorkerTLSMaterialChanged' "
+    "and a.get('labels', {}).get('bundle') == 'worker_ca' and a.get('state') == 'firing' for a in alerts) else 'WAIT')"
+)
+for _ in range(100):
+    result = subprocess.run(
+        [*compose_command, "exec", "-T", "api", "python", "-c", tls_alert_query],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode == 0 and result.stdout.strip() == "FIRING":
+        break
+    time.sleep(2)
+else:
+    raise AssertionError("Prometheus did not fire the worker TLS material-change alert: " + result.stderr[-500:])
+
+tls_alerts = []
+for _ in range(45):
+    logs = subprocess.run(["docker", "logs", os.environ["WORLDOS_TEST_RECEIVER"]],
+                          capture_output=True, text=True, check=False)
+    for line in logs.stdout.splitlines():
+        if "WORLDOS_ALERT_WEBHOOK_RECEIVED " not in line:
+            continue
+        payload_text = line.split("WORLDOS_ALERT_WEBHOOK_RECEIVED ", 1)[1]
+        payload = json.loads(payload_text)
+        tls_alerts.extend(
+            alert for alert in payload.get("alerts", [])
+            if alert.get("labels", {}).get("alertname") == "WorldOSWorkerTLSMaterialChanged"
+        )
+    if tls_alerts:
+        break
+    time.sleep(1)
+assert len(tls_alerts) == 1, "Alertmanager did not deliver exactly one worker TLS material alert"
+tls_alert = tls_alerts[0]
+assert tls_alert["labels"].get("bundle") == "worker_ca", tls_alert
+assert tls_alert["labels"].get("severity") == "ticket", tls_alert
+alert_text = json.dumps(tls_alert, sort_keys=True)
+for secret_or_identity in (
+    api_token, metrics_token, "BEGIN CERTIFICATE", "PRIVATE KEY",
+    "WorldOS acceptance gateway", "WorldOS acceptance gateway rotated",
+):
+    assert secret_or_identity not in alert_text, "worker TLS alert exposed sensitive material"
+print("PASS worker TLS material alert reached the webhook receiver without certificate or credential data")
 
 now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 ends = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 60))
