@@ -317,6 +317,9 @@ def verify_capture(*, bundle_path: Path, capture_dir: Path,
     }
     if (manifest.get("schema_version") != 1 or manifest.get("provider") != "aws-s3"
             or manifest.get("decision") != "READY_FOR_OFFLINE_RECORD_REVIEW"
+            or manifest.get("provider_queried") is not True
+            or manifest.get("assertions_authenticated") is not False
+            or manifest.get("offhost_retention_verified") is not False
             or manifest.get("output_files") != expected_outputs
             or type(manifest.get("minimum_retention_days")) is not int
             or not 1 <= manifest["minimum_retention_days"] <= 36_500):
@@ -335,8 +338,17 @@ def verify_capture(*, bundle_path: Path, capture_dir: Path,
     record = load_json(expected_outputs["retention_record"], retention.MAX_RECORD_BYTES)
     patch = load_json(expected_outputs["record_patch"], retention.MAX_RECORD_BYTES)
     identity = provider.get("caller_identity", {})
+    if any(not isinstance(value, dict) for value in (
+            identity, provider.get("head_object"), provider.get("object_retention"),
+            provider.get("object_legal_hold"), provider.get("bucket_versioning"),
+            provider.get("bucket_object_lock"), provider.get("bucket_encryption"),
+            access.get("public_access_block"), access.get("bucket_policy_status"),
+            access.get("object_acl"), restore.get("get_object_response"))):
+        raise CaptureError("provider, access, or restore captures contain malformed response objects")
     bucket, key, version_id = provider.get("bucket"), provider.get("key"), provider.get("version_id")
     if (not isinstance(bucket, str) or not isinstance(key, str) or not isinstance(version_id, str)
+            or not BUCKET_RE.fullmatch(bucket) or ".." in bucket or ".-" in bucket or "-." in bucket
+            or IPV4_RE.fullmatch(bucket) or not key or not version_id or version_id == "null"
             or provider.get("schema_version") != 1 or provider.get("provider") != "aws-s3"
             or provider.get("head_object", {}).get("VersionId") != version_id
             or restore.get("version_id") != version_id or restore.get("bucket") != bucket

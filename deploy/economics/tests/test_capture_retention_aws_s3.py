@@ -167,6 +167,21 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
                 reviewer_allowed_signers_sha256=self.case.reviewer_sha,
             )
 
+    def test_offline_verifier_fails_closed_on_malformed_provider_response(self):
+        output = self.parent / "malformed-capture"
+        self._capture(output)
+        provider_path = output / "provider-object.json"
+        provider = json.loads(provider_path.read_text())
+        provider["head_object"] = []
+        provider_path.write_text(json.dumps(provider))
+        provider_path.chmod(0o600)
+        with self.assertRaisesRegex(capture_module.CaptureError, "malformed response objects"):
+            capture_module.verify_capture(
+                bundle_path=self.case.bundle, capture_dir=output,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+            )
+
     def test_rejects_public_bucket_policy_and_cleans_partial_capture(self):
         os.environ["WORLDOS_FAKE_AWS_PUBLIC"] = "1"
         output = self.parent / "public-capture"
