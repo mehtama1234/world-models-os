@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9eb5f9fdc599197fcaa1cc2c04c8223de7e8a5c0b29d60c32d0a582bd78831a1` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `f4a95c251ca78c0d0f92110b24b52034ab2d127acf94ecf48a096aa7a2592c62` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
 | `deploy/economics/README.md` | `180bdeb767c8673e5e495cb492dd0a674305af9eed1eb12da4d75ebcaa3cb5b4` | `complete_source_read` |
@@ -657,7 +657,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `ba53c1fc9569dc0f75414c64439e80e1f57b573b55d5988b2ecb929882625d0b` | `complete_source_read` |
 | `deploy/economics/tests/test_retention_review.py` | `47811efa714278a24aadf638f09c15b07567a94b6da48400f6aa3e4b7d1f3f8a` | `complete_source_read` |
-| `deploy/economics/tests/test_retention.py` | `589bb0e79280b8cfcb6498d64d7ed701a822a42599c51270e8eb38c1824d69cf` | `complete_source_read` |
+| `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `90f7fa12f505bbab13d82cb66eeebf55ff7c7f82a17cce45aa2546d5d07aa8c8` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `d3d728610ad6e4737691c91a3db8a598824f22b63316bf5a4a5b562f05f9bbcc` | `complete_source_read` |
@@ -888,4 +888,4 @@ A retention-review signature established configured-key possession but had no cu
 
 ### 6.130 Pin economics retention captures beneath the evidence root
 
-Retention evidence paths now resolve through one pinned no-follow directory descriptor. Every nested directory and final evidence file is opened relative to that descriptor, with private mode, regular-file type, byte-bound, and stable-snapshot checks. Regressions cover valid nested evidence paths and reject a symlinked parent; all 53 economics tests, all 189 source pins, and the draft-only claims gate pass locally. Hosted validation is pending. This protects local evidence capture only; it does not authenticate provider facts or off-host custody.
+Retention evidence paths now resolve through one pinned no-follow directory descriptor. Every nested directory and final evidence file is opened relative to that descriptor, with private mode, regular-file type, byte-bound, and stable-snapshot checks. Regressions cover valid nested evidence paths, reject a symlinked parent, and inject a same-inode mutation during the descriptor read; all 54 economics tests, all 189 source pins, and the draft-only claims gate pass locally. Hosted validation is pending. This protects local evidence capture only; it does not authenticate provider facts or off-host custody.

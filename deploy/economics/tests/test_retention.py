@@ -3,12 +3,14 @@ import importlib
 import importlib.util
 import json
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -204,6 +206,26 @@ class EconomicsRetentionTests(unittest.TestCase):
         self.record_path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
         with self.assertRaisesRegex(retention.RetentionError, "symlink"):
             self._verify(restored=self.restored)
+
+    def test_rejects_capture_mutated_during_descriptor_read(self):
+        record = json.loads(self.record_path.read_text())
+        capture = self.evidence_root / record["evidence"][0]["path"]
+        target = capture.stat()
+        real_read = retention.os.read
+        mutated = False
+
+        def read_then_mutate(fd, size):
+            nonlocal mutated
+            data = real_read(fd, size)
+            opened = os.fstat(fd)
+            if not mutated and (opened.st_dev, opened.st_ino) == (target.st_dev, target.st_ino):
+                mutated = True
+                capture.write_bytes(b"changed while descriptor remains open")
+            return data
+
+        with patch.object(retention.os, "read", side_effect=read_then_mutate):
+            with self.assertRaisesRegex(retention.RetentionError, "changed while being read"):
+                self._verify(restored=self.restored)
 
     def test_rejects_duplicate_json_keys_and_non_private_evidence_directory(self):
         self.record_path.write_text('{"schema_version":1,"schema_version":1}')
