@@ -205,6 +205,16 @@ class AuditEpisodeReceiptLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "private mode-0700"):
             _write_private_exclusive(public_dir / "audit.json", b"report")
 
+    def test_create_rejects_symlinked_parent_directory(self):
+        private_dir = self.base / "real-private"
+        private_dir.mkdir(mode=0o700)
+        private_dir.chmod(0o700)
+        alias = self.base / "private-alias"
+        alias.symlink_to(private_dir, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "symlinked directories"):
+            _write_private_exclusive(alias / "audit.json", b"report")
+        self.assertFalse((private_dir / "audit.json").exists())
+
     def test_only_explicit_unverified_link_status_is_accepted(self):
         self.write_episode(source_verification_receipt_content_status="FETCHED")
         with self.assertRaisesRegex(ValueError, "NOT_FETCHED"):

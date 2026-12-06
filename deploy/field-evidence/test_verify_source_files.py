@@ -4,8 +4,10 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from verify_source_files import verify_sources
+from secure_file_paths import read_bounded_regular_file
 
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
@@ -137,6 +139,37 @@ class VerifySourceFilesTests(unittest.TestCase):
         self.manifest.write_bytes(b" " * (16 * 1024 * 1024 + 1))
         with self.assertRaisesRegex(ValueError, "exceeds 16777216 bytes"):
             verify_sources(self.manifest, self.root)
+
+    def test_manifest_symlink_parent_and_fifo_are_rejected(self):
+        link = self.base / "manifest-link.json"
+        link.symlink_to(self.manifest)
+        with self.assertRaisesRegex(ValueError, "without symlink traversal"):
+            verify_sources(link, self.root)
+        alias = self.base / "manifest-dir-alias"
+        real_dir = self.base / "manifest-dir"
+        real_dir.mkdir()
+        alias.symlink_to(real_dir, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "symlinked directories"):
+            read_bounded_regular_file(alias / "manifest.json", 1024, "manifest")
+        fifo = self.base / "manifest.fifo"
+        os.mkfifo(fifo)
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            verify_sources(fifo, self.root)
+
+    def test_manifest_read_rejects_changes_during_capture(self):
+        real_read = os.read
+        changed = False
+
+        def mutate_then_read(fd, size):
+            nonlocal changed
+            if not changed:
+                changed = True
+                self.manifest.write_bytes(b"{}")
+            return real_read(fd, size)
+
+        with patch("secure_file_paths.os.read", side_effect=mutate_then_read):
+            with self.assertRaisesRegex(ValueError, "changed while being read"):
+                read_bounded_regular_file(self.manifest, 16 * 1024 * 1024, "manifest")
 
 
 if __name__ == "__main__":

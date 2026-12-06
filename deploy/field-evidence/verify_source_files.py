@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from secure_file_paths import read_bounded_regular_file
+
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
 BOUND_SCHEMA = "worldos-field-evidence-source-manifest/v2"
@@ -35,10 +37,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _load_manifest(path: Path) -> tuple[bytes, dict[str, Any]]:
-    with path.open("rb") as source:
-        raw = source.read(MAX_MANIFEST_BYTES + 1)
-    if len(raw) > MAX_MANIFEST_BYTES:
-        raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
+    raw = read_bounded_regular_file(path, MAX_MANIFEST_BYTES, "manifest")
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, ValueError) as exc:

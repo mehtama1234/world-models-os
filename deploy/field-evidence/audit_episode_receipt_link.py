@@ -6,9 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
-import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +14,7 @@ from typing import Any
 
 from verify_source_files import BOUND_RECEIPT_SCHEMA, RECEIPT_SCHEMA, verify_sources
 from episode_audit_attestation import canonical_report, sign_report, verify_report
+from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 
 AUDIT_SCHEMA = "worldos-episode-source-receipt-audit/v3"
@@ -38,21 +37,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _load_object(path: Path, limit: int, label: str) -> tuple[bytes, dict[str, Any]]:
-    try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-        with os.fdopen(descriptor, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                raise ValueError(f"{label} must be a regular file")
-            if info.st_size > limit:
-                raise ValueError(f"{label} exceeds {limit} bytes")
-            raw = stream.read(limit + 1)
-    except ValueError:
-        raise
-    except OSError as exc:
-        raise ValueError(f"{label} must be a readable regular file without symlink traversal") from exc
-    if len(raw) > limit:
-        raise ValueError(f"{label} exceeds {limit} bytes")
+    raw = read_bounded_regular_file(path, limit, label)
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
@@ -68,18 +53,7 @@ def _serialize(value: dict[str, Any]) -> bytes:
 
 def _write_private_exclusive(path: Path, content: bytes) -> None:
     """Create a report only inside a private directory, without following or replacing paths."""
-    try:
-        parent = path.parent.lstat()
-    except OSError as exc:
-        raise ValueError("audit output directory must exist and be private") from exc
-    if not stat.S_ISDIR(parent.st_mode) or stat.S_ISLNK(parent.st_mode) or stat.S_IMODE(parent.st_mode) & 0o077:
-        raise ValueError("audit output directory must be a private mode-0700 directory")
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(content)
-    except FileExistsError as exc:
-        raise ValueError("audit output already exists; refusing to overwrite") from exc
+    write_private_file_exclusive(path, content, "audit output")
 
 
 def _required_hash(value: Any, field: str) -> str:

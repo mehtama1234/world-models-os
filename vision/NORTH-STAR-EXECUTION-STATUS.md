@@ -595,3 +595,6 @@ These are dependencies, not evidence of completion. Continue implementing and te
 
 
 **In progress locally — read audit JSON only from bounded regular files (6.85).** Episode responses, signed receipts, and saved audit reports now use bounded descriptor-based reads that reject symlink traversal and non-regular file types. Regressions cover linked files and FIFOs; the full field-evidence suite passes 97 tests. Operator instructions explain this limit. These local file checks do not authenticate file origin, operator identity, source truth, or physical outcomes. Hosted validation is pending.
+
+
+**In progress locally — anchor evidence paths and detect changing inputs (6.86).** The episode-audit CLI and source-manifest verifier now share descriptor-relative, no-follow path handling. Reads reject symlinks in every path component, non-regular files, oversized input, and changes in file identity, size, or change times during capture. Private report creation requires an owned mode-0700 directory and uses exclusive mode-0600 writes through the pinned directory descriptor. Regressions cover linked parents, FIFOs, concurrent mutation, and output redirection; the full field-evidence suite passes 100 tests. Operator documentation records the limits. Hosted validation is pending; integrity does not establish provenance, operator identity, or physical truth.

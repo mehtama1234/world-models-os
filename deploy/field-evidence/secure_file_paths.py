@@ -1,0 +1,100 @@
+"""Bounded regular-file reads and private exclusive writes without symlink traversal."""
+
+from __future__ import annotations
+
+import os
+import stat
+from pathlib import Path
+
+
+MAX_READ_CHUNK = 1024 * 1024
+
+
+def _directory_fd(path: Path) -> int:
+    if (os.name != "posix" or not all(hasattr(os, item) for item in ("O_NOFOLLOW", "O_DIRECTORY"))
+            or os.open not in os.supports_dir_fd):
+        raise ValueError("platform must support no-follow directory-relative file access")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    current_fd: int | None = None
+    try:
+        if path.is_absolute():
+            current_fd = os.open("/", flags)
+            parts = path.parts[1:]
+        else:
+            current_fd = os.open(".", flags)
+            parts = path.parts
+        for part in parts:
+            if part in {"", ".", ".."}:
+                raise ValueError("file paths must not contain empty, current, or parent components")
+            next_fd = os.open(part, flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+        return current_fd
+    except Exception as exc:
+        if current_fd is not None:
+            try:
+                os.close(current_fd)
+            except OSError:
+                pass
+        if isinstance(exc, OSError):
+            raise ValueError("file path must not traverse symlinked directories") from exc
+        raise
+
+
+def read_bounded_regular_file(path: Path, limit: int, label: str) -> bytes:
+    if type(limit) is not int or limit < 0:
+        raise ValueError("file size limit must be a nonnegative integer")
+    parent_fd = _directory_fd(path.parent)
+    try:
+        if path.name in {"", ".", ".."}:
+            raise ValueError("file path must name a regular file")
+        try:
+            file_fd = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError(f"{label} must be a readable regular file without symlink traversal") from exc
+        try:
+            before = os.fstat(file_fd)
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError(f"{label} must be a regular file")
+            if before.st_size > limit:
+                raise ValueError(f"{label} exceeds {limit} bytes")
+            chunks: list[bytes] = []
+            size = 0
+            while size <= limit:
+                chunk = os.read(file_fd, min(MAX_READ_CHUNK, limit + 1 - size))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
+            if size > limit:
+                raise ValueError(f"{label} exceeds {limit} bytes")
+            after = os.fstat(file_fd)
+            identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+            if identity_before != identity_after or size != before.st_size:
+                raise ValueError(f"{label} changed while being read")
+            return b"".join(chunks)
+        finally:
+            os.close(file_fd)
+    finally:
+        os.close(parent_fd)
+
+
+def write_private_file_exclusive(path: Path, content: bytes, label: str = "output") -> None:
+    parent_fd = _directory_fd(path.parent)
+    try:
+        directory = os.fstat(parent_fd)
+        if (not stat.S_ISDIR(directory.st_mode) or stat.S_IMODE(directory.st_mode) & 0o077
+                or directory.st_uid != os.geteuid()):
+            raise ValueError(f"{label} directory must be owned by the current user and private mode-0700")
+        if path.name in {"", ".", ".."}:
+            raise ValueError(f"{label} path must name a new file")
+        try:
+            file_fd = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                              0o600, dir_fd=parent_fd)
+        except FileExistsError as exc:
+            raise ValueError(f"{label} already exists; refusing to overwrite") from exc
+        with os.fdopen(file_fd, "wb") as stream:
+            stream.write(content)
+    finally:
+        os.close(parent_fd)
