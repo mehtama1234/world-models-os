@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `3c7beb6e86dd31474ced4eb6991fed987b5e4b8fa770ffb81ef3463ec45eb11b` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8c7235924cfe86395d0e03d62f19de2310aa4db249d791324b3396539ac6aab4` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -678,4 +678,4 @@ Episode audit reports use schema v3 and require a detached OpenSSH attestation o
 
 ### 6.82 Verify audit reports without private-key access
 
-Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. Regressions remove the signing key after report creation and verify successfully, including a Unicode metadata value. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. Hosted validation is pending.
+Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. Regressions remove the signing key after report creation and verify successfully, including a Unicode metadata value. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. The source-pin and claims-gate steps passed for commit `0f231b6`; Platform Acceptance and PostgreSQL recovery remain in progress.
