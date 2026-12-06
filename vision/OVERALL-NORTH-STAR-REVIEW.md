@@ -495,7 +495,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `53788fae96c2c5a8c6f3980f189ac4c9993c4f30baca4eac1b1df2e49666174f` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `9ac9d52572a8f440df6563d9be3f2228ed1a31a30858ab57c585eac70fbc4543` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `d2713b2f8935b828016b71ef995a3d924bd3e3026185ee121cf11c6666772283` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
@@ -515,12 +515,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `97e4ee5538f882ff2937f7bbdd8d455559090b7da8ce98f6577cac7f5cab95dc` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `7a25f0f593c50d56f524263bf9d412bfdf9a9ead6cb223ce513a856f783b4cbe` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `fdd8cfa983222a453b7072e764adb5c3ef6bb14406b1706689e3995846c61274` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `325304f447643b5f2f02b745b1fa66488bed6ed54cd498108000796feb027643` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d54384e82bcf791af64715d77b9f9c9f7e7afe3157756ddfae21b9edd2adf36c` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0112a80d6487f773512f5c3417efa887e29cc8f357609a0f7b578cc1a4c4c03e` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -790,4 +790,9 @@ The offline exporter now independently derives pooled and per-site/task misses, 
 
 ### 6.107 Recompute pilot time savings and target status offline
 
-The offline exporter now derives each arm's physical hours from saved cycle and reset cost totals, recalculates both baseline reductions, and checks the report-level Checklist reduction alias. It also recomputes whether evidence is complete, whether any arm exceeded its frozen time budget, and whether `MET_IN_PILOT` or `NOT_MET_IN_PILOT` follows from the frozen hours target and eligibility decisions. The backend regression reseals falsified hours-reduction and target-status summaries and verifies both are rejected. The focused backend and exporter suite passes (19 tests); the full backend suite passes (290 passed, 8 skipped), all 113 standard-library field-evidence tests pass, all eight verification labs pass, and North Star source pins plus the draft-only claims gate pass. Hosted validation awaits this milestone's push and CI run. This validates arithmetic consistency in the saved unsigned receipt, not actual savings, authenticated source data, or representative physical outcomes.
+The offline exporter now derives each arm's physical hours from saved cycle and reset cost totals, recalculates both baseline reductions, and checks the report-level Checklist reduction alias. It also recomputes whether evidence is complete, whether any arm exceeded its frozen time budget, and whether `MET_IN_PILOT` or `NOT_MET_IN_PILOT` follows from the frozen hours target and eligibility decisions. The backend regression reseals falsified hours-reduction and target-status summaries and verifies both are rejected. The focused backend and exporter suite passes (19 tests); the full backend suite passes (290 passed, 8 skipped), all 113 standard-library field-evidence tests pass, all eight verification labs pass, and North Star source pins plus the draft-only claims gate pass. Hosted run `47673659843` on exact commit `cfdb3ff34e4e805c86b4c64465706b71768ff58a` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU gates. Post-run verifier `47674789538` passed and preserved artifact `15998352579` (archive digest `sha256:66d6bcc5ee95512a9bcb3af3de60eb2f648b2bd5d3706421000c1003cb032884`, expiring 2027-03-06). This validates arithmetic consistency in the saved unsigned receipt, not actual savings, authenticated source data, or representative physical outcomes.
+
+
+### 6.108 Recompute the complete pilot score card offline
+
+The offline exporter already recalculates miss counts, rates, eligibility, physical hours, savings, and target status. The exporter now recomputes the remaining score card fields—cost totals, pair counts, unnecessary holds, hold denominators/rates, and weighted loss—from each arm's action, costs, and pair count, preserving unknown values until outcomes are adjudicated. Backend acceptance exports a fully adjudicated API report through the offline exporter and reseals altered cost, pair, hold, and loss values to confirm rejection. The focused suite passes (19 tests); the full backend suite passes (290 passed, 8 skipped), all 113 field-evidence tests pass, all eight labs pass, and source-pin plus draft-only claims gates pass. Hosted validation awaits this milestone's push and CI run. This is local consistency verification only; it cannot authenticate receipt inputs or validate the physical evidence behind them.

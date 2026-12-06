@@ -146,11 +146,27 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
     totals: dict[str, dict[str, float | None]] = {}
     for name in strategies:
         totals[name] = {}
+        pairs = 0
+        held = 0
+        for row in jobs:
+            results = row.get("results")
+            arm = results.get(name) if isinstance(results, dict) else None
+            if not isinstance(arm, dict):
+                raise ValueError("saved score card lacks arm result evidence")
+            pair_count = arm.get("pairs")
+            if type(pair_count) is not int or pair_count < 0:
+                raise ValueError("saved score card has invalid pair counts")
+            pairs += pair_count
+            verdict = row["audit"]["verdict"]
+            if verdict == "RELEASE" and arm.get("action") == "HOLD":
+                held += 1
         for field in ("cycle_seconds", "reset_seconds", "operator_seconds", "inference_usd"):
             values = []
             for row in jobs:
                 results = row.get("results")
                 arm = results.get(name) if isinstance(results, dict) else None
+                if not isinstance(arm, dict):
+                    raise ValueError("saved score card lacks arm result evidence")
                 costs = arm.get("costs") if isinstance(arm, dict) else None
                 metric = costs.get(field) if isinstance(costs, dict) else None
                 if not isinstance(metric, dict) or "total" not in metric:
@@ -165,6 +181,27 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         score = scores[name]
         if not _json_equal(score.get("physical_hours"), expected_hours[name]):
             raise ValueError("saved physical hours disagree with job cost evidence")
+        if any(not _json_equal(score.get(field), value) for field, value in totals[name].items()):
+            raise ValueError("saved score cost totals disagree with job cost evidence")
+        if not _json_equal(score.get("pairs"), pairs):
+            raise ValueError("saved score pair count disagrees with job result evidence")
+        expected_held = held if adjudicated else None
+        hold_rate = held / ready if adjudicated and ready else None
+        if (not _json_equal(score.get("unnecessary_holds"), expected_held)
+                or not _json_equal(score.get("hold_denominator"), ready)
+                or not _json_equal(score.get("unnecessary_hold_rate"), hold_rate)):
+            raise ValueError("saved unnecessary-hold score disagrees with job evidence")
+        if adjudicated:
+            miss_cost = pilot.get("miss_cost")
+            unnecessary_hold_cost = pilot.get("unnecessary_hold_cost")
+            if any(isinstance(value, bool) or not isinstance(value, (int, float))
+                   for value in (miss_cost, unnecessary_hold_cost)):
+                raise ValueError("saved pilot has invalid loss weights")
+            expected_loss = expected_scores[name][0] * miss_cost + held * unnecessary_hold_cost
+        else:
+            expected_loss = None
+        if not _json_equal(score.get("loss"), expected_loss):
+            raise ValueError("saved score loss disagrees with job evidence")
 
     reductions: dict[str, float | None] = {}
     for name in baselines:

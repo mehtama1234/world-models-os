@@ -338,6 +338,12 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
     assert safe["worldos_misses"] == 0 and safe["worldos_miss_denominator"] == 10
     assert safe["eligible"] is True
 
+    # Exercise offline score, savings, eligibility, and target recomputation on
+    # a fully adjudicated report as well as the incomplete-receipt regressions.
+    receipt = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    ledger = export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)
+    assert ledger["pilot_ref"] == pilot["pilot_id"]
+
 
 def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
     spec = protocol(api, jobs=("receipt-contract",))
@@ -384,3 +390,20 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
     forged = reseal(forged)
     with pytest.raises(ValueError, match="target status disagrees"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    score_tampering = (
+        (lambda scores: scores["WorldOS"].update(cycle_seconds=99), "cost totals disagree"),
+        (lambda scores: scores["WorldOS"].update(pairs=scores["WorldOS"]["pairs"] + 1),
+         "pair count disagrees"),
+        (lambda scores: scores["WorldOS"].update(unnecessary_holds=1), "unnecessary-hold score disagrees"),
+        (lambda scores: scores["WorldOS"].update(hold_denominator=1), "unnecessary-hold score disagrees"),
+        (lambda scores: scores["WorldOS"].update(unnecessary_hold_rate=.5),
+         "unnecessary-hold score disagrees"),
+        (lambda scores: scores["WorldOS"].update(loss=1), "score loss disagrees"),
+    )
+    for tamper, error in score_tampering:
+        forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+        tamper(forged["scores"])
+        forged = reseal(forged)
+        with pytest.raises(ValueError, match=error):
+            export_pilot_field_ledger(json.dumps(forged).encode(), forged)
