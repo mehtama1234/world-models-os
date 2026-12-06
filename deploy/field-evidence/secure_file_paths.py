@@ -138,6 +138,9 @@ def write_private_file_exclusive(path: Path, content: bytes, label: str = "outpu
             raise ValueError(f"{label} already exists; refusing to overwrite") from exc
         with os.fdopen(file_fd, "wb") as stream:
             stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.fsync(parent_fd)
     finally:
         os.close(parent_fd)
 
@@ -159,5 +162,6 @@ def unlink_private_file(path: Path, label: str = "output") -> None:
         if not stat.S_ISREG(metadata.st_mode):
             raise ValueError(f"{label} must be a regular file")
         os.unlink(path.name, dir_fd=parent_fd)
+        os.fsync(parent_fd)
     finally:
         os.close(parent_fd)

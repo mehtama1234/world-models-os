@@ -507,13 +507,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `675ae15e4536e6579737bef6f9aedf5774e58239fc5f9e32429de78a24717b8f` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `8749ced2ad69869c0b69812ce16030a19dd89a7c0886676baf251c01f2a82d8f` | `complete_source_read` |
-| `deploy/field-evidence/secure_file_paths.py` | `e003cb82a394736d2cada0e5165507d9aef08fae6c146f772f82728db13d0c7c` | `complete_source_read` |
+| `deploy/field-evidence/secure_file_paths.py` | `1b4e1b9f38fced476d1ba1852fb12e1467b03181351205d381a034d987f132dc` | `complete_source_read` |
 | `deploy/field-evidence/episode_audit_attestation.py` | `b044feb5b081b487ed4bde7becd37b9c8fc4e43f4912fcb4a373ceee333590fd` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `54f7a52957f53414b618f7e67e836f62ed426475abd2878cc838588b824a2ead` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `a3363c0a39f7423b2e10b4711223f48181a6ef4070a2f1046d9571e7a7342237` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `edb77b59ea4d5ddc55f98090173b163ec6d05a71568d1830f4bdbce67301b31a` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `270fe1fa64e044550eb1f72516be30ae63e7c5d4dac7a3a6c4555dcb704c82ac` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `40cba705bb698194d59031dcdf60bb57aa2caadef4ad880b0f0b00f3b865fe04` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `6eca6fed9b0420e5a106e40ae2c56476c602d4c31364e6fee97f8cd1ecc735e3` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -720,3 +720,7 @@ Auditor signing-key reads now traverse parent directories without following syml
 ### 6.91 Keep local compute cost unknown
 
 Local kernels no longer appear as zero-cost workers. Inventory and route receipts report `UNKNOWN` for per-call local compute cost, and explicit cost caps fail closed when only unpriced candidates are available. The focused worker-routing suite passes 59 tests, covering inventory, route receipt, and capped-selection behavior. Desktop/mobile acceptance checks that the worker table and route receipt both show unknown cost. Full local platform acceptance passes 283 backend tests (8 skipped), live API smoke, production build, and 40 desktop/mobile checks; source pins and the draft-only claims gate pass. The operator guide states that local compute is not assumed free and that route estimates are not billed-cost accounting. This prevents an unsupported free-compute implication; actual compute costs and certified-decision economics remain unknown until measured and reconciled with billing records. Hosted validation is pending.
+
+### 6.92 Durably sync private field-evidence outputs
+
+The shared exclusive writer flushes and synchronizes mode-0600 artifact bytes before synchronizing the parent directory and returning. Paired-output cleanup synchronizes the directory after unlinking a partially created artifact. The focused field-evidence suite passes 104 tests. Operator documentation describes the crash-durability boundary and filesystem limitations. These calls improve local crash consistency only where the filesystem honors `fsync`; they do not establish partner provenance, source truth, or physical outcomes. Hosted validation is pending.

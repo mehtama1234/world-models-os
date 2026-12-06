@@ -178,7 +178,9 @@ class VerifySourceFilesTests(unittest.TestCase):
 
     def test_private_output_is_mode_0600_exclusive_and_path_anchored(self):
         output = self.base / "receipt.json"
-        write_private_file_exclusive(output, b"receipt")
+        with patch("secure_file_paths.os.fsync", wraps=os.fsync) as fsync:
+            write_private_file_exclusive(output, b"receipt")
+        self.assertEqual(fsync.call_count, 2)
         self.assertEqual(output.read_bytes(), b"receipt")
         self.assertEqual(os.stat(output).st_mode & 0o777, 0o600)
         with self.assertRaisesRegex(ValueError, "refusing to overwrite"):

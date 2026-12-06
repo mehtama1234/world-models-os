@@ -90,6 +90,8 @@ The audit CLI and source-manifest verifier open JSON inputs through descriptor-r
 
 The trial and pilot ledger exporters, audit-index builders, trial reconciliation CLI, and pilot-bundle report writer use the same bounded no-follow input reads and private exclusive output creation. Save these derived artifacts only under an existing directory owned by the current user with mode 0700 or stricter; new files use mode 0600, and existing targets are preserved on collision. These local filesystem controls do not prove who supplied the inputs, their provenance, or the truth and representativeness of any physical outcome.
 
+Private exclusive writes flush and synchronize the file before closing it, then synchronize the containing directory so a successful return includes the new directory entry. Cleanup after a failed paired-artifact write synchronizes the directory after unlinking the first output. This improves crash durability on filesystems that honor `fsync`; it does not guarantee persistence through hardware, storage-controller, or remote-filesystem failures.
+
 The picking-frame exporter and receipt/auditor signature verifiers also read saved responses, signatures, and allowed-signers policies through bounded stable file descriptors. Signature and policy bytes are staged into a private temporary directory before OpenSSH verification, binding the checked bytes to the verification step. Keep signer policies and source receipts in the governed partner store; these checks do not prove a key owner's real-world identity or authorization.
 
 Picking frame and assignment outputs are also created through the same private exclusive writer. If the second output cannot be created, cleanup of the first output is anchored to its validated private parent directory.
