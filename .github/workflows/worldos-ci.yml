@@ -254,6 +254,57 @@ jobs:
       - name: Test production immutable image preflight
         run: python3 -m unittest discover -s deploy/production -p 'test_*.py'
 
+      - name: Validate monitoring API mTLS Compose overlay
+        env:
+          WORLDOS_API_IMAGE: registry.example/worldos@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          WORLDOS_REVIEWER_OIDC_ISSUER: https://identity.example.invalid/
+          WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL: https://identity.example.invalid/introspect
+          WORLDOS_REVIEWER_OIDC_CLIENT_ID: worldos-ci
+          WORLDOS_REVIEWER_OIDC_AUDIENCE: worldos-ci
+          WORLDOS_ORIGINS: https://worldos.example.invalid
+          WORLDOS_METRICS_RETENTION: 30d
+          WORLDOS_ALERTMANAGER_ALLOWED_HOSTS: alerts.example.invalid
+          WORLDOS_API_TOKEN_FILE: /tmp/worldos-api-token
+          WORLDOS_METRICS_TOKEN_FILE: /tmp/worldos-metrics-token
+          WORLDOS_POSTGRES_PASSWORD_FILE: /tmp/worldos-db-password
+          WORLDOS_REVIEWER_OIDC_CLIENT_SECRET_FILE: /tmp/worldos-oidc-secret
+          WORLDOS_ALERTMANAGER_CONFIG_FILE: /tmp/worldos-alertmanager-config
+          WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE: /tmp/worldos-webhook-url
+          WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE: /tmp/worldos-webhook-token
+          WORLDOS_PROMETHEUS_WEB_CONFIG_SOURCE: ${{ github.workspace }}/deploy/production/prometheus-web.yml.example
+          WORLDOS_PROMETHEUS_SERVER_CERT_SOURCE: /tmp/prometheus-server.pem
+          WORLDOS_PROMETHEUS_SERVER_KEY_SOURCE: /tmp/prometheus-server.key
+          WORLDOS_PROMETHEUS_MTLS_CONFIG_SOURCE: ${{ github.workspace }}/deploy/production/prometheus.mtls.yml.example
+          WORLDOS_PROMETHEUS_ALERTMANAGER_CLIENT_CERT_SOURCE: /tmp/prometheus-alertmanager-client.pem
+          WORLDOS_PROMETHEUS_ALERTMANAGER_CLIENT_KEY_SOURCE: /tmp/prometheus-alertmanager-client.key
+          WORLDOS_ALERTMANAGER_WEB_CONFIG_SOURCE: ${{ github.workspace }}/deploy/production/alertmanager-web.yml.example
+          WORLDOS_ALERTMANAGER_SERVER_CERT_SOURCE: /tmp/alertmanager-server.pem
+          WORLDOS_ALERTMANAGER_SERVER_KEY_SOURCE: /tmp/alertmanager-server.key
+          WORLDOS_MONITORING_CLIENT_CA_SOURCE: /tmp/monitoring-client-ca.pem
+          WORLDOS_MONITORING_SERVER_CA_SOURCE: /tmp/monitoring-server-ca.pem
+        run: |
+          docker compose \
+            --file deploy/production/compose.yaml \
+            --file deploy/production/compose.monitoring-mtls.yaml.example \
+            config --format json > "$RUNNER_TEMP/worldos-monitoring-mtls-compose.json"
+          python3 - "$RUNNER_TEMP/worldos-monitoring-mtls-compose.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          model = json.loads(Path(sys.argv[1]).read_text())
+          prometheus = model["services"]["prometheus"]
+          alertmanager = model["services"]["alertmanager"]
+          assert "--web.config.file=/run/secrets/worldos_prometheus_web_config" in prometheus["command"]
+          assert "--web.config.file=/run/secrets/worldos_alertmanager_web_config" in alertmanager["command"]
+          mounts = [item for item in prometheus["volumes"] if item["target"] == "/etc/prometheus/prometheus.yml"]
+          assert len(mounts) == 1 and mounts[0]["source"].endswith("/deploy/production/prometheus.mtls.yml.example")
+          assert {"worldos_monitoring_client_ca", "worldos_monitoring_server_ca",
+                  "worldos_prometheus_alertmanager_client_cert", "worldos_prometheus_alertmanager_client_key"}
+          <= {item["source"] for item in prometheus["secrets"]}
+          print("Prometheus and Alertmanager API mTLS plus Prometheus-to-Alertmanager HTTPS model verified")
+          PY
+
       - name: Test partner-held source-byte verifier
         run: python3 -m unittest discover -s deploy/field-evidence -p 'test_*.py'
 

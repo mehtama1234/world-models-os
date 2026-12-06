@@ -1,0 +1,58 @@
+services:
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${WORLDOS_METRICS_RETENTION:?Set WORLDOS_METRICS_RETENTION explicitly}
+      - --web.enable-lifecycle
+      - --web.config.file=/run/secrets/worldos_prometheus_web_config
+    secrets:
+      - worldos_metrics_token
+      - worldos_prometheus_web_config
+      - worldos_prometheus_server_cert
+      - worldos_prometheus_server_key
+      - worldos_monitoring_client_ca
+      - worldos_monitoring_server_ca
+      - worldos_prometheus_alertmanager_client_cert
+      - worldos_prometheus_alertmanager_client_key
+    volumes:
+      - ${WORLDOS_PROMETHEUS_MTLS_CONFIG_SOURCE:?Set the reviewed Prometheus mTLS config file}:/etc/prometheus/prometheus.yml:ro
+      - ${WORLDOS_ALERT_RULES_FILE:-../observability/worldos-alerts.yml}:/etc/prometheus/worldos-alerts.yml:ro
+      - prometheus_data:/prometheus
+
+  alertmanager:
+    command:
+      - --config.file=/run/secrets/worldos_alertmanager_config
+      - --storage.path=/alertmanager
+      - --web.listen-address=0.0.0.0:9093
+      - --web.config.file=/run/secrets/worldos_alertmanager_web_config
+    secrets:
+      - worldos_alertmanager_config
+      - worldos_alertmanager_webhook_url
+      - worldos_alertmanager_webhook_token
+      - worldos_alertmanager_web_config
+      - worldos_alertmanager_server_cert
+      - worldos_alertmanager_server_key
+      - worldos_monitoring_client_ca
+
+secrets:
+  worldos_prometheus_web_config:
+    file: ${WORLDOS_PROMETHEUS_WEB_CONFIG_SOURCE:?Set the protected Prometheus web TLS config file}
+  worldos_prometheus_server_cert:
+    file: ${WORLDOS_PROMETHEUS_SERVER_CERT_SOURCE:?Set the Prometheus server certificate chain}
+  worldos_prometheus_server_key:
+    file: ${WORLDOS_PROMETHEUS_SERVER_KEY_SOURCE:?Set the protected Prometheus server key}
+  worldos_alertmanager_web_config:
+    file: ${WORLDOS_ALERTMANAGER_WEB_CONFIG_SOURCE:?Set the protected Alertmanager web TLS config file}
+  worldos_alertmanager_server_cert:
+    file: ${WORLDOS_ALERTMANAGER_SERVER_CERT_SOURCE:?Set the Alertmanager server certificate chain}
+  worldos_alertmanager_server_key:
+    file: ${WORLDOS_ALERTMANAGER_SERVER_KEY_SOURCE:?Set the protected Alertmanager server key}
+  worldos_monitoring_client_ca:
+    file: ${WORLDOS_MONITORING_CLIENT_CA_SOURCE:?Set the monitoring API client CA bundle}
+  worldos_monitoring_server_ca:
+    file: ${WORLDOS_MONITORING_SERVER_CA_SOURCE:?Set the monitoring API server CA bundle}
+  worldos_prometheus_alertmanager_client_cert:
+    file: ${WORLDOS_PROMETHEUS_ALERTMANAGER_CLIENT_CERT_SOURCE:?Set the Prometheus to Alertmanager client certificate}
+  worldos_prometheus_alertmanager_client_key:
+    file: ${WORLDOS_PROMETHEUS_ALERTMANAGER_CLIENT_KEY_SOURCE:?Set the protected Prometheus to Alertmanager client key}

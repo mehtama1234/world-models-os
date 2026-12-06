@@ -315,11 +315,19 @@ Each production delivery receipt now binds an opaque rule-evaluation evidence re
 
 `verify_runtime_monitoring_observation.py` validates a separately signed observation packet with exact deployment and configuration-attestation linkage, bounded observation times, and source references plus hashes for Prometheus config, alert rules, and Alertmanager config. Release `PASS` now requires that report and pins both packet and report digests with the other alert evidence. The observer must differ from the deployment-config attestor, alert operator, and reviewer; the observation must span the full alert-delivery window, and all hashes and deployment fields must match the signed declaration. The verification report expressly retains `assertions_authenticated: false`: this packet proves only the exact bytes signed by an allowlisted key, and does not authenticate the observer's identity or role, source-system origin, or loaded process state. The release suite passes 117 tests. No production runtime observation was supplied; runtime state and production alerting remain `NOT_RUN`.
 
-### 6.56 Authenticate runtime monitoring observation sources
+### 6.56 Enable operator-managed monitoring API mTLS
 
-The production Compose reference topology currently exposes Prometheus and Alertmanager APIs over the private Docker network without server TLS or client authentication. A repo-owned source collector therefore cannot yet authenticate either process endpoint. Add an operator-managed mutual TLS web configuration for both services and a bounded collector that validates endpoint names against deployment-owned CA roots, reads Prometheus loaded configuration and rules plus Alertmanager loaded configuration, hashes only the returned source data, and records the peer certificate fingerprints and UTC collection window. Do not persist raw config/API payloads because they may contain sensitive values. Require an exact match to the signed config attestation, fail closed when the service's API normalization or secret redaction prevents a defensible match, and preserve `assertions_authenticated: false` until trust roots and source authorization are separately governed. No current deployment evidence establishes these TLS identities or loaded state.
+`compose.monitoring-mtls.yaml.example` enables TLS on the Prometheus and Alertmanager web APIs and requires a client certificate issued by the configured client CA. Its reviewed web profiles use service DNS names; `prometheus.mtls.yml.example` also moves Prometheus's alert delivery to Alertmanager onto HTTPS with a client cert, server CA, and explicit `server_name`. The startup wrapper accepts this overlay and runs `verify_monitoring_api_tls.py` before Compose startup. The preflight rejects unprotected, empty, symlinked, or modified input files; it checks the exact reviewed profiles, server-auth and client-auth certificate purposes, direct CA chains, service SANs, key matches, seven-day minimum validity, and resolved Compose syntax. Its mode-0600 report exposes certificate fingerprints and configuration scope only, keeps `runtime_identity=UNKNOWN` and `assertions_authenticated=false`, and does not authenticate the live endpoint or trust-root ownership. All 57 production-preflight tests pass, including real locally generated server/client certificate chain checks. Hosted validation is pending. No production TLS material was supplied; endpoint identity remains unverified.
 
-### 6.57 Reconcile runtime rule semantics with staged rule bytes
+### 6.57 Bind monitoring source TLS evidence to release acceptance
+
+Require the exact operator TLS preflight report as release evidence and cross-check its certificate fingerprints, named service endpoints, required client authentication, CA bundle digests, and reviewed Compose model against the declared deployment. Keep endpoint identity `UNKNOWN` until live handshake evidence is collected; configuration alone must not satisfy a runtime observation.
+
+### 6.58 Collect authenticated runtime monitoring observations
+
+Bind the TLS preflight report to release evidence and add a bounded collector that uses a deployment-authorized client certificate to query Prometheus status/config and loaded rules plus Alertmanager status. Verify server names and certificate chains against deployment-owned server CA roots, retain peer certificate fingerprints, response digests, and collection times, and never persist raw responses. Fail closed when API normalization or secret redaction prevents a defensible comparison with the signed config attestation. Keep runtime assertions unauthenticated until the trust roots and observer identity/role have separate governed evidence.
+
+### 6.59 Reconcile runtime rule semantics with staged rule bytes
 
 Define a deterministic, versioned mapping from Prometheus's loaded-rule API response to the staged alert-rule source. Reject unsupported rule fields, duplicate or missing rule identities, and any semantic mismatch. Keep byte identity and semantic equivalence separate so API normalization cannot silently weaken release checks.
 
@@ -501,14 +509,21 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `00957f4f63b50bc13f75faa50f997c0679cb80d96f6cfef5a3009bcfe6c76607` | `complete_source_read` |
+| `deploy/production/README.md` | `a794bbc0eeb63114229fb71cc76331e27126f7ed049c39683700346c166fdcf4` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
-| `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
+| `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
 | `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `106c3fd119ca770bf10f0300f2784203d65ee4073c05c3c21c0f916f27b5a079` | `complete_source_read` |
+| `deploy/production/compose.monitoring-mtls.yaml.example` | `987fe66ba42686c443c394c11aefc99ea638c8744771eb25dc01b8f5e11b8334` | `complete_source_read` |
+| `deploy/production/prometheus-web.yml.example` | `9ad2f1d33aae0cbe549d36d1fca07d678121d601bfc4448e7f406908aa711ac4` | `complete_source_read` |
+| `deploy/production/alertmanager-web.yml.example` | `21e9369eff62e2d3d7977a2818e05ccb402a15360106b7b847b2e177a0ab57c7` | `complete_source_read` |
+| `deploy/production/prometheus.mtls.yml.example` | `5b50c0d024798d8b0d833dda09b7336d0f583c7361298572324910deaba2f627` | `complete_source_read` |
+| `deploy/production/verify_monitoring_api_tls.py` | `bb9105c0fefe849a606e06a6b448bd2f54843d3f6a3be238a53c47724da46dee` | `complete_source_read` |
+| `deploy/production/test_verify_monitoring_api_tls.py` | `2ca1af6875c25282da473e6a3582dd13c51d9af58ef6df6c9bd122ba84c979ba` | `complete_source_read` |
+| `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `f6e609db27c4b468e51cdd862d05fe31df6d6e74b448b3cb3de5f4dfaeff5c00` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `22fb2ca41995798be572f0b5b1a2737c35383675243b2094ef7f446cab8468a0` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |

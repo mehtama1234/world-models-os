@@ -11,6 +11,38 @@ This Compose bundle runs the API against PostgreSQL, scrapes authenticated metri
 - Prometheus and Alertmanager communicate only over the internal monitoring network. Alertmanager alone joins the separately managed alert-egress network; restrict it to the configured notification receivers. The operator-supplied Alertmanager config is mounted as a file-backed secret and is never stored in the repository.
 - API and Prometheus containers drop Linux capabilities, run read-only root filesystems, and enable `no-new-privileges`. The API image runs as UID/GID `10001:10001`.
 
+## Mutual TLS for monitoring APIs
+
+The base stack keeps both monitoring APIs on the internal Docker network and does not enable API TLS. To require mutually authenticated TLS on Prometheus and Alertmanager, use the reviewed [`compose.monitoring-mtls.yaml.example`](compose.monitoring-mtls.yaml.example) overlay with the [`start.sh`](start.sh) wrapper. This also switches Prometheus-to-Alertmanager alert delivery to HTTPS with a client certificate; the API scrape of WorldOS remains on its separate authenticated metrics token.
+
+Prepare a private directory with mode `0700`. Copy [`prometheus-web.yml.example`](prometheus-web.yml.example), [`alertmanager-web.yml.example`](alertmanager-web.yml.example), and [`prometheus.mtls.yml.example`](prometheus.mtls.yml.example) into that directory unchanged. Provide protected source files for both server certificate leaves and private keys, a client CA for Prometheus/Alertmanager to verify API clients, a server CA for the collector and Prometheus to verify service endpoints, and a Prometheus-to-Alertmanager client certificate/key signed by the client CA. Server certificates must contain exactly one PEM leaf issued directly by the configured server CA; the Prometheus leaf SAN must include `prometheus` and the Alertmanager leaf SAN must include `alertmanager`. The Prometheus client certificate must be a TLS client certificate issued directly by the client CA. Every certificate must remain valid for at least seven days. Source files must be container-readable, non-writable by group/world, and stored under the private directory.
+
+Set these source variables to absolute paths before starting:
+
+```sh
+export WORLDOS_PROMETHEUS_WEB_CONFIG_SOURCE=/secure/worldos/prometheus-web.yml
+export WORLDOS_PROMETHEUS_SERVER_CERT_SOURCE=/secure/worldos/prometheus-server.pem
+export WORLDOS_PROMETHEUS_SERVER_KEY_SOURCE=/secure/worldos/prometheus-server.key
+export WORLDOS_PROMETHEUS_MTLS_CONFIG_SOURCE=/secure/worldos/prometheus.mtls.yml
+export WORLDOS_PROMETHEUS_ALERTMANAGER_CLIENT_CERT_SOURCE=/secure/worldos/prometheus-alertmanager-client.pem
+export WORLDOS_PROMETHEUS_ALERTMANAGER_CLIENT_KEY_SOURCE=/secure/worldos/prometheus-alertmanager-client.key
+export WORLDOS_ALERTMANAGER_WEB_CONFIG_SOURCE=/secure/worldos/alertmanager-web.yml
+export WORLDOS_ALERTMANAGER_SERVER_CERT_SOURCE=/secure/worldos/alertmanager-server.pem
+export WORLDOS_ALERTMANAGER_SERVER_KEY_SOURCE=/secure/worldos/alertmanager-server.key
+export WORLDOS_MONITORING_CLIENT_CA_SOURCE=/secure/worldos/monitoring-client-ca.pem
+export WORLDOS_MONITORING_SERVER_CA_SOURCE=/secure/worldos/monitoring-server-ca.pem
+```
+
+Then supply the overlay as the third `start.sh` argument (the second argument remains the optional worker mTLS overlay; use an empty string when omitting it):
+
+```sh
+bash deploy/production/start.sh \
+  /secure/worldos/deployment/production-config-preflight.json \
+  "" deploy/production/compose.monitoring-mtls.yaml.example
+```
+
+The wrapper checks the protected input files, exact reviewed web/config profiles, server certificate purpose, SAN and CA chain, Prometheus client certificate purpose and CA chain, and resolved Compose syntax before it starts the stack. It writes a mode-0600 `production-config-preflight.monitoring-api-tls.json` sibling report with certificate and CA fingerprints. That report describes configured trust material only: running endpoint identity, client certificate issuance, trust-root ownership, runtime config state, and source truth remain `UNKNOWN`. The monitoring APIs have no host-published ports; an authorized collector must join the private monitoring network and present a certificate issued by the operator-managed client CA.
+
 The database volume is local Docker storage. Configure encrypted off-host backup, retention, monitoring storage, TLS, identity, host firewall, and secret rotation under the deployment's own controls before production use. The Prometheus UI has no host port in this stack; inspect it through an approved private network if needed.
 
 ## Prepare secrets and images
