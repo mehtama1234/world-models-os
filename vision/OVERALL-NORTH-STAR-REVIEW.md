@@ -267,6 +267,10 @@ Production preflight schema v6 requires `WORLDOS_ALERTMANAGER_ALLOWED_HOSTS` and
 
 The runtime worker TLS monitor has fixed alerts for unavailable certificate reads, entry into the configured renewal window, and visible material changes. Pinned Prometheus fixtures verify each rule fires. The production Docker stack verifies a real mounted-material change from the API metric through Prometheus and Alertmanager to the test receiver; it also injects synthetic monitor-unavailable and renewal-required envelopes into Alertmanager and verifies their fixed labels and redaction at that receiver. These two envelopes test routing, not Prometheus evaluation or the complete production alert path for those conditions. This remains synthetic evidence and does not establish destination approval, production delivery, or human response.
 
+### 6.44 Verify worker TLS alert resolution at the test receiver
+
+The production Docker acceptance verifies a material-change alert firing through the disposable Prometheus and Alertmanager path, but it does not check the resolved notification after the original mounted bytes return. Extend acceptance to restore the exact file bytes, wait until Prometheus clears the condition, and verify a single resolved webhook event with no secret or certificate data. This remains synthetic same-host behavior and does not establish production response or operator action.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
