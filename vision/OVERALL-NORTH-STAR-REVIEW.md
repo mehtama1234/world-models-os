@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `ac870f8a5ba75d1ee778b48a92b1cd790e46e68fe84016bd04c53c95cc357f74` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `f3998418a88774a33103ae2b484f150071d47b2d2744668d45039e584db0b875` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `bdabc1d457734a9502007a6113956c2f7b5975307950a13e7c3d2fdbfd03ccc5` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `cb780d3290641a8a69e574639cc9b055143175daff3ca519a7e4cbf67f5d61bf` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -515,7 +515,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `4ce69418f2cf7303a75eff442edfc1f0166edbc50e783fe049f89ffbb5e27326` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `795b9277e86073c4c993751ea2b2288ba3ab5f824fff57a69146df6e38586be4` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `38e5134eb0af6ebf4e08af5a3166b86177dd7416450b5ec31abd2c35a0de993e` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1d67fb35a5c496f6c3999d839aa3edbfbed07363d58e3ae8c0d31d81aad551bf` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -776,4 +776,8 @@ The pilot report now groups jobs by their frozen effective site/task-family pair
 
 ### 6.104 Check the pilot stratum table in browser acceptance
 
-The desktop/mobile end-to-end pilot flow now asserts that the rendered comparison table names the frozen batch site and task family and keeps the miss fields unknown before adjudication. This protects the user-visible evidence boundary alongside the API regression. The check uses only a synthetic browser fixture and does not establish partner identity, representative sampling, or physical outcomes.
+The desktop/mobile end-to-end pilot flow now asserts that both baseline rows in the rendered comparison table name the frozen batch site and task family and keep the miss fields unknown before adjudication. This protects the user-visible evidence boundary alongside the API regression. Hosted run `47668959323` passed all required gates on exact commit `dcbe7730ed46654e8ff17be02a6552695b668f96`; post-run verifier `47669958922` passed and preserved artifact `15996835234` (SHA-256 `c44418fb7883ddca3348c7676a8aa002b98aaa4b20005559cc9a8694190e5027`, expiring 2027-03-06). The check uses only a synthetic browser fixture and does not establish partner identity, representative sampling, or physical outcomes.
+
+### 6.105 Bind baseline comparison summaries into pilot field ledgers
+
+The pilot API's sealed receipt includes `baseline_comparisons`, but the offline pilot field-ledger exporter previously omitted that field from the canonical report digest, causing receipts with the current API response shape to fail reconciliation and leaving stratum eligibility outside the ledger's report digest. The exporter now includes the comparison field when present while preserving legacy receipts that predate it. A real FastAPI-to-exporter regression seals a pilot receipt and exports its ledger; additional tests verify that changing a comparison field without resealing fails and that old receipts still export. This binds the summary bytes to the receipt digest but does not authenticate the API response or independently prove the reported decision logic.

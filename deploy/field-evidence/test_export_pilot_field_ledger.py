@@ -5,8 +5,16 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+import sys
 
 from export_pilot_field_ledger import export
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "platform" / "backend"))
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from app import db
+from app.main import app
 
 
 def digest(value):
@@ -29,6 +37,8 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     core = {"pilot": pilot, "jobs": [{"job": "site-a", "audit": {
         "observations": observations, "received": len(observations)}}],
         "collection_complete": False, "scores": {}, "hours_reduction": None,
+        "baseline_comparisons": {"Checklist": {"eligible": None, "strata": []},
+                                 "Frozen gap": {"eligible": None, "strata": []}},
         "target_status": "INSUFFICIENT_EVIDENCE"}
     report_sha = digest(core)
     report = {**core, "sha256": report_sha}
@@ -40,7 +50,10 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
 
 
 def reseal(saved):
-    keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction", "target_status")
+    keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction")
+    if "baseline_comparisons" in saved:
+        keys += ("baseline_comparisons",)
+    keys += ("target_status",)
     core = {key: saved[key] for key in keys}
     report_sha = digest(core)
     report = {**core, "sha256": report_sha}
@@ -71,6 +84,18 @@ class PilotFieldLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "receipt ID or digest"):
             export(raw, saved)
 
+    def test_baseline_comparison_summary_is_bound_by_report_digest(self):
+        raw, saved = receipt()
+        saved["baseline_comparisons"]["Checklist"]["eligible"] = True
+        with self.assertRaisesRegex(ValueError, "digest"):
+            export(raw, saved)
+
+    def test_legacy_receipts_without_baseline_comparisons_still_export(self):
+        raw, saved = receipt()
+        saved.pop("baseline_comparisons")
+        raw, saved = reseal(saved)
+        self.assertEqual(export(raw, saved)["decision"], "EXPORTED_UNVERIFIED")
+
     def test_rejects_observation_outside_sample_and_duplicate_sample(self):
         raw, saved = receipt(sample=("run-a",), observed=("run-a",))
         saved["jobs"][0]["audit"]["observations"]["other"] = {
@@ -94,6 +119,44 @@ class PilotFieldLedgerTests(unittest.TestCase):
         raw, saved = reseal(saved)
         with self.assertRaisesRegex(ValueError, "episode manifest binding"):
             export(raw, saved)
+
+
+def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///" + str(tmp_path / "worldos.db"))
+    monkeypatch.setattr(db, "engine", engine)
+    with TestClient(app, base_url="http://testserver/api/v1/") as api:
+        response = api.post("picking/studies", json={
+            "study_key": "receipt-contract", "cell": "test", "gripper": "test",
+            "incumbent": "v1", "candidate": "v2", "forecast_source": "fixture",
+            "release_rule": {"allowed_failed_pairs": 0},
+            "conditions": [{"setup": "bin", "incumbent_probability": .1,
+                            "candidate_probability": .2, "minutes_per_trial": 1}],
+        })
+        assert response.status_code == 200, response.text
+        study = response.json()
+        pilot_response = api.post("picking/pilots", json={
+            "pilot_key": "receipt-contract", "site": "test-site", "task_family": "bin-picking",
+            "agreement_ref": "fixture", "consent_record_ref": "fixture",
+            "privacy_review_ref": "fixture", "retention_policy_ref": "fixture",
+            "frame_source": "fixture", "batches": [{"template_id": study["study"]["study_id"],
+                                                               "field_frame": ["run-1"]}],
+            "sample_size": 1, "max_field_failure_rate": .2, "max_miss_rate": .1,
+            "hours_reduction_target": .3, "pair_cap": 1, "max_test_seconds_per_arm": 120,
+        })
+        assert pilot_response.status_code == 200, pilot_response.text
+        pilot = pilot_response.json()
+        receipt_response = api.post(f"picking/pilots/{pilot['pilot_id']}/receipts", json={})
+        assert receipt_response.status_code == 200, receipt_response.text
+        receipt = receipt_response.json()
+        assert "baseline_comparisons" in receipt
+
+        ledger = export(receipt_response.content, receipt)
+        assert ledger["pilot_report_sha256"] == digest({
+            key: receipt[key] for key in (
+                "pilot", "jobs", "collection_complete", "scores", "hours_reduction",
+                "baseline_comparisons", "target_status",
+            )
+        })
 
     def test_accepts_and_binds_a_batch_specific_sample_size(self):
         raw, saved = receipt(sample=("run-a", "run-b"), observed=("run-a",))

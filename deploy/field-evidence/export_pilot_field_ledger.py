@@ -51,7 +51,10 @@ def _load(path: Path) -> tuple[bytes, dict[str, Any]]:
 
 
 def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
-    report_keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction", "target_status")
+    report_keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction")
+    if "baseline_comparisons" in receipt:
+        report_keys += ("baseline_comparisons",)
+    report_keys += ("target_status",)
     if not all(key in receipt for key in (*report_keys, "sha256", "receipt_id")):
         raise ValueError("saved pilot receipt is missing report or receipt identity fields")
     report_core = {key: receipt[key] for key in report_keys}
