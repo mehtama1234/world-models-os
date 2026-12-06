@@ -10,6 +10,7 @@ project="worldos-acceptance-$stack_suffix"
 network="worldos-egress-test-$stack_suffix"
 alert_network="worldos-alert-egress-test-$stack_suffix"
 secret_dir="$(mktemp -d)"
+alert_rules_dir="$(mktemp -d)"
 export WORLDOS_API_IMAGE="worldos-api:production-stack-$stack_suffix"
 export WORLDOS_POSTGRES_IMAGE="${WORLDOS_POSTGRES_IMAGE:-postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a}"
 export WORLDOS_PROMETHEUS_IMAGE="${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996}"
@@ -73,6 +74,7 @@ cleanup() {
   docker network rm "$network" >/dev/null 2>&1 || true
   docker network rm "$alert_network" >/dev/null 2>&1 || true
   docker image rm "$WORLDOS_API_IMAGE" >/dev/null 2>&1 || true
+  rm -rf "$alert_rules_dir"
   rm -rf "$secret_dir"
   return "$result"
 }
@@ -281,6 +283,34 @@ print("PASS worker mTLS through production API container")
 PY
 )"
 docker compose --project-name "$project" "${compose_files[@]}" exec -T api python -c "$mtls_probe"
+python3 - "$api_url/api/v1/metrics" "$WORLDOS_METRICS_TOKEN" <<'PY'
+import sys
+import urllib.request
+
+request = urllib.request.Request(
+    sys.argv[1], headers={"Authorization": f"Bearer {sys.argv[2]}"},
+)
+with urllib.request.urlopen(request, timeout=5) as response:
+    metrics = response.read().decode("utf-8")
+assert "worldos_worker_tls_certificate_monitor_enabled 1" in metrics
+assert "worldos_worker_tls_certificate_monitor_status 1" in metrics
+assert "worldos_worker_tls_certificate_material_changed 0" in metrics
+assert "worldos_worker_tls_certificate_renewal_window_seconds 3600" in metrics
+for bundle in ("worker_ca", "gateway_client"):
+    prefix = f'worldos_worker_tls_certificate_validity_seconds{{bundle="{bundle}"}} '
+    line = next(item for item in metrics.splitlines() if item.startswith(prefix))
+    assert float(line.removeprefix(prefix)) > 3600, line
+print("PASS worker TLS expiry and mounted identity metrics are authenticated and bounded")
+PY
+docker compose --project-name "$project" --file "$compose_file" exec -T prometheus \
+  promtool check rules /etc/prometheus/worldos-alerts.yml
+chmod 0755 "$alert_rules_dir"
+cp deploy/observability/worldos-alerts.yml "$alert_rules_dir/worldos-alerts.yml"
+cp deploy/observability/worldos-alerts.test.yml "$alert_rules_dir/worldos-alerts.test.yml"
+chmod 0644 "$alert_rules_dir"/*
+docker run --rm --network none --workdir /rules --entrypoint /bin/promtool \
+  --volume "$alert_rules_dir:/rules:ro" "$WORLDOS_PROMETHEUS_IMAGE" \
+  test rules /rules/worldos-alerts.test.yml
 
 untrusted_worker_probe="$(cat <<'PY'
 import httpx

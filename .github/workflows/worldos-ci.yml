@@ -263,6 +263,7 @@ jobs:
           printf '%s' 'worldos-ci-placeholder-token-0000000000000000' > "$token_file"
           docker run --rm \
             --user "$(id -u):$(id -g)" \
+            --workdir /etc/prometheus \
             --volume "$GITHUB_WORKSPACE/deploy/observability:/etc/prometheus:ro" \
             --volume "$token_file:/run/secrets/worldos-api-token:ro" \
             --entrypoint /bin/promtool \

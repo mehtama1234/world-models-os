@@ -45,17 +45,18 @@ WORKER_MTLS_SECRETS = {
     "worldos_worker_tls_client_cert": ("WORLDOS_WORKER_TLS_CLIENT_CERT_SOURCE", "WORLDOS_WORKER_TLS_CLIENT_CERT_FILE", "/run/secrets/worldos_worker_tls_client_cert"),
     "worldos_worker_tls_client_key": ("WORLDOS_WORKER_TLS_CLIENT_KEY_SOURCE", "WORLDOS_WORKER_TLS_CLIENT_KEY_FILE", "/run/secrets/worldos_worker_tls_client_key"),
 }
-WORKER_TLS_CONTAINER_VARS = {
-    "WORLDOS_REQUIRE_WORKER_TLS": "true",
-    **{container_var: target for _, container_var, target in WORKER_MTLS_SECRETS.values()},
-}
-WORKER_TLS_ENV_VARS = tuple(
-    variable for _, variable, _ in WORKER_MTLS_SECRETS.values()
-) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values()) + ("WORLDOS_WORKER_ALLOWED_HOSTS",)
 WORKER_ALLOWED_HOSTS_ENV = "WORLDOS_WORKER_ALLOWED_HOSTS"
 WORKER_TLS_MIN_VALIDITY_ENV = "WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS"
 DEFAULT_WORKER_TLS_MIN_VALIDITY_SECONDS = 604800
 MAX_WORKER_TLS_MIN_VALIDITY_SECONDS = 31536000
+WORKER_TLS_CONTAINER_VARS = {
+    "WORLDOS_REQUIRE_WORKER_TLS": "true",
+    WORKER_TLS_MIN_VALIDITY_ENV: str(DEFAULT_WORKER_TLS_MIN_VALIDITY_SECONDS),
+    **{container_var: target for _, container_var, target in WORKER_MTLS_SECRETS.values()},
+}
+WORKER_TLS_ENV_VARS = tuple(
+    variable for _, variable, _ in WORKER_MTLS_SECRETS.values()
+) + tuple(source for source, _, _ in WORKER_MTLS_SECRETS.values()) + ("WORLDOS_WORKER_ALLOWED_HOSTS", WORKER_TLS_MIN_VALIDITY_ENV)
 MAX_WORKER_TLS_CERT_BUNDLE_BYTES = 5 * 1024 * 1024
 MAX_WORKER_TLS_CERTIFICATES = 128
 PEM_CERTIFICATE_PATTERN = re.compile(
@@ -336,6 +337,10 @@ def _assert_worker_mtls_overlay_only_changes_tls(
     normalized = copy.deepcopy(combined)
     try:
         api = normalized["services"]["api"]
+        api_environment = api.get("environment", {})
+        minimum_validity = str(_worker_tls_min_validity_seconds(env))
+        if api_environment.get(WORKER_TLS_MIN_VALIDITY_ENV) != minimum_validity:
+            raise ValueError("worker mTLS overlay renewal window does not match the validated setting")
         for variable in WORKER_TLS_CONTAINER_VARS:
             api.get("environment", {}).pop(variable, None)
         allowed_hosts = env.get(WORKER_ALLOWED_HOSTS_ENV, "")
@@ -444,6 +449,8 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         raise ValueError("resolved Compose browser origins do not match the explicitly validated setting")
     if overlay_raw:
         for variable, expected_value in WORKER_TLS_CONTAINER_VARS.items():
+            if variable == WORKER_TLS_MIN_VALIDITY_ENV:
+                expected_value = str(_worker_tls_min_validity_seconds(env))
             if api_environment.get(variable) != expected_value:
                 raise ValueError(f"resolved Compose API setting {variable} does not match the reviewed worker mTLS overlay")
         if api_environment.get(WORKER_ALLOWED_HOSTS_ENV) != env.get(WORKER_ALLOWED_HOSTS_ENV):

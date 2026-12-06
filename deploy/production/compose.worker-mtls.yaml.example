@@ -2,6 +2,7 @@ services:
   api:
     environment:
       WORLDOS_REQUIRE_WORKER_TLS: "true"
+      WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS: ${WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS:-604800}
       WORLDOS_WORKER_ALLOWED_HOSTS: ${WORLDOS_WORKER_ALLOWED_HOSTS:?Set the exact allowed worker hostnames}
       NO_PROXY: "api,postgres,prometheus,alertmanager,localhost,127.0.0.1,${WORLDOS_WORKER_ALLOWED_HOSTS:?Set the exact allowed worker hostnames}"
       no_proxy: "api,postgres,prometheus,alertmanager,localhost,127.0.0.1,${WORLDOS_WORKER_ALLOWED_HOSTS:?Set the exact allowed worker hostnames}"

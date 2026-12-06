@@ -2,6 +2,7 @@ rule_files:
   - worldos-alerts.yml
 
 evaluation_interval: 1m
+
 tests:
   - interval: 1m
     input_series:
@@ -77,3 +78,59 @@ tests:
       - eval_time: 4m
         alertname: WorldOSWorkerRouteMetricsStorageUnavailable
         exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'worldos_worker_tls_certificate_monitor_enabled{job="worldos-api"}'
+        values: '1+0x10'
+      - series: 'worldos_worker_tls_certificate_monitor_status{job="worldos-api"}'
+        values: '1+0x10'
+      - series: 'worldos_worker_tls_certificate_validity_seconds{job="worldos-api",bundle="worker_ca"}'
+        values: '86400+0x10'
+      - series: 'worldos_worker_tls_certificate_validity_seconds{job="worldos-api",bundle="gateway_client"}'
+        values: '120+0x10'
+      - series: 'worldos_worker_tls_certificate_renewal_window_seconds{job="worldos-api"}'
+        values: '3600+0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WorldOSWorkerTLSCertificateRenewalRequired
+        exp_alerts:
+          - exp_labels:
+              bundle: gateway_client
+              job: worldos-api
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS worker TLS certificate reached its renewal window
+              description: The earliest certificate in the gateway_client bundle is inside the configured renewal window. Rotate the protected material and complete the worker TLS rotation and probe before expiry.
+
+  - interval: 1m
+    input_series:
+      - series: 'worldos_worker_tls_certificate_monitor_enabled{job="worldos-api"}'
+        values: '1+0x4'
+      - series: 'worldos_worker_tls_certificate_monitor_status{job="worldos-api"}'
+        values: '0+0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: WorldOSWorkerTLSCertificateMonitorUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: worldos-api
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS worker TLS certificate monitoring cannot read its files
+              description: The API cannot parse the configured worker CA or gateway certificate. Check protected mounts and replace malformed material.
+
+  - interval: 1m
+    input_series:
+      - series: 'worldos_worker_tls_certificate_material_changed{job="worldos-api"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: WorldOSWorkerTLSMaterialChanged
+        exp_alerts:
+          - exp_labels:
+              job: worldos-api
+              severity: ticket
+            exp_annotations:
+              summary: WorldOS worker TLS files changed after API startup
+              description: Mounted TLS file bytes differ from the process-start snapshot. Follow the deployment's recreate policy and verify a correlated worker probe before relying on the new identity.

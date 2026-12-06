@@ -255,6 +255,7 @@ class ProductionConfigTests(unittest.TestCase):
         api = combined["services"]["api"]
         api["environment"].update({
             "WORLDOS_REQUIRE_WORKER_TLS": "true",
+            "WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS": "604800",
             "WORLDOS_WORKER_ALLOWED_HOSTS": "worker.example.invalid",
             "NO_PROXY": "api,postgres,prometheus,alertmanager,localhost,127.0.0.1,worker.example.invalid",
             "no_proxy": "api,postgres,prometheus,alertmanager,localhost,127.0.0.1,worker.example.invalid",
@@ -265,12 +266,18 @@ class ProductionConfigTests(unittest.TestCase):
         api["secrets"].extend({"source": name} for name in WORKER_MTLS_SECRETS)
         combined["secrets"].update({name: {"file": "/secure/" + name} for name in WORKER_MTLS_SECRETS})
 
-        allowed_hosts_env = {"WORLDOS_WORKER_ALLOWED_HOSTS": "worker.example.invalid"}
+        allowed_hosts_env = {
+            "WORLDOS_WORKER_ALLOWED_HOSTS": "worker.example.invalid",
+            "WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS": "604800",
+        }
         _assert_worker_mtls_overlay_only_changes_tls(base, combined, allowed_hosts_env)
 
         with self.assertRaisesRegex(ValueError, "does not match the validated setting"):
             _assert_worker_mtls_overlay_only_changes_tls(
-                base, combined, {"WORLDOS_WORKER_ALLOWED_HOSTS": "other.example.invalid"},
+                base, combined, {
+                    "WORLDOS_WORKER_ALLOWED_HOSTS": "other.example.invalid",
+                    "WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS": "604800",
+                },
             )
 
         combined["services"]["api"]["image"] = "attacker@sha256:bad"

@@ -14,6 +14,7 @@ from .request_limits import (
 )
 from .request_metrics import request_metrics
 from .worker_route_metrics import worker_route_metrics
+from .worker_tls_metrics import worker_tls_metrics
 from .routers import (
     sim,
     wam,
@@ -38,6 +39,7 @@ from .routers import (
 @asynccontextmanager
 async def lifespan(app):
     db.meta.create_all(db.engine)
+    worker_tls_metrics.initialize()
     if REDIS_URL:
         from redis.asyncio import Redis
 
@@ -173,7 +175,7 @@ def prometheus_metrics(request: Request):
                 headers={"WWW-Authenticate": "Bearer"},
             )
     return PlainTextResponse(
-        request_metrics.render() + worker_route_metrics.render(db.engine),
+        request_metrics.render() + worker_route_metrics.render(db.engine) + worker_tls_metrics.render(),
         media_type="text/plain; version=0.0.4; charset=utf-8",
     )
 

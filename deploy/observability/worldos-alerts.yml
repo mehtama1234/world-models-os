@@ -63,3 +63,30 @@ groups:
         annotations:
           summary: WorldOS durable worker route metrics are unavailable
           description: The API cannot read persisted worker route counters or has buffered route observations that are not yet durable. Check database connectivity and worker-route metrics logs.
+
+      - alert: WorldOSWorkerTLSCertificateMonitorUnavailable
+        expr: worldos_worker_tls_certificate_monitor_enabled{job="worldos-api"} == 1 and worldos_worker_tls_certificate_monitor_status{job="worldos-api"} == 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS worker TLS certificate monitoring cannot read its files
+          description: The API cannot parse the configured worker CA or gateway certificate. Check protected mounts and replace malformed material.
+
+      - alert: WorldOSWorkerTLSCertificateRenewalRequired
+        expr: (worldos_worker_tls_certificate_validity_seconds{job="worldos-api"} < on(job) group_left worldos_worker_tls_certificate_renewal_window_seconds{job="worldos-api"}) and on(job) (worldos_worker_tls_certificate_monitor_enabled{job="worldos-api"} == 1) and on(job) (worldos_worker_tls_certificate_monitor_status{job="worldos-api"} == 1)
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS worker TLS certificate reached its renewal window
+          description: The earliest certificate in the {{ $labels.bundle }} bundle is inside the configured renewal window. Rotate the protected material and complete the worker TLS rotation and probe before expiry.
+
+      - alert: WorldOSWorkerTLSMaterialChanged
+        expr: worldos_worker_tls_certificate_material_changed{job="worldos-api"} == 1
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: WorldOS worker TLS files changed after API startup
+          description: Mounted TLS file bytes differ from the process-start snapshot. Follow the deployment's recreate policy and verify a correlated worker probe before relying on the new identity.
