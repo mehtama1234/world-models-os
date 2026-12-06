@@ -139,6 +139,13 @@ class PilotFieldLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "episode manifest binding"):
             export(raw, saved)
 
+    def test_rejects_unrecognized_observation_fields(self):
+        raw, saved = receipt(sample=("run-a",), observed=("run-a",))
+        saved["jobs"][0]["audit"]["observations"]["run-a"]["unverified_override"] = "release"
+        raw, saved = reseal(saved)
+        with self.assertRaisesRegex(ValueError, "observation has unknown fields"):
+            export(raw, saved)
+
 
 
     def test_accepts_and_binds_a_batch_specific_sample_size(self):

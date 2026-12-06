@@ -17,6 +17,16 @@ from secure_file_paths import read_bounded_regular_file, write_private_file_excl
 LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v1"
 MAX_INPUT_BYTES = 64 * 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+PILOT_FIELD_OBSERVATION_FIELDS = frozenset({
+    "observation_id", "sha256", "pilot_id", "candidate", "physical_run_ref", "measured_at", "operator",
+    "items_lifted", "cycle_seconds", "intervened", "pick_succeeded", "reset_seconds", "operator_seconds",
+    "inference_usd", "episode_manifest_id", "failed", "basis", "episode_manifest_sha256",
+    "source_episode_sha256", "study_ref", "trial_ref", "source_hash_status", "source_verification_receipt_ref",
+    "source_verification_receipt_sha256", "source_verification_claimed_source_sha256",
+    "source_verification_receipt_link_status", "source_verification_receipt_content_status", "consent_status",
+    "privacy_review_status", "retention_status", "episode_manifest_binding_status", "field_validation_status",
+    "review_status", "claims_allowed",
+})
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -110,6 +120,8 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                     or not isinstance(observation.get("failed"), bool)
                     or not isinstance(observation.get("intervened"), bool)):
                 raise ValueError("saved field audit has invalid observation evidence")
+            if set(observation) - PILOT_FIELD_OBSERVATION_FIELDS:
+                raise ValueError("saved field audit observation has unknown fields")
             if metric == "double_pick":
                 items_lifted = observation.get("items_lifted")
                 if type(items_lifted) is not int:
