@@ -134,9 +134,17 @@ python3 deploy/economics/retention.py verify \
   --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
   --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
   --report-out /secure/worldos/economics/s3-retention-capture/retention-verification.json
+
+python3 deploy/economics/verify_retention_aws_s3_capture.py \
+  --bundle /secure/worldos/economics/portable-evidence.zip \
+  --capture-dir /secure/worldos/economics/s3-retention-capture \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256
 ```
 
 The capture stops if the requested immutable version does not match, the returned bytes differ, server-side encryption or versioning is absent, Object Lock does not cover the requested window, public access controls are incomplete, or the bucket policy/object ACL is public. It writes a reviewable record patch and exact raw provider responses. The manifest's `provider_queried=true` means these AWS CLI requests returned successfully in the local capture process; it does not mean the offline retention verifier independently queried AWS. The verifier keeps `provider_queried=false`, `assertions_authenticated=false`, and `offhost_retention_verified=false` because its inputs and local AWS CLI configuration are still operator controlled. AWS CLI endpoint overrides, credential custody, account control, response authenticity, independent storage custody, and reviewer qualifications are not verified by this tool. Use a trusted host and inspect its AWS CLI configuration before relying on the capture.
+
+`verify_retention_aws_s3_capture.py` performs no provider calls. It revalidates the signed source bundle and recomputes the capture relationships across the raw provider/access/restore files, exact retrieved object bytes, capture manifest, record patch, and retention record. It rejects contradictory object versions, policy captures that no longer meet the safety checks, edited files, and mismatched record/patch sections. Its `READY_FOR_OFFLINE_RECORD_REVIEW` result is a byte-consistency result for local evidence only; it does not authenticate an AWS response or operator assertion.
 
 Complete the initialized `retention-record.json` only from the organization's retention process. Set `object.sha256` and `object.size_bytes` to the uploaded archive values, and record the immutable provider version. Set `protection.observed_utc` to the declared observation time and `retain_until_utc` to the provider-declared expiry; verification checks that the expiry covers `policy.minimum_retention_days` and has not elapsed. Save bounded raw captures at the paths listed in `evidence` and record their SHA-256 values. Include exactly one capture for each required kind: `provider_object_capture`, `access_policy_capture`, and `restore_capture`. Finally, place the object retrieved from that version at `--restored-bundle`, and record its digest and restore start/completion times. A locally consistent record remains an operator assertion and does not establish that the provider actually retained or returned those bytes.
 

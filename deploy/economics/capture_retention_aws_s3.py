@@ -283,6 +283,110 @@ def capture(*, bundle_path: Path, output_dir: Path, bucket: str, key: str, versi
         raise
 
 
+def verify_capture(*, bundle_path: Path, capture_dir: Path,
+                   preparer_allowed_signers_sha256: str,
+                   reviewer_allowed_signers_sha256: str) -> dict[str, Any]:
+    """Cross-check a saved S3 capture packet without contacting AWS."""
+    try:
+        directory_info = capture_dir.lstat()
+    except OSError as exc:
+        raise CaptureError("capture directory is unavailable") from exc
+    if (not stat.S_ISDIR(directory_info.st_mode) or stat.S_ISLNK(directory_info.st_mode)
+            or stat.S_IMODE(directory_info.st_mode) != 0o700):
+        raise CaptureError("capture directory must be a real mode-0700 directory")
+
+    def load_json(name: str, limit: int = MAX_PROVIDER_RESPONSE_BYTES) -> dict[str, Any]:
+        raw = retention._read_beneath(capture_dir, name, name, limit)
+        try:
+            value = json.loads(raw.decode("utf-8"), object_pairs_hook=retention._pairs,
+                               parse_constant=lambda token: (_ for _ in ()).throw(ValueError(token)))
+        except (UnicodeError, json.JSONDecodeError, retention.RetentionError, ValueError) as exc:
+            raise CaptureError(f"{name} is not unambiguous JSON") from exc
+        if not isinstance(value, dict):
+            raise CaptureError(f"{name} must be a JSON object")
+        return value
+
+    manifest = load_json("capture-manifest.json")
+    expected_outputs = {
+        "retrieved_bundle": "retrieved-economics-evidence.zip",
+        "retention_record": "retention-record.json",
+        "record_patch": "retention-record-patch.json",
+        "provider_capture": "provider-object.json",
+        "access_policy_capture": "access-policy.json",
+        "restore_capture": "restore.json",
+    }
+    if (manifest.get("schema_version") != 1 or manifest.get("provider") != "aws-s3"
+            or manifest.get("decision") != "READY_FOR_OFFLINE_RECORD_REVIEW"
+            or manifest.get("output_files") != expected_outputs
+            or type(manifest.get("minimum_retention_days")) is not int
+            or not 1 <= manifest["minimum_retention_days"] <= 36_500):
+        raise CaptureError("capture manifest does not match the AWS S3 capture schema")
+    source = evidence_bundle.verify_bundle(
+        bundle_path, preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+    )
+    if (manifest.get("source_bundle_sha256") != source["bundle_sha256"]
+            or manifest.get("source_bundle_size_bytes") != source["bundle_size_bytes"]):
+        raise CaptureError("capture manifest does not bind the supplied signed bundle")
+
+    provider = load_json(expected_outputs["provider_capture"])
+    access = load_json(expected_outputs["access_policy_capture"])
+    restore = load_json(expected_outputs["restore_capture"])
+    record = load_json(expected_outputs["retention_record"], retention.MAX_RECORD_BYTES)
+    patch = load_json(expected_outputs["record_patch"], retention.MAX_RECORD_BYTES)
+    identity = provider.get("caller_identity", {})
+    bucket, key, version_id = provider.get("bucket"), provider.get("key"), provider.get("version_id")
+    if (not isinstance(bucket, str) or not isinstance(key, str) or not isinstance(version_id, str)
+            or provider.get("schema_version") != 1 or provider.get("provider") != "aws-s3"
+            or provider.get("head_object", {}).get("VersionId") != version_id
+            or restore.get("version_id") != version_id or restore.get("bucket") != bucket
+            or restore.get("key") != key):
+        raise CaptureError("provider and restore captures disagree on the exact S3 object version")
+    if (access.get("schema_version") != 1 or access.get("provider") != "aws-s3"
+            or access.get("bucket") != bucket):
+        raise CaptureError("access-policy capture does not match the provider capture")
+    retained = provider.get("object_retention", {})
+    legal_hold = provider.get("object_legal_hold", {})
+    _validate_capture(
+        bucket, version_id, source, identity, provider.get("head_object", {}), retained,
+        legal_hold, provider.get("bucket_versioning", {}), provider.get("bucket_object_lock", {}),
+        provider.get("bucket_encryption", {}), access.get("public_access_block", {}),
+        access.get("bucket_policy_status", {}), access.get("object_acl", {}),
+        manifest.get("minimum_retention_days"),
+    )
+    retrieved_path = capture_dir / expected_outputs["retrieved_bundle"]
+    retrieved = retention._read_beneath(capture_dir, expected_outputs["retrieved_bundle"],
+                                         "retrieved S3 bundle", MAX_CAPTURE_FILE_BYTES)
+    retrieved_sha = hashlib.sha256(retrieved).hexdigest()
+    if (retrieved_sha != source["bundle_sha256"] or len(retrieved) != source["bundle_size_bytes"]
+            or restore.get("retrieved_bundle_sha256") != retrieved_sha
+            or restore.get("retrieved_bundle_size_bytes") != len(retrieved)
+            or restore.get("get_object_response", {}).get("VersionId") != version_id):
+        raise CaptureError("retrieved bundle or restore receipt does not match the signed version")
+    for section in ("object", "protection", "policy", "restore", "operator", "evidence"):
+        if record.get(section) != patch.get(section):
+            raise CaptureError(f"retention record and review patch disagree in {section}")
+    if identity.get("Arn") != manifest.get("caller_principal"):
+        raise CaptureError("capture manifest caller does not match the captured STS identity")
+    report = retention.verify_record(
+        bundle_path, capture_dir / expected_outputs["retention_record"], capture_dir,
+        retrieved_path, preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+    )
+    return {
+        "schema_version": 1, "decision": "READY_FOR_OFFLINE_RECORD_REVIEW",
+        "provider": "aws-s3", "capture_manifest_sha256": hashlib.sha256(
+            retention._read_beneath(capture_dir, "capture-manifest.json", "capture manifest",
+                                    MAX_PROVIDER_RESPONSE_BYTES)
+        ).hexdigest(),
+        "source_bundle_sha256": source["bundle_sha256"], "record_decision": report["decision"],
+        "provider_queried": False, "assertions_authenticated": False,
+        "offhost_retention_verified": False, "reviewer_identity_verified": False,
+        "reviewer_qualification_verified": False,
+        "scope": "offline byte and record consistency only; no AWS query or provider authentication",
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)

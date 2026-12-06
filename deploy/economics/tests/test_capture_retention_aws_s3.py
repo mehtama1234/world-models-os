@@ -143,6 +143,29 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertEqual(report["decision"], "READY_FOR_INDEPENDENT_REVIEW")
         self.assertFalse(report["provider_queried"])
         self.assertFalse(report["offhost_retention_verified"])
+        offline_report = capture_module.verify_capture(
+            bundle_path=self.case.bundle, capture_dir=output,
+            preparer_allowed_signers_sha256=self.case.preparer_sha,
+            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+        )
+        self.assertEqual(offline_report["decision"], "READY_FOR_OFFLINE_RECORD_REVIEW")
+        self.assertEqual(offline_report["record_decision"], "READY_FOR_INDEPENDENT_REVIEW")
+        self.assertFalse(offline_report["provider_queried"])
+
+    def test_offline_verifier_rejects_capture_policy_byte_changes(self):
+        output = self.parent / "tamper-capture"
+        self._capture(output)
+        access_path = output / "access-policy.json"
+        access = json.loads(access_path.read_text())
+        access["bucket_policy_status"]["PolicyStatus"]["IsPublic"] = True
+        access_path.write_text(json.dumps(access))
+        access_path.chmod(0o600)
+        with self.assertRaisesRegex(capture_module.CaptureError, "policy status is public or unknown"):
+            capture_module.verify_capture(
+                bundle_path=self.case.bundle, capture_dir=output,
+                preparer_allowed_signers_sha256=self.case.preparer_sha,
+                reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+            )
 
     def test_rejects_public_bucket_policy_and_cleans_partial_capture(self):
         os.environ["WORLDOS_FAKE_AWS_PUBLIC"] = "1"
