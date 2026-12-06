@@ -91,15 +91,15 @@ def validate_telemetry_retention_record(
         "schema_version", "record_id", "decision", "observed_utc", "scope", "object",
         "protection", "policy", "restore", "review", "evidence",
     }:
-        raise ValueError("telemetry retention record fields do not match schema version 1")
-    if record["schema_version"] != 1:
-        raise ValueError("telemetry retention schema_version must equal 1")
+        raise ValueError("telemetry retention record fields do not match schema version 2")
+    if record["schema_version"] != 2:
+        raise ValueError("telemetry retention schema_version must equal 2")
     if not isinstance(record["record_id"], str) or not IDENTIFIER_RE.fullmatch(record["record_id"]):
         raise ValueError("telemetry retention record_id is invalid")
     if not isinstance(record["decision"], str) or record["decision"] not in {"PASS", "NOT_RUN", "HOLD"}:
         raise ValueError("telemetry retention decision must be PASS, HOLD, or NOT_RUN")
     if record["decision"] != "PASS":
-        return {"schema_version": 1, "record_id": record["record_id"],
+        return {"schema_version": 2, "record_id": record["record_id"],
                 "decision": record["decision"], "checks_valid": True,
                 "assertions_authenticated": False, "evidence_files_verified": 0,
                 "scope": "not an off-host telemetry retention acceptance"}
@@ -199,6 +199,7 @@ def validate_telemetry_retention_record(
     review = record["review"]
     if not isinstance(review, dict) or set(review) != {
         "operator_principal", "independent_reviewer_principal", "reviewed_utc", "review_status",
+        "qualification_ref", "qualification_policy_sha256", "conflict_check_ref",
     }:
         raise ValueError("telemetry review fields are invalid")
     operator, reviewer = review["operator_principal"], review["independent_reviewer_principal"]
@@ -210,6 +211,12 @@ def validate_telemetry_retention_record(
         raise ValueError("reviewed_utc must not precede telemetry restore completion")
     if review["review_status"] != "OPERATOR_REPORTED_UNVERIFIED":
         raise ValueError("telemetry review status must preserve OPERATOR_REPORTED_UNVERIFIED")
+    if not isinstance(review["qualification_ref"], str) or not review["qualification_ref"].strip():
+        raise ValueError("telemetry review qualification_ref must be a non-empty reference")
+    if not isinstance(review["qualification_policy_sha256"], str) or not SHA256_RE.fullmatch(review["qualification_policy_sha256"]):
+        raise ValueError("telemetry review qualification_policy_sha256 must be lowercase SHA-256")
+    if not isinstance(review["conflict_check_ref"], str) or not review["conflict_check_ref"].strip():
+        raise ValueError("telemetry review conflict_check_ref must be a non-empty reference")
 
     evidence = record["evidence"]
     if not isinstance(evidence, list) or not evidence:
@@ -238,7 +245,7 @@ def validate_telemetry_retention_record(
     if evidence_bytes > MAX_EVIDENCE_TOTAL_BYTES:
         raise ValueError("telemetry evidence exceeds 100 MiB total")
 
-    return {"schema_version": 1, "record_id": record["record_id"], "decision": "PASS",
+    return {"schema_version": 2, "record_id": record["record_id"], "decision": "PASS",
             "checks_valid": True, "observed_utc": record["observed_utc"],
             "deployment_ref": scope["deployment_ref"],
             "source_prometheus_version": scope["prometheus_version"],
@@ -255,6 +262,12 @@ def validate_telemetry_retention_record(
             "restore_completed_utc": restore["completed_utc"],
             "restore_duration_seconds": elapsed, "query_check_ref": restore["query_check_ref"],
             "evidence_files_verified": evidence_file_count, "evidence_bytes_verified": evidence_bytes,
+            "independent_reviewer_principal": reviewer,
+            "reviewed_utc": review["reviewed_utc"],
+            "qualification_ref": review["qualification_ref"],
+            "qualification_policy_sha256": review["qualification_policy_sha256"],
+            "conflict_check_ref": review["conflict_check_ref"],
+            "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
             "signature_verified": False, "signer_principal": None,
             "assertions_authenticated": False,
             "scope": "declared telemetry object metadata and exact staged evidence bytes; provider facts and reviewer qualification are not authenticated"}

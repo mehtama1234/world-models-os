@@ -10,11 +10,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from monitoring_evidence_bundle import BundleError, export_bundle
+from reviewer_authorization import REVIEWER_AUTHORIZATION_NAMESPACE
 from test_monitoring_evidence_bundle import MonitoringEvidenceBundleTests
 from verify_monitoring_evidence_retention import (
     RetentionError,
     REVIEW_SIGNATURE_NAMESPACE,
-    REVIEWER_AUTHORIZATION_NAMESPACE,
     initialize_record,
     main as retention_main,
     verify_record,

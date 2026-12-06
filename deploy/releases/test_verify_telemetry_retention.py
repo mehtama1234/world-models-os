@@ -69,6 +69,9 @@ class TelemetryRetentionTests(unittest.TestCase):
                 "operator_principal": "metrics-operator",
                 "independent_reviewer_principal": "metrics-reviewer",
                 "reviewed_utc": "2026-12-05T13:00:00Z",
+                "qualification_ref": "qualification:metrics-reviewer-17",
+                "qualification_policy_sha256": "b" * 64,
+                "conflict_check_ref": "conflict-check:metrics-reviewer-17",
                 "review_status": "OPERATOR_REPORTED_UNVERIFIED",
             },
             "evidence": [{"path": "provider-capture.json", "sha256": hashlib.sha256(raw).hexdigest()}],
@@ -162,7 +165,7 @@ class TelemetryRetentionTests(unittest.TestCase):
                                                 expected_retention="30d")
 
     @unittest.skipUnless(shutil.which("ssh-keygen"), "OpenSSH client is unavailable")
-    def test_release_gate_requires_signed_report_digest_pin(self):
+    def test_release_gate_requires_signed_review_and_authority_credential(self):
         record = self.make_pass()
         raw = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode()
         packet_path = self.root / "retention-record.json"
@@ -178,14 +181,52 @@ class TelemetryRetentionTests(unittest.TestCase):
                         "worldos-telemetry-retention-v1", str(packet_path)],
                        check=True, capture_output=True, timeout=30)
         signature = Path(str(packet_path) + ".sig")
+
+        authority_key = self.root / "qualification-authority-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(authority_key)],
+                       check=True, capture_output=True, timeout=30)
+        authority_public = Path(str(authority_key) + ".pub").read_text().split()
+        authority_signers = self.root / "qualification-authority-signers"
+        authority_signers.write_text(f"qualification-authority {authority_public[0]} {authority_public[1]}\n")
+        authority_signers_sha256 = hashlib.sha256(authority_signers.read_bytes()).hexdigest()
+        credential = {
+            "schema_version": 1, "credential_id": "telemetry-review-credential-1",
+            "reviewer_principal": "metrics-reviewer",
+            "review_allowed_signers_sha256": signers_sha256,
+            "qualification_ref": record["review"]["qualification_ref"],
+            "qualification_policy_sha256": record["review"]["qualification_policy_sha256"],
+            "scopes": ["private_telemetry_retention"],
+            "valid_from_utc": "2026-12-01T00:00:00Z",
+            "valid_until_utc": "2026-12-31T00:00:00Z",
+        }
+        credential_path = self.root / "reviewer-authorization.json"
+        credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
+                        "worldos-reviewer-authorization-v1", str(credential_path)],
+                       check=True, capture_output=True, timeout=30)
+        credential_signature = Path(str(credential_path) + ".sig")
+        credential_bytes = credential_path.read_bytes()
+
         initial_report = validate_telemetry_retention_record(record, self.evidence_root,
                                                              expected_retention="30d")
-        initial_report.update({"record_sha256": hashlib.sha256(raw).hexdigest(),
-                               "signature_verified": True, "signer_principal": "metrics-reviewer",
-                               "allowed_signers_sha256": signers_sha256})
+        initial_report.update({
+            "record_sha256": hashlib.sha256(raw).hexdigest(),
+            "signature_verified": True,
+            "review_signature_sha256": hashlib.sha256(signature.read_bytes()).hexdigest(),
+            "signer_principal": "metrics-reviewer",
+            "allowed_signers_sha256": signers_sha256,
+            "reviewer_authorization_credential_signature_verified": True,
+            "reviewer_authorization_credential_sha256": hashlib.sha256(credential_path.read_bytes()).hexdigest(),
+            "reviewer_authorization_signature_sha256": hashlib.sha256(credential_signature.read_bytes()).hexdigest(),
+            "qualification_authority_principal": "qualification-authority",
+            "qualification_authority_allowed_signers_sha256": authority_signers_sha256,
+            "reviewer_identity_verified": False,
+            "reviewer_qualification_verified": False,
+        })
         initial_report["scope"] = (
-            "declared telemetry object metadata and exact staged evidence bytes; signature proves "
-            "configured-key possession only; provider facts and reviewer qualification are not authenticated"
+            "declared telemetry object metadata and exact staged evidence bytes; reviewer authorization signature "
+            "validates a scoped declaration only; identity, qualification, provider facts, and independent judgment "
+            "are not authenticated"
         )
         initial_report["assertions_authenticated"] = False
         report_bytes = (json.dumps(initial_report, sort_keys=True, indent=2) + "\n").encode()
@@ -195,14 +236,34 @@ class TelemetryRetentionTests(unittest.TestCase):
             {"ref": "evidence://release/telemetry-retention-report", "sha256": report_digest},
         ]}}}
         output = self.root / "verified-report.json"
+        verification_args = (
+            credential_path, credential_signature, authority_signers, "qualification-authority",
+            authority_signers_sha256,
+        )
+        credential["scopes"] = ["monitoring_evidence_retention"]
+        credential_path.write_text(json.dumps(credential, sort_keys=True, indent=2) + "\n")
+        with self.assertRaisesRegex(ValueError, "scope must be private_telemetry_retention only"):
+            verify_pass_telemetry_retention(
+                release_record, packet_path, self.evidence_root, self.root / "bad-scope-report.json",
+                signature, signers, "metrics-reviewer", signers_sha256, *verification_args,
+                expected_retention="30d")
+        credential_path.write_bytes(credential_bytes)
         with self.assertRaisesRegex(ValueError, "allowed-signers policy does not match its pinned digest"):
             verify_pass_telemetry_retention(
                 release_record, packet_path, self.evidence_root, self.root / "bad-digest-report.json",
-                signature, signers, "metrics-reviewer", "b" * 64, expected_retention="30d")
-        self.assertEqual(verify_pass_telemetry_retention(
+                signature, signers, "metrics-reviewer", "b" * 64, *verification_args,
+                expected_retention="30d")
+        digest = verify_pass_telemetry_retention(
             release_record, packet_path, self.evidence_root, output, signature, signers,
-            "metrics-reviewer", signers_sha256, expected_retention="30d"), report_digest)
-        self.assertFalse(json.loads(output.read_text())["assertions_authenticated"])
+            "metrics-reviewer", signers_sha256, *verification_args, expected_retention="30d")
+        self.assertEqual(digest, report_digest)
+        report = json.loads(output.read_text())
+        self.assertFalse(report["assertions_authenticated"])
+        self.assertFalse(report["reviewer_identity_verified"])
+        self.assertFalse(report["reviewer_qualification_verified"])
+        self.assertTrue(report["reviewer_authorization_credential_signature_verified"])
+        self.assertEqual(report["reviewer_authorization_credential_sha256"],
+                         hashlib.sha256(credential_path.read_bytes()).hexdigest())
 
     def test_rejects_review_principal_mismatch(self):
         record = self.make_pass()
@@ -213,6 +274,8 @@ class TelemetryRetentionTests(unittest.TestCase):
                 {"checks": {"private_telemetry_and_alerting": {"evidence": []}}},
                 packet, self.evidence_root, self.root / "out.json",
                 self.root / "signature", self.root / "signers", "wrong-reviewer", "a" * 64,
+                self.root / "credential.json", self.root / "credential.sig",
+                self.root / "authority-signers", "qualification-authority", "d" * 64,
                 expected_retention="30d")
 
 

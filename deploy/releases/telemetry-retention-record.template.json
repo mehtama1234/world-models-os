@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "record_id": "TELEMETRY-RETENTION-TEMPLATE",
   "decision": "NOT_RUN",
   "observed_utc": null,
@@ -43,6 +43,9 @@
     "operator_principal": null,
     "independent_reviewer_principal": null,
     "reviewed_utc": null,
+    "qualification_ref": null,
+    "qualification_policy_sha256": null,
+    "conflict_check_ref": null,
     "review_status": "NOT_RUN"
   },
   "evidence": []

@@ -28,6 +28,7 @@ from verify_telemetry_retention import (
     MAX_PACKET_BYTES, _unique_object as _unique_retention_object,
     validate_telemetry_retention_record, verify_signature as verify_telemetry_signature,
 )
+from reviewer_authorization import verify_reviewer_credential as _verify_reviewer_credential
 from verify_alert_delivery import (
     verify_packet as verify_alert_delivery_packet,
 )
@@ -611,6 +612,9 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
 def verify_pass_telemetry_retention(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     signature: Path, allowed_signers: Path, principal: str, allowed_signers_sha256: str,
+    reviewer_credential: Path, reviewer_credential_signature: Path,
+    qualification_authority_allowed_signers: Path, qualification_authority_principal: str,
+    qualification_authority_allowed_signers_sha256: str,
     *, expected_retention: str,
 ) -> str:
     """Validate and signature-check telemetry retention declarations, then pin report."""
@@ -633,12 +637,39 @@ def verify_pass_telemetry_retention(
     if report.get("decision") != "PASS" or report.get("checks_valid") is not True:
         raise ValueError("off-host telemetry retention packet must validate PASS")
     verify_telemetry_signature(raw, signature, allowed_signers, principal)
+    try:
+        reviewed_utc = datetime.fromisoformat(review["reviewed_utc"].replace("Z", "+00:00"))
+        authorization = _verify_reviewer_credential(
+            reviewer_credential, reviewer_credential_signature,
+            qualification_authority_allowed_signers, qualification_authority_principal,
+            qualification_authority_allowed_signers_sha256,
+            reviewer_principal=principal,
+            reviewer_allowed_signers_sha256=allowed_signers_sha256,
+            qualification_ref=review["qualification_ref"],
+            qualification_policy_sha256=review["qualification_policy_sha256"],
+            reviewed_utc=reviewed_utc, runner=subprocess.run,
+            required_scope="private_telemetry_retention",
+        )
+    except (KeyError, AttributeError, TypeError, ValueError) as exc:
+        raise ValueError(f"telemetry reviewer authorization credential failed verification: {exc}") from exc
     report["record_sha256"] = hashlib.sha256(raw).hexdigest()
     report["signature_verified"] = True
+    report["review_signature_sha256"] = hashlib.sha256(signature.read_bytes()).hexdigest()
     report["signer_principal"] = principal
     report["allowed_signers_sha256"] = allowed_signers_sha256
+    report["reviewer_authorization_credential_signature_verified"] = True
+    report["reviewer_authorization_credential_sha256"] = authorization["credential_sha256"]
+    report["reviewer_authorization_signature_sha256"] = authorization["signature_sha256"]
+    report["qualification_authority_principal"] = authorization["authority_principal"]
+    report["qualification_authority_allowed_signers_sha256"] = authorization["authority_allowed_signers_sha256"]
+    report["reviewer_identity_verified"] = False
+    report["reviewer_qualification_verified"] = False
     report["assertions_authenticated"] = False
-    report["scope"] = "declared telemetry object metadata and exact staged evidence bytes; signature proves configured-key possession only; provider facts and reviewer qualification are not authenticated"
+    report["scope"] = (
+        "declared telemetry object metadata and exact staged evidence bytes; reviewer authorization signature "
+        "validates a scoped declaration only; identity, qualification, provider facts, and independent judgment "
+        "are not authenticated"
+    )
     output = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(output).hexdigest()
     evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
@@ -1206,6 +1237,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--telemetry-retention-allowed-signers", type=Path, help="governed telemetry-review allowed-signers policy")
     parser.add_argument("--telemetry-retention-principal", help="principal expected in the telemetry packet signature")
     parser.add_argument("--telemetry-retention-allowed-signers-sha256", help="expected SHA-256 of the telemetry-review allowlist")
+    parser.add_argument("--telemetry-reviewer-credential", type=Path, help="qualification-authority-signed telemetry reviewer credential")
+    parser.add_argument("--telemetry-reviewer-credential-signature", type=Path, help="OpenSSH signature over the exact reviewer credential bytes")
+    parser.add_argument("--telemetry-qualification-authority-allowed-signers", type=Path, help="pinned allowed-signers policy for telemetry reviewer credentials")
+    parser.add_argument("--telemetry-qualification-authority-principal", help="qualification authority principal expected in the credential signature")
+    parser.add_argument("--telemetry-qualification-authority-allowed-signers-sha256", help="expected SHA-256 of the qualification authority policy")
     parser.add_argument("--worker-acceptance-record", type=Path, help="cross-host worker acceptance packet JSON")
     parser.add_argument("--worker-acceptance-evidence-root", type=Path, help="root containing the packet's staged evidence files")
     parser.add_argument("--worker-acceptance-report-out", type=Path, help="write the deterministic worker acceptance verification report")
@@ -1277,8 +1313,12 @@ def main(argv: list[str] | None = None) -> int:
         if any(value is None for value in (args.telemetry_retention_record, args.telemetry_retention_evidence_root,
                                            args.telemetry_retention_report_out, args.telemetry_retention_signature,
                                            args.telemetry_retention_allowed_signers, args.telemetry_retention_principal,
-                                           args.telemetry_retention_allowed_signers_sha256)):
-            print("ERROR: signed telemetry retention record, evidence root, report output, signature, allowlist, principal, and allowlist digest are required for a PASS decision", file=sys.stderr)
+                                           args.telemetry_retention_allowed_signers_sha256,
+                                           args.telemetry_reviewer_credential, args.telemetry_reviewer_credential_signature,
+                                           args.telemetry_qualification_authority_allowed_signers,
+                                           args.telemetry_qualification_authority_principal,
+                                           args.telemetry_qualification_authority_allowed_signers_sha256)):
+            print("ERROR: signed telemetry retention packet, reviewer credential, authority signature and policies, evidence root, report output, and signer principals/digests are required for a PASS decision", file=sys.stderr)
             return 1
         if any(value is None for value in (args.worker_acceptance_record, args.worker_acceptance_evidence_root,
                                            args.worker_acceptance_report_out, args.worker_review_assertion,
@@ -1345,6 +1385,10 @@ def main(argv: list[str] | None = None) -> int:
                 args.telemetry_retention_report_out, args.telemetry_retention_signature,
                 args.telemetry_retention_allowed_signers, args.telemetry_retention_principal,
                 args.telemetry_retention_allowed_signers_sha256,
+                args.telemetry_reviewer_credential, args.telemetry_reviewer_credential_signature,
+                args.telemetry_qualification_authority_allowed_signers,
+                args.telemetry_qualification_authority_principal,
+                args.telemetry_qualification_authority_allowed_signers_sha256,
                 expected_retention=expected_retention,
             )
             verify_pass_worker_acceptance(

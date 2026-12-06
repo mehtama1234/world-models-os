@@ -365,7 +365,7 @@ The verifier now requires an authority-signed credential whenever it binds an `A
 
 ### 6.67 Apply reviewer authorization credentials to release acceptance
 
-Carry the bounded credential model into the production release `PASS` path for off-host telemetry retention. Require the telemetry reviewer credential to bind the exact review principal, signer policy, qualification policy/reference, narrow release-evidence scope, and review-time validity window; bind its authority signature and all verification bytes into the deterministic release report. Keep `reviewer_identity_verified`, `reviewer_qualification_verified`, and `assertions_authenticated` false. Without the externally governed credential and packet, retain `NOT_RUN` and draft-only claims.
+The production off-host telemetry packet is now schema version 2. It requires qualification reference/policy and conflict-check references in addition to the reviewer principal and review time. Before a release `PASS`, the CLI also verifies an authority-signed credential with exact scope `private_telemetry_retention`, binding that reviewer principal, telemetry signer-policy digest, qualification reference/policy digest, and a validity interval containing the review time. The deterministic report records exact packet, reviewer signature, credential, credential signature, telemetry allowlist, authority allowlist, and authority principal. A live test uses disposable Ed25519 keys and confirms wrong-scope rejection and valid byte/policy bindings. This authenticates configured-key possession and declared authorization bytes only; `reviewer_identity_verified`, `reviewer_qualification_verified`, and `assertions_authenticated` stay false. Local acceptance passed 141 release tests and 77 production tests, all 161 source pins, and the draft-only claims gate. Hosted validation is pending.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -497,12 +497,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | 375fce562a5537255b34d822113d58f41eb136853140f78630181e6d64410dfe | `selected_sections_read` |
+| `deploy/releases/README.md` | `6e981f8f484f07042e18551dff52d7ccafed001cf105f09e70e2321c81b61fbd` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `ec1870adc1d295e5f4ac0c62eb7ec7ae1edbd5d30b02f0cc18917fbc2dd6755e` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `e0c4196be704ba74c6e4854539b4e4a4335b05928657e1b11594de9d2e04cd43` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `93f47193bc2b03210bb1d6f02fc7ebdc007199d9d81fba2daddc9aab0b4d221d` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `2e58a67376939fb3bbe79c5faf31514f5b1e8fc5a1df77bb9517c149cd2367fc` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -587,9 +587,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
-| `deploy/releases/telemetry-retention-record.template.json` | `44430982b6eb00bc11659eb7b351673cc8ce3117d9212ff81274bff071656ad2` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `4f3aebd79618f26be5bb9d4152d9d894e1f8e9ee95a3ec451a634ab0d732e3db` | `complete_source_read` |
-| `deploy/releases/verify_telemetry_retention.py` | `e06a41ecb1b816390d8bda04faa2695a4c1ac67e0e11ec2266215084b8a82f46` | `complete_source_read` |
+| `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
+| `deploy/releases/telemetry-reviewer-authorization-credential.template.json` | `c8f590540864e0058a96602d9ab44c6e2c2a4ddcd26d749ce882721d6d0718e5` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `f6f6beab65bc6b550d0e5c5f7f3093a25f642cda9a1a4583352d35f5561a3ca5` | `complete_source_read` |
+| `deploy/releases/verify_telemetry_retention.py` | `46622455ecb9f0bd837bef8e95286acbd3441ab4a61cac0d7b0d5c5ee7403c16` | `complete_source_read` |
 | `.github/workflows/verify-monitoring-artifact.yml` | `2d2c2eb7a6ffa3cf9f8fcb9e76e4937941e955b4fdab41a98dd280d66fdcfeb4` | `complete_source_read` |
 | `deploy/production/verify_monitoring_reconciliation_artifact.py` | `273f2cc919ed06749c43e05ddf70f66aa8eeef39aa960c94a816f192d7960c5e` | `complete_source_read` |
 | `deploy/production/test_verify_monitoring_reconciliation_artifact.py` | `1adf5f0ab80d190a7e3ede3b40692032df9c45c8452e9c9930c5e5fbc9b508f8` | `complete_source_read` |
@@ -597,7 +598,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | c07c69a5f9362f726f3b62e189901f97366e5c05eecab6e943e6c0f1245f275f | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | 3932f2e63fe62b14d07919ff5dcb3c9df6337d088d356df0fc39feb7a18e110a | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | `1ee0e1dfdf8a1911b6c1e652a3fc3811033f818b5a4f1952ff6c9c761a8d7d76` | `complete_source_read` |
+| `deploy/releases/reviewer_authorization.py` | `92d88f8b4ada6e83f44d59033170a481d5fcbd8b5f6b297f1f426c6f0357d8b4` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `afb275c9334b307c040f0718e8368c21e7fa469a3dac0257b4501d26f0345076` | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
-| `deploy/releases/reviewer-authorization-credential.template.json` | 402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e | `complete_source_read` |
+| `deploy/releases/reviewer-authorization-credential.template.json` | `402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e` | `complete_source_read` |
