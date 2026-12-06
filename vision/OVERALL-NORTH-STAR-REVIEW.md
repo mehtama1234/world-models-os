@@ -297,11 +297,15 @@ The disposable acceptance restarts Alertmanager while a Prometheus-evaluated mon
 
 ### 6.51 Require independent evidence for production alert delivery
 
-`verify_alert_delivery.py` defines a strict bounded production packet with deployment commit and image digest, authorized destination and policy references, a declared evidence retention policy/store/expiry, and redacted event receipts staged by exact SHA-256. It rejects synthetic scope, unknown receipt fields, duplicate event IDs, window mismatches, unsafe paths, and stale/mismatched receipts. Separate OpenSSH operator and reviewer signatures bind the exact packet bytes under distinct namespaces and a pinned signer allowlist. The release CLI now requires this verified packet and pins both packet and report digests before any release `PASS`; it also cross-checks the packet's commit, immutable image digest, and event window against the release record. Six focused regressions and all 101 release tests passed. Reports always preserve `assertions_authenticated: false`; signatures establish key possession and byte binding only, not the truth of delivery, destination ownership, human identity, independence, or qualification. Production alerting and human response remain unverified and stay `NOT_RUN` until actual operator evidence and governed review exist.
+`verify_alert_delivery.py` defines a strict bounded production packet with deployment commit and image digest, authorized destination and policy references, a declared evidence retention policy/store/expiry, and redacted event receipts staged by exact SHA-256. It rejects synthetic scope, unknown receipt fields, duplicate event IDs, window mismatches, unsafe paths, and stale/mismatched receipts. Separate OpenSSH operator and reviewer signatures bind the exact packet bytes under distinct namespaces and a pinned signer allowlist. The release CLI now requires this verified packet and pins both packet and report digests before any release `PASS`; it also cross-checks the packet's commit, immutable image digest, and event window against the release record. Six packet regressions and three release-integration regressions passed; all 104 release tests passed. Hosted CI run `47606369912` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU Labs & Findings Ledger on exact commit `ef4c318b81e93e3b40d95d7df0fd16ce1e23c98d`; optional pinned parity and release-image publication were skipped. Reports always preserve `assertions_authenticated: false`; signatures establish key possession and byte binding only, not the truth of delivery, destination ownership, human identity, independence, or qualification. Production alerting and human response remain unverified and stay `NOT_RUN` until actual operator evidence and governed review exist.
 
 ### 6.52 Bind production alert acceptance to retained telemetry
 
-Require a signed reconciliation between alert delivery receipts, the declared telemetry retention packet, the exact production deployment/image, and the retention policy window. Reconcile event IDs and timestamps without exporting sensitive notification payloads, and keep the overall private telemetry check `NOT_RUN` until independent source-system evidence is available.
+The alert packet now pins the exact signed telemetry retention record digest and immutable object version. The release `PASS` verifier rechecks that telemetry report was signature-verified and binds the telemetry record to the same deployment reference, source commit, image digest, authorized retention policy, object reference/version, and expiry. It requires the telemetry archive coverage window to contain the full alert delivery window and pins telemetry packet/report plus alert packet/report digests in the same private telemetry check. No event payload leaves the redacted staged receipts. This proves declared record consistency and signing-key possession only; it does not authenticate the provider, archive service, delivery truth, destination ownership, or reviewer qualification. The release suite passed 104 tests; the draft-only claims gate and 128 source pins pass. No production packets were supplied; private telemetry and alerting remain `NOT_RUN`.
+
+### 6.53 Bind alert delivery to deployed rule evaluation
+
+Require production-source evidence that each delivered alert event corresponds to the expected rule evaluation and exact deployed Prometheus/Alertmanager configuration digest. Preserve event IDs, rule names, source revisions, evaluation times, and delivery times while keeping notification payloads redacted; synthetic runtime acceptance remains separate from production proof.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -426,15 +430,15 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `711476b0164a32f7d758a9566599289fc205291a46477c630332a39015c9de52` | `selected_sections_read` |
+| `deploy/releases/README.md` | `f9272f56ae802f373dffa7dbbc0db96eccf93a4ff083c05d418de290e3625903` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `c314c50308e4d2039e2e7a80db6b3dd7d18b780ffbc327dc10e9c1a05aaa8f92` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `17e85c8a92e09da83418c7dffab7668a178749717ae6c7a66085d6c769b7d297` | `complete_source_read` |
-| `deploy/releases/alert-delivery-record.template.json` | `ef516c8530855f76ceeccc6561f3d53753f121ce4af24ca25d6882e803b615d3` | `complete_source_read` |
-| `deploy/releases/verify_alert_delivery.py` | `040c903fb592089b30d3d722bd231431e77ca71ccedffc4dd36446938ea0bd58` | `complete_source_read` |
-| `deploy/releases/test_verify_alert_delivery.py` | `63a60e7e89427eda5a6d5cc5129c21d14fed20506834a9e98a822f37899ebdbc` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `ef9410d6079381a46df9c75a5a23c91c7f8cead23db10296e297b69f8aa692ec` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `e5564b438b74caa12d612300c3fb128ce6e92348eac75a4929921d9260213701` | `complete_source_read` |
+| `deploy/releases/alert-delivery-record.template.json` | `c15e5c04eb15b4d014d1382bb56c40e62193566d7256565684e078bc873ca69c` | `complete_source_read` |
+| `deploy/releases/verify_alert_delivery.py` | `3a1e508366983c4b3af1765c23472be7efec444314c6496cf97fbd832d827f4c` | `complete_source_read` |
+| `deploy/releases/test_verify_alert_delivery.py` | `9d35f47eec323c30ebcf12a43a452cd9a1e9eef82709fe16dd856e0e1e00ed61` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
 | `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |
@@ -502,7 +506,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `44430982b6eb00bc11659eb7b351673cc8ce3117d9212ff81274bff071656ad2` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `b5ee92df3c8938855548bd0252e727866d0d7218ea7bcb970bdda35851515d63` | `complete_source_read` |
-| `deploy/releases/verify_telemetry_retention.py` | `db521068f6e2ee63fe3b8584a9437bb2404a7e34ec17747a3bb3de76290e2935` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `4f3aebd79618f26be5bb9d4152d9d894e1f8e9ee95a3ec451a634ab0d732e3db` | `complete_source_read` |
+| `deploy/releases/verify_telemetry_retention.py` | `e06a41ecb1b816390d8bda04faa2695a4c1ac67e0e11ec2266215084b8a82f46` | `complete_source_read` |
 
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.

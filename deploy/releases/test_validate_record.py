@@ -148,24 +148,71 @@ class ReleaseRecordTests(unittest.TestCase):
             "signature_verified": True, "assertions_authenticated": False,
             "source_commit": self.record["source_commit"],
             "image_digest": self.record["image_digest"],
+            "deployment_ref": "prod-eu-7",
             "window_start_utc": "2026-12-04T10:15:00Z",
             "window_end_utc": "2026-12-04T10:30:00Z",
+            "retention": {"policy_ref": "policy://evidence/90d",
+                          "evidence_store_ref": "vault://production/alerts",
+                          "retain_until_utc": "2027-03-06T12:00:00Z",
+                          "telemetry_packet_sha256": "c" * 64,
+                          "telemetry_object_version_ref": "telemetry-version-001"},
         }
         packet_digest = "a" * 64
+        telemetry = {
+            "decision": "PASS", "signature_verified": True, "assertions_authenticated": False,
+            "record_sha256": "c" * 64, "deployment_ref": "prod-eu-7",
+            "source_commit": self.record["source_commit"], "image_digest": self.record["image_digest"],
+            "coverage_start_utc": "2026-12-04T10:00:00Z", "coverage_end_utc": "2026-12-04T10:45:00Z",
+            "access_policy_ref": "policy://evidence/90d", "object_ref": "vault://production/alerts",
+            "retain_until_utc": "2027-03-06T12:00:00Z", "object_version_ref": "telemetry-version-001",
+        }
+        telemetry_raw = (json.dumps(telemetry, sort_keys=True, indent=2) + "\n").encode()
+        report["retention_reconciliation"] = {
+            "telemetry_packet_sha256": "c" * 64,
+            "telemetry_report_sha256": hashlib.sha256(telemetry_raw).hexdigest(),
+            "telemetry_object_version_ref": "telemetry-version-001",
+            "delivery_window_covered": True, "assertions_authenticated": False,
+        }
         report_digest = hashlib.sha256((json.dumps(report, sort_keys=True, indent=2) + "\n").encode()).hexdigest()
         self.record["checks"]["private_telemetry_and_alerting"]["evidence"] = [
             {"ref": "evidence://alert/packet", "sha256": packet_digest},
             {"ref": "evidence://alert/report", "sha256": report_digest},
+            {"ref": "evidence://telemetry/packet", "sha256": "c" * 64},
+            {"ref": "evidence://telemetry/report", "sha256": hashlib.sha256(telemetry_raw).hexdigest()},
         ]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             signers = root / "allowed_signers"
             signers.write_text("test signer policy\n")
+            telemetry_path = root / "telemetry-report.json"
+            telemetry_path.write_bytes(telemetry_raw)
             output = root / "alert-report.json"
+            policy_mismatch = json.loads(json.dumps(report))
+            policy_mismatch["retention"]["policy_ref"] = "policy://wrong"
+            with patch("validate_record.verify_alert_delivery_packet",
+                       return_value=(policy_mismatch, packet_digest)):
+                with self.assertRaisesRegex(ValueError, "retention policy do not match"):
+                    verify_pass_alert_delivery(
+                        self.record, root / "packet.json", root, root / "policy-mismatch.json",
+                        root / "operator.sig", root / "reviewer.sig", signers,
+                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path,
+                    )
+            short_coverage = {**telemetry, "coverage_end_utc": "2026-12-04T10:20:00Z"}
+            telemetry_path.write_text(json.dumps(short_coverage), encoding="utf-8")
+            with patch("validate_record.verify_alert_delivery_packet",
+                       return_value=(json.loads(json.dumps(report)), packet_digest)):
+                with self.assertRaisesRegex(ValueError, "must contain the complete alert delivery window"):
+                    verify_pass_alert_delivery(
+                        self.record, root / "packet.json", root, root / "coverage-mismatch.json",
+                        root / "operator.sig", root / "reviewer.sig", signers,
+                        hashlib.sha256(signers.read_bytes()).hexdigest(), telemetry_path,
+                    )
+            telemetry_path.write_bytes(telemetry_raw)
             with patch("validate_record.verify_alert_delivery_packet", return_value=(report, packet_digest)):
                 digest = verify_pass_alert_delivery(
                     self.record, root / "packet.json", root, output, root / "operator.sig",
                     root / "reviewer.sig", signers, hashlib.sha256(signers.read_bytes()).hexdigest(),
+                    telemetry_path,
                 )
             self.assertEqual(digest, report_digest)
             self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), report_digest)
@@ -186,6 +233,7 @@ class ReleaseRecordTests(unittest.TestCase):
                     verify_pass_alert_delivery(
                         self.record, root / "packet.json", root, root / "report.json", root / "operator.sig",
                         root / "reviewer.sig", signers, hashlib.sha256(signers.read_bytes()).hexdigest(),
+                        root / "telemetry-report.json",
                     )
 
     def test_pass_cli_requires_dual_signed_alert_delivery_packet(self):

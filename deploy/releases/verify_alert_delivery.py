@@ -135,7 +135,8 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
 
     retention = record["retention"]
     if not isinstance(retention, dict) or set(retention) != {
-        "policy_ref", "evidence_store_ref", "retain_until_utc",
+        "policy_ref", "evidence_store_ref", "retain_until_utc", "telemetry_packet_sha256",
+        "telemetry_object_version_ref",
     }:
         raise ValueError("alert evidence retention fields are invalid")
     _text(retention["policy_ref"], "retention.policy_ref")
@@ -143,6 +144,10 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
     retain_until = _time(retention["retain_until_utc"], "retention.retain_until_utc")
     if retain_until <= observed:
         raise ValueError("alert evidence retention must extend beyond observed_utc")
+    if (not isinstance(retention["telemetry_packet_sha256"], str)
+            or not SHA256_RE.fullmatch(retention["telemetry_packet_sha256"])):
+        raise ValueError("retention.telemetry_packet_sha256 must be a lowercase SHA-256")
+    _text(retention["telemetry_object_version_ref"], "retention.telemetry_object_version_ref")
 
     window = record["window"]
     if not isinstance(window, dict) or set(window) != {"start_utc", "end_utc"}:
@@ -217,9 +222,13 @@ def validate_packet(record: Any, evidence_root: str | Path) -> dict[str, Any]:
         "checks_valid": True, "packet_sha256": None,
         "deployment_ref": deployment_ref, "source_commit": source_commit,
         "image_digest": image_digest, "destination_ref": destination_ref,
-        "retention_policy_ref": retention["policy_ref"],
-        "evidence_store_ref": retention["evidence_store_ref"],
-        "retain_until_utc": retention["retain_until_utc"],
+        "retention": {
+            "policy_ref": retention["policy_ref"],
+            "evidence_store_ref": retention["evidence_store_ref"],
+            "retain_until_utc": retention["retain_until_utc"],
+            "telemetry_packet_sha256": retention["telemetry_packet_sha256"],
+            "telemetry_object_version_ref": retention["telemetry_object_version_ref"],
+        },
         "window_start_utc": window["start_utc"], "window_end_utc": window["end_utc"],
         "delivery_count": len(deliveries), "evidence_files_verified": len(deliveries),
         "evidence_bytes_verified": total_bytes, "operator_principal": operator,

@@ -237,15 +237,17 @@ This schema-v6 record does not itself configure identity, monitoring, alerting, 
 
 Use [`alert-delivery-record.template.json`](alert-delivery-record.template.json) only after a real production delivery exercise. Preserve one privacy-reviewed, redacted JSON receipt per delivered firing or resolved event under a protected evidence root. Each receipt may contain only `schema_version`, `event_id`, `alert_name`, `status`, `destination_ref`, `deployment_ref`, `source_commit`, `delivered_utc`, and `delivery_result`; do not stage webhook bodies, URLs with credentials, tokens, message text, recipient lists, or personal data. Set the packet's declared environment, deployment commit and image digest, authorized destination and policy reference, and UTC delivery window. Record distinct operator/reviewer principals with `review_status: OPERATOR_REPORTED_UNVERIFIED`; a signer key does not establish a person's identity, independence, or qualification.
 
-After freezing the packet and receipt bytes, both operator and independent reviewer sign the exact packet bytes in separate namespaces:
+After freezing the packet and receipt bytes, both operator and independent reviewer sign the exact packet bytes in separate namespaces. `ssh-keygen` writes `.sig` next to the input file, so move each signature to the distinct paths used by the verifier before making the second signature:
 
 ```sh
 ssh-keygen -Y sign -f /secure/alert-operator/key \
   -n worldos-production-alert-delivery-v1-operator \
   /secure/evidence/alert-delivery-record.json
+mv /secure/evidence/alert-delivery-record.json.sig /secure/evidence/operator.sig
 ssh-keygen -Y sign -f /secure/alert-reviewer/key \
   -n worldos-production-alert-delivery-v1-reviewer \
   /secure/evidence/alert-delivery-record.json
+mv /secure/evidence/alert-delivery-record.json.sig /secure/evidence/reviewer.sig
 ```
 
 Verify the packet and write a new mode-0600 report:
@@ -263,4 +265,4 @@ sha256sum /secure/evidence/alert-delivery-record.json \
   /secure/policy/alert-delivery-allowed-signers
 ```
 
-For release `PASS`, supply the packet, evidence root, report output, both signatures, allowlist, and allowlist digest to `validate_record.py` using its `--alert-delivery-*` options. Pin both the exact packet digest and deterministic report digest under `checks.private_telemetry_and_alerting.evidence`. The verifier checks deployment commit and image digest against the release record, keeps the delivery window within the release window, verifies both signatures and exact staged receipt bytes, rejects unknown receipt fields, and refuses report overwrite. Signature verification establishes configured-key possession and packet-byte binding only. Provider truth, real destination ownership, delivery truth, human identity, independence, and qualification remain unverified; the report always sets `assertions_authenticated: false`. Synthetic same-host reports cannot satisfy this production packet gate.
+For release `PASS`, supply the packet, evidence root, report output, both signatures, allowlist, and allowlist digest to `validate_record.py` using its `--alert-delivery-*` options. In its signed retention block, pin the exact telemetry-retention packet SHA-256 and its immutable object-version reference. The CLI cross-checks both against the separately signature-verified telemetry-retention packet/report: deployment reference, policy, object, retention expiry, and coverage window must match, and telemetry coverage must contain the entire alert delivery window. Pin both telemetry packet/report digests and both alert packet/report digests under `checks.private_telemetry_and_alerting.evidence`. The alert verifier also checks deployment commit and image digest against the release record, keeps the delivery window within the release window, verifies both signatures and exact staged receipt bytes, rejects unknown receipt fields, and refuses report overwrite. Signature verification establishes configured-key possession and packet-byte binding only. Provider truth, real destination ownership, delivery truth, human identity, independence, and qualification remain unverified; the report always sets `assertions_authenticated: false`. Synthetic same-host reports cannot satisfy this production packet gate.

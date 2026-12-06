@@ -16,7 +16,9 @@
   "retention": {
     "policy_ref": null,
     "evidence_store_ref": null,
-    "retain_until_utc": null
+    "retain_until_utc": null,
+    "telemetry_packet_sha256": null,
+    "telemetry_object_version_ref": null
   },
   "window": {
     "start_utc": null,

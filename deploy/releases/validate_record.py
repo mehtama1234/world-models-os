@@ -630,6 +630,10 @@ def verify_pass_telemetry_retention(
     output = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(output).hexdigest()
     evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    if not any(isinstance(item, dict) and item.get("sha256") == hashlib.sha256(raw).hexdigest()
+               for item in evidence):
+        raise ValueError("private_telemetry_and_alerting evidence must pin the exact signed telemetry packet "
+                         + hashlib.sha256(raw).hexdigest())
     if not any(isinstance(item, dict) and item.get("sha256") == digest for item in evidence):
         raise ValueError("private_telemetry_and_alerting evidence must pin the live telemetry retention report " + digest)
     try:
@@ -707,7 +711,7 @@ def verify_pass_worker_acceptance(
 def verify_pass_alert_delivery(
     record: dict[str, Any], packet_path: Path, evidence_root: Path, report_path: Path,
     operator_signature: Path, reviewer_signature: Path, allowed_signers: Path,
-    allowed_signers_sha256: str,
+    allowed_signers_sha256: str, telemetry_report_path: Path,
 ) -> str:
     """Verify dual signatures and exact redacted production alert receipt bytes."""
     if not EVIDENCE_SHA_RE.fullmatch(allowed_signers_sha256):
@@ -724,6 +728,59 @@ def verify_pass_alert_delivery(
         raise ValueError("alert delivery source commit does not match the release record")
     if report.get("image_digest") != record.get("image_digest"):
         raise ValueError("alert delivery image digest does not match the release record")
+    if (telemetry_report_path.is_symlink() or not telemetry_report_path.is_file()
+            or telemetry_report_path.stat().st_size > 1024 * 1024):
+        raise ValueError("verified telemetry retention report must be a regular file no larger than 1 MiB")
+    telemetry_raw = telemetry_report_path.read_bytes()
+    try:
+        telemetry = json.loads(telemetry_raw.decode("utf-8"), object_pairs_hook=_unique_retention_object,
+                               parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("verified telemetry retention report is not unambiguous JSON") from exc
+    if (not isinstance(telemetry, dict) or telemetry.get("decision") != "PASS"
+            or telemetry.get("signature_verified") is not True
+            or telemetry.get("assertions_authenticated") is not False):
+        raise ValueError("alert delivery requires a signed PASS telemetry retention report with unauthenticated assertions")
+    alert_retention = report.get("retention")
+    if not isinstance(alert_retention, dict):
+        raise ValueError("alert delivery report is missing retention linkage")
+    if telemetry.get("record_sha256") != alert_retention.get("telemetry_packet_sha256"):
+        raise ValueError("alert delivery packet does not bind the verified telemetry packet digest")
+    for alert_key, telemetry_key, label in (
+        ("deployment_ref", "deployment_ref", "deployment"),
+        ("source_commit", "source_commit", "source commit"),
+        ("image_digest", "image_digest", "image digest"),
+    ):
+        if report.get(alert_key) != telemetry.get(telemetry_key):
+            raise ValueError(f"alert and telemetry evidence {label} do not match")
+    for alert_key, telemetry_key, label in (
+        ("policy_ref", "access_policy_ref", "retention policy"),
+        ("evidence_store_ref", "object_ref", "evidence store"),
+        ("retain_until_utc", "retain_until_utc", "retention expiry"),
+        ("telemetry_object_version_ref", "object_version_ref", "telemetry object version"),
+    ):
+        if alert_retention.get(alert_key) != telemetry.get(telemetry_key):
+            raise ValueError(f"alert and telemetry {label} do not match")
+    delivery_start = datetime.fromisoformat(report["window_start_utc"].replace("Z", "+00:00"))
+    delivery_end = datetime.fromisoformat(report["window_end_utc"].replace("Z", "+00:00"))
+    coverage_start = datetime.fromisoformat(telemetry["coverage_start_utc"].replace("Z", "+00:00"))
+    coverage_end = datetime.fromisoformat(telemetry["coverage_end_utc"].replace("Z", "+00:00"))
+    if coverage_start > delivery_start or coverage_end < delivery_end:
+        raise ValueError("telemetry retention coverage must contain the complete alert delivery window")
+    check_evidence = record["checks"]["private_telemetry_and_alerting"]["evidence"]
+    evidence_digests = {item.get("sha256") for item in check_evidence if isinstance(item, dict)}
+    telemetry_report_digest = hashlib.sha256(telemetry_raw).hexdigest()
+    if telemetry.get("record_sha256") not in evidence_digests:
+        raise ValueError("private_telemetry_and_alerting evidence must pin the exact signed telemetry packet")
+    if telemetry_report_digest not in evidence_digests:
+        raise ValueError("private_telemetry_and_alerting evidence must pin the telemetry verification report")
+    report["retention_reconciliation"] = {
+        "telemetry_packet_sha256": telemetry["record_sha256"],
+        "telemetry_report_sha256": telemetry_report_digest,
+        "telemetry_object_version_ref": telemetry["object_version_ref"],
+        "delivery_window_covered": True,
+        "assertions_authenticated": False,
+    }
     release_start = datetime.fromisoformat(record["window_start_utc"].replace("Z", "+00:00"))
     release_end = datetime.fromisoformat(record["window_end_utc"].replace("Z", "+00:00"))
     packet_start = datetime.fromisoformat(report["window_start_utc"].replace("Z", "+00:00"))
@@ -887,7 +944,7 @@ def main(argv: list[str] | None = None) -> int:
                 record, args.alert_delivery_record, args.alert_delivery_evidence_root,
                 args.alert_delivery_report_out, args.alert_delivery_operator_signature,
                 args.alert_delivery_reviewer_signature, args.alert_delivery_allowed_signers,
-                args.alert_delivery_allowed_signers_sha256,
+                args.alert_delivery_allowed_signers_sha256, args.telemetry_retention_report_out,
             )
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"ERROR: PASS evidence verification failed: {exc}", file=sys.stderr)

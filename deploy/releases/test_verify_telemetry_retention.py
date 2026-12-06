@@ -191,6 +191,7 @@ class TelemetryRetentionTests(unittest.TestCase):
         report_bytes = (json.dumps(initial_report, sort_keys=True, indent=2) + "\n").encode()
         report_digest = hashlib.sha256(report_bytes).hexdigest()
         release_record = {"checks": {"private_telemetry_and_alerting": {"evidence": [
+            {"ref": "evidence://release/telemetry-retention-packet", "sha256": hashlib.sha256(raw).hexdigest()},
             {"ref": "evidence://release/telemetry-retention-report", "sha256": report_digest},
         ]}}}
         output = self.root / "verified-report.json"
