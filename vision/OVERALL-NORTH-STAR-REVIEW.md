@@ -495,7 +495,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `28e8c7b2955fa73308bc02e6f9dde39826be534c1fa1dff2bbaeabbca430d5ba` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `339236a0e1202d8c9aad33ebb1e5493aeb4d55aac9e32e6d9d753788cf9bfc35` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `36293a397e7ef7cdaeef3f93eb1c43fa007060308745b01ff4ed5561cf7764ac` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
@@ -515,12 +515,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `b4b242e280ed1cefc7520ba68f5bdcf3a97cfdeb1cb74dbb0e530016141142f8` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `d1286942614fd3a14e6739388be80a359b84d7f4082f9a7252c04ce1c5f22e5a` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `2ea32a0ca1aaf473d0a7047689f3b115ebb1f67ce0ea808e14d94ed405236b5a` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `fca6ac401322ca4aa87bbe3b03f8426d03e4fd891d6119de39a85f8f66ac5bcc` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a10922f315b200335a302ee9a105fa91a366c06bad442685274f2b08eb3869b4` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `eb97b58d891155bb120ed0c27cb0e3397525183749d63eb849b54e4061d213b9` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -815,3 +815,6 @@ The offline exporter independently derives observation failures from measured fi
 ### 6.112 Reject unrecognized pilot observation fields offline
 
 The offline pilot exporter now rejects unrecognized fields inside saved field observations before building the ledger, while retaining compatibility with older receipts that omit known optional metadata. Regressions add unknown fields to both a resealed fixture and an API-generated report. The focused suite passes (20 tests), the backend suite passes (290 passed, 8 skipped), all 114 field-evidence tests and eight labs pass, and source-pin plus draft-only claims gates pass. Hosted run `47681799563` on `08f79df9e1753e9345d28b9760be0d31e68b0e49` passed Zero-GPU, Platform Acceptance, and PostgreSQL Backup/Restore gates. Verifier `47683506488` confirmed monitoring artifact `16001822377` (archive SHA-256 `04c4c732222b716f4b6b5b87db40dcafeefcd4d3e32a9a292442118642d394ac`, expiring 2027-03-06) and binding artifact `16002187317` (archive SHA-256 `852d8f4432da45a961858eae90518ce9103e0751fba17599e0ab84e9ebbecf14`). The portable bundle SHA-256 is `a1972a1d54741a356bae307cb23168872e6d6560922f248a5f0d56bb13b4d434`. This preserves the integrity limits: saved assertions remain unauthenticated, production identity is unverified, and off-host retention is false; claims remain draft-only.
+### 6.113 Recompute pilot observation content addresses offline
+
+The exporter currently checks each API observation's measured failure fields and recognized schema but does not recompute the nested `field_obs` artifact ID and digest. When the ID and digest are present, rebuild the original measurement inputs and output object, recompute the canonical content address, and reject mismatches before ledger export. Preserve older observations that omit both fields. Add a regression that alters a non-outcome measurement in a validly resealed receipt and proves the nested observation digest check rejects it. This binds saved bytes internally; it does not authenticate the receipt or operator.

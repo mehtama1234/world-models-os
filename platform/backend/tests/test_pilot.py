@@ -29,6 +29,20 @@ def reseal_pilot_receipt(value):
     return {**report, "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
 
 
+def reseal_pilot_observation(observation, pilot_id):
+    measurement_fields = {
+        "reset_seconds", "operator_seconds", "inference_usd", "pick_succeeded", "physical_run_ref",
+        "episode_manifest_id", "operator", "measured_at", "items_lifted", "cycle_seconds", "intervened",
+    }
+    payload = {key: observation[key] for key in measurement_fields
+               if key in observation and observation[key] is not None}
+    outputs = {key: value for key, value in observation.items()
+               if key not in ("observation_id", "sha256", "review_status", "claims_allowed")}
+    sha = db.digest({"kind": "field_obs", "inputs": {"pilot_id": pilot_id, **payload}, "outputs": outputs})
+    observation["sha256"] = sha
+    observation["observation_id"] = "field_obs_" + sha
+
+
 def protocol(api, jobs=("bad", "good"), conditions=1, population=1, hours_target=.30):
     batches = []
     for job in jobs:
@@ -355,6 +369,13 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
     assert ledger["pilot_ref"] == pilot["pilot_id"]
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    observation = next(iter(forged["jobs"][0]["audit"]["observations"].values()))
+    observation["operator"] = "different-operator"
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="observation artifact digest disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     forged["jobs"][0]["audit"]["verdict"] = "RELEASE"
     forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="field audit verdict disagrees"):
@@ -364,6 +385,7 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
     risky_job = next(job for job in forged["jobs"] if job["job"] == "risky")
     observation = next(iter(risky_job["audit"]["observations"].values()))
     observation["failed"] = False
+    reseal_pilot_observation(observation, pilot["pilot_id"])
     forged = reseal_pilot_receipt(forged)
     with pytest.raises(ValueError, match="field failure disagrees"):
         export_pilot_field_ledger(json.dumps(forged).encode(), forged)

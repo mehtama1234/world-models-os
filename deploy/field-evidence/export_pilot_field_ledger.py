@@ -27,6 +27,10 @@ PILOT_FIELD_OBSERVATION_FIELDS = frozenset({
     "privacy_review_status", "retention_status", "episode_manifest_binding_status", "field_validation_status",
     "review_status", "claims_allowed",
 })
+PILOT_FIELD_MEASUREMENT_FIELDS = frozenset({
+    "reset_seconds", "operator_seconds", "inference_usd", "pick_succeeded", "physical_run_ref",
+    "episode_manifest_id", "operator", "measured_at", "items_lifted", "cycle_seconds", "intervened",
+})
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -51,6 +55,25 @@ def _serialize(value: dict[str, Any]) -> bytes:
 def _json_equal(left: Any, right: Any) -> bool:
     """Compare JSON values without Python's bool/int equality ambiguity."""
     return _digest(left) == _digest(right)
+
+
+def _verify_observation_artifact(observation: dict[str, Any], pilot_id: str) -> None:
+    """Check a present API observation ID against its canonical saved inputs and outputs."""
+    has_id = "observation_id" in observation
+    has_digest = "sha256" in observation
+    if not has_id and not has_digest:
+        return  # Older saved reports do not carry the nested artifact identity.
+    if (not has_id or not has_digest or observation.get("pilot_id") != pilot_id
+            or not isinstance(observation.get("observation_id"), str)
+            or not isinstance(observation.get("sha256"), str)):
+        raise ValueError("saved field observation artifact binding is invalid")
+    payload = {key: observation[key] for key in PILOT_FIELD_MEASUREMENT_FIELDS
+               if key in observation and observation[key] is not None}
+    outputs = {key: value for key, value in observation.items()
+               if key not in ("observation_id", "sha256", "review_status", "claims_allowed")}
+    expected = _digest({"kind": "field_obs", "inputs": {"pilot_id": pilot_id, **payload}, "outputs": outputs})
+    if observation["sha256"] != expected or observation["observation_id"] != "field_obs_" + expected:
+        raise ValueError("saved field observation artifact digest disagrees with its content")
 
 
 def _verify_comparison_summary(report: dict[str, Any]) -> None:
@@ -122,6 +145,7 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
                 raise ValueError("saved field audit has invalid observation evidence")
             if set(observation) - PILOT_FIELD_OBSERVATION_FIELDS:
                 raise ValueError("saved field audit observation has unknown fields")
+            _verify_observation_artifact(observation, pilot["pilot_id"])
             if metric == "double_pick":
                 items_lifted = observation.get("items_lifted")
                 if type(items_lifted) is not int:
