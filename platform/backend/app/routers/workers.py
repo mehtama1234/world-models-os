@@ -333,7 +333,7 @@ def list_workers():
         return {"registered": _all(conn), "local": [
             {"worker_id": name, "adapter": name, "revision": adapter.revision,
              "operations": sorted(adapter.operations), "hardware": "zero_gpu_cpu",
-             "healthy": True, "cost_usd_per_call": 0.0, "source": "local_kernel"}
+             "healthy": True, "cost_usd_per_call": None, "source": "local_kernel"}
             for name, adapter in local_registry().items()]}
 
 
@@ -457,14 +457,15 @@ def _route_request(req: RouteRequest):
         if not req.hardware or req.hardware == "zero_gpu_cpu":
             candidates.extend({"worker_id": name, "adapter": name, "revision": adapter.revision,
                                "operations": list(adapter.operations), "hardware": "zero_gpu_cpu",
-                               "healthy": True, "cost_usd_per_call": 0.0, "queue_depth": 0,
+                               "healthy": True, "cost_usd_per_call": None, "queue_depth": 0,
                                "latency_ms": None, "source": "local_kernel"}
                               for name, adapter in local.items()
                               if not isinstance(adapter, HTTPAdapter)
                               and req.operation in adapter.operations
                               and (not req.adapter or name == req.adapter)
                               and (not req.revision or adapter.revision == req.revision)
-                              and req.max_latency_ms is None)
+                              and req.max_latency_ms is None
+                              and req.max_cost_usd is None)
         no_candidates = not candidates
         if candidates:
             candidates.sort(key=lambda w: (w.get("cost_usd_per_call") is None,

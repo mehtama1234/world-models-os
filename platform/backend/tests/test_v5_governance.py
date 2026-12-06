@@ -15,6 +15,8 @@ from app import db
 
 
 def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
+    local_worker = api.get("workers").json()["local"][0]
+    assert local_worker["cost_usd_per_call"] is None
     response = api.post("workers/route", json={
         "operation": "probe", "adapter": "World_On_Rails_Sim",
         "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
@@ -22,8 +24,8 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert response.status_code == 200, response.text
     receipt = response.json()
     assert receipt["selected_worker"] == "World_On_Rails_Sim"
-    assert receipt["estimated_cost_usd"] == 0.0
-    assert receipt["estimated_route_cost_usd"] == 0.0
+    assert receipt["estimated_cost_usd"] is None
+    assert receipt["estimated_route_cost_usd"] == "UNKNOWN"
     assert receipt["cost_per_1000_certified_decisions"] == "UNKNOWN"
     recent = api.get("workers/routes")
     assert recent.status_code == 200
@@ -40,6 +42,17 @@ def test_local_worker_route_is_persisted_and_cost_stays_unknown(api):
     assert metrics["route_latency_ms"]["p95"] >= metrics["route_latency_ms"]["p50"]
     assert metrics["cost_per_1000_certified_decisions"] == "UNKNOWN"
     assert "not representative" in metrics["evidence_scope"]
+
+
+def test_local_worker_does_not_satisfy_unmeasured_explicit_cost_cap(api):
+    response = api.post("workers/route", json={
+        "operation": "probe",
+        "adapter": "World_On_Rails_Sim",
+        "max_cost_usd": 0,
+        "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
+    })
+    assert response.status_code == 503
+    assert "No healthy worker matches" in response.text
 
 
 def test_worker_route_returns_retryable_overload_when_local_capacity_is_full(api):
@@ -148,8 +161,7 @@ def test_explicit_worker_budgets_reject_unknown_cost_and_latency(api):
         "payload": {"axis": "control_purity", "command": "MOVE_FWD"},
         "max_cost_usd": 0,
     })
-    assert local_without_latency_budget.status_code == 200, local_without_latency_budget.text
-    assert local_without_latency_budget.json()["selected_worker"] == "World_On_Rails_Sim"
+    assert local_without_latency_budget.status_code == 503, local_without_latency_budget.text
 
 
 def test_worker_heartbeat_freshness_and_revision_pinning(api):

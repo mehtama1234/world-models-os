@@ -526,7 +526,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/tests/episodes.spec.ts` | `af1177965fe5e18771a1bdfc0eec4dce3c441762ded9821ae1790afbd438887d` | `complete_source_read` |
 | `platform/frontend/tests/picking.spec.ts` | `24faf8be59954accaca806de1df3a64c290334e2784c305a1e47d50e9c6a16ee` | `selected_sections_read` |
 | `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
-| `platform/backend/tests/test_v5_governance.py` | `c5024d09019ca5529716ade964915feb2b267b0f4d1d83534abce361d2d316a2` | `selected_sections_read` |
+| `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
@@ -559,10 +559,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `aaaa0acb0219eb425cfdb79f29cfc28f57a012f23682ae7fb1ddcf3e7342f475` | `complete_source_read` |
-| `platform/README.md` | `d869e54f1ff3e4455002a1344e935d8603ff839dd5b3f59b833eaff41312c4cd` | `complete_source_read` |
+| `platform/README.md` | `9ecc227512c685ee6f93fb5f86501032e9055d50341f340043b3fae593e65d9e` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
-| `platform/backend/app/routers/workers.py` | `0bddeb582350cc51981da9d1f03be5a448c33e43768256b39763b2068428ccd9` | `complete_source_read` |
+| `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
 | `platform/backend/app/worker_route_metrics.py` | `3dd7429e5257ef30f2de2e4a02eb143e5702135bd2cdf9f6fab2a6952ea7c310` | `complete_source_read` |
 | `platform/backend/app/db.py` | `37a60334017966344613600ab245fd2746c504fbb2b48279963f50440f31c2a7` | `complete_source_read` |
 | `platform/backend/Dockerfile` | `bf97334a7c7264038fd11f1516e784bd59d897a440f015ed8740292c2ddb43ba` | `selected_sections_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `347a7edafb9bd6d1fe62dc956a1d0641341e3687ca41567ab487598a4e97f490` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `dc5314c670897e63a524ea396550c64037dd384572715a24bd4c516d63129ef0` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -716,3 +716,7 @@ The picking-frame/assignment exporter writes both artifacts using the shared des
 ### 6.90 Reject auditor keys that change during capture
 
 Auditor signing-key reads now traverse parent directories without following symlinks, require an owned mode-private regular file below the size limit, and compare file identity, size, and timestamps around the descriptor read. The signer stages only the stable captured bytes for OpenSSH. Regressions reject permissive key permissions and same-size mutation during capture. Hosted validation is pending. This is local key-file handling and does not establish custody, key-owner identity, or key governance.
+
+### 6.91 Keep local compute cost unknown
+
+Local kernels no longer appear as zero-cost workers. Inventory and route receipts report `UNKNOWN` for per-call local compute cost, and explicit cost caps fail closed when only unpriced candidates are available. The focused worker-routing suite passes 59 tests, covering inventory, route receipt, and capped-selection behavior. The operator guide states that local compute is not assumed free and that route estimates are not billed-cost accounting. This prevents an unsupported free-compute implication; actual compute costs and certified-decision economics remain unknown until measured and reconciled with billing records. Hosted validation is pending.
