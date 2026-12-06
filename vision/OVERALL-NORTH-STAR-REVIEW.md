@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `43d2fa7864da066ee61694243660aaa0d0d64221d1a7ba18517d924aadc4007f` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `3c7beb6e86dd31474ced4eb6991fed987b5e4b8fa770ffb81ef3463ec45eb11b` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -673,7 +673,7 @@ The shared v2 audit contract validator now requires more than a PASS label and s
 
 ### 6.81 Require auditor-attested episode reports end to end
 
-Episode audit reports use schema v3 and require a detached OpenSSH attestation over canonical report content, recording the configured auditor principal and pinned allowed-signers digest. The producer cannot return an unsigned report. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification require and verify the attestation using the exact configured policy bytes. Local coverage rejects unsigned forged PASS reports, legacy v2 reports, changed report content, wrong principals, and policy mismatches. The full field-evidence suite passes 92 tests and full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile checks. Initial implementation commit `609b891ddc4d6188c493f660d70284809dbcac1a` passed hosted run `47645351562` and post-run verifier `47646223986`; the stricter schema-v3 commit `93fc374c8b20bcb91ec2b7a446eb2dc4d35a4687` remains in hosted validation. The attestation proves configured-key possession and exact report content only; it does not establish human signer identity or role, API-response authenticity, source origin, or physical outcomes. Claims remain disabled.
+Episode audit reports use schema v3 and require a detached OpenSSH attestation over canonical report content, recording the configured auditor principal and pinned allowed-signers digest. The producer cannot return an unsigned report. Trial and pilot index builders, trial reconciliation, and pilot-bundle verification require and verify the attestation using the exact configured policy bytes. Local coverage rejects unsigned forged PASS reports, legacy v2 reports, changed report content, wrong principals, and policy mismatches. The full field-evidence suite passes 92 tests and full platform acceptance passed 282 backend tests (8 skipped), live API checks, production build, and 40 desktop/mobile checks. Initial implementation commit `609b891ddc4d6188c493f660d70284809dbcac1a` passed hosted run `47645351562` and post-run verifier `47646223986`; the stricter schema-v3 commit `93fc374c8b20bcb91ec2b7a446eb2dc4d35a4687` passed all three required jobs in hosted run `47646260912`. The attestation proves configured-key possession and exact report content only; it does not establish human signer identity or role, API-response authenticity, source origin, or physical outcomes. Claims remain disabled.
 
 
 ### 6.82 Verify audit reports without private-key access
