@@ -355,3 +355,15 @@ def test_api_sealed_pilot_receipt_exports_with_comparison_summary_bound(api):
     receipt["baseline_comparisons"]["Checklist"]["eligible"] = True
     with pytest.raises(ValueError, match="receipt ID or digest"):
         export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)
+
+    # A party able to reseal a modified receipt must still not be able to make
+    # the offline exporter accept eligibility that contradicts the saved jobs.
+    keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction",
+            "baseline_comparisons", "target_status")
+    core = {key: receipt[key] for key in keys}
+    report_sha = db.digest(core)
+    report = {**core, "sha256": report_sha}
+    artifact_sha = db.digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
+    forged = {**report, "receipt_id": f"pilot_report_{artifact_sha}", "sha256": artifact_sha}
+    with pytest.raises(ValueError, match="eligibility disagrees"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)

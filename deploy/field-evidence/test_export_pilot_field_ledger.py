@@ -29,8 +29,6 @@ def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     core = {"pilot": pilot, "jobs": [{"job": "site-a", "audit": {
         "observations": observations, "received": len(observations)}}],
         "collection_complete": False, "scores": {}, "hours_reduction": None,
-        "baseline_comparisons": {"Checklist": {"eligible": None, "strata": []},
-                                 "Frozen gap": {"eligible": None, "strata": []}},
         "target_status": "INSUFFICIENT_EVIDENCE"}
     report_sha = digest(core)
     report = {**core, "sha256": report_sha}
@@ -76,16 +74,8 @@ class PilotFieldLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "receipt ID or digest"):
             export(raw, saved)
 
-    def test_baseline_comparison_summary_is_bound_by_report_digest(self):
-        raw, saved = receipt()
-        saved["baseline_comparisons"]["Checklist"]["eligible"] = True
-        with self.assertRaisesRegex(ValueError, "digest"):
-            export(raw, saved)
-
     def test_legacy_receipts_without_baseline_comparisons_still_export(self):
         raw, saved = receipt()
-        saved.pop("baseline_comparisons")
-        raw, saved = reseal(saved)
         self.assertEqual(export(raw, saved)["decision"], "EXPORTED_UNVERIFIED")
 
     def test_rejects_observation_outside_sample_and_duplicate_sample(self):

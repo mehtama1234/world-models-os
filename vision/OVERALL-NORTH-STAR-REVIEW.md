@@ -495,8 +495,8 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `bdabc1d457734a9502007a6113956c2f7b5975307950a13e7c3d2fdbfd03ccc5` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `4a7c23595da0f8abd50898d137221d2d15981b06c3ec2c4ab06ba4992880f99d` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `262d3815f42d335d0a738883e301ba0e2c83656cdb780217254733455c04e9a0` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `d2713b2f8935b828016b71ef995a3d924bd3e3026185ee121cf11c6666772283` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
@@ -515,12 +515,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `795b9277e86073c4c993751ea2b2288ba3ab5f824fff57a69146df6e38586be4` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `97e4ee5538f882ff2937f7bbdd8d455559090b7da8ce98f6577cac7f5cab95dc` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `f9eb9ab761d36d6e73cd5cd55bac8140f64a33eb5ca9500a3e31d41a583e9f6a` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `790319f419f166af1d664b0ac98f04cf268e8d54498126d7e343440da60f0855` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `6368b76883c544b9bbbc5c64c85c35078b556820807390952d0372ba2bc91a07` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
 | `platform/backend/tests/test_picking.py` | `bb357eaf2ec88d67f87e27736e5caacd8f1d203183f0f71b6a2391b9a009a389` | `selected_sections_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ab04ed6474d39001c4e2189b0442f5f0c83a3809e5ed60166895e749abd0889b` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `256d95b5e18a4ea9d3a4d1a2364fc68429851a2e22732ac6e2e9a9f38ab8c238` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -780,4 +780,9 @@ The desktop/mobile end-to-end pilot flow now asserts that both baseline rows in 
 
 ### 6.105 Bind baseline comparison summaries into pilot field ledgers
 
-The pilot API's sealed receipt includes `baseline_comparisons`, but the offline pilot field-ledger exporter previously omitted that field from the canonical report digest, causing receipts with the current API response shape to fail reconciliation and leaving stratum eligibility outside the ledger's report digest. The exporter now includes the comparison field when present while preserving legacy receipts that predate it. A real FastAPI-to-exporter regression in backend acceptance seals a pilot receipt and exports its ledger; field-evidence unit tests verify that changing a comparison field without resealing fails and that old receipts still export. The integration check runs with backend dependencies, while the standalone field-evidence gate remains standard-library-only. Initial hosted run `47670060627` confirmed the dependency boundary by failing only the Zero-GPU field-evidence step with `ModuleNotFoundError: fastapi`; the regression was moved to backend acceptance. Hosted validation of the corrected commit is pending. This binds the summary bytes to the receipt digest but does not authenticate the API response or independently prove the reported decision logic.
+The pilot API's sealed receipt includes `baseline_comparisons`, but the offline pilot field-ledger exporter previously omitted that field from the canonical report digest, causing receipts with the current API response shape to fail reconciliation and leaving stratum eligibility outside the ledger's report digest. The exporter now includes the comparison field when present while preserving legacy receipts that predate it. A real FastAPI-to-exporter regression in backend acceptance seals a pilot receipt and exports its ledger; field-evidence unit tests verify that changing a comparison field without resealing fails and that old receipts still export. The integration check runs with backend dependencies, while the standalone field-evidence gate remains standard-library-only. Initial hosted run `47670060627` confirmed the dependency boundary by failing only the Zero-GPU field-evidence step with `ModuleNotFoundError: fastapi`; the regression was moved to backend acceptance. Corrected commit `633dd0f25790b63bdc1f3dca792079bebfea5f74` passed all required hosted gates in run `47671101249`; verifier run `47672093818` passed and preserved artifact `15996877494` (archive digest `sha256:e66947e2c5d1d05fe8bcdfc1ae0a4b145cbde345692a644eea211cd3a8f6671a`, expiring 2027-03-06). This binds the summary bytes to the receipt digest but does not authenticate the API response or independently prove the reported decision logic.
+
+
+### 6.106 Recompute pilot comparison eligibility in the offline exporter
+
+The offline exporter now independently derives pooled and per-site/task misses, denominators, miss rates, and baseline eligibility from the saved audit verdicts and arm actions, then checks these against the sealed report summary and score totals. A backend regression reseals a deliberately inconsistent summary and confirms that digest validity alone cannot make the exporter accept it; the API-to-exporter integration continues to use a genuine receipt, and legacy receipts without comparison summaries remain supported. This verifies internal consistency of supplied receipt contents only. It does not authenticate the API, operators, physical outcomes, source bytes, or sampling frame. The focused backend and exporter regressions pass (19 tests); full backend acceptance passes (290 passed, 8 skipped), all 113 standard-library field-evidence tests pass, all eight verification labs pass, and North Star source pins plus the draft-only claims gate pass. Hosted validation of the implementation commit is pending. This proves consistency with the supplied saved job evidence only; receipt provenance and physical truth remain unverified.

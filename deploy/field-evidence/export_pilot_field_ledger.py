@@ -38,6 +38,110 @@ def _serialize(value: dict[str, Any]) -> bytes:
     return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
 
 
+def _json_equal(left: Any, right: Any) -> bool:
+    """Compare JSON values without Python's bool/int equality ambiguity."""
+    return _digest(left) == _digest(right)
+
+
+def _verify_comparison_summary(report: dict[str, Any]) -> None:
+    """Recompute miss and eligibility fields from the saved job audit and arm actions."""
+    if "baseline_comparisons" not in report:
+        return  # Older receipts predate the comparison summary.
+    pilot = report.get("pilot")
+    protocol = pilot.get("protocol") if isinstance(pilot, dict) else None
+    jobs = report.get("jobs")
+    scores = report.get("scores")
+    comparisons = report.get("baseline_comparisons")
+    if (not isinstance(protocol, dict) or not isinstance(jobs, list) or not isinstance(scores, dict)
+            or not isinstance(comparisons, dict) or not isinstance(protocol.get("max_miss_rate"), (int, float))):
+        raise ValueError("saved comparison summary lacks pilot evidence")
+    tolerance = protocol["max_miss_rate"]
+    if isinstance(tolerance, bool) or not 0 <= tolerance < 1:
+        raise ValueError("saved comparison summary has an invalid miss tolerance")
+    strategies = ("WorldOS", "Checklist", "Frozen gap")
+    baselines = ("Checklist", "Frozen gap")
+    if set(comparisons) != set(baselines):
+        raise ValueError("saved comparison summary has an unexpected baseline set")
+
+    def arm_misses(row: dict[str, Any], name: str) -> bool:
+        audit = row.get("audit")
+        results = row.get("results")
+        action = results.get(name) if isinstance(results, dict) else None
+        verdict = audit.get("verdict") if isinstance(audit, dict) else None
+        if verdict not in ("HOLD", "RELEASE", "UNKNOWN") or not isinstance(action, dict):
+            raise ValueError("saved comparison summary has invalid job evidence")
+        if action.get("action") not in ("PENDING", "HOLD", "RELEASE"):
+            raise ValueError("saved comparison summary has invalid arm action")
+        return verdict == "HOLD" and action["action"] == "RELEASE"
+
+    def is_finished(row: Any) -> bool:
+        results = row.get("results") if isinstance(row, dict) else None
+        return isinstance(results, dict) and all(
+            isinstance(results.get(name), dict) and results[name].get("action") != "PENDING"
+            for name in strategies
+        )
+
+    finished = report.get("collection_complete") is True and all(is_finished(row) for row in jobs)
+    ready = sum(isinstance(row, dict) and row.get("audit", {}).get("verdict") == "RELEASE" for row in jobs)
+    bad = sum(isinstance(row, dict) and row.get("audit", {}).get("verdict") == "HOLD" for row in jobs)
+    adjudicated = finished and ready + bad == len(jobs)
+    strata: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in jobs:
+        if not isinstance(row, dict):
+            raise ValueError("saved comparison summary has invalid job evidence")
+        site = row.get("site") or protocol.get("site") or "UNKNOWN_SITE"
+        task = row.get("task_family") or protocol.get("task_family") or "UNKNOWN_TASK_FAMILY"
+        strata.setdefault((site, task), []).append(row)
+
+    expected_scores: dict[str, tuple[int | None, int, float | None]] = {}
+    for name in strategies:
+        misses = sum(arm_misses(row, name) for row in jobs)
+        rate = misses / bad if adjudicated and bad else None
+        expected_scores[name] = (misses if adjudicated else None, bad, rate)
+        score = scores.get(name)
+        if not isinstance(score, dict) or any(not _json_equal(score.get(key), value) for key, value in zip(
+                ("misses", "miss_denominator", "miss_rate"), expected_scores[name], strict=True)):
+            raise ValueError("saved score miss totals disagree with job evidence")
+
+    for name in baselines:
+        world_misses, world_denominator, world_rate = expected_scores["WorldOS"]
+        base_misses, base_denominator, base_rate = expected_scores[name]
+        world_ok = world_rate <= tolerance if world_rate is not None else None
+        base_ok = base_rate <= tolerance if base_rate is not None else None
+        strata_rows = []
+        strata_states = []
+        for (site, task), rows in sorted(strata.items()):
+            nbad = sum(row["audit"]["verdict"] == "HOLD" for row in rows)
+            nready = sum(row["audit"]["verdict"] == "RELEASE" for row in rows)
+            complete = finished and nbad + nready == len(rows)
+            wm = sum(arm_misses(row, "WorldOS") for row in rows)
+            bm = sum(arm_misses(row, name) for row in rows)
+            wr = wm / nbad if complete and nbad else None
+            br = bm / nbad if complete and nbad else None
+            wok = wr <= tolerance if wr is not None else None
+            bok = br <= tolerance if br is not None else None
+            eligible = None if wok is None or bok is None else wok and bok
+            strata_states.append(eligible)
+            strata_rows.append({"site": site, "task_family": task, "jobs": len(rows), "bad_jobs": nbad,
+                                "worldos_misses": wm if complete else None,
+                                "worldos_miss_denominator": nbad, "worldos_miss_rate": wr,
+                                "baseline_misses": bm if complete else None,
+                                "baseline_miss_denominator": nbad, "baseline_miss_rate": br,
+                                "eligible": eligible})
+        strata_ok = False if False in strata_states else None if any(x is None for x in strata_states) else True
+        pooled_ok = None if world_ok is None or base_ok is None else world_ok and base_ok
+        eligible = False if pooled_ok is False or strata_ok is False else (
+            None if pooled_ok is None or strata_ok is None else True)
+        actual = comparisons[name]
+        if not isinstance(actual, dict) or any(not _json_equal(actual.get(key), value) for key, value in (
+                ("worldos_within_miss_tolerance", world_ok), ("baseline_within_miss_tolerance", base_ok),
+                ("strata", strata_rows), ("eligible", eligible))):
+            raise ValueError("saved baseline eligibility disagrees with job evidence")
+    if report.get("target_status") == "MET_IN_PILOT" and any(
+            comparisons[name].get("eligible") is not True for name in baselines):
+        raise ValueError("pilot target cannot be met with ineligible baseline comparisons")
+
+
 def _load(path: Path) -> tuple[bytes, dict[str, Any]]:
     raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, "pilot receipt")
     try:
@@ -64,6 +168,7 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
     artifact_sha = _digest({"kind": "pilot_report", "inputs": {"report": report_sha}, "outputs": report})
     if receipt_id != f"pilot_report_{artifact_sha}" or receipt.get("sha256") != artifact_sha:
         raise ValueError("pilot receipt ID or digest does not match its sealed report")
+    _verify_comparison_summary(report)
 
     pilot = report["pilot"]
     pilot_id = pilot.get("pilot_id") if isinstance(pilot, dict) else None
