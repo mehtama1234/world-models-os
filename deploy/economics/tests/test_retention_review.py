@@ -21,6 +21,14 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
         self.case = importlib.import_module("test_retention").EconomicsRetentionTests()
         self.case.setUp()
         self.addCleanup(self.case.doCleanups)
+        record = json.loads(self.case.record_path.read_text())
+        record["object"].update({
+            "provider_ref": "arn:aws:s3:::worldos-retention-test",
+            "object_ref": "s3://worldos-retention-test/economics/portable.zip",
+            "version_id": "version-42",
+        })
+        self.case.record_path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
+        self.case.record_path.chmod(0o600)
         self.report_path = self.case.packet_case.root / "retention-verification.json"
         self.assertion_path = self.case.packet_case.root / "retention-review.json"
         self.signature_path = self.case.packet_case.root / "retention-review.json.sig"
@@ -145,6 +153,22 @@ class EconomicsRetentionReviewTests(unittest.TestCase):
         self.recheck_report_path.chmod(0o600)
         with self.assertRaisesRegex(ValueError, "provider recheck report must be a deterministic JSON object"):
             self._verify()
+
+    def test_rejects_provider_recheck_for_another_s3_object(self):
+        self._prepare_and_sign(outcome="REJECT")
+        original = json.loads(self.recheck_report_path.read_text())
+        for field, replacement in (
+            ("bucket", "another-retention-bucket"),
+            ("key", "economics/another.zip"),
+            ("version_id", "another-version"),
+        ):
+            with self.subTest(field=field):
+                report = dict(original)
+                report[field] = replacement
+                self.recheck_report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+                self.recheck_report_path.chmod(0o600)
+                with self.assertRaisesRegex(ValueError, "does not match the retention record object"):
+                    self._verify()
 
     def test_review_signature_binds_exact_provider_recheck_report(self):
         self._prepare_and_sign(outcome="REJECT")

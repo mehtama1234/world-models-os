@@ -57,6 +57,21 @@ def _provider_recheck(path: Path, *, record: dict[str, Any],
     digest = hashlib.sha256(raw).hexdigest()
     original = record.get("operator", {}).get("principal") if isinstance(record.get("operator"), dict) else None
     expected = verification_report.get("bundle_sha256")
+    object_record = record.get("object") if isinstance(record.get("object"), dict) else {}
+    object_ref = object_record.get("object_ref")
+    provider_ref = object_record.get("provider_ref")
+    version_id = object_record.get("version_id")
+    if not isinstance(object_ref, str) or not object_ref.startswith("s3://"):
+        raise retention.RetentionError("retention record object reference is not an AWS S3 URI")
+    bucket_and_key = object_ref[len("s3://"):]
+    expected_bucket, separator, expected_key = bucket_and_key.partition("/")
+    if (not separator or not expected_bucket or not expected_key
+            or provider_ref != f"arn:aws:s3:::{expected_bucket}"
+            or not isinstance(version_id, str) or not version_id):
+        raise retention.RetentionError("retention record does not contain a versioned AWS S3 object reference")
+    if (value.get("provider") != "aws-s3" or value.get("bucket") != expected_bucket
+            or value.get("key") != expected_key or value.get("version_id") != version_id):
+        raise retention.RetentionError("provider recheck report does not match the retention record object")
     if (value.get("schema_version") != 1
             or value.get("decision") != "READY_FOR_INDEPENDENT_PROVIDER_RECHECK"
             or value.get("provider") != "aws-s3"
