@@ -7,7 +7,12 @@ import unittest
 from unittest.mock import patch
 
 from verify_source_files import verify_sources
-from secure_file_paths import read_bounded_regular_file, unlink_private_file, write_private_file_exclusive
+from secure_file_paths import (
+    read_bounded_regular_file,
+    read_owned_private_regular_file,
+    unlink_private_file,
+    write_private_file_exclusive,
+)
 
 
 SCHEMA = "worldos-field-evidence-source-manifest/v1"
@@ -189,6 +194,30 @@ class VerifySourceFilesTests(unittest.TestCase):
 
         unlink_private_file(output)
         self.assertFalse(output.exists())
+
+    def test_private_key_reader_rejects_permissive_and_changing_files(self):
+        key = self.base / "auditor-key"
+        key.write_bytes(b"private-key")
+        key.chmod(0o600)
+        self.assertEqual(read_owned_private_regular_file(key, 1024, "auditor key"), b"private-key")
+        key.chmod(0o640)
+        with self.assertRaisesRegex(ValueError, "private permissions"):
+            read_owned_private_regular_file(key, 1024, "auditor key")
+        key.chmod(0o600)
+
+        real_read = os.read
+        changed = False
+
+        def mutate_then_read(fd, size):
+            nonlocal changed
+            if not changed:
+                changed = True
+                key.write_bytes(b"changed-key")
+            return real_read(fd, size)
+
+        with patch("secure_file_paths.os.read", side_effect=mutate_then_read):
+            with self.assertRaisesRegex(ValueError, "changed while being read"):
+                read_owned_private_regular_file(key, 1024, "auditor key")
 
 
 if __name__ == "__main__":

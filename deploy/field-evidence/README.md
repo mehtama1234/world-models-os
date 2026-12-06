@@ -84,6 +84,8 @@ Create audit reports only in an existing mode-0700 directory. The CLI creates th
 
 Auditor report creation also requires the signing key to be an owned regular file with owner-only permissions. The signer reads a bounded key snapshot without following symlinks and stages that snapshot in a private temporary directory for OpenSSH. This is local key-file protection; use partner-managed custody and rotation controls for production signing.
 
+The signing-key snapshot checks the file identity, size, modification time, and change time before and after reading. A key changed during capture is rejected before OpenSSH sees it.
+
 The audit CLI and source-manifest verifier open JSON inputs through descriptor-relative path walks that reject symlinks in every path component. Reads are bounded and compare file identity, size, and change times before and after capture; a file changed during reading fails closed. Pipes, sockets, directories, and other non-regular inputs are never read as evidence.
 
 The trial and pilot ledger exporters, audit-index builders, trial reconciliation CLI, and pilot-bundle report writer use the same bounded no-follow input reads and private exclusive output creation. Save these derived artifacts only under an existing directory owned by the current user with mode 0700 or stricter; new files use mode 0600, and existing targets are preserved on collision. These local filesystem controls do not prove who supplied the inputs, their provenance, or the truth and representativeness of any physical outcome.

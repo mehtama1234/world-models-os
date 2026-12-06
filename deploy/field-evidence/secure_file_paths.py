@@ -80,6 +80,48 @@ def read_bounded_regular_file(path: Path, limit: int, label: str) -> bytes:
         os.close(parent_fd)
 
 
+def read_owned_private_regular_file(path: Path, limit: int, label: str) -> bytes:
+    """Read an owned private regular file through a stable no-follow descriptor."""
+    if type(limit) is not int or limit < 0:
+        raise ValueError("file size limit must be a nonnegative integer")
+    parent_fd = _directory_fd(path.parent)
+    try:
+        if path.name in {"", ".", ".."}:
+            raise ValueError(f"{label} path must name a regular file")
+        try:
+            file_fd = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError(f"{label} must be readable without symlink traversal") from exc
+        try:
+            before = os.fstat(file_fd)
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError(f"{label} must be a regular file")
+            if before.st_uid != os.geteuid() or stat.S_IMODE(before.st_mode) & 0o077:
+                raise ValueError(f"{label} must be an owned regular file with private permissions")
+            if before.st_size > limit:
+                raise ValueError(f"{label} exceeds {limit} bytes")
+            chunks: list[bytes] = []
+            size = 0
+            while size <= limit:
+                chunk = os.read(file_fd, min(MAX_READ_CHUNK, limit + 1 - size))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
+            if size > limit:
+                raise ValueError(f"{label} exceeds {limit} bytes")
+            after = os.fstat(file_fd)
+            identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+            if identity_before != identity_after or size != before.st_size:
+                raise ValueError(f"{label} changed while being read")
+            return b"".join(chunks)
+        finally:
+            os.close(file_fd)
+    finally:
+        os.close(parent_fd)
+
+
 def write_private_file_exclusive(path: Path, content: bytes, label: str = "output") -> None:
     parent_fd = _directory_fd(path.parent)
     try:

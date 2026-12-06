@@ -5,14 +5,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import subprocess
-import stat
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from secure_file_paths import read_bounded_regular_file
+from secure_file_paths import read_bounded_regular_file, read_owned_private_regular_file
 
 
 NAMESPACE = "worldos-episode-audit-attestation-v1"
@@ -33,15 +31,10 @@ def sign_report(report: dict[str, Any], key: Path, principal: str, policy_sha256
     if len(policy_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in policy_sha256):
         raise ValueError("auditor policy digest must be lowercase SHA-256")
     try:
-        with os.fdopen(os.open(key, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as stream:
-            key_info = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(key_info.st_mode) or key_info.st_size > MAX_PRIVATE_KEY_BYTES
-                    or stat.S_IMODE(key_info.st_mode) & 0o077 or key_info.st_uid != os.geteuid()):
-                raise ValueError("auditor signing key must be an owned regular file with private permissions")
-            key_bytes = stream.read(MAX_PRIVATE_KEY_BYTES + 1)
-        if len(key_bytes) > MAX_PRIVATE_KEY_BYTES:
-            raise ValueError("auditor signing key exceeds 1 MiB")
-    except ValueError:
+        key_bytes = read_owned_private_regular_file(key, MAX_PRIVATE_KEY_BYTES, "auditor signing key")
+    except ValueError as exc:
+        if "symlink" in str(exc):
+            raise ValueError("cannot safely read auditor signing key") from exc
         raise
     except OSError as exc:
         raise ValueError("cannot safely read auditor signing key") from exc

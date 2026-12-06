@@ -507,13 +507,13 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/field-evidence/test_export_picking_trial_frame.py` | `377e916c384b54756a6b184977d5d004e976648543790f971b22aea2328718ad` | `complete_source_read` |
 | `deploy/field-evidence/test_reconcile_trial_frame.py` | `3058e7b7bd5a340976c61d0ea5d27edec66e37f966351583e56afb8be185eba4` | `complete_source_read` |
 | `deploy/field-evidence/audit_episode_receipt_link.py` | `8749ced2ad69869c0b69812ce16030a19dd89a7c0886676baf251c01f2a82d8f` | `complete_source_read` |
-| `deploy/field-evidence/secure_file_paths.py` | `25661752c9bd701f2ca6f5c626744b50699018d2d16ca0604bb34d135752e30b` | `complete_source_read` |
-| `deploy/field-evidence/episode_audit_attestation.py` | `ba967a7a476c525d0015b2bec30143e4b86661ac244e149d72934c7c7f02b35d` | `complete_source_read` |
+| `deploy/field-evidence/secure_file_paths.py` | `e003cb82a394736d2cada0e5165507d9aef08fae6c146f772f82728db13d0c7c` | `complete_source_read` |
+| `deploy/field-evidence/episode_audit_attestation.py` | `b044feb5b081b487ed4bde7becd37b9c8fc4e43f4912fcb4a373ceee333590fd` | `complete_source_read` |
 | `deploy/field-evidence/test_episode_audit_attestation.py` | `e0e9d2b87850a630c2b35e9145deb9fb1488ca64a49a46bad92a0e93cd594a50` | `complete_source_read` |
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
-| `deploy/field-evidence/test_verify_source_files.py` | `6b5be2a0988032fce293d239d9a12e3f77e9e805557a34179ad999f7a61bc136` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `52a2ee687f119add663f99fcb55948ffceb22dd2b43f833634aeff76cb38e5eb` | `complete_source_read` |
+| `deploy/field-evidence/test_verify_source_files.py` | `54f7a52957f53414b618f7e67e836f62ed426475abd2878cc838588b824a2ead` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `a3363c0a39f7423b2e10b4711223f48181a6ef4070a2f1046d9571e7a7342237` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/routers/pilots.py` | `9164e7ed60f27bdf6bb4d8eceb6810438879633e5cecd846f4030c44068ff5b4` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
@@ -644,7 +644,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `7499a39443770287bd8b5ba09fe68c0cae3f4c5cb02197d0dbac3aa2d537fbe6` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `f9f64107c7ca05614c2f17c4cbeef8be8f061aa4498b157de10f445c62c8cc38` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -712,3 +712,7 @@ The picking-frame exporter and receipt/auditor signature verifiers read saved re
 ### 6.89 Protect paired picking-frame outputs
 
 The picking-frame/assignment exporter writes both artifacts using the shared descriptor-relative private exclusive writer, requiring the current user to own a private output directory and creating mode-0600 files without overwrite or symlink traversal. If the second write fails, cleanup of the first output uses its validated parent directory descriptor. CLI coverage checks permissions for both outputs, and helper coverage checks cleanup, collision preservation, and symlinked parents. Hosted CI is pending. Output handling does not establish source provenance or trial truth.
+
+### 6.90 Reject auditor keys that change during capture
+
+Auditor signing-key reads now traverse parent directories without following symlinks, require an owned mode-private regular file below the size limit, and compare file identity, size, and timestamps around the descriptor read. The signer stages only the stable captured bytes for OpenSSH. Regressions reject permissive key permissions and same-size mutation during capture. Hosted validation is pending. This is local key-file handling and does not establish custody, key-owner identity, or key governance.
