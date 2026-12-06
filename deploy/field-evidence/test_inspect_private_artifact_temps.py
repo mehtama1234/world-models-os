@@ -24,8 +24,8 @@ class InspectPrivateArtifactTempsTests(unittest.TestCase):
 
     def test_read_only_inventory_marks_old_private_staging_file(self):
         before = {path.name: path.read_bytes() for path in self.directory.iterdir()}
-        findings = inspect_private_artifact_temps(self.directory, 3600, now=10000)
-        self.assertEqual(findings, [{
+        inventory = inspect_private_artifact_temps(self.directory, 3600, now=10000)
+        self.assertEqual(inventory, {"truncated": False, "findings": [{
             "name": self.stale.name,
             "status": "STALE_CANDIDATE",
             "size_bytes": len(b"private staging data"),
@@ -35,7 +35,7 @@ class InspectPrivateArtifactTempsTests(unittest.TestCase):
             "status": "RECENT",
             "size_bytes": len(b"private staging data"),
             "age_seconds": 10,
-        }])
+        }]})
         self.assertEqual(before, {path.name: path.read_bytes() for path in self.directory.iterdir()})
 
     def test_matching_symlink_is_reported_unsafe_without_following(self):
@@ -44,7 +44,8 @@ class InspectPrivateArtifactTempsTests(unittest.TestCase):
         target.chmod(0o600)
         link = self.directory / ".worldos-artifact-aaaaaaaaaaaaaaaaaaaaaaaa.tmp"
         link.symlink_to(target)
-        finding = next(item for item in inspect_private_artifact_temps(self.directory, 0, now=10000) if item["name"] == link.name)
+        inventory = inspect_private_artifact_temps(self.directory, 0, now=10000)
+        finding = next(item for item in inventory["findings"] if item["name"] == link.name)
         self.assertEqual(finding["status"], "UNSAFE")
         self.assertIsNone(finding["size_bytes"])
 
@@ -54,6 +55,13 @@ class InspectPrivateArtifactTempsTests(unittest.TestCase):
             inspect_private_artifact_temps(self.directory, 0)
         with self.assertRaisesRegex(ValueError, "nonnegative integer"):
             inspect_private_artifact_temps(self.directory, -1)
+
+    def test_caps_report_and_marks_truncation(self):
+        inventory = inspect_private_artifact_temps(self.directory, 0, max_entries=1, now=10000)
+        self.assertEqual(len(inventory["findings"]), 1)
+        self.assertTrue(inventory["truncated"])
+        with self.assertRaisesRegex(ValueError, "1 to 10000"):
+            inspect_private_artifact_temps(self.directory, 0, max_entries=0)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import re
 import secrets
 import stat
 import time
+import math
 from pathlib import Path
 
 
@@ -223,11 +224,16 @@ def unlink_private_file(path: Path, label: str = "output") -> None:
 
 
 def inspect_private_artifact_temps(
-    directory: Path, minimum_age_seconds: int, now: float | None = None
-) -> list[dict[str, object]]:
+    directory: Path,
+    minimum_age_seconds: int,
+    max_entries: int = 1000,
+    now: float | None = None,
+) -> dict[str, object]:
     """List recognized artifact staging files without changing the directory."""
     if type(minimum_age_seconds) is not int or minimum_age_seconds < 0:
         raise ValueError("minimum artifact age must be a nonnegative integer")
+    if type(max_entries) is not int or not 1 <= max_entries <= 10000:
+        raise ValueError("maximum inventory entries must be an integer from 1 to 10000")
     parent_fd = _directory_fd(directory)
     try:
         metadata = os.fstat(parent_fd)
@@ -235,28 +241,40 @@ def inspect_private_artifact_temps(
                 or metadata.st_uid != os.geteuid()):
             raise ValueError("artifact directory must be owned by the current user and private mode-0700")
         current_time = time.time() if now is None else now
+        if not math.isfinite(current_time):
+            raise ValueError("inventory reference time must be finite")
         findings: list[dict[str, object]] = []
-        for name in sorted(os.listdir(parent_fd)):
-            if not PRIVATE_ARTIFACT_TEMP.fullmatch(name):
-                continue
-            item = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
-            age_seconds = max(0, int(current_time - item.st_mtime))
-            safe = (
-                stat.S_ISREG(item.st_mode)
-                and item.st_uid == os.geteuid()
-                and not (stat.S_IMODE(item.st_mode) & 0o077)
-            )
-            status = (
-                "STALE_CANDIDATE" if safe and age_seconds >= minimum_age_seconds
-                else "RECENT" if safe
-                else "UNSAFE"
-            )
-            findings.append({
-                "name": name,
-                "status": status,
-                "size_bytes": item.st_size if stat.S_ISREG(item.st_mode) else None,
-                "age_seconds": age_seconds,
-            })
-        return findings
+        truncated = False
+        with os.scandir(parent_fd) as entries:
+            for entry in entries:
+                if not PRIVATE_ARTIFACT_TEMP.fullmatch(entry.name):
+                    continue
+                if len(findings) == max_entries:
+                    truncated = True
+                    break
+                try:
+                    item = entry.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    findings.append({"name": entry.name, "status": "DISAPPEARED", "size_bytes": None, "age_seconds": None})
+                    continue
+                age_seconds = max(0, int(current_time - item.st_mtime))
+                safe = (
+                    stat.S_ISREG(item.st_mode)
+                    and item.st_uid == os.geteuid()
+                    and not (stat.S_IMODE(item.st_mode) & 0o077)
+                )
+                status = (
+                    "STALE_CANDIDATE" if safe and age_seconds >= minimum_age_seconds
+                    else "RECENT" if safe
+                    else "UNSAFE"
+                )
+                findings.append({
+                    "name": entry.name,
+                    "status": status,
+                    "size_bytes": item.st_size if stat.S_ISREG(item.st_mode) else None,
+                    "age_seconds": age_seconds,
+                })
+        findings.sort(key=lambda item: item["name"])
+        return {"findings": findings, "truncated": truncated}
     finally:
         os.close(parent_fd)
