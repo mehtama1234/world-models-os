@@ -80,6 +80,7 @@ jobs:
       - name: Exercise production reference deployment stack
         env:
           WORLDOS_ROTATION_REPORT_OUTPUT: ${{ runner.temp }}/worldos-worker-rotation-${{ github.sha }}.json
+          WORLDOS_ALERT_REPORT_OUTPUT: ${{ runner.temp }}/worldos-alert-lifecycle-${{ github.sha }}.json
         run: bash deploy/production/test_stack.sh
 
       - name: Test worker rotation report validation
@@ -98,6 +99,25 @@ jobs:
         with:
           name: worldos-worker-rotation-${{ github.sha }}-run-${{ github.run_id }}
           path: ${{ runner.temp }}/worldos-worker-rotation-${{ github.sha }}.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Test alert lifecycle report validation
+        run: python3 -m unittest discover -s deploy/production -p 'test_record_alert_lifecycle.py'
+
+      - name: Verify synthetic Alertmanager lifecycle report
+        run: |
+          python3 deploy/production/record_alert_lifecycle.py verify \
+            --report "$RUNNER_TEMP/worldos-alert-lifecycle-${GITHUB_SHA}.json" \
+            --source-commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow-run-id "$GITHUB_RUN_ID"
+
+      - name: Preserve synthetic Alertmanager lifecycle report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: worldos-alert-lifecycle-${{ github.sha }}-run-${{ github.run_id }}
+          path: ${{ runner.temp }}/worldos-alert-lifecycle-${{ github.sha }}.json
           if-no-files-found: error
           retention-days: 90
 

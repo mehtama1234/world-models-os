@@ -5,6 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 compose_file="$repo_root/deploy/production/compose.yaml"
 source_commit="${GITHUB_SHA:-$(git -C "$repo_root" rev-parse HEAD)}"
+export WORLDOS_SOURCE_COMMIT="$source_commit"
 stack_suffix="$(python3 -c 'import secrets; print(secrets.token_hex(5))')"
 project="worldos-acceptance-$stack_suffix"
 network="worldos-egress-test-$stack_suffix"
@@ -55,6 +56,7 @@ export WORLDOS_WORKER_TLS_MIN_VALIDITY_SECONDS="172800"
 compose_files=(--file "$compose_file" --file "$worker_mtls_overlay")
 export WORLDOS_TEST_RECEIVER="$receiver_container"
 rotation_report_output="${WORLDOS_ROTATION_REPORT_OUTPUT:-$secret_dir/worker-rotation-report.json}"
+export WORLDOS_ALERT_REPORT_OUTPUT="${WORLDOS_ALERT_REPORT_OUTPUT:-$secret_dir/alert-lifecycle-report.json}"
 rotation_ready_marker="$secret_dir/worker-rotation-monitor.ready"
 rotation_monitor_pid=""
 
@@ -899,6 +901,22 @@ assert "worldos_worker_tls_certificate_monitor_status 1" in api_metrics()
 wait_prometheus_alert(unavailable_alert, False)
 wait_receiver_alert(unavailable_alert, "resolved", restart_resolved_baseline)
 print("PASS Alertmanager restart preserved the active alert notification state and delivered one resolved event after recovery")
+
+alert_report_output = Path(os.environ["WORLDOS_ALERT_REPORT_OUTPUT"])
+assert not alert_report_output.exists(), "alert lifecycle report output already exists"
+alert_report_args = [
+    sys.executable, "deploy/production/record_alert_lifecycle.py", "record",
+    "--receiver-container", os.environ["WORLDOS_TEST_RECEIVER"],
+    "--output", str(alert_report_output),
+    "--source-commit", os.environ["WORLDOS_SOURCE_COMMIT"],
+]
+if os.environ.get("GITHUB_REPOSITORY"):
+    alert_report_args.extend(("--repository", os.environ["GITHUB_REPOSITORY"]))
+if os.environ.get("GITHUB_RUN_ID"):
+    alert_report_args.extend(("--workflow-run-id", os.environ["GITHUB_RUN_ID"]))
+report_result = subprocess.run(alert_report_args, capture_output=True, text=True, check=False)
+assert report_result.returncode == 0, report_result.stderr[-500:]
+print(report_result.stdout.strip())
 
 print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
 PY

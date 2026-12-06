@@ -285,11 +285,15 @@ The disposable stack stops the webhook receiver before inducing a malformed-CA m
 
 ### 6.48 Verify Alertmanager notification continuity across restart
 
-The disposable acceptance restarts Alertmanager while a Prometheus-evaluated monitor-unavailable alert is firing. It waits for Alertmanager to rejoin Prometheus, verifies the named `alertmanager_data` volume preserves notification state without a duplicate firing event, restores the exact worker CA bytes, and observes one resolved notification. Full local Docker acceptance passed; the production and release unit suites also passed. This validates a same-host synthetic restart path only; it does not establish production availability, notification receipt, or human response.
+The disposable acceptance restarts Alertmanager while a Prometheus-evaluated monitor-unavailable alert is firing. It waits for Alertmanager to rejoin Prometheus, verifies the named `alertmanager_data` volume preserves notification state without a duplicate firing event, restores the exact worker CA bytes, and observes one resolved notification. Full local Docker acceptance passed; the production and release unit suites also passed. Hosted CI run `47601050793` passed the Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU Labs & Findings Ledger gates on exact commit `2e40fc461848ab7da32bdbe3686deaf7794f6dc4`; optional release-image publication was skipped. This validates a same-host synthetic restart path only; it does not establish production availability, notification receipt, or human response.
 
 ### 6.49 Emit a redacted alert-lifecycle evidence report
 
-Add a deterministic operator-facing receipt for the synthetic alert delivery, retry, deduplication, recovery, and restart acceptance. Bind it to exact source files, source commit, hosted workflow run when available, event counts, and explicit synthetic scope. Keep external destination reliability, production operation, and human response `UNKNOWN`.
+`record_alert_lifecycle.py` parses only the disposable receiver's alert names and statuses and writes a mode-0600 deterministic receipt with fixed expected counts, the exact acceptance/rule/config digests, source commit, repository, and workflow run ID. Its verifier rejects stale sources, mismatched run bindings, unexpected counts, unsafe permissions, malformed or duplicate-key JSON, and overwrite attempts. CI verifies and uploads the report as a 90-day artifact. The local full Docker acceptance and six report verifier regressions passed; local report SHA-256 is `1d4b3a2198e76ca72f4443c8f0643a4f426f0616e4351850ceb4fbbc11cda299`, with 2 material-change, 3 monitor-unavailable, and 1 renewal-required firing/resolved pair. The local report has no hosted run binding; hosted verification is pending. It excludes webhook bodies, URLs, and credentials, sets `assertions_authenticated: false`, and retains explicit synthetic same-host scope; it is evidence of the repository acceptance path, not production delivery or human response.
+
+### 6.50 Bind synthetic alert lifecycle evidence to release review
+
+Carry the verified alert-lifecycle report digest and its synthetic scope into the release evidence record while keeping production notification delivery and human response `NOT_RUN` until operator evidence is supplied. The binding must reject reports from another source commit or workflow run and must not convert synthetic acceptance into production evidence.
 
 ## 7. Decisions and tensions to resolve in the architecture
 
@@ -357,7 +361,7 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 ## 10. Source pins and inspection scope
 
-These files were read directly from the repository. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
+These files were read directly from the repository. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, and CI artifact workflow. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
 | Source | SHA-256 | Inspection scope |
 |---|---|---|
@@ -451,19 +455,21 @@ These files were read directly from the repository. On 2026-12-05, source pins w
 | `platform/backend/tests/test_worker_tls_metrics.py` | `09d9d21d8d6d815ec28ebbfb407b62e9317268998ce105a5595e715b57e5e5cb` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.yml` | `bfeed8fffb60fef38c2412f3dfdbe88ead9e79afe96a4568c1c2f06f3eca3d42` | `complete_source_read` |
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `a121f5e6ee17b8956502b8e8a27e637d8286deab4fbd750ff3845b3877ac679c` | `complete_source_read` |
+| `deploy/production/record_alert_lifecycle.py` | `04d2124faa4dcc13842b08b7e13dcd5c729c771e11043f5cbbec91cad15e00d4` | `complete_source_read` |
+| `deploy/production/test_record_alert_lifecycle.py` | `bc28ff67059940fda0c0f1ccc4253b65bcfbd8074b70fa3ef96b1a7ac6f5f084` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `be9ff2a16d273a5e6d4719e7f6c174c1110763cd8f18ed831e2f2476b8c81fcf` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `a4a1e182a7e7adef2aebd040604c480dfc70261655d493560939c0ae5d9f41c7` | `complete_source_read` |
+| `deploy/production/README.md` | `00957f4f63b50bc13f75faa50f997c0679cb80d96f6cfef5a3009bcfe6c76607` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `dfb449b46866250bccfbe720f2b9ff36c22dca08750e0a7684b151104c75a7a8` | `complete_source_read` |
 | `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `106c3fd119ca770bf10f0300f2784203d65ee4073c05c3c21c0f916f27b5a079` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `979b2578a1a7ab08cd49a189acbdb3421ca1a1ba4170d62be7ebbb4c48077929` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `f6e609db27c4b468e51cdd862d05fe31df6d6e74b448b3cb3de5f4dfaeff5c00` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |
