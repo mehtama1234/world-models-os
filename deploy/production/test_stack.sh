@@ -232,7 +232,7 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as report_file:
     report = json.load(report_file)
-assert report["schema_version"] == 4, report
+assert report["schema_version"] == 5, report
 assert report["worker_tls"] == {
     "minimum_certificate_validity_seconds": 3600,
     "certificate_profile_check": "PASS",
@@ -248,6 +248,14 @@ assert monitoring["alert_names"] == [
 ], monitoring
 for field in ("monitor_source_sha256", "alert_rules_sha256", "alert_rule_tests_sha256"):
     assert len(monitoring[field]) == 64 and all(char in "0123456789abcdef" for char in monitoring[field]), monitoring
+policy = report["alertmanager_policy"]
+assert policy["configuration_status"] == "CONFIGURED_UNVERIFIED", policy
+assert policy["runtime_state"] == "UNKNOWN", policy
+assert policy["destination_state"] == "UNKNOWN", policy
+assert policy["reference_receiver"] == "worldos-webhook", policy
+assert policy["acceptance_delivery"] == "SYNTHETIC_TEST_RECEIVER", policy
+for field in ("reference_config_sha256", "acceptance_source_sha256"):
+    assert len(policy[field]) == 64 and all(char in "0123456789abcdef" for char in policy[field]), policy
 print("PASS redacted production preflight records worker TLS profile and renewal window")
 PY
 

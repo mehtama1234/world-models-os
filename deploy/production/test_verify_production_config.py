@@ -122,7 +122,7 @@ class ProductionConfigTests(unittest.TestCase):
     def test_valid_config_passes_without_disclosing_secret_material(self):
         report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
-        self.assertEqual(report["schema_version"], 4)
+        self.assertEqual(report["schema_version"], 5)
         self.assertEqual(report["metrics_retention"], {
             "status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
             "storage": "named_local_volume", "off_host_retention": "UNKNOWN",
@@ -148,6 +148,17 @@ class ProductionConfigTests(unittest.TestCase):
             ("alert_rule_tests_sha256", "deploy/observability/worldos-alerts.test.yml"),
         ):
             self.assertEqual(monitoring[field], hashlib.sha256(Path(__file__).resolve().parents[2].joinpath(source).read_bytes()).hexdigest())
+        policy = report["alertmanager_policy"]
+        self.assertEqual(policy["configuration_status"], "CONFIGURED_UNVERIFIED")
+        self.assertEqual(policy["runtime_state"], "UNKNOWN")
+        self.assertEqual(policy["destination_state"], "UNKNOWN")
+        self.assertEqual(policy["reference_receiver"], "worldos-webhook")
+        self.assertEqual(policy["acceptance_delivery"], "SYNTHETIC_TEST_RECEIVER")
+        for field, source in (
+            ("reference_config_sha256", "deploy/production/alertmanager.yml.example"),
+            ("acceptance_source_sha256", "deploy/production/test_stack.sh"),
+        ):
+            self.assertEqual(policy[field], hashlib.sha256(Path(__file__).resolve().parents[2].joinpath(source).read_bytes()).hexdigest())
         self.assertEqual(report["destination_allowlists"], "UNKNOWN")
         self.assertEqual(self.networks, ["worldos-worker-egress", "worldos-alert-egress"])
         rendered = str(report)

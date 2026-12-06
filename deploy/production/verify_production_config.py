@@ -3,7 +3,8 @@
 
 The report contains no secret values, paths, secret-content hashes, or network
 names. It does not establish registry trust, destination allowlists, or
-identity-provider behavior; source hashes bind monitor and alert-rule code only.
+identity-provider behavior; source hashes bind only repository-owned code and
+reference configuration.
 """
 
 from __future__ import annotations
@@ -71,6 +72,11 @@ WORKER_TLS_ALERT_NAMES = [
     "WorldOSWorkerTLSCertificateRenewalRequired",
     "WorldOSWorkerTLSMaterialChanged",
 ]
+ALERTMANAGER_POLICY_SOURCES = {
+    "reference_config_sha256": "deploy/production/alertmanager.yml.example",
+    "acceptance_source_sha256": "deploy/production/test_stack.sh",
+}
+ALERTMANAGER_REFERENCE_RECEIVER = "worldos-webhook"
 PEM_CERTIFICATE_PATTERN = re.compile(
     r"-----BEGIN CERTIFICATE-----\s+.*?-----END CERTIFICATE-----",
     re.DOTALL,
@@ -596,8 +602,19 @@ def validate_config(
         "monitored_bundles": WORKER_TLS_MONITORED_BUNDLES,
         "alert_names": WORKER_TLS_ALERT_NAMES,
     }
+    alertmanager_policy = {
+        "configuration_status": "CONFIGURED_UNVERIFIED",
+        "runtime_state": "UNKNOWN",
+        **{
+            field: hashlib.sha256((repository_root / source).read_bytes()).hexdigest()
+            for field, source in ALERTMANAGER_POLICY_SOURCES.items()
+        },
+        "reference_receiver": ALERTMANAGER_REFERENCE_RECEIVER,
+        "acceptance_delivery": "SYNTHETIC_TEST_RECEIVER",
+        "destination_state": "UNKNOWN",
+    }
     return {
-        "schema_version": 4,
+        "schema_version": 5,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",
@@ -608,6 +625,7 @@ def validate_config(
             "certificate_profile_check": "PASS" if worker_tls_min_validity is not None else "NOT_CONFIGURED",
         },
         "worker_tls_monitoring": worker_tls_monitoring,
+        "alertmanager_policy": alertmanager_policy,
         "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
         "browser_origin_count": browser_origin_count,
         "metrics_retention": {
