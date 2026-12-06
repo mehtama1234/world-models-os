@@ -215,7 +215,8 @@ class ReleaseRecordTests(unittest.TestCase):
                 "load_profile_ref": "evidence://load/profile",
             },
             "checks": checks,
-            "review": {"operator_principal": None, "independent_reviewer_principal": None,
+            "review": {"operator_principal": "worker-operator",
+                       "independent_reviewer_principal": "worker-reviewer",
                        "reviewed_utc": None, "review_status": "NOT_RUN"},
         }
         packet_path = root / "worker-acceptance.json"

@@ -542,7 +542,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
 | `deploy/releases/validate_record.py` | `2f37723fcc9b70f57c90616e2dfa418b0da5bf133ae78cb5206bb314e0f7b256` | `complete_source_read` |
-| `deploy/releases/test_validate_record.py` | `0e596d20dd53426c692dac9ee8646be1737d2fc449db4649204cb6efa61cc568` | `complete_source_read` |
+| `deploy/releases/test_validate_record.py` | `d225a7c3800666050d2c003687e001d15df42b3e6ebd1b6041577cbc74a5c807` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9f4e37a1f484e71f0e930694c6931efdac1d63f9186757906cefe4a06719998f` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8f74e4083efe4adf11ab0a6490de8ae7cc49595a4a32ec4e122c4c44a212a51e` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -841,4 +841,4 @@ Constraining status labels to known unverified values still leaves inconsistent 
 
 ### 6.119 Bind worker-mesh review to a non-operator principal claim
 
-The worker acceptance verifier checks a detached reviewer signature against exact packet bytes and a pinned allowlist, but did not compare the asserted reviewer principal with the packet's operator principal. It now requires the packet to name its operator, rejects a self-review using the same principal string, and requires the signed principal to match any intended reviewer named in the packet. Regressions cover matching distinct principals, self-review, and a reviewer mismatch. All 13 worker acceptance tests pass. The report records only that supplied principal strings differ; reviewer identity and qualification, actual independence, operator facts, and acceptance decisions remain unverified. Cross-host deployment and separate host ownership still require deployment-owned evidence. Hosted validation is pending.
+The worker acceptance verifier checks a detached reviewer signature against exact packet bytes and a pinned allowlist, but did not compare the asserted reviewer principal with the packet's operator principal. It now requires the packet to name its operator, rejects a self-review using the same principal string, and requires the signed principal to match any intended reviewer named in the packet. Regressions cover matching distinct principals, self-review, and a reviewer mismatch. The 13 worker acceptance tests and 154 release tests pass locally. Hosted run `47692547611` failed its Zero-GPU release acceptance step because the integration fixture omitted the newly required operator and reviewer principals; the fixture has been corrected and hosted rerun is pending. The report records only that supplied principal strings differ; reviewer identity and qualification, actual independence, operator facts, and acceptance decisions remain unverified. Cross-host deployment and separate host ownership still require deployment-owned evidence.
