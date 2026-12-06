@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `44a207e300431f429fa3efbcf43ec9a677e692e38d99f4d912e1bd1b798f2454` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `630cec387aa7e1257e12c8a022b97c03c896c42f1e215a8a2313f13b9a0d2055` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -688,7 +688,7 @@ The episode-audit CLI now creates reports only inside an existing mode-0700 dire
 
 ### 6.84 Protect auditor signing-key file use
 
-Auditor report creation requires an owned regular private-key file with owner-only permissions and a bounded size. It opens without following symlinks, snapshots the key bytes, and stages that snapshot inside the signer’s private temporary directory before OpenSSH use. Report creation also verifies the resulting signature against the exact pinned auditor allowlist before writing; a key absent from that policy is rejected. Regressions reject permissive modes, symlink inputs, and unlisted signing keys; the complete field-evidence suite passes 96 tests. Operator guidance distinguishes this local file check from partner-managed key custody and rotation. Hosted validation is pending; no identity or key-governance claim is inferred.
+Auditor report creation requires an owned regular private-key file with owner-only permissions and a bounded size. It opens without following symlinks, snapshots the key bytes, and stages that snapshot inside the signer’s private temporary directory before OpenSSH use. Report creation also verifies the resulting signature against the exact pinned auditor allowlist before writing; a key absent from that policy is rejected. Regressions reject permissive modes, symlink inputs, and unlisted signing keys; the complete field-evidence suite passes 96 tests. Operator guidance distinguishes this local file check from partner-managed key custody and rotation. Commit `f2e1df7e048349135b33c668060959fb37d1c97c` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and the source-pin/draft-only claims gates in hosted run `47650345037`; verifier run `47650803493` passed. No human identity or key-governance claim is inferred.
 
 
 ### 6.85 Read audit JSON only from bounded regular files
