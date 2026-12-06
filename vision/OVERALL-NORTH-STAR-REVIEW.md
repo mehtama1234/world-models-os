@@ -643,7 +643,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8c7235924cfe86395d0e03d62f19de2310aa4db249d791324b3396539ac6aab4` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `b4b9d071ac038edbe3f7f44edda28959dcbd0dacb15396371fa14906c5d298b8` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata
@@ -678,4 +678,4 @@ Episode audit reports use schema v3 and require a detached OpenSSH attestation o
 
 ### 6.82 Verify audit reports without private-key access
 
-Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. Regressions remove the signing key after report creation and verify successfully, including a Unicode metadata value. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. The source-pin and claims-gate steps passed for commit `0f231b6`; Platform Acceptance and PostgreSQL recovery remain in progress.
+Audit report creation requires the auditor private key. Rechecking a saved report now recomputes source and receipt checks and validates the detached signature using only the public allowlist, configured principal, and pinned policy digest. Regressions remove the signing key after report creation and verify successfully, including a Unicode metadata value. This lowers routine private-key exposure; it does not authenticate the operator, establish signer identity, or change the field-evidence boundary. Commit `0f231b6` passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and the source-pin/draft-only claims gates in hosted run `47647619750`. The result is repository acceptance evidence only; external identity, source authenticity, and physical outcomes remain unverified.
