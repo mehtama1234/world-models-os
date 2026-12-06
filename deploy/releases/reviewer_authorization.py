@@ -11,6 +11,7 @@ from typing import Any
 
 REVIEWER_AUTHORIZATION_NAMESPACE = "worldos-reviewer-authorization-v1"
 REVIEWER_AUTHORIZATION_STATUS_NAMESPACE = "worldos-reviewer-authorization-status-v1"
+REVIEWER_AUTHORIZATION_CHECKPOINT_NAMESPACE = "worldos-reviewer-authorization-status-checkpoint-v1"
 MAX_CREDENTIAL_BYTES = 64 * 1024
 MAX_ALLOWED_SIGNERS_BYTES = 1024 * 1024
 MAX_STATUS_VALIDITY = timedelta(hours=24)
@@ -48,6 +49,8 @@ def verify_reviewer_credential(
     credential_path: Path, signature_path: Path, authority_allowed_signers: Path,
     authority_principal: str, authority_allowed_signers_sha256: str,
     checkpoint_path: Path, checkpoint_sha256: str,
+    checkpoint_signature_path: Path, checkpoint_allowed_signers: Path,
+    checkpoint_principal: str, checkpoint_allowed_signers_sha256: str,
     status_path: Path, status_signature_path: Path,
     *, reviewer_principal: str, reviewer_allowed_signers_sha256: str,
     qualification_ref: str, qualification_policy_sha256: str, reviewed_utc: datetime,
@@ -118,8 +121,11 @@ def verify_reviewer_credential(
     status = _verify_status_snapshot(
         status_path, status_signature_path, authority_allowed_signers, authority_principal,
         checkpoint_path, checkpoint_sha256,
+        checkpoint_signature_path, checkpoint_allowed_signers, checkpoint_principal,
+        checkpoint_allowed_signers_sha256,
         credential_id=credential["credential_id"], reviewed_utc=reviewed_utc,
-        authority_allowed_signers_sha256=authority_allowed_signers_sha256, runner=runner,
+        authority_allowed_signers_sha256=authority_allowed_signers_sha256,
+        runner=runner,
     )
     return {
         "credential_sha256": hashlib.sha256(raw).hexdigest(),
@@ -132,13 +138,18 @@ def verify_reviewer_credential(
 
 def _verify_status_snapshot(
     status_path: Path, signature_path: Path, authority_allowed_signers: Path,
-    authority_principal: str, checkpoint_path: Path, checkpoint_sha256: str, *,
+    authority_principal: str, checkpoint_path: Path, checkpoint_sha256: str,
+    checkpoint_signature_path: Path, checkpoint_allowed_signers: Path,
+    checkpoint_principal: str, checkpoint_allowed_signers_sha256: str, *,
     credential_id: str, reviewed_utc: datetime,
     authority_allowed_signers_sha256: str, runner: Any,
 ) -> dict[str, str]:
     checkpoint = _read_status_checkpoint(
-        checkpoint_path, checkpoint_sha256, reviewed_utc,
+        checkpoint_path, checkpoint_sha256, checkpoint_signature_path,
+        checkpoint_allowed_signers, checkpoint_principal, checkpoint_allowed_signers_sha256,
+        reviewed_utc, qualification_authority_principal=authority_principal,
         authority_allowed_signers_sha256=authority_allowed_signers_sha256,
+        runner=runner,
     )
     if status_path.is_symlink() or not status_path.is_file() or status_path.stat().st_size > MAX_CREDENTIAL_BYTES:
         raise RetentionError("reviewer authorization status snapshot must be a regular file no larger than 64 KiB")
@@ -210,8 +221,10 @@ def _verify_status_snapshot(
 
 
 def _read_status_checkpoint(
-    path: Path, expected_sha256: str, reviewed_utc: datetime, *,
-    authority_allowed_signers_sha256: str,
+    path: Path, expected_sha256: str, signature_path: Path,
+    allowed_signers: Path, principal: str, allowed_signers_sha256: str,
+    reviewed_utc: datetime, *, authority_allowed_signers_sha256: str,
+    qualification_authority_principal: str, runner: Any,
 ) -> dict[str, str]:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_CREDENTIAL_BYTES:
         raise RetentionError("reviewer authorization status checkpoint must be a regular file no larger than 64 KiB")
@@ -221,6 +234,20 @@ def _read_status_checkpoint(
     actual_sha256 = hashlib.sha256(raw).hexdigest()
     if actual_sha256 != expected_sha256:
         raise RetentionError("reviewer authorization status checkpoint does not match its pinned digest")
+    if signature_path.is_symlink() or not signature_path.is_file() or signature_path.stat().st_size > MAX_CREDENTIAL_BYTES:
+        raise RetentionError("reviewer authorization status checkpoint signature must be a regular file no larger than 64 KiB")
+    if allowed_signers.is_symlink() or not allowed_signers.is_file() or allowed_signers.stat().st_size > MAX_ALLOWED_SIGNERS_BYTES:
+        raise RetentionError("status checkpoint allowed-signers policy must be a regular file no larger than 1 MiB")
+    if allowed_signers_sha256 == authority_allowed_signers_sha256:
+        raise RetentionError("status checkpoint signer policy must differ from the qualification authority policy")
+    if not isinstance(principal, str) or not principal.strip():
+        raise RetentionError("status checkpoint approver principal must be nonempty")
+    if principal == qualification_authority_principal:
+        raise RetentionError("status checkpoint approver principal must differ from the qualification authority principal")
+    if not isinstance(allowed_signers_sha256, str) or not SHA256_RE.fullmatch(allowed_signers_sha256):
+        raise RetentionError("status checkpoint allowed-signers digest must be lowercase SHA-256")
+    if hashlib.sha256(allowed_signers.read_bytes()).hexdigest() != allowed_signers_sha256:
+        raise RetentionError("status checkpoint allowed-signers policy does not match its pinned digest")
     try:
         checkpoint = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
                                 parse_constant=lambda value: (_ for _ in ()).throw(RetentionError(value)))
@@ -241,6 +268,16 @@ def _read_status_checkpoint(
         raise RetentionError("checkpoint authority allowed-signers digest must be lowercase SHA-256")
     if policy_sha256 != authority_allowed_signers_sha256:
         raise RetentionError("status checkpoint does not bind the supplied authority allowed-signers policy")
+    try:
+        result = runner([
+            "ssh-keygen", "-Y", "verify", "-f", str(allowed_signers.resolve()),
+            "-I", principal, "-n", REVIEWER_AUTHORIZATION_CHECKPOINT_NAMESPACE,
+            "-s", str(signature_path.resolve()),
+        ], check=False, capture_output=True, input=raw, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RetentionError(f"reviewer status checkpoint signature verification failed: {type(exc).__name__}") from exc
+    if result.returncode:
+        raise RetentionError("reviewer status checkpoint signature verification failed")
     issued = _utc(checkpoint["issued_utc"], "checkpoint.issued_utc")
     valid_until = _utc(checkpoint["valid_until_utc"], "checkpoint.valid_until_utc")
     if issued is None or valid_until is None or issued >= valid_until:
@@ -254,5 +291,8 @@ def _read_status_checkpoint(
         "checkpoint_id": checkpoint["checkpoint_id"],
         "checkpoint_minimum_sequence": str(checkpoint["minimum_sequence"]),
         "checkpoint_authority_allowed_signers_sha256": policy_sha256,
+        "checkpoint_signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
+        "checkpoint_approver_principal": principal,
+        "checkpoint_allowed_signers_sha256": allowed_signers_sha256,
     }
 

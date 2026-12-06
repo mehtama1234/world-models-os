@@ -375,6 +375,10 @@ Signed retention reviews now require an authority-signed credential status snaps
 
 Signed review verification also consumes a separately operator-governed, SHA-256-pinned status checkpoint. It carries a minimum accepted status sequence, a validity window of at most 24 hours, and the current qualification-authority allowlist digest. The verifier rejects snapshots below the floor, expired checkpoints, and checkpoints that bind a different authority policy; reports include the exact checkpoint digest, ID, floor, and policy digest. A key rotation must update the allowlist and governed checkpoint together. Local acceptance passed 141 release tests and 77 production tests; all 163 source pins and the draft-only claims gate passed. Commit `52fb5452d3a30479d7c07c5b443eb74e63b3f067` passed hosted run `47632127182` (Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU Labs & Findings Ledger). Post-run verifier `47633213778` passed; artifact `15981015652` has digest `sha256:23555ffce3ac8be77597271474cc033f937896456d9f983f7aada0250a015cd6` and expires `2027-03-06T09:27:30Z`. This is a reproducible lower-bound check only: the expected checkpoint digest and floor source remain externally governed and unauthenticated, and the verifier cannot establish that the floor is the authority's latest sequence.
 
+### 6.70 Require separately configured approval for status checkpoints
+
+In progress: checkpoint bytes now require a detached OpenSSH signature under `worldos-reviewer-authorization-status-checkpoint-v1`. The signature is checked against its own SHA-256-pinned allowed-signers policy and a configured principal distinct from the qualification authority. The report binds the exact checkpoint, signature, and approver-policy digests and records the configured principal; tests cover valid signatures, changed bytes, same-principal rejection, and policy reuse rejection. Local acceptance passed 141 release tests and 77 production tests; all 163 source pins and the draft-only claims gate passed. This verifies key possession and exact-byte binding only. It does not establish real-world role separation, identity, or authority over checkpoint policy. Hosted validation is pending.
+
 ## 7. Decisions and tensions to resolve in the architecture
 
 1. **Existing worker support versus a new registry:** There is already an HTTP adapter configuration path. One canonical worker record and protocol should serve `/sim`, `/wam`, `/kernel`, and standalone edge workers.
@@ -505,12 +509,12 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `platform/frontend/src/lib/schema.ts` | `5fddb84e0f20382ce19bb7b91937f3c677938667f3c764e6cec2b6c364fc9e1a` | `selected_sections_read` |
 | `platform/frontend/tests/v5.spec.ts` | `215a4e2ba554d0de473dfbeedea8342e2c0203c8c7f32097c855ff4dbd575baf` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
-| `deploy/releases/README.md` | `70e6f3ecdffe9465de650a52e6db0b3b59dd42134e39a49da91bbdd2c71d9024` | `selected_sections_read` |
+| `deploy/releases/README.md` | `2e54db35aa0a66f8d27ee6664a88da9932bb852d3cc24aec555343db7a2b838a` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `2d6d49f3bbe765ae6174f88b08030b8fab2f2bd226be69b40d1820f62151edff` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `f1fa3d01f76e80a2d18aa45c075b88004f1629ba46f574275cf732a529aa884d` | `complete_source_read` |
+| `deploy/releases/validate_record.py` | `9d11d7de733d7e340a2921bea29aacfbfe6f6f5aa6e1bf7c6cf9eddf65f65fda` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `979e419ae921b2a09bf12a683f2596228dbeeae08f4a77b3b2436dcb4657fa2b` | `complete_source_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -597,7 +601,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
 | `deploy/releases/telemetry-reviewer-authorization-credential.template.json` | `c8f590540864e0058a96602d9ab44c6e2c2a4ddcd26d749ce882721d6d0718e5` | `complete_source_read` |
-| `deploy/releases/test_verify_telemetry_retention.py` | `16b211d91959e646187ae52474016767cfba25a75905eb043f5fc8a73a1f9248` | `complete_source_read` |
+| `deploy/releases/test_verify_telemetry_retention.py` | `fa75b147e1d830dec56524da32f34e897df1da8f333c3ed53265c51a18a3b8ff` | `complete_source_read` |
 | `deploy/releases/verify_telemetry_retention.py` | `46622455ecb9f0bd837bef8e95286acbd3441ab4a61cac0d7b0d5c5ee7403c16` | `complete_source_read` |
 | `.github/workflows/verify-monitoring-artifact.yml` | `2d2c2eb7a6ffa3cf9f8fcb9e76e4937941e955b4fdab41a98dd280d66fdcfeb4` | `complete_source_read` |
 | `deploy/production/verify_monitoring_reconciliation_artifact.py` | `273f2cc919ed06749c43e05ddf70f66aa8eeef39aa960c94a816f192d7960c5e` | `complete_source_read` |
@@ -606,9 +610,9 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 `vision/verify_north_star_sources.py` checks each local path and SHA-256 in this table; CI runs it with the findings-ledger and draft-only claims gates. URL-backed source pins are not fetched by this verifier and retain their manually recorded inspection scope. This check detects drift but does not refresh hashes or revalidate the cited upstream research claims.
 | `deploy/releases/monitoring_evidence_bundle.py` | `7ed4357008f82f83c7c7e08d7d61a2ae38fd0f888ed180e2d76a290d0b0412eb` | `complete_source_read` |
 | `deploy/releases/test_monitoring_evidence_bundle.py` | `1f30e6d86f78e089e6c6d6791adb93424989c9e4f916b6033565307d906d3c89` | `complete_source_read` |
-| `deploy/releases/verify_monitoring_evidence_retention.py` | `998ddca6ff7a26fbe7909d20db097742cdd64034b7534dc07def790b1b63520b` | `complete_source_read` |
-| `deploy/releases/reviewer_authorization.py` | `92426dc62471ee6c34ebad16be973441b01df2f088978c0797ccf216775efa67` | `complete_source_read` |
-| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `aab539a1ed860c3d50b830b70a666438e38286fd81205f4a7d121701a6b256e6` | `complete_source_read` |
+| `deploy/releases/verify_monitoring_evidence_retention.py` | `ed326ce56d5f111f242b5b87c1411cb98a43bc775abd2cdb848116b6863c4f0b` | `complete_source_read` |
+| `deploy/releases/reviewer_authorization.py` | `ea54515124d2013037e21b56459f148c4ef6183f484d2e812a6501da9a24a330` | `complete_source_read` |
+| `deploy/releases/test_verify_monitoring_evidence_retention.py` | `800587e6d024a4dfad4e01084eea373a8117b90a3c881d153f4dd950b7d8a6b8` | `complete_source_read` |
 | `deploy/releases/monitoring-evidence-retention-record.template.json` | `047963aef8ee7b8fc0b7d531cc816b4dc25d19246e9e9bdc3006096b5bf21483` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-credential.template.json` | `402ee661c8b2a902984fef01da3913da0424021fd127b8b618a3c2ec5051710e` | `complete_source_read` |
 | `deploy/releases/reviewer-authorization-status.template.json` | `862243774a8b04d905c08a4e5a3fefc3bf869848d5bdbc1fdb037540cdb252f4` | `complete_source_read` |

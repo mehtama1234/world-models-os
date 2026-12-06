@@ -225,6 +225,17 @@ class TelemetryRetentionTests(unittest.TestCase):
         }
         checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True, indent=2) + "\n")
         checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+        checkpoint_key = self.root / "checkpoint-approver-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(checkpoint_key)],
+                       check=True, capture_output=True, timeout=30)
+        checkpoint_public = Path(str(checkpoint_key) + ".pub").read_text().split()
+        checkpoint_signers = self.root / "checkpoint-approver-signers"
+        checkpoint_signers.write_text(f"checkpoint-approver {checkpoint_public[0]} {checkpoint_public[1]}\n")
+        checkpoint_signers_sha256 = hashlib.sha256(checkpoint_signers.read_bytes()).hexdigest()
+        checkpoint_signature = Path(str(checkpoint_path) + ".sig")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(checkpoint_key), "-n",
+                        "worldos-reviewer-authorization-status-checkpoint-v1", str(checkpoint_path)],
+                       check=True, capture_output=True, timeout=30)
         credential_bytes = credential_path.read_bytes()
 
         initial_report = validate_telemetry_retention_record(record, self.evidence_root,
@@ -248,6 +259,10 @@ class TelemetryRetentionTests(unittest.TestCase):
             "reviewer_authorization_checkpoint_id": "telemetry-reviewer-checkpoint-1",
             "reviewer_authorization_checkpoint_minimum_sequence": 1,
             "reviewer_authorization_checkpoint_authority_allowed_signers_sha256": authority_signers_sha256,
+            "reviewer_authorization_checkpoint_signature_sha256": hashlib.sha256(checkpoint_signature.read_bytes()).hexdigest(),
+            "reviewer_authorization_checkpoint_approver_principal": "checkpoint-approver",
+            "reviewer_authorization_checkpoint_allowed_signers_sha256": checkpoint_signers_sha256,
+            "reviewer_authorization_checkpoint_signature_verified": True,
             "reviewer_identity_verified": False,
             "reviewer_qualification_verified": False,
         })
@@ -266,6 +281,7 @@ class TelemetryRetentionTests(unittest.TestCase):
         output = self.root / "verified-report.json"
         verification_args = (
             credential_path, credential_signature, checkpoint_path, checkpoint_sha256,
+            checkpoint_signature, checkpoint_signers, "checkpoint-approver", checkpoint_signers_sha256,
             status_path, status_signature,
             authority_signers, "qualification-authority", authority_signers_sha256,
         )
@@ -305,6 +321,8 @@ class TelemetryRetentionTests(unittest.TestCase):
                 self.root / "signature", self.root / "signers", "wrong-reviewer", "a" * 64,
                 self.root / "credential.json", self.root / "credential.sig",
                 self.root / "status-checkpoint.json", "e" * 64,
+                self.root / "status-checkpoint.sig", self.root / "checkpoint-signers",
+                "checkpoint-approver", "f" * 64,
                 self.root / "status.json", self.root / "status.sig",
                 self.root / "authority-signers", "qualification-authority", "d" * 64,
                 expected_retention="30d")
