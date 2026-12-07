@@ -2,7 +2,7 @@
 
 > **Review Gate:** `draft_awaiting_meaning_review` · `claims_allowed: false` · All metrics below are pinned to inspected local sources in [findings-ledger.json](findings-ledger.json).
 
-Instead of sorting papers chronologically, this catalog organizes the **19 landmark World Models papers & open systems** by the **4 engineering trade-offs** a platform architect actually faces. See also the deep-dive ablation brief: [COSMO-SMALL-WAM-43-EXPERIMENTS.md](COSMO-SMALL-WAM-43-EXPERIMENTS.md).
+Instead of sorting papers chronologically, this catalog organizes the **20 landmark World Models papers & open systems** by the **4 engineering trade-offs** a platform architect actually faces. See also the deep-dive ablation brief: [COSMO-SMALL-WAM-43-EXPERIMENTS.md](COSMO-SMALL-WAM-43-EXPERIMENTS.md) and course bridge: [nvidia-rl-for-real.md](../courses/nvidia-rl-for-real.md).
 
 ---
 
@@ -37,6 +37,7 @@ Instead of sorting papers chronologically, this catalog organizes the **19 landm
 | **Synchronous Imagine-Then-Act WAM** | Naive Video-Action WAM | Slow (`810 ms` in Lecture 18) | Learns rich physics from video | Breaks closed-loop control clocks (`cost 2.062` in Lab 04) |
 | **Dual-Speed / Overlapped WAM** | **Fast-WAM (`190 ms`)**, **LingBot-VA** | **Fast (`190 ms`)** + async imagination | Retains video-pretrained physics at real-time control rates | Needs multi-step async planner for novel obstacle puzzles |
 | **Compact Open Single-GPU WAM** | **Cosmo_Small_WAM (`52M` DiT + DINOv2)** | **~100 ms** / 8-action chunk (`10 DDIM`, RTX 3090, 15 Hz) | **81.4%** 36-task LIBERO; **~50%** real SO-101 stacking (wrist cam) | 0% unseen instructions; dreams drift >20–50 steps; replan disagreement |
+| **Sub-RTT Tree-CC, RLVR & 500 Hz PD** | **`nvidia-rl-for-real-2026`** (NVIDIA RL for Real L06/L10/L11–12/L14) | **Sub-ms Tree-CC** (`0.0` drops vs. `108.63` slow MLP-CC); **500 Hz PD** (`0.1559` shifted RMSE with DR vs. `0.4557` raw torque) | KL anchoring holds RLVR/RLHF gibberish at `7.53%` (`0.7285` quality) vs. `95.22%` unreg; reset-GRPO fixes multi-turn credit (`-0.5774` vs. `+1.0`) | Biased world models drop return `1.0 → 0.4`; Noisy TV hijacks curiosity `2,648` steps; asymmetric LinkRL cuts net gain `16.24% → 6.76%` |
 
 ---
 

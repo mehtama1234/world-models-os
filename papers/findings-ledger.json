@@ -269,6 +269,20 @@
       "where_it_breaks": "0% zero-shot on unseen LIBERO instructions (pooled Qwen2.5 embedding); imagined scene layout drifts past ~20-50 steps; consecutive replans disagree and temporal ensembling degraded the strongest DINOv2 checkpoint.",
       "source_path": "papers/sources/cosmo-small-wam/README.md",
       "source_sha256": "6623c69d8c6ddc3f67cb130fe2f49fbc65f941278b1a71cac0ad86a106f3c76e"
+    },
+    {
+      "paper_id": "nvidia-rl-for-real-2026",
+      "title": "NVIDIA RL for Real (L06 MBRL, L10 Tree-CC, L11-12 RLVR/Reset-GRPO, L14 Isaac Lab 500 Hz PD)",
+      "year": 2026,
+      "institution_type": "industrial_lab",
+      "theme": "Control, Evaluation & Real-Time Deployment",
+      "subtheme": "Sub-RTT Tree-CC Latency, RLVR Verifier Gaming & 500 Hz Sim-to-Real PD",
+      "fundamental_limit": "feedback_or_delay",
+      "what_changed": "Synthesizes 12 NVIDIA RL for Real lectures and 8 deterministic Zero-GPU labs spanning model-bias/Noisy-TV exploration (L06), sub-RTT Tree-CC vs slow MLP-CC and symmetric LinkRL (L10), KL-anchored RLHF/RLVR + Nash-MD + reset-GRPO multi-turn credit (L11-12), and KL-anchored diffusion + Isaac Lab 500 Hz PD with domain randomization (L13-14).",
+      "measured_delta": "Fast Tree-CC cuts queue drops from 108.63 (slow MLP-CC) to 0.0 (0.9998 Jain fairness, 95.32% util); KL anchoring cuts gibberish from 95.22% to 7.53% (true quality 0.0916 -> 0.7285) and reset-GRPO flips buggy Turn-1 advantage from +1.0 to -0.5774; 500 Hz PD + DR cuts shifted-dynamics RMSE from 0.4557 to 0.1559.",
+      "where_it_breaks": "Biased world models drop return from 1.0 to 0.4; Noisy TV distractors hijack curiosity for 2,648 steps; asymmetric LinkRL cuts net GPU gain from 16.24% to 6.76%; unregularized diffusion drops to 0.0% in-boundary (-3.0 true utility).",
+      "source_path": "papers/sources/nvidia-rl-for-real/README.md",
+      "source_sha256": "2eabca791500bef841332a6f2ef7ac130df80ed8e9af02ae4a5d42f2b21feeac"
     }
   ]
 }
