@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "./schema";
 export type S = components["schemas"];
 export const base = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
@@ -46,27 +46,45 @@ export function useRead<T>(path: string) {
 }
 export function useReadiness() {
   const [data, setData] = useState<Readiness>(),
-    [error, setError] = useState("");
-  useEffect(() => {
+    [error, setError] = useState(""),
+    [loading, setLoading] = useState(false),
+    [checkedAt, setCheckedAt] = useState<number>(),
+    activeRequest = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    activeRequest.current?.abort();
     const controller = new AbortController();
+    activeRequest.current = controller;
+    setLoading(true);
     setError("");
-    setData(undefined);
-    fetch(base + "/ready", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const body = (await response.json()) as Readiness;
-        if (!response.ok && response.status !== 503) {
-          throw new Error(`Readiness request failed (${response.status})`);
-        }
-        setData(body);
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : String(cause));
-        }
+    try {
+      const response = await fetch(base + "/ready", {
+        cache: "no-store",
+        signal: controller.signal,
       });
-    return () => controller.abort();
+      const body = (await response.json()) as Readiness;
+      if (!response.ok && response.status !== 503) {
+        const detail = (body as Readiness & { detail?: unknown }).detail;
+        throw new Error(
+          typeof detail === "string"
+            ? detail
+            : `Readiness request failed (${response.status})`,
+        );
+      }
+      setData(body);
+      setCheckedAt(Date.now());
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
   }, []);
-  return { data, error };
+  useEffect(() => {
+    void refresh();
+    return () => activeRequest.current?.abort();
+  }, [refresh]);
+  return { data, error, loading, checkedAt, refresh };
 }
 export function useAction() {
   const [busy, setBusy] = useState(false),

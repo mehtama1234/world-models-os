@@ -1,7 +1,29 @@
 import { test, expect } from "@playwright/test";
 import ledger from "../../../papers/findings-ledger.json";
 test("dashboard preserves readiness diagnostics returned with HTTP 503", async ({ page }) => {
+  let calls = 0;
   await page.route("**/api/v1/ready", async (route) => {
+    calls += 1;
+    if (calls === 1) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "ready",
+          checks: { database: "ready", api_write_authorization: "configured" },
+          scope: "application checks only",
+        }),
+      });
+      return;
+    }
+    if (calls > 2) {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "simulated readiness transport failure" }),
+      });
+      return;
+    }
     await route.fulfill({
       status: 503,
       contentType: "application/json",
@@ -18,12 +40,18 @@ test("dashboard preserves readiness diagnostics returned with HTTP 503", async (
     });
   });
   await page.goto("/");
+  await expect(page.getByTestId("readiness-status")).toHaveText("READY");
+  await expect(page.getByTestId("readiness-checked-at")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh readiness" }).click();
   await expect(page.getByTestId("readiness-status")).toHaveText("NOT_READY");
   await expect(page.getByTestId("platform-readiness").getByText("database", { exact: true })).toBeVisible();
   await expect(page.getByTestId("platform-readiness").getByText("unavailable", { exact: true })).toBeVisible();
   await expect(page.getByTestId("platform-readiness").getByText("api write authorization", { exact: true })).toBeVisible();
   await expect(page.getByTestId("platform-readiness").getByText("misconfigured", { exact: true })).toBeVisible();
   await expect(page.getByTestId("readiness-scope")).toContainText("physical readiness is not checked");
+  await page.getByRole("button", { name: "Refresh readiness" }).click();
+  await expect(page.getByTestId("readiness-status")).toHaveText("STALE");
+  await expect(page.getByText("simulated readiness transport failure", { exact: true })).toBeVisible();
 });
 
 test("five live views, safety intervention and persisted remediation", async ({

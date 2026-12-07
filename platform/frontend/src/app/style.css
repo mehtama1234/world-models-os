@@ -146,6 +146,18 @@ main {
 .readiness h2 {
   margin: 0;
 }
+.readiness-actions {
+  align-items: center;
+  margin-top: 10px;
+}
+.readiness-actions button {
+  width: auto;
+  padding: 7px 11px;
+}
+.readiness-actions button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
 .readiness-checks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -234,6 +246,9 @@ button:disabled {
 }
 .bad {
   color: #9c4023;
+}
+.warning {
+  color: #8b6000;
 }
 .muted {
   color: var(--muted);

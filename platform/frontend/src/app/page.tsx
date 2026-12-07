@@ -12,6 +12,10 @@ export default function Home() {
   const axes = Array.from(
     new Set(Object.values(health.data?.limits ?? {}).flat()),
   ).sort();
+  const readinessStatus = readiness.error
+    ? readiness.data ? "STALE" : "UNAVAILABLE"
+    : readiness.loading && readiness.data ? "REFRESHING"
+    : readiness.data?.status.toUpperCase() ?? "CHECKING";
   return (
     <>
       <Heading
@@ -36,9 +40,15 @@ export default function Home() {
       <section className="panel readiness" aria-labelledby="readiness-heading" data-testid="platform-readiness">
         <div className="flex justify-between gap-2">
           <h2 id="readiness-heading">Application readiness</h2>
-          <strong className={readiness.data?.status === "ready" ? "good" : "bad"} data-testid="readiness-status">
-            {readiness.data?.status.toUpperCase() ?? "CHECKING"}
+          <strong className={readinessStatus === "READY" ? "good" : readinessStatus === "STALE" ? "warning" : "bad"} data-testid="readiness-status" aria-live="polite">
+            {readinessStatus}
           </strong>
+        </div>
+        <div className="flex justify-between gap-2 readiness-actions">
+          <button type="button" onClick={() => void readiness.refresh()} disabled={readiness.loading}>
+            {readiness.loading ? "Checking…" : "Refresh readiness"}
+          </button>
+          {readiness.checkedAt && <span className="muted" data-testid="readiness-checked-at">Last checked {new Date(readiness.checkedAt).toLocaleTimeString()}</span>}
         </div>
         {readiness.data ? (
           <>
