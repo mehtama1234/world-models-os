@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `cb6187e7beff6994b681e0be6e05f02526f9c3300443a801b7561a684f258115` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fbd7f963e9c4abb634c84d37e3c9472c8cda980fb36799daef3460d27da12b20` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `cb6187e7beff6994b681e0be6e05f02526f9c3300443a801b7561a684f258115` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fbd7f963e9c4abb634c84d37e3c9472c8cda980fb36799daef3460d27da12b20` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `cb6187e7beff6994b681e0be6e05f02526f9c3300443a801b7561a684f258115` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fbd7f963e9c4abb634c84d37e3c9472c8cda980fb36799daef3460d27da12b20` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `cb6187e7beff6994b681e0be6e05f02526f9c3300443a801b7561a684f258115` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fbd7f963e9c4abb634c84d37e3c9472c8cda980fb36799daef3460d27da12b20` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -781,7 +781,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `cb6187e7beff6994b681e0be6e05f02526f9c3300443a801b7561a684f258115` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fbd7f963e9c4abb634c84d37e3c9472c8cda980fb36799daef3460d27da12b20` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1065,7 +1065,7 @@ The second-profile recheck now runs the offline verifier on the fresh capture pa
 Retention-review assertion schema 3 includes the exact provider-recheck report digest. `ACCEPT` requires a deterministic recheck report bound to the same source bundle and original operator as the verified retention record, with a distinct caller claim, a fresh packet that passes offline verification, and matching protection/KMS, access policy, object version, and restored bytes. Signature verification requires the same report bytes and emits its digest; the signed reviewer-authorization credential and current status/checkpoint chain remain required. `REJECT` can be recorded without a recheck. Thirteen focused retention-review tests and all 71 economics tests pass locally. Hosted validation is pending. These signatures bind exact report bytes and configured keys, not AWS response authenticity, human identity, or qualification.
 ### 6.139 Package PostgreSQL recovery evidence for offline review
 
-`recovery_record_bundle.py` creates a deterministic bounded ZIP containing the exact recovery record and every referenced staged evidence file, plus the detached review signature and allowlist when present. Offline verification checks an exact member inventory, caller-pinned allowlist digest and reviewer principal, record signature, every staged digest, and the existing recovery-record thresholds. A `PASS` requires a signed reviewer packet; the encrypted database backup remains in its separately managed store. This is offline consistency and configured-key-possession verification only. It does not authenticate the provider, deployment, human identity, qualification, or off-host custody.
+`recovery_record_bundle.py` creates a deterministic bounded ZIP containing the exact recovery record and every referenced staged evidence file, plus the detached review signature and allowlist when present. Offline verification checks an exact member inventory, caller-pinned allowlist digest and reviewer principal, record signature, every staged digest, and the existing recovery-record thresholds. A `PASS` requires a signed reviewer packet; the encrypted database backup remains in its separately managed store. This is offline consistency and configured-key-possession verification only. It does not authenticate the provider, deployment, human identity, qualification, or off-host custody. Hosted run 47787076472 passed PostgreSQL Backup/Restore Integration and Zero-GPU/source-pin/claims on commit `93aa5162fa6b6638f7195c9ff0de1808bca00e20`.
 
 ### 6.189 Bind a timestamp token to the signed pilot frame statement
 
@@ -1124,7 +1124,7 @@ The command-center dashboard now reads the backend `/api/v1/ready` response and 
 
 ### 6.198 Keep cockpit readiness current and make stale data explicit
 
-The command-center readiness panel supports an operator-triggered refresh, cancels superseded or unmounted requests, and records when the displayed checks were last received. A valid 503 replaces the prior result with the backend's current `NOT_READY` checks. An unexpected response or network failure preserves the last sample but labels it `STALE` and surfaces the error, avoiding a green status based on an old sample. Desktop and mobile acceptance exercises `READY → NOT_READY → STALE`, including a database/auth diagnostic response. Full local platform acceptance passes with 304 backend tests (9 skipped), production frontend build, generated API types, and 46 browser cases. Hosted run 641 is validating this cumulative cockpit milestone. These are synthetic UI transitions; the app does not claim continuous monitoring or probe the physical system.
+The command-center readiness panel supports an operator-triggered refresh, cancels superseded or unmounted requests, and records when the displayed checks were last received. A valid 503 replaces the prior result with the backend's current `NOT_READY` checks. An unexpected response or network failure preserves the last sample but labels it `STALE` and surfaces the error, avoiding a green status based on an old sample. Desktop and mobile acceptance exercises `READY → NOT_READY → STALE`, including a database/auth diagnostic response. Full local platform acceptance passes with 304 backend tests (9 skipped), production frontend build, generated API types, and 46 browser cases. Hosted run 47785221923 passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU/source-pin/claims on code commit `e4edfd69e33141fed5bb0970a70de36020db889e`. These are synthetic UI transitions; the app does not claim continuous monitoring or probe the physical system.
 
 | `platform/frontend/src/app/page.tsx` | `3233bc368ac28f7b77c82c157d3ccdc712296db2e761032a91d98b6d3836d658` | `complete_source_read` |
 | `platform/frontend/src/app/style.css` | `3b0e1031dcb95ccbaabdacc16d3ab4b28e745bde1f8b7541a12c46c321b9e643` | `complete_source_read` |
