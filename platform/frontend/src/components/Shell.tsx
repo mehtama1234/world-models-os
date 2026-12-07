@@ -20,6 +20,7 @@ const nav = [
   ["/dossier", "Decision dossier"],
   ["/arena", "Pareto arena"],
   ["/onboarding", "Prod preflight"],
+  ["/retrain", "Retrain compiler"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();

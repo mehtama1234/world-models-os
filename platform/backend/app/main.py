@@ -37,6 +37,7 @@ from .routers import (
     dossier,
     arena,
     onboarding,
+    retrain,
 )
 
 
@@ -267,5 +268,6 @@ for module in (
     dossier,
     arena,
     onboarding,
+    retrain,
 ):
     app.include_router(module.router, prefix="/api/v1")

@@ -1,0 +1,19 @@
+{
+  "issuer": "https://idp.example.com",
+  "audience": "worldos-api",
+  "role_claim": "roles",
+  "operator_roles": [
+    "worldos-operator"
+  ],
+  "reviewer_roles": [
+    "worldos-meaning-reviewer"
+  ],
+  "allowed_write_prefixes": [
+    "/api/v1/"
+  ],
+  "reviewer_prefixes": [
+    "/api/v1/reviews"
+  ],
+  "production_oidc_verified": false,
+  "notes": "Template policy only. Replace issuer, audience, and role mappings with your real OIDC identity provider before production deployment. This template does NOT establish live production OIDC verification."
+}

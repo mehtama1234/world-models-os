@@ -1365,6 +1365,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/retrain/compile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compile Recipe */
+        post: operations["compile_recipe_api_v1_retrain_compile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retrain/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recipes */
+        get: operations["list_recipes_api_v1_retrain_recipes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2349,6 +2383,35 @@ export interface components {
             certified: boolean;
             /** Traces */
             traces: components["schemas"]["Case"][];
+        };
+        /** RetrainCompileRequest */
+        RetrainCompileRequest: {
+            /**
+             * Target Framework
+             * @default cosmo_small_wam
+             * @enum {string}
+             */
+            target_framework: "cosmo_small_wam" | "isaac_lab";
+            /**
+             * Primary Fault
+             * @default perception_shift
+             * @enum {string}
+             */
+            primary_fault: "perception_shift" | "dynamics_shift" | "horizon_drift" | "nominal";
+            /** Site */
+            site: string;
+            /** Task Family */
+            task_family: string;
+            /** Train Episodes */
+            train_episodes: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Val Episodes */
+            val_episodes?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Base Checkpoint Ref */
+            base_checkpoint_ref: string;
         };
         /** ReviewInput */
         ReviewInput: {
@@ -5542,6 +5605,74 @@ export interface operations {
         };
     };
     list_preflights_api_v1_onboarding_preflights_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compile_recipe_api_v1_retrain_compile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetrainCompileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recipes_api_v1_retrain_recipes_get: {
         parameters: {
             query?: {
                 limit?: number;
