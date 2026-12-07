@@ -1,0 +1,87 @@
+# WorldOS v8 — Production Docker Compose Overlay for OIDC/JWKS Reverse-Proxy Gateway
+#
+# VERIFICATION BOUNDARY (REFERENCE TEMPLATE ONLY):
+# This file is a reference Docker Compose overlay template. It does NOT prove live
+# OIDC IdP operation, federated authentication, or production readiness until an
+# operator deploys it behind TLS with a real identity provider, real JWKS key
+# rotation, and operator-managed secret storage.
+#
+# Usage (merged over deploy/production/compose.yaml):
+#   docker compose \
+#     -f deploy/production/compose.yaml \
+#     -f deploy/production/compose.oidc-gateway.yaml.example \
+#     config
+#
+# Security boundary:
+# - `oidc-gateway` terminates OIDC Bearer JWT verification in front of `api` and
+#   `frontend`, strips client credential headers, and injects server-side tokens.
+# - `WORLDOS_API_TOKEN` / `worldos_api_token` is injected ONLY into `oidc-gateway`
+#   and `api` — NEVER into `frontend` or any browser-accessible bundle/env.
+
+services:
+  oidc-gateway:
+    image: ${WORLDOS_OIDC_GATEWAY_IMAGE:?Set WORLDOS_OIDC_GATEWAY_IMAGE to the reviewed Python 3.12 gateway image}
+    user: "${WORLDOS_OIDC_GATEWAY_UID:-65532}:${WORLDOS_OIDC_GATEWAY_GID:-65532}"
+    command: ["python3", "/opt/worldos/oidc-gateway/gateway.py"]
+    environment:
+      WORLDOS_OIDC_POLICY_PATH: /etc/worldos/oidc/policy.json
+      WORLDOS_OIDC_JWKS_PATH: /etc/worldos/oidc/jwks.json
+      WORLDOS_UPSTREAM_URL: http://api:8000
+      WORLDOS_FRONTEND_UPSTREAM_URL: http://frontend:3000
+      WORLDOS_GATEWAY_HOST: 0.0.0.0
+      WORLDOS_GATEWAY_PORT: "8443"
+      WORLDOS_API_TOKEN: ${WORLDOS_API_TOKEN:?Set WORLDOS_API_TOKEN only on oidc-gateway and api}
+      WORLDOS_API_WRITE_TOKEN: ${WORLDOS_API_TOKEN:?Set WORLDOS_API_TOKEN only on oidc-gateway and api}
+      WORLDOS_API_TOKEN_FILE: /run/secrets/worldos_api_token
+      WORLDOS_REVIEWER_TOKENS_JSON: ${WORLDOS_REVIEWER_TOKENS_JSON:-{}}
+      NO_PROXY: "${NO_PROXY:-},api,frontend,localhost,127.0.0.1"
+      no_proxy: "${no_proxy:-},api,frontend,localhost,127.0.0.1"
+    secrets:
+      - worldos_api_token
+    volumes:
+      - ./oidc-gateway/gateway.py:/opt/worldos/oidc-gateway/gateway.py:ro
+      - ${WORLDOS_OIDC_POLICY_FILE:-./oidc-gateway/policy.example.json}:/etc/worldos/oidc/policy.json:ro
+      - ${WORLDOS_OIDC_JWKS_FILE:?Set WORLDOS_OIDC_JWKS_FILE to operator-managed JWKS file}:/etc/worldos/oidc/jwks.json:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WORLDOS_OIDC_GATEWAY_PORT:-8443}:8443"
+    networks:
+      - backend
+      - frontend_ingress
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8443/api/v1/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+  api:
+    environment:
+      WORLDOS_API_TOKEN: ${WORLDOS_API_TOKEN:?Set WORLDOS_API_TOKEN only on oidc-gateway and api}
+      WORLDOS_API_TOKEN_FILE: /run/secrets/worldos_api_token
+    secrets:
+      - worldos_api_token
+
+  frontend:
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_BASE_URL: ${WORLDOS_PUBLIC_GATEWAY_URL:-http://127.0.0.1:8443}
+    networks:
+      - backend

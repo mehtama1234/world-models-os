@@ -38,6 +38,8 @@ from .routers import (
     arena,
     onboarding,
     retrain,
+    loop,
+    audit,
 )
 
 
@@ -269,5 +271,7 @@ for module in (
     arena,
     onboarding,
     retrain,
+    loop,
+    audit,
 ):
     app.include_router(module.router, prefix="/api/v1")

@@ -21,6 +21,7 @@ const nav = [
   ["/arena", "Pareto arena"],
   ["/onboarding", "Prod preflight"],
   ["/retrain", "Retrain compiler"],
+  ["/loop", "Closed loop"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();

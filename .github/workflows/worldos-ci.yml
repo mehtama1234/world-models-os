@@ -272,6 +272,12 @@ jobs:
       - name: Test production immutable image preflight
         run: python3 -m unittest discover -s deploy/production -p 'test_*.py'
 
+      - name: Test OIDC gateway, edge replay/sync, and offline audit-chain verifier
+        run: |
+          python3 -m unittest discover -s deploy/production/oidc-gateway -p 'test_*.py'
+          python3 -m unittest discover -s platform/edge -p 'test_*.py'
+          python3 -m unittest discover -s scripts -p 'test_verify_audit_chain.py'
+
       - name: Validate monitoring API mTLS Compose overlay
         env:
           WORLDOS_API_IMAGE: registry.example/worldos@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
