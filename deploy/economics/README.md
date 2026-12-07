@@ -325,6 +325,19 @@ Retain the freeze bytes, detached signature, signer policy and their digests in 
 
 The signature proves possession of a configured key over exact bytes; OpenSSH does not provide a trusted signing timestamp. The signed `frozen_utc` remains a claim. To prove the record existed before collection, retain it in a separately governed append-only or trusted timestamp service before the window. The verifier deliberately reports `freeze_time_authenticated: false`, signer identity false, and sample representativeness false.
 
+For a trusted timestamp service that issues RFC 3161 responses, preserve the DER or PEM timestamp response and the exact TSA certificate obtained from separately governed trust configuration. Pass the exact freeze, response, certificate, and out-of-band certificate SHA-256 pin to the verifier:
+
+```bash
+python3 deploy/economics/latency_timestamp.py \
+  /secure/worldos/economics/latency-freeze.json \
+  /secure/worldos/economics/latency-freeze.tsr \
+  /secure/worldos/trust/latency-tsa.pem \
+  --tsa-certificate-sha256 '<out-of-band certificate SHA-256>' \
+  --report-out /secure/worldos/economics/latency-timestamp-verification.json
+```
+
+The verifier checks OpenSSL's RFC 3161 signature, the message imprint over exact freeze bytes, and the certificate pin, then compares the token generation time with `start_utc`. To bind the same evidence into signed economics packet replay, add `timestamp_token_ref`, `timestamp_token_sha256`, `tsa_certificate_ref`, and `tsa_certificate_sha256` to the normalized latency row and include both exact files in the source manifest. These four fields are optional together; incomplete pairs are rejected. Packet replay recomputes the timestamp report, including `TIMESTAMP_NOT_PREWINDOW` when a valid token was issued at or after measurement start. A certificate pin is only as trustworthy as its external governance. This verifier does not establish real-world TSA identity, clock quality, certificate revocation status, or sample representativeness.
+
 ```sh
 python3 deploy/economics/reconcile_latency.py \
   /secure/worldos/economics/target-device-latency.json \

@@ -103,7 +103,7 @@ class EconomicsPacketTests(unittest.TestCase):
             reviewer_allowed_signers_sha256=reviewer_digest or hashlib.sha256(reviewer_policy.read_bytes()).hexdigest(),
         )
 
-    def _add_latency_source(self, *, complete=True):
+    def _add_latency_source(self, *, complete=True, include_timestamp=False):
         metadata = self.measurement["measurement"]
         planned_ids = ["latency-sample-1", "latency-sample-2"]
         targets = {"end_to_end_p95_max_ms": 25, "end_to_end_p99_max_ms": 25, "queue_p95_max_ms": 5}
@@ -126,6 +126,42 @@ class EconomicsPacketTests(unittest.TestCase):
         (self.evidence / "latency-freeze.sig").write_bytes(freeze_signature_bytes)
         freeze_policy_bytes = freeze_policy.read_bytes()
         (self.evidence / "latency-freeze.allowed_signers").write_bytes(freeze_policy_bytes)
+        timestamp_source_entries = []
+        timestamp_measurement_fields = {}
+        if include_timestamp:
+            tsa_key, tsa_cert = self.root / "tsa.key", self.root / "tsa.pem"
+            subprocess.run([
+                "openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-x509", "-days", "2",
+                "-keyout", str(tsa_key), "-out", str(tsa_cert), "-subj", "/CN=WorldOS Test TSA",
+                "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "keyUsage=critical,digitalSignature",
+                "-addext", "extendedKeyUsage=critical,timeStamping",
+            ], check=True, capture_output=True)
+            request, token, config, serial = (self.root / name for name in ("latency.tsq", "latency.tsr", "tsa.cnf", "tsa.serial"))
+            serial.write_text("01\n")
+            config.write_text(
+                f"[ tsa ]\ndefault_tsa=tsa_config1\n[ tsa_config1 ]\nserial={serial}\n"
+                f"crypto_device=builtin\nsigner_cert={tsa_cert}\nsigner_key={tsa_key}\n"
+                "signer_digest=sha256\ndefault_policy=1.2.3.4.1\ndigests=sha256\n"
+                "accuracy=secs:1\nordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n"
+            )
+            subprocess.run(["openssl", "ts", "-query", "-data", str(self.evidence / "latency-freeze.json"),
+                            "-sha256", "-cert", "-out", str(request)], check=True, capture_output=True)
+            subprocess.run(["openssl", "ts", "-reply", "-queryfile", str(request), "-config", str(config),
+                            "-out", str(token)], check=True, capture_output=True)
+            cert_bytes, token_bytes = tsa_cert.read_bytes(), token.read_bytes()
+            (self.evidence / "latency.tsr").write_bytes(token_bytes)
+            (self.evidence / "tsa.pem").write_bytes(cert_bytes)
+            token_ref, cert_ref = "governed://example/latency-timestamp", "governed://example/tsa-certificate"
+            timestamp_measurement_fields = {
+                "timestamp_token_ref": token_ref,
+                "timestamp_token_sha256": hashlib.sha256(token_bytes).hexdigest(),
+                "tsa_certificate_ref": cert_ref,
+                "tsa_certificate_sha256": hashlib.sha256(cert_bytes).hexdigest(),
+            }
+            timestamp_source_entries = [
+                {"source_ref": token_ref, "path": "latency.tsr"},
+                {"source_ref": cert_ref, "path": "tsa.pem"},
+            ]
         document = {
             "schema_version": 1,
             "measurement_id": metadata["measurement_id"],
@@ -161,6 +197,7 @@ class EconomicsPacketTests(unittest.TestCase):
             "freeze_policy_ref": "governed://example/latency-freeze-policy",
             "freeze_policy_sha256": hashlib.sha256(freeze_policy_bytes).hexdigest(),
             "freeze_principal": "latency-freeze-preparer",
+            **timestamp_measurement_fields,
         }]
         self.measurement_bytes = self._json_bytes(self.measurement)
         self.latency_manifest_entries = [
@@ -171,7 +208,7 @@ class EconomicsPacketTests(unittest.TestCase):
             {"source_ref": "governed://example/latency-freeze", "path": "latency-freeze.json"},
             {"source_ref": "governed://example/latency-freeze-signature", "path": "latency-freeze.sig"},
             {"source_ref": "governed://example/latency-freeze-policy", "path": "latency-freeze.allowed_signers"},
-        ]
+        ] + timestamp_source_entries
         self.packet_bytes, self.report_bytes, self.assertion_template = packet_module.build_packet(
             self.measurement_bytes,
             self._json_bytes({"schema_version": 1, "source_artifacts": self.latency_manifest_entries}),
@@ -193,6 +230,17 @@ class EconomicsPacketTests(unittest.TestCase):
         self.assertEqual(verified["latency_source_reconciliation"][0]["source_ref"],
                          "governed://example/latency")
         self.assertFalse(verified["latency_source_reconciliation"][0]["source_authenticity_verified"])
+
+    def test_packet_replays_optional_rfc3161_token_against_pinned_tsa_certificate(self):
+        self._add_latency_source(include_timestamp=True)
+        report = json.loads(self.report_bytes)
+        timestamp = report["latency_measurements"][0]["timestamp_report"]
+        self.assertTrue(timestamp["timestamp_signature_verified"])
+        self.assertTrue(timestamp["message_imprint_matches_freeze"])
+        assertion, _, signature = self._review()
+        verified = self._verify(assertion, signature)
+        replayed = verified["latency_source_reconciliation"][0]["timestamp_report"]
+        self.assertEqual(timestamp, replayed)
 
     def test_packet_rejects_latency_scope_drift_and_mutated_source_bytes(self):
         self._add_latency_source()

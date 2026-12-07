@@ -502,6 +502,19 @@ Latency telemetry now carries a unique non-PII planned sample-ID inventory and a
 
 Added a canonical latency-freeze record and verifier for the frozen measurement scope, UTC window, target limits, and planned sample IDs. The signed economics packet now binds the exact freeze record, detached OpenSSH signature, and caller-pinned allowed-signers bytes; replay compares signature, signer principal, scope, targets, sample plan, and freeze time with the telemetry and cost measurement. Freeze signer and packet preparer must differ. This verifies configured-key possession and byte consistency only. The declared time is not trusted-timestamped; real-world identity, pre-window custody, target appropriateness, representativeness, and field truth remain unverified.
 
+
+### 6.147 Verify and bind RFC 3161 premeasurement timestamps
+
+Added an offline RFC 3161 verifier that checks the token signature and message imprint over exact latency-freeze bytes using OpenSSL and a caller-pinned TSA certificate. The normalized signed economics packet can bind the exact timestamp response and certificate bytes; replay recomputes the timestamp report and compares its generation time with the frozen measurement start. A valid late token is reported as `TIMESTAMP_NOT_PREWINDOW`, never as proof the freeze preceded collection. This establishes a cryptographically verified timestamp token under the supplied certificate pin. It does not establish pin governance, real-world TSA identity, clock quality, revocation status, sampling representativeness, or field truth.
+
+| Source | SHA-256 | Inspection scope |
+| `deploy/economics/latency_timestamp.py` | `63f48789d1b85a2470bea454ede8bd4ac46aff6f00281293b05036c7fc39d497` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `f6051b7cdab0667a6cd390b5bf0f0378a37cdb7de819e5b46d5d2f7fa97f91f7` | `complete_source_read` |
+| `deploy/economics/README.md` | `9e6276ad7e11f90a2cc171131b9b6af1f15a61286fc1b7ca3d9fde7e9aaa839f` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `61dcb031dcdd8dc868ce52b5401dafd686e50436634e183bfaebe5344f6579d5` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `91e0e43584d29948d8e1769df4b0e988d0baf960b903d320441d5046d5650a18` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `645c5d71b034bc7cdb3fa1a8812dc03c7ec3aa87bff03bca81bc20136e12381c` | `selected_sections_read` |
+
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
 | `deploy/economics/latency_freeze.py` | `bec9629e76acc4e04c6a067a40008f95d2a4f0def133e28107308941b2a6028f` | `complete_source_read` |
@@ -714,10 +727,10 @@ Added a canonical latency-freeze record and verifier for the frozen measurement 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2bd05b57240f6066d6f39013015f177401be53706ebb78537a7a9c0861a6d80a` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `645c5d71b034bc7cdb3fa1a8812dc03c7ec3aa87bff03bca81bc20136e12381c` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `7f6ed22059a17cf172917b809b2b69ee3f1e9209cde9f09a05c6f3bbd928bf8e` | `complete_source_read` |
+| `deploy/economics/README.md` | `9e6276ad7e11f90a2cc171131b9b6af1f15a61286fc1b7ca3d9fde7e9aaa839f` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `aef47cb59c57f630a7c47800dc8ea42312f8dedcef28b4755a8a780c8eb23a0a` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |
@@ -726,8 +739,8 @@ Added a canonical latency-freeze record and verifier for the frozen measurement 
 | `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `645074d2ce97e2da632b7da5ee0e0ea83a37ad1a355465abf4ea33f6461f0d9f` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `0b33bed0de1557945ab6cf83d426ea96bba557c7aa8c43061dbd5fc12f195c1a` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `20841812942dae4fd39c237ac8fae735dc29036bebf99bf24fae1e93ecba00c2` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `61dcb031dcdd8dc868ce52b5401dafd686e50436634e183bfaebe5344f6579d5` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `91e0e43584d29948d8e1769df4b0e988d0baf960b903d320441d5046d5650a18` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |

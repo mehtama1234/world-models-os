@@ -25,6 +25,7 @@ import reconcile
 import cost_source
 import reconcile_latency
 import latency_freeze
+import latency_timestamp
 
 PACKET_NAMESPACE = "worldos-economics-packet-v1"
 REVIEW_NAMESPACE = "worldos-economics-review-v1"
@@ -154,6 +155,8 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
         ("latency_records", "freeze_ref", "freeze_sha256"),
         ("latency_records", "freeze_signature_ref", "freeze_signature_sha256"),
         ("latency_records", "freeze_policy_ref", "freeze_policy_sha256"),
+        ("latency_records", "timestamp_token_ref", "timestamp_token_sha256"),
+        ("latency_records", "tsa_certificate_ref", "tsa_certificate_sha256"),
     ):
         rows = measurement.get(group, [])
         if not isinstance(rows, list):
@@ -190,7 +193,8 @@ def _reconciliation_report_bytes(
             "freeze_signature_ref", "freeze_signature_sha256", "freeze_policy_ref",
             "freeze_policy_sha256", "freeze_principal",
         }
-        if not isinstance(row, dict) or set(row) != expected_fields:
+        timestamp_fields = {"timestamp_token_ref", "timestamp_token_sha256", "tsa_certificate_ref", "tsa_certificate_sha256"}
+        if not isinstance(row, dict) or set(row) not in (expected_fields, expected_fields | timestamp_fields):
             raise ValueError(f"latency_records[{index}] fields do not match the normalized latency reference schema")
         ref = row["source_ref"]
         if not isinstance(ref, str) or not ref.strip():
@@ -221,6 +225,23 @@ def _reconciliation_report_bytes(
             staged["freeze record"], staged["freeze signature"], staged["freeze signer policy"],
             row["freeze_policy_sha256"], row["freeze_principal"],
         )
+        timestamp_report = {"decision": "NOT_PROVIDED", "timestamp_signature_verified": False,
+                            "message_imprint_matches_freeze": False, "timestamp_precedes_measurement": False}
+        if timestamp_fields <= set(row):
+            timestamp_sources = {}
+            for ref_field, digest_field, label in (
+                ("timestamp_token_ref", "timestamp_token_sha256", "RFC 3161 timestamp token"),
+                ("tsa_certificate_ref", "tsa_certificate_sha256", "TSA trust certificate"),
+            ):
+                source_ref, declared = row[ref_field], row[digest_field]
+                source_raw = source_bytes_by_ref.get(source_ref) if isinstance(source_ref, str) else None
+                if source_raw is None or not isinstance(declared, str) or hashlib.sha256(source_raw).hexdigest() != declared:
+                    raise ValueError(f"latency_records[{index}] {label} bytes or digest are invalid")
+                timestamp_sources[label] = source_raw
+            timestamp_report = latency_timestamp.verify_timestamp_bytes(
+                staged["freeze record"], timestamp_sources["RFC 3161 timestamp token"],
+                timestamp_sources["TSA trust certificate"], row["tsa_certificate_sha256"],
+            )
         if preparer_principal is not None and row["freeze_principal"] == preparer_principal:
             raise ValueError(f"latency_records[{index}] freeze principal must differ from packet preparer")
         for field in ("measurement_id", "deployment_id", "source_commit", "policy_revision", "start_utc", "end_utc"):
@@ -280,6 +301,7 @@ def _reconciliation_report_bytes(
         report["targets"] = {key: str(value) for key, value in normalized_targets.items()}
         report["target_evaluation"] = evaluation
         report["freeze_report"] = freeze_report
+        report["timestamp_report"] = timestamp_report
         latency_reports.append({"source_ref": ref, **report})
     latency_status = (
         "READY_FOR_REVIEW" if latency_reports and all(r["status"] == "READY_FOR_REVIEW" for r in latency_reports)
