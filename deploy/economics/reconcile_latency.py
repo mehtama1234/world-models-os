@@ -179,6 +179,18 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
     }
 
 
+def reconcile_bytes(raw: bytes) -> dict[str, Any]:
+    """Parse and reconcile exact bounded telemetry bytes using their own digest."""
+    if len(raw) > MAX_INPUT_BYTES:
+        return {"status": "INVALID", "errors": [f"telemetry input exceeds the {MAX_INPUT_BYTES} byte limit"]}
+    try:
+        document = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                              parse_float=Decimal, parse_int=Decimal, parse_constant=_reject_constant)
+    except (UnicodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
+        return {"status": "INVALID", "errors": [str(exc)]}
+    return reconcile(document, hashlib.sha256(raw).hexdigest())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="bounded worldos-latency-samples-v1 JSON")
@@ -186,10 +198,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         raw = _read(args.input)
-        document = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
-                              parse_float=Decimal, parse_int=Decimal, parse_constant=_reject_constant)
-        report = reconcile(document, hashlib.sha256(raw).hexdigest())
-    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
+        report = reconcile_bytes(raw)
+    except (OSError, ValueError) as exc:
         report = {"status": "INVALID", "errors": [str(exc)]}
     rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.output:

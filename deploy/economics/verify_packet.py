@@ -22,6 +22,7 @@ from typing import Any
 
 import reconcile
 import cost_source
+import reconcile_latency
 
 PACKET_NAMESPACE = "worldos-economics-packet-v1"
 REVIEW_NAMESPACE = "worldos-economics-review-v1"
@@ -147,6 +148,7 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
         ("cost_records", "source_ref", "source_sha256"),
         ("receipts", "evidence_ref", "evidence_sha256"),
         ("cost_records", "allocation_basis_ref", "allocation_basis_sha256"),
+        ("latency_records", "source_ref", "source_sha256"),
     ):
         rows = measurement.get(group, [])
         if not isinstance(rows, list):
@@ -164,6 +166,50 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
     return expected
 
 
+def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str, bytes]) -> tuple[bytes, list[dict[str, Any]]]:
+    """Bind deterministic cost and telemetry summaries into one review report."""
+    base = reconcile.reconcile(measurement)
+    latency_reports = []
+    metadata = measurement.get("measurement") if isinstance(measurement, dict) else None
+    metadata = metadata if isinstance(metadata, dict) else {}
+    rows = measurement.get("latency_records", []) if isinstance(measurement, dict) else []
+    if not isinstance(rows, list):
+        raise ValueError("latency_records must be an array")
+    seen_refs: set[str] = set()
+    for index, row in enumerate(rows):
+        expected_fields = {"source_ref", "source_sha256", "site", "task_family", "verified_setup_id"}
+        if not isinstance(row, dict) or set(row) != expected_fields:
+            raise ValueError(f"latency_records[{index}] fields do not match the normalized latency reference schema")
+        ref = row["source_ref"]
+        if not isinstance(ref, str) or not ref.strip():
+            raise ValueError(f"latency_records[{index}].source_ref must be non-empty")
+        if ref in seen_refs:
+            raise ValueError(f"latency_records[{index}].source_ref is duplicated")
+        seen_refs.add(ref)
+        raw = source_bytes_by_ref.get(ref)
+        if raw is None:
+            raise ValueError(f"latency_records[{index}] source bytes are missing")
+        report = reconcile_latency.reconcile_bytes(raw)
+        if report.get("status") == "INVALID":
+            raise ValueError(f"latency_records[{index}] source reconciliation failed: {report.get('errors')}")
+        if report.get("source_sha256") != row["source_sha256"]:
+            raise ValueError(f"latency_records[{index}] source digest does not match exact telemetry bytes")
+        for field in ("measurement_id", "deployment_id", "source_commit", "policy_revision", "start_utc", "end_utc"):
+            if report.get(field) != metadata.get(field):
+                raise ValueError(f"latency_records[{index}] {field} differs from the frozen cost measurement")
+        for field in ("site", "task_family", "verified_setup_id"):
+            if report.get(field) != row.get(field):
+                raise ValueError(f"latency_records[{index}] {field} differs from the normalized reference")
+        latency_reports.append({"source_ref": ref, **report})
+    base["latency_status"] = (
+        "READY_FOR_REVIEW" if latency_reports and all(r["status"] == "READY_FOR_REVIEW" for r in latency_reports)
+        else "UNKNOWN"
+    )
+    base["latency_measurements"] = latency_reports
+    rendered = (json.dumps(base, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    return rendered, latency_reports
+
+
 def _reconcile_bytes(measurement_bytes: bytes) -> tuple[Any, bytes]:
     measurement = _json_bytes(measurement_bytes, "measurement input")
     result = reconcile.reconcile(measurement)
@@ -178,7 +224,7 @@ def build_packet(
     preparer_principal: str,
 ) -> tuple[bytes, bytes, bytes]:
     """Build deterministic packet, report, and reviewer assertion template bytes."""
-    measurement, report_bytes = _reconcile_bytes(measurement_bytes)
+    measurement, _ = _reconcile_bytes(measurement_bytes)
     if len(source_manifest_bytes) > MAX_PACKET_BYTES:
         raise ValueError("source manifest exceeds the 5 MiB limit")
     manifest = _json_bytes(source_manifest_bytes, "source manifest")
@@ -227,6 +273,7 @@ def build_packet(
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
+    report_bytes, _ = _reconciliation_report_bytes(measurement, source_bytes_by_ref)
     packet = {
         "schema_version": 1,
         "measurement_input_sha256": hashlib.sha256(measurement_bytes).hexdigest(),
@@ -308,7 +355,7 @@ def verify_packet(
     if len(packet_bytes) > MAX_PACKET_BYTES:
         raise ValueError("economics packet exceeds the 5 MiB limit")
     packet = _json_bytes(packet_bytes, "economics packet")
-    measurement, rendered = _reconcile_bytes(measurement_bytes)
+    measurement, _ = _reconcile_bytes(measurement_bytes)
     if not isinstance(packet, dict) or set(packet) != {
         "schema_version", "measurement_input_sha256", "reconciliation_report_sha256",
         "source_artifacts", "preparer_principal",
@@ -319,11 +366,6 @@ def verify_packet(
     measurement_sha256 = hashlib.sha256(measurement_bytes).hexdigest()
     if packet["measurement_input_sha256"] != measurement_sha256:
         raise ValueError("economics packet is not bound to these exact measurement input bytes")
-    reconciled = _json_bytes(rendered, "reconciliation report")
-    report_sha256 = hashlib.sha256(rendered).hexdigest()
-    if packet["reconciliation_report_sha256"] != report_sha256:
-        raise ValueError("economics packet is not bound to the deterministic reconciliation report")
-
     listed = packet["source_artifacts"]
     if not isinstance(listed, list):
         raise ValueError("source_artifacts must be a list")
@@ -368,6 +410,12 @@ def verify_packet(
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
         cost_source_reports.append({"source_ref": row["source_ref"], **checked})
+
+    rendered, latency_reports = _reconciliation_report_bytes(measurement, source_bytes_by_ref)
+    reconciled = _json_bytes(rendered, "reconciliation report")
+    report_sha256 = hashlib.sha256(rendered).hexdigest()
+    if packet["reconciliation_report_sha256"] != report_sha256:
+        raise ValueError("economics packet is not bound to the deterministic reconciliation report")
 
     preparer = packet["preparer_principal"]
     prep_report = _verify_signature(packet_bytes, packet_signature, preparer_allowed_signers,
@@ -436,6 +484,7 @@ def verify_packet(
         "verified_source_artifacts": verified_sources,
         "source_artifact_count": len(verified_sources),
         "cost_source_reconciliation": cost_source_reports,
+        "latency_source_reconciliation": latency_reports,
         "source_authenticity_verified": False,
         "reviewer_identity_verified": False,
         "reviewer_qualification_verified": False,

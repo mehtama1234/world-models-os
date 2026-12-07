@@ -103,6 +103,68 @@ class EconomicsPacketTests(unittest.TestCase):
             reviewer_allowed_signers_sha256=reviewer_digest or hashlib.sha256(reviewer_policy.read_bytes()).hexdigest(),
         )
 
+    def _add_latency_source(self):
+        metadata = self.measurement["measurement"]
+        document = {
+            "schema_version": 1,
+            "measurement_id": metadata["measurement_id"],
+            "deployment_id": metadata["deployment_id"],
+            "source_commit": metadata["source_commit"],
+            "policy_revision": metadata["policy_revision"],
+            "site": "example-site",
+            "task_family": "example-task",
+            "verified_setup_id": "example-setup",
+            "start_utc": metadata["start_utc"],
+            "end_utc": metadata["end_utc"],
+            "telemetry_complete": True,
+            "samples": [
+                {"sample_id": "latency-sample-1", "observed_utc": "2026-01-01T12:00:00Z",
+                 "end_to_end_ms": 10, "queue_ms": 2, "outcome": "ISSUED", "safety_intervention": False},
+                {"sample_id": "latency-sample-2", "observed_utc": "2026-01-01T13:00:00Z",
+                 "end_to_end_ms": 20, "queue_ms": 4, "outcome": "FAILED", "safety_intervention": True},
+            ],
+        }
+        raw = self._json_bytes(document)
+        (self.evidence / "latency.json").write_bytes(raw)
+        self.measurement["latency_records"] = [{
+            "source_ref": "governed://example/latency", "source_sha256": hashlib.sha256(raw).hexdigest(),
+            "site": "example-site", "task_family": "example-task", "verified_setup_id": "example-setup",
+        }]
+        self.measurement_bytes = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+            {"source_ref": "governed://example/latency", "path": "latency.json"},
+        ]}
+        self.packet_bytes, self.report_bytes, self.assertion_template = packet_module.build_packet(
+            self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
+        )
+        self.packet_path.write_bytes(self.packet_bytes)
+        self.packet_signature = self._sign(self.packet_bytes, self.preparer_key,
+                                           packet_module.PACKET_NAMESPACE, "packet-with-latency")
+
+    def test_packet_binds_and_replays_latency_against_frozen_cost_scope(self):
+        self._add_latency_source()
+        report = json.loads(self.report_bytes)
+        self.assertEqual(report["latency_status"], "READY_FOR_REVIEW")
+        self.assertEqual(report["latency_measurements"][0]["end_to_end_ms"]["p95"], "20.000")
+        self.assertEqual(report["latency_measurements"][0]["error_count"], 1)
+        assertion, _, signature = self._review()
+        verified = self._verify(assertion, signature)
+        self.assertEqual(verified["latency_source_reconciliation"][0]["source_ref"],
+                         "governed://example/latency")
+        self.assertFalse(verified["latency_source_reconciliation"][0]["source_authenticity_verified"])
+
+    def test_packet_rejects_latency_scope_drift_and_mutated_source_bytes(self):
+        self._add_latency_source()
+        changed = json.loads((self.evidence / "latency.json").read_text(encoding="utf-8"))
+        changed["policy_revision"] = "different-policy"
+        (self.evidence / "latency.json").write_text(json.dumps(changed), encoding="utf-8")
+        assertion, _, signature = self._review()
+        with self.assertRaisesRegex(ValueError, "bytes do not match"):
+            self._verify(assertion, signature)
+
     def test_build_and_verify_signed_packet_with_distinct_keys(self):
         assertion, _, signature = self._review()
         report = self._verify(assertion, signature)

@@ -126,8 +126,13 @@ def _verify_files(
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         raise BundleError(f"signed economics packet did not verify: {exc}") from exc
     report = (json.dumps(verification, sort_keys=True, indent=2) + "\n").encode("utf-8")
-    measurement, reconciled = verify_packet._reconcile_bytes(files["measurement.json"])
     packet_obj = _json(files["packet.json"], "economics packet")
+    measurement, _ = verify_packet._reconcile_bytes(files["measurement.json"])
+    source_bytes_by_ref = {}
+    for item in packet_obj.get("source_artifacts", []):
+        relative = "/".join(verify_packet._safe_relative_path(item.get("path")))
+        source_bytes_by_ref[item["source_ref"]] = source_bytes[relative]
+    reconciled, _ = verify_packet._reconciliation_report_bytes(measurement, source_bytes_by_ref)
     if hashlib.sha256(reconciled).hexdigest() != packet_obj.get("reconciliation_report_sha256"):
         raise BundleError("reconciliation report digest does not match the packet")
     return verification, report, source_bytes
@@ -207,7 +212,13 @@ def export_bundle(
                 )
             finally:
                 _TEMP_ROOT = None
-            _, reconciliation_raw = verify_packet._reconcile_bytes(files["measurement.json"])
+            packet_obj = _json(files["packet.json"], "economics packet")
+            measurement, _ = verify_packet._reconcile_bytes(files["measurement.json"])
+            source_bytes_by_ref = {}
+            for item in packet_obj.get("source_artifacts", []):
+                relative = "/".join(verify_packet._safe_relative_path(item.get("path")))
+                source_bytes_by_ref[item["source_ref"]] = source_bytes[relative]
+            reconciliation_raw, _ = verify_packet._reconciliation_report_bytes(measurement, source_bytes_by_ref)
             files["reconciliation-report.json"] = reconciliation_raw
             files["packet-verification.json"] = verification_raw
             members: dict[str, bytes] = {name: files[name] for name in FIXED_MEMBERS}
@@ -342,7 +353,7 @@ def verify_bundle(
         _TEMP_ROOT = root
         try:
             try:
-                verification, verification_raw, _ = _verify_files(
+                verification, verification_raw, restored_source_bytes = _verify_files(
                     files, evidence,
                     preparer_policy_sha256=preparer_allowed_signers_sha256,
                     reviewer_policy_sha256=reviewer_allowed_signers_sha256,
@@ -356,7 +367,14 @@ def verify_bundle(
             raise BundleError(f"restored economics evidence did not verify: {exc}") from exc
         if verification_raw != contents["packet-verification.json"]:
             raise BundleError("restored verification report differs from the bundled report")
-        if (contents["reconciliation-report.json"] != verify_packet._reconcile_bytes(contents["measurement.json"])[1]
+        packet_obj = _json(contents["packet.json"], "economics packet")
+        measurement, _ = verify_packet._reconcile_bytes(contents["measurement.json"])
+        source_bytes_by_ref = {}
+        for item in packet_obj.get("source_artifacts", []):
+            relative = "/".join(verify_packet._safe_relative_path(item.get("path")))
+            source_bytes_by_ref[item["source_ref"]] = restored_source_bytes[relative]
+        expected_reconciliation, _ = verify_packet._reconciliation_report_bytes(measurement, source_bytes_by_ref)
+        if (contents["reconciliation-report.json"] != expected_reconciliation
                 or manifest.get("measurement_status") != verification.get("measurement_status")
                 or manifest.get("packet_sha256") != hashlib.sha256(contents["packet.json"]).hexdigest()
                 or manifest.get("reconciliation_report_sha256") != hashlib.sha256(contents["reconciliation-report.json"]).hexdigest()
@@ -374,6 +392,7 @@ def verify_bundle(
         "member_count": len(contents) - 1,
         "source_artifact_count": len(source_paths),
         "cost_source_reconciliation": verification.get("cost_source_reconciliation", []),
+        "latency_source_reconciliation": verification.get("latency_source_reconciliation", []),
         "source_authenticity_verified": False,
         "reviewer_identity_verified": False,
         "reviewer_qualification_verified": False,

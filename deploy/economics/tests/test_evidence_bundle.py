@@ -111,6 +111,17 @@ class EconomicsBundleTests(unittest.TestCase):
         self.assertEqual(report["cost_source_reconciliation"][0]["computed_amount_usd"], "6.000000")
         self.assertEqual(report["cost_source_reconciliation"][0]["allocation_method"], "usage_share")
 
+    def test_latency_source_survives_signed_portable_bundle_replay(self):
+        case = self.packet_case
+        case._add_latency_source()
+        (case.root / "review.signed.sig").unlink(missing_ok=True)
+        self.assertion_bytes, self.assertion_path, self.review_signature = case._review()
+        self._export(self.bundle_path)
+        report = self._verify(self.bundle_path)
+        self.assertEqual(report["source_artifact_count"], 4)
+        self.assertEqual(report["latency_source_reconciliation"][0]["end_to_end_ms"]["p95"], "20.000")
+        self.assertFalse(report["latency_source_reconciliation"][0]["source_authenticity_verified"])
+
     def test_cli_exports_and_restores_the_portable_archive(self):
         case = self.packet_case
         measurement = self._measurement_path()
