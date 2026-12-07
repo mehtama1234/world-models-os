@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import datetime, timezone
 
@@ -323,8 +324,13 @@ def resume_deployment(deployment_id: str, req: RecoveryRequest) -> dict:
             from fastapi import HTTPException
             raise HTTPException(409, "The deployment has no registered site sampling frame")
 
+        recovery_scope = hashlib.sha256(
+            f"{deployment_id}\0{req.site}\0{req.task_family}\0{req.physical_certificate_id}".encode("utf-8")
+        ).hexdigest()
         cycle_req = KernelCycleRequest(
-            scenario=f"fleet-recovery:{deployment_id}:{req.site}:{req.task_family}",
+            # Hash the complete recovery scope into a bounded, repeat-safe
+            # identifier, even for long operator-owned site labels.
+            scenario=f"fleet-recovery:{recovery_scope}",
             adapter=state.get("adapter", "Cosmo_Small_WAM"),
             setup_shift=req.setup_shift,
             dynamics_shift=req.dynamics_shift,
