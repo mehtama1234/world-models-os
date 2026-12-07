@@ -168,7 +168,9 @@ def _read_sources(*, frame: Path, assignments: Path, ledger: Path, report: Path,
     return members
 
 
-def _replay(members: dict[str, bytes], manifest: dict[str, Any], *, ssh_keygen: str) -> dict[str, Any]:
+def _replay(members: dict[str, bytes], manifest: dict[str, Any], *, ssh_keygen: str,
+            expected_auditor_principal: str, expected_auditor_policy_sha256: str,
+            expected_seal_principal: str, expected_seal_policy_sha256: str) -> dict[str, Any]:
     if manifest.get("schema") != "worldos-trial-evidence-archive/v1":
         raise ArchiveError("portable trial archive manifest schema is unsupported")
     expected_members = manifest.get("members")
@@ -182,6 +184,11 @@ def _replay(members: dict[str, bytes], manifest: dict[str, Any], *, ssh_keygen: 
             or manifest.get("offhost_retention_verified") is not False
             or manifest.get("restore_scope") != SCOPE):
         raise ArchiveError("portable archive scope or limitation flags are invalid")
+    if (manifest.get("auditor_principal") != expected_auditor_principal
+            or manifest.get("auditor_policy_sha256") != expected_auditor_policy_sha256
+            or manifest.get("seal_principal") != expected_seal_principal
+            or manifest.get("seal_policy_sha256") != expected_seal_policy_sha256):
+        raise ArchiveError("portable archive signer configuration does not match caller-supplied trust pins")
     fixed = {"frame.json", "assignments.json", "ledger.json", "reconciliation.json",
              "audit-index.json", "auditor-allowed-signers", "seal.json", "seal-allowed-signers"}
     if not fixed.issubset(members):
@@ -263,12 +270,20 @@ def export_archive(*, frame: Path, assignments: Path, ledger: Path, report: Path
                          auditor_policy_sha256=auditor_policy_sha256, seal_principal=seal_principal,
                          seal_policy_sha256=seal_policy_sha256)
     data = _encode(members, manifest)
-    replay = _replay(members, manifest, ssh_keygen=ssh_keygen)
+    replay = _replay(
+        members, manifest, ssh_keygen=ssh_keygen,
+        expected_auditor_principal=auditor_principal,
+        expected_auditor_policy_sha256=auditor_policy_sha256,
+        expected_seal_principal=seal_principal,
+        expected_seal_policy_sha256=seal_policy_sha256,
+    )
     write_private_file_exclusive(output, data, "portable trial evidence archive")
     return data, replay
 
 
-def verify_archive(archive_path: Path, *, output_report: Path | None = None,
+def verify_archive(archive_path: Path, *, expected_auditor_principal: str,
+                   expected_auditor_policy_sha256: str, expected_seal_principal: str,
+                   expected_seal_policy_sha256: str, output_report: Path | None = None,
                    ssh_keygen: str = "ssh-keygen") -> dict[str, Any]:
     raw = read_bounded_regular_file(archive_path, MAX_ARCHIVE_BYTES, "portable trial archive")
     try:
@@ -296,7 +311,13 @@ def verify_archive(archive_path: Path, *, output_report: Path | None = None,
     rows = manifest.get("members")
     if not isinstance(rows, list) or names[:-1] != [row.get("path") if isinstance(row, dict) else None for row in rows]:
         raise ArchiveError("portable archive order does not match its canonical manifest inventory")
-    result = _replay(members, manifest, ssh_keygen=ssh_keygen)
+    result = _replay(
+        members, manifest, ssh_keygen=ssh_keygen,
+        expected_auditor_principal=expected_auditor_principal,
+        expected_auditor_policy_sha256=expected_auditor_policy_sha256,
+        expected_seal_principal=expected_seal_principal,
+        expected_seal_policy_sha256=expected_seal_policy_sha256,
+    )
     result["archive_sha256"] = hashlib.sha256(raw).hexdigest()
     if output_report is not None:
         write_private_file_exclusive(output_report, _serialize(result), "portable trial archive report")
@@ -307,6 +328,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-archive", type=Path, help="offline verify and replay a portable archive")
     parser.add_argument("--report-out", type=Path)
+    parser.add_argument("--expected-auditor-principal")
+    parser.add_argument("--expected-auditor-policy-sha256")
+    parser.add_argument("--expected-seal-principal")
+    parser.add_argument("--expected-seal-policy-sha256")
     parser.add_argument("--ssh-keygen", default="ssh-keygen")
     parser.add_argument("--frame", type=Path)
     parser.add_argument("--assignments", type=Path)
@@ -329,14 +354,25 @@ def main(argv: list[str] | None = None) -> int:
                     args.audit_root, args.auditor_allowed_signers, args.auditor_principal,
                     args.auditor_policy_sha256, args.seal, args.seal_allowed_signers,
                     args.seal_principal, args.seal_policy_sha256, args.archive_out)):
-                raise ArchiveError("archive verification accepts only --verify-archive and optional --report-out")
-            result = verify_archive(args.verify_archive, output_report=args.report_out, ssh_keygen=args.ssh_keygen)
+                raise ArchiveError("archive verification accepts the archive, caller trust pins, and optional --report-out")
+            if not all((args.expected_auditor_principal, args.expected_auditor_policy_sha256,
+                        args.expected_seal_principal, args.expected_seal_policy_sha256)):
+                raise ArchiveError("offline replay requires caller-supplied auditor and bundle signer principal and policy digest pins")
+            result = verify_archive(
+                args.verify_archive,
+                expected_auditor_principal=args.expected_auditor_principal,
+                expected_auditor_policy_sha256=args.expected_auditor_policy_sha256,
+                expected_seal_principal=args.expected_seal_principal,
+                expected_seal_policy_sha256=args.expected_seal_policy_sha256,
+                output_report=args.report_out, ssh_keygen=args.ssh_keygen,
+            )
         else:
             required = (args.frame, args.assignments, args.ledger, args.reconciliation, args.audit_index,
                         args.audit_root, args.auditor_allowed_signers, args.auditor_principal,
                         args.auditor_policy_sha256, args.seal, args.seal_allowed_signers,
                         args.seal_principal, args.seal_policy_sha256, args.archive_out)
-            if not all(required):
+            if not all(required) or any((args.expected_auditor_principal, args.expected_auditor_policy_sha256,
+                                         args.expected_seal_principal, args.expected_seal_policy_sha256)):
                 raise ArchiveError("archive creation requires all trial, audit, seal, policy, and output inputs")
             if args.report_out:
                 raise ArchiveError("--report-out is available only with --verify-archive")

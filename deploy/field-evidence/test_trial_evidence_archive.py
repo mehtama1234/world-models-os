@@ -73,9 +73,23 @@ class TrialEvidenceArchiveTests(unittest.TestCase):
         second_bytes, _ = self._export()
         self.assertEqual(archive_bytes, second_bytes)
         self.assertEqual(stat.S_IMODE(self.archive.stat().st_mode), 0o600)
-        checked = verify_archive(self.archive)
+        checked = verify_archive(
+            self.archive,
+            expected_auditor_principal=self.f.auditor.principal,
+            expected_auditor_policy_sha256=self.f.auditor.policy_sha256,
+            expected_seal_principal=self.seal_principal,
+            expected_seal_policy_sha256=self.seal_policy_sha256,
+        )
         self.assertEqual(checked["archive_sha256"], hashlib.sha256(archive_bytes).hexdigest())
         self.assertEqual(checked["decision"], "PASS")
+        with self.assertRaisesRegex(ArchiveError, "caller-supplied trust pins"):
+            verify_archive(
+                self.archive,
+                expected_auditor_principal=self.f.auditor.principal,
+                expected_auditor_policy_sha256=self.f.auditor.policy_sha256,
+                expected_seal_principal=self.seal_principal,
+                expected_seal_policy_sha256="0" * 64,
+            )
 
     def test_rejects_member_tampering(self):
         self._export()
@@ -88,7 +102,13 @@ class TrialEvidenceArchiveTests(unittest.TestCase):
                     content += b" "
                 target.writestr(name, content, compress_type=zipfile.ZIP_STORED)
         with self.assertRaises((ArchiveError, ValueError)):
-            verify_archive(tampered)
+            verify_archive(
+                tampered,
+                expected_auditor_principal=self.f.auditor.principal,
+                expected_auditor_policy_sha256=self.f.auditor.policy_sha256,
+                expected_seal_principal=self.seal_principal,
+                expected_seal_policy_sha256=self.seal_policy_sha256,
+            )
 
     def test_rejects_duplicate_archive_members(self):
         self._export()
@@ -98,7 +118,13 @@ class TrialEvidenceArchiveTests(unittest.TestCase):
                 target.writestr(info.filename, source.read(info), compress_type=zipfile.ZIP_STORED)
             target.writestr("ledger.json", b"{}", compress_type=zipfile.ZIP_STORED)
         with self.assertRaisesRegex(ArchiveError, "order or uniqueness"):
-            verify_archive(duplicate)
+            verify_archive(
+                duplicate,
+                expected_auditor_principal=self.f.auditor.principal,
+                expected_auditor_policy_sha256=self.f.auditor.policy_sha256,
+                expected_seal_principal=self.seal_principal,
+                expected_seal_policy_sha256=self.seal_policy_sha256,
+            )
 
     def test_cli_exports_and_verifies(self):
         script = ROOT / "trial_evidence_archive.py"
@@ -113,6 +139,10 @@ class TrialEvidenceArchiveTests(unittest.TestCase):
         self.assertEqual(exported.returncode, 0, exported.stderr)
         restored = self.f.base / "restored-report.json"
         checked = subprocess.run([sys.executable, str(script), "--verify-archive", str(self.archive),
+                                  "--expected-auditor-principal", self.f.auditor.principal,
+                                  "--expected-auditor-policy-sha256", self.f.auditor.policy_sha256,
+                                  "--expected-seal-principal", self.seal_principal,
+                                  "--expected-seal-policy-sha256", self.seal_policy_sha256,
                                   "--report-out", str(restored)], capture_output=True, text=True)
         self.assertEqual(checked.returncode, 0, checked.stderr)
         self.assertTrue(restored.exists())

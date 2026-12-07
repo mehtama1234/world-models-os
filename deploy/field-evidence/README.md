@@ -178,10 +178,14 @@ python3 deploy/field-evidence/trial_evidence_archive.py \
 
 python3 deploy/field-evidence/trial_evidence_archive.py \
   --verify-archive /secure/governed/study/trial-evidence-archive.zip \
+  --expected-auditor-principal partner-source-auditor \
+  --expected-auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --expected-seal-principal partner-evidence \
+  --expected-seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256 \
   --report-out /secure/governed/study/trial-evidence-archive-verification.json
 ```
 
-Replay checks the exact archive inventory and digests, rebuilds the trial chain in a private temporary directory, re-verifies every episode-audit attestation and the bundle seal, then emits a deterministic report. The archive has bounded member and total sizes and rejects duplicate, reordered, compressed, symlink, traversal, or digest-mismatched members. `PASS` remains an internal consistency result; it does not prove who signed, where source data originated, whether physical outcomes are true or representative, or whether the archive has been retained off-host. Keep the policies and archive in the partner's governed evidence boundary; CI fixtures are synthetic.
+Replay requires principal names and policy digest pins supplied from the partner's governed configuration, independently of the archive. It checks the exact archive inventory and digests, rebuilds the trial chain in a private temporary directory, re-verifies every episode-audit attestation and the bundle seal, then emits a deterministic report. The archive has bounded member and total sizes and rejects duplicate, reordered, compressed, symlink, traversal, or digest-mismatched members. `PASS` remains an internal consistency result; it does not prove who signed, where source data originated, whether physical outcomes are true or representative, or whether the archive has been retained off-host. Keep the policies and archive in the partner's governed evidence boundary; CI fixtures are synthetic.
 
 ## Audit a frozen pilot field sample offline
 
