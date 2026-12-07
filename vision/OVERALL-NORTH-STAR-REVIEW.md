@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `217bebc0b4eacec35a333fe45286a0cca56d12b67413d5fcc94b726cbe21ad54` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a3b5935e2881760c1d822ab3f8eebee539258388978f5a0d268f892e7057f19d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `217bebc0b4eacec35a333fe45286a0cca56d12b67413d5fcc94b726cbe21ad54` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a3b5935e2881760c1d822ab3f8eebee539258388978f5a0d268f892e7057f19d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `217bebc0b4eacec35a333fe45286a0cca56d12b67413d5fcc94b726cbe21ad54` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a3b5935e2881760c1d822ab3f8eebee539258388978f5a0d268f892e7057f19d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `217bebc0b4eacec35a333fe45286a0cca56d12b67413d5fcc94b726cbe21ad54` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a3b5935e2881760c1d822ab3f8eebee539258388978f5a0d268f892e7057f19d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -637,7 +637,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `platform/backend/app/engines/pilot_sampling.py` | `a6d8d35466f245a3348ed6a85758b7667a31c3aa7a6874ddca4c3a0f1f6a68e9` | `complete_source_read` |
 | `platform/backend/app/routers/pilots.py` | `ca4501fe335ab8dcadc4010c79a8c7060a5df6cd2325fd2e364a65522e4e3f38` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `72bac1f4fdb5d482cd440fa4439b0153a5d939f4b2fb60f3c7937b23968769b9` | `complete_source_read` |
-| `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
+| `platform/backend/tests/test_fleet.py` | `f27c1808a48ce952f2f36cf8f46346a5ab07dc1fa3fea81b437d878c58aa4d27` | `complete_source_read` |
 | `platform/backend/tests/test_pilot.py` | `11016f24e044980cff2d3caab198391d5a74325e866cf7d1296a27eed159e4a6` | `complete_source_read` |
 | `platform/backend/tests/test_pilot_sampling.py` | `f479d7deda29fb00d3e246f7d6cdc0bb7b2f46a1f7610c364965a68656c12cd2` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
@@ -770,7 +770,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `217bebc0b4eacec35a333fe45286a0cca56d12b67413d5fcc94b726cbe21ad54` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a3b5935e2881760c1d822ab3f8eebee539258388978f5a0d268f892e7057f19d` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1068,3 +1068,9 @@ The desktop/mobile fleet acceptance flow now submits synthetic post-rollback epi
 
 | `platform/frontend/src/app/fleet/page.tsx` | `b6e4ffd6d2d560c01d788a53c6250bc2e9e35aaf83c507f5664599954042d424` | `selected_sections_read` |
 | `platform/frontend/tests/fleet.spec.ts` | `8ce79508da0de870e382a5036d65cba9db7937a6113a0ea7b06198934be48702` | `selected_sections_read` |
+
+### 6.192 Keep fleet recertification and resume atomic
+
+The fleet recovery API runs kernel-cycle issuance and the final fleet resume projection inside one database transaction. A deterministic regression now forces the final projection write to fail and verifies that no kernel-cycle or derived evidence artifacts survive, while the fleet remains halted and the site remains rolled back. Focused SQLite acceptance passes. This checks transaction rollback in one local process; PostgreSQL failover and physical recovery remain unverified.
+
+| `platform/backend/tests/test_fleet.py` | `f27c1808a48ce952f2f36cf8f46346a5ab07dc1fa3fea81b437d878c58aa4d27` | `complete_source_read` |

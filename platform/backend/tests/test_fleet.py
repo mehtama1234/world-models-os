@@ -4,11 +4,12 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, select, update
+from sqlalchemy import create_engine, delete, func, select, update
 
 from app import db
+from app.engines import fleet as fleet_engine
 from app.engines.fleet import fleet_event_index, fleet_states
 from app.routers import fleet as fleet_router
 from app.routers import episodes as episodes_router
@@ -407,6 +408,34 @@ def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api
     )
     assert relabeled.status_code == 409
     assert "lineage does not match" in relabeled.json()["detail"]
+
+    # A failure while persisting the final fleet recovery projection must roll
+    # back the newly issued kernel cycle and its complete artifact chain too.
+    with engine.connect() as conn:
+        records_before_failed_resume = conn.execute(
+            select(func.count()).select_from(db.records)
+        ).scalar_one()
+
+    def fail_final_resume(*args, **kwargs):
+        raise HTTPException(409, "simulated recovery projection write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(fleet_engine, "resume_after_recertification", fail_final_resume)
+        failed_projection = client.post(f"fleet/deployments/{deployment_id}/resume", json={
+            **fresh_episodes,
+            "site": "hq_cell_a", "task_family": "bin_picking",
+            "planned_steps": 4800, "physical_certificate_id": certificate_id,
+        })
+    assert failed_projection.status_code == 409
+    assert "simulated recovery projection write failure" in failed_projection.json()["detail"]
+    with engine.connect() as conn:
+        records_after_failed_resume = conn.execute(
+            select(func.count()).select_from(db.records)
+        ).scalar_one()
+    assert records_after_failed_resume == records_before_failed_resume
+    still_halted = client.get(f"fleet/deployments/{deployment_id}").json()
+    assert still_halted["fleet_status"] == "HALTED_ROLLBACK"
+    assert still_halted["sites"]["hq_cell_a"]["status"] == "ROLLED_BACK"
 
     resumed = client.post(f"fleet/deployments/{deployment_id}/resume", json={
         **fresh_episodes,
