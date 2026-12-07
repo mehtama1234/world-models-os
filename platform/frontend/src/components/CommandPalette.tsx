@@ -18,6 +18,7 @@ export const WORKSPACE_NAV_GROUPS: NavGroup[] = [
     section: "Mission Control",
     items: [
       { href: "/app", label: "Overview" },
+      { href: "/frontier", label: "Frontier board" },
       { href: "/loop", label: "Closed loop" },
       { href: "/dossier", label: "Decision dossier" },
       { href: "/audit", label: "Audit ledger" },

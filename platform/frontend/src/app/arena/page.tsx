@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ParetoScatterPlot } from "@/components/ParetoScatterPlot";
 import { ErrorText, Heading, Metric } from "@/components/Shell";
 import { api, useAction } from "@/lib/api";
+import { LatencyWaterfallBar } from "@/signal-desk/LatencyWaterfallBar";
 
 interface ArenaCompareRequest {
   gpu_hourly_usd: number;
@@ -249,6 +250,119 @@ export default function MultiModelParetoArenaPage() {
                     }))}
                     paretoNames={result.pareto_frontier_names}
                   />
+                );
+              })()}
+
+              {(() => {
+                const byName = new Map(
+                  result.adapters.map((row) => [row.adapter, row]),
+                );
+                const latentJepa = byName.get("Latent_JEPA_Planner");
+                const cosmoSmall = byName.get("Cosmo_Small_WAM");
+                const hybrid3d = byName.get("Hybrid_3D_WAM");
+                const pixelVideo = byName.get("Pixel_Video_WAM");
+
+                const sortedFast = [...result.adapters].sort(
+                  (a, b) => a.latency_ms - b.latency_ms,
+                );
+                const sortedSlow = [...result.adapters].sort(
+                  (a, b) => b.latency_ms - a.latency_ms,
+                );
+
+                const fastPrimary = latentJepa ?? sortedFast[0];
+                const fastSecondary =
+                  cosmoSmall ??
+                  (hybrid3d && hybrid3d.adapter !== fastPrimary?.adapter
+                    ? hybrid3d
+                    : sortedFast[1]);
+                const videoPrimary = pixelVideo ?? sortedSlow[0];
+
+                const controlSlaMs = 50;
+                const fastStages = [
+                  ...(fastPrimary
+                    ? [
+                        {
+                          id: fastPrimary.adapter,
+                          label: fastPrimary.adapter,
+                          ms: Number(fastPrimary.latency_ms.toFixed(1)),
+                          note: `Utility ${fastPrimary.closed_loop_utility.toFixed(1)} · ${fastPrimary.pareto_optimal ? "Pareto-optimal" : "Dominated"}`,
+                        },
+                      ]
+                    : []),
+                  ...(fastSecondary &&
+                  fastSecondary.adapter !== fastPrimary?.adapter
+                    ? [
+                        {
+                          id: fastSecondary.adapter,
+                          label: fastSecondary.adapter,
+                          ms: Number(fastSecondary.latency_ms.toFixed(1)),
+                          note: `Utility ${fastSecondary.closed_loop_utility.toFixed(1)} · ${fastSecondary.pareto_optimal ? "Pareto-optimal" : "Dominated"}`,
+                        },
+                      ]
+                    : []),
+                ];
+
+                const videoStages = videoPrimary
+                  ? [
+                      {
+                        id: videoPrimary.adapter,
+                        label: videoPrimary.adapter,
+                        ms: Number(videoPrimary.latency_ms.toFixed(1)),
+                        note: `Visual proxy ${videoPrimary.visual_proxy.toFixed(1)} vs. utility ${videoPrimary.closed_loop_utility.toFixed(1)} · ${videoPrimary.pareto_optimal ? "Pareto-optimal" : "Dominated"}`,
+                      },
+                    ]
+                  : [];
+
+                const fastTotal = fastStages.reduce((s, st) => s + st.ms, 0);
+                const videoTotal = videoStages.reduce((s, st) => s + st.ms, 0);
+                const sharedMaxMs = Math.ceil(
+                  Math.max(fastTotal, videoTotal, controlSlaMs, 1) * 1.12,
+                );
+
+                return (
+                  <div
+                    data-testid="arena-latency-waterfall"
+                    style={{
+                      marginTop: "14px",
+                      marginBottom: "18px",
+                      padding: "14px",
+                      background: "#f7f4ee",
+                      border: "1px solid #c9c0b1",
+                      maxWidth: "100%",
+                      boxSizing: "border-box",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "18px",
+                    }}
+                  >
+                    <LatencyWaterfallBar
+                      title="Real-Time Latent & Control Policy Budget"
+                      subtitle="Live /api/v1/arena/compare latencies for compact latent/world-action planners against a 50 ms real-time control loop ceiling (shared millisecond scale)."
+                      stages={fastStages}
+                      slaMs={controlSlaMs}
+                      maxMs={sharedMaxMs}
+                      status="illustrative"
+                      source={`POST /api/v1/arena/compare (${result.arena_id}) · Synthetic reference probe`}
+                    />
+                    {videoStages.length > 0 && (
+                      <div
+                        style={{
+                          borderTop: "1px solid #c9c0b1",
+                          paddingTop: "16px",
+                        }}
+                      >
+                        <LatencyWaterfallBar
+                          title="Video-Imagination Rollout Latency (Pixel_Video_WAM)"
+                          subtitle="Full pixel-space video rollout plotted on the exact same millisecond scale to expose control-loop SLA overrun."
+                          stages={videoStages}
+                          slaMs={controlSlaMs}
+                          maxMs={sharedMaxMs}
+                          status="illustrative"
+                          source={`POST /api/v1/arena/compare (${result.arena_id}) · Synthetic reference probe`}
+                        />
+                      </div>
+                    )}
+                  </div>
                 );
               })()}
 

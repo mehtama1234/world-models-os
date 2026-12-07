@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { ErrorText, Heading, Metric } from "@/components/Shell";
 import { api, useAction } from "@/lib/api";
+import { EvidenceKindMatrix } from "@/signal-desk/EvidenceKindMatrix";
+import { FalsifierGauge } from "@/signal-desk/FalsifierGauge";
 
 interface EpisodeLineageInput {
   episode_id: string;
@@ -615,6 +617,153 @@ export default function DecisionDossierPage() {
               </div>
             </div>
           </section>
+
+          {/* Signal Desk Visual Synthesis: Falsifier Gauge & Evidence Kind Matrix */}
+          {(() => {
+            const totalExternalGates =
+              dossier.external_validation_boundary.length || 6;
+            const completedExternalGates =
+              dossier.external_validation_boundary.filter(
+                (gate) => gate.status === "PASS" || gate.status === "VERIFIED",
+              ).length;
+            const notRunExternalGates =
+              dossier.external_validation_boundary.filter(
+                (gate) => gate.status === "NOT_RUN",
+              ).length;
+            const claimsAllowed =
+              dossier.human_meaning_review.findings_ledger_claims_allowed;
+
+            return (
+              <section
+                className="section"
+                data-testid="dossier-signal-desk-charts"
+                aria-label="Signal Desk epistemic evidence matrix and falsifier gate gauge"
+              >
+                <span className="eyebrow">
+                  Signal Desk · Epistemic Boundary &amp; Falsifier Gate Audit
+                </span>
+                <h2 style={{ marginTop: "4px" }}>
+                  Software Integrity vs. Live External Readiness
+                </h2>
+                <p className="muted" style={{ marginBottom: "16px" }}>
+                  Visual guardrails separating verified software/synthetic checks
+                  from unexecuted physical and external validation gates so green
+                  code tests are never mistaken for field readiness.
+                </p>
+
+                <div className="panel" style={{ marginBottom: "18px" }}>
+                  <h3 style={{ marginTop: 0 }}>
+                    External Validation Gate Completion Falsifier
+                  </h3>
+                  <p className="muted" style={{ marginTop: "4px" }}>
+                    Field release stays blocked whenever live external gates
+                    completed sit below the required threshold (
+                    <code>
+                      {completedExternalGates} / {totalExternalGates}
+                    </code>
+                    ) or human meaning review remains unapproved.
+                  </p>
+                  <FalsifierGauge
+                    rows={[
+                      {
+                        id: "external-gates-completion",
+                        label: "Live external validation gates",
+                        source: `External Validation Boundary · ${notRunExternalGates} NOT_RUN of ${totalExternalGates}`,
+                        op: "<",
+                        threshold: totalExternalGates,
+                        latest: completedExternalGates,
+                        scale: totalExternalGates,
+                        unit: ` / ${totalExternalGates}`,
+                        status:
+                          completedExternalGates < totalExternalGates
+                            ? "Tripped · Field release blocked"
+                            : "Holding",
+                      },
+                      {
+                        id: "human-meaning-review-signoff",
+                        label: "Human meaning review (claims_allowed)",
+                        source: `Findings Ledger · ${dossier.human_meaning_review.findings_ledger_review_status}`,
+                        op: "<",
+                        threshold: 1,
+                        latest: claimsAllowed ? 1 : 0,
+                        scale: 1,
+                        unit: " / 1",
+                        status: claimsAllowed
+                          ? "Holding"
+                          : "Tripped · claims_allowed: false",
+                      },
+                    ]}
+                  />
+                </div>
+
+                <div className="panel">
+                  <h3 style={{ marginTop: 0 }}>
+                    Epistemic Separation Matrix (Non-Ranked Evidence Kinds)
+                  </h3>
+                  <EvidenceKindMatrix
+                    label="Dossier evidence kinds separated by verification boundary"
+                    headingLevel={4}
+                    kinds={["public", "reading", "illustrative"]}
+                    kindLabels={{
+                      public: "Software Integrity Verified",
+                      reading: "Human Meaning Review",
+                      illustrative: "Physical & Live External (NOT_RUN)",
+                    }}
+                    note="Columns sit side by side and are not ranked. Green software checks never substitute for external physical gates or human meaning approval."
+                    areas={[
+                      {
+                        id: "software",
+                        name: "Software & Synthetic Integrity",
+                      },
+                      {
+                        id: "external",
+                        name: "Physical & Live External Gates",
+                      },
+                      {
+                        id: "meaning",
+                        name: "Human Meaning Review",
+                      },
+                    ]}
+                    findings={[
+                      {
+                        area: "software",
+                        kind: "public",
+                        title: "Kernel cycle cryptographic chain",
+                        figure:
+                          dossier.technical_evidence.chain_valid === true
+                            ? "VERIFIED"
+                            : String(
+                                dossier.technical_evidence.chain_valid ?? "—",
+                              ),
+                        note: `Passport ${dossier.technical_evidence.passport_status} · ${dossier.software_readiness.adapter_count} adapters (${dossier.software_readiness.database_dialect})`,
+                      },
+                      {
+                        area: "software",
+                        kind: "public",
+                        title: "Offline-verifiable dossier digest",
+                        figure: shortDigest(dossier.dossier_sha256, 12),
+                        note: "Confirms local software integrity only; not physical cell safety.",
+                      },
+                      {
+                        area: "external",
+                        kind: "illustrative",
+                        title: "Live external validation boundary",
+                        figure: `${completedExternalGates} / ${totalExternalGates} completed (${notRunExternalGates} NOT_RUN)`,
+                        note: "Requires OIDC gateway, digest-pinned host, ops telemetry, cross-host workers, physical cell trials, and independent review.",
+                      },
+                      {
+                        area: "meaning",
+                        kind: "reading",
+                        title: "Findings ledger epistemic gate",
+                        figure: `claims_allowed: ${String(claimsAllowed)}`,
+                        note: `Status: ${dossier.human_meaning_review.findings_ledger_review_status} · ${dossier.human_meaning_review.findings_ledger_paper_count} papers, ${dossier.human_meaning_review.recent_review_count} recent reviews`,
+                      },
+                    ]}
+                  />
+                </div>
+              </section>
+            );
+          })()}
         </>
       )}
     </>
