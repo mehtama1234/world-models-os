@@ -526,7 +526,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/field-evidence/verify_trial_archive_recheck_review.py` | `2d4a21ba5695fbc178c4e38ca9c646e3fa26f516f581e2a1c3bc16fe4dd06353` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_trial_archive_recheck_review.py` | `22c4f945b748c83ea9f45e49a40dcc4556fe2f9649dd55ef9f84222b7e1ce31d` | `complete_source_read` |
 | `deploy/field-evidence/trial_archive_recheck_bundle.py` | `808212be81ce7f5c0323f4c7cfaf07f98fa8fcf3cc53b49959248239ae00d944` | `complete_source_read` |
-| `deploy/field-evidence/test_trial_archive_recheck_bundle.py` | `c2c76e6853c7a50b19392ef384218eaacb2cade718440ca0cea591a43dfe63ac` | `complete_source_read` |
+| `deploy/field-evidence/test_trial_archive_recheck_bundle.py` | `d26e33d637226325b73eab7c5c95bd9e1250b56efcf0def607fced1c23af12f2` | `complete_source_read` |
 | `deploy/field-evidence/verify_authorized_trial_archive_review.py` | `59040dcd1cfafbd2b07b0cbe53307acb634645706eaca61f60af2ddf85297b55` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_authorized_trial_archive_review.py` | `7c8256562a812cdb032d484eb2cc5f0e961f50eb50bae0a76932d79bd553aa28` | `complete_source_read` |
 | `deploy/field-evidence/capture_trial_archive_aws_s3.py` | `9c19445b6847064179f9e3d0dc42a3123f3efff4120e19dd9c1bbcf10c2ba4ee` | `complete_source_read` |
@@ -666,7 +666,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `16f67de13126d8364f58be3a47ab005e638ff89c33abbb70873084b857afd9c8` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `838171bcaec5231f7bc0f74994fb267b3468bf10828673684060f9a6629655c1` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |

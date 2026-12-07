@@ -225,6 +225,25 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match its governed digest"):
             verify_bundle(bundle_path=resealed, trust=self.trust, reviewer_principal=self.reviewer,
                 reviewer_policy_sha256=self.policy_sha, authorization=auth)
+        for relative in ("status-history/prior.json.sig", "checkpoint-history/prior.json.sig"):
+            member = f"authorization/{relative}"
+            changed_path = self.capture.parent / ("changed-" + relative.replace("/", "-") + ".zip")
+            with zipfile.ZipFile(bundle, "r") as source:
+                changed_manifest = json.loads(source.read("manifest.json"))
+                changed_contents = {info.filename: source.read(info.filename) for info in source.infolist()
+                    if info.filename != "manifest.json"}
+            changed_contents[member] = b"not a valid signature\n"
+            for item in changed_manifest["members"]:
+                if item["path"] == member:
+                    item["sha256"] = hashlib.sha256(changed_contents[member]).hexdigest()
+                    item["size_bytes"] = len(changed_contents[member])
+            with zipfile.ZipFile(changed_path, "w", zipfile.ZIP_STORED) as target:
+                for name, content in changed_contents.items():
+                    target.writestr(name, content)
+                target.writestr("manifest.json", json.dumps(changed_manifest, sort_keys=True, indent=2) + "\n")
+            with self.assertRaisesRegex(ValueError, "signature verification failed"):
+                verify_bundle(bundle_path=changed_path, trust=self.trust, reviewer_principal=self.reviewer,
+                    reviewer_policy_sha256=self.policy_sha, authorization=auth)
 
         cli_bundle = self.capture.parent / "authorized-cli-bundle.zip"
         cli = Path(__file__).with_name("trial_archive_recheck_bundle.py")
