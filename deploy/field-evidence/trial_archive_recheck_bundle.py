@@ -317,7 +317,10 @@ def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principa
     expected_names = set(FIXED_FILES)
     expected_names.update(f"captures/{prefix}/{name}" for prefix in ("original", "recheck") for name in CAPTURE_FILES)
     if authorization is not None:
-        expected_names.update(AUTH_FILE_MEMBERS.values())
+        auth_members = set(AUTH_FILE_MEMBERS.values())
+        if not auth_members.issubset(members):
+            raise RetentionError("portable recheck bundle has an incomplete authorization chain inventory")
+        expected_names.update(auth_members)
         for name, kind in (("checkpoint-history", "checkpoint"), ("status-history", "status")):
             expected_names.update(_authorization_history_references(
                 members[f"authorization/{name}.json"], kind=kind))

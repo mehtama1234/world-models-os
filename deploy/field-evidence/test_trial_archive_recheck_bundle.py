@@ -193,6 +193,14 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             self.assertTrue(set(AUTH_FILE_MEMBERS.values()).issubset(archive.namelist()))
             self.assertIn("authorization/historical-reviewer-status.json", archive.namelist())
             self.assertIn("authorization/earlier-status-checkpoint.json", archive.namelist())
+        incomplete = self.capture.parent / "authorized-incomplete-bundle.zip"
+        with zipfile.ZipFile(bundle, "r") as source, zipfile.ZipFile(incomplete, "w", zipfile.ZIP_STORED) as target:
+            for info in source.infolist():
+                if info.filename != "authorization/status-history.json":
+                    target.writestr(info, source.read(info.filename))
+        with self.assertRaisesRegex(ValueError, "incomplete authorization chain inventory"):
+            verify_bundle(bundle_path=incomplete, trust=self.trust, reviewer_principal=self.reviewer,
+                reviewer_policy_sha256=self.policy_sha, authorization=auth)
 
         cli_bundle = self.capture.parent / "authorized-cli-bundle.zip"
         cli = Path(__file__).with_name("trial_archive_recheck_bundle.py")
