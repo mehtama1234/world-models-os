@@ -262,6 +262,21 @@ python3 deploy/field-evidence/capture_trial_archive_aws_s3.py \
 
 The command verifies the source archive with caller-pinned trial signer policies, captures the version-pinned S3 responses, retrieves and replays that exact object version, and creates the retention record and `READY_FOR_INDEPENDENT_REVIEW` report. It refuses an existing output directory. Preserve the complete directory in the governed review system, then use the signed review workflow above. The AWS CLI response bytes and STS ARN are locally captured operator evidence, not AWS-signed evidence; `provider_authenticity_verified`, `offhost_retention_verified`, reviewer identity, qualification, and claim eligibility remain false. Synthetic CLI tests do not exercise AWS or establish a real bucket, account, or retention state.
 
+Recheck the saved packet later without AWS credentials or network access:
+
+```bash
+python3 deploy/field-evidence/capture_trial_archive_aws_s3.py \
+  --verify-capture \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --capture-dir /secure/governed/study/s3-capture-2026-12-07 \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+```
+
+Offline replay rechecks each saved response's shape and cross-bindings, the exact evidence-file digests in the retention record, the captured retention window as of the original query time, and the retrieved archive bytes/signatures. Its report explicitly says `provider_queried=false`; it establishes saved-packet consistency only and cannot prove that AWS returned those bytes or that the object remains retained.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:

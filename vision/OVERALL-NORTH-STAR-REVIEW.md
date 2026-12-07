@@ -515,7 +515,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `1d86d376729f86f4b07a2706db0bb2b612d498e4b46da6ec79380dbe71271ab9` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `73f7a979e5cbaf0e7413ea374a49792f9b295e78cca0dc2776f425bcd56d2391` | `complete_source_read` |
 | `deploy/field-evidence/seal_trial_evidence_bundle.py` | `660f22c228b9cacaf88040373ce2584bf9500f8a13a52950648800bd137cd117` | `complete_source_read` |
 | `deploy/field-evidence/test_seal_trial_evidence_bundle.py` | `83478af920d2a090fead6b5bc7681495f154d7e425192af72a1984bea95a73a7` | `complete_source_read` |
 | `deploy/field-evidence/trial-archive-retention-record.template.json` | `d93f7e57fbd5ae5be432ba1906348e60c6b8dd5fa721417862c0d7c336520f44` | `complete_source_read` |
@@ -523,8 +523,8 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/field-evidence/trial_archive_retention.py` | `20ca6a88863591b689594304fbc2cbc82dee71fd9cdd0fa48e80203f9bb7786f` | `complete_source_read` |
 | `deploy/field-evidence/trial_archive_review.py` | `7abd958ec7a0339b34874cbb987310d3e00d6ce05b2d5a8d7fa34fb9dc37ee99` | `complete_source_read` |
 | `deploy/field-evidence/test_trial_archive_review.py` | `3aa432324eea567c75967f8a7f356b132e7a625eea9598ebda39e7b810473f20` | `complete_source_read` |
-| `deploy/field-evidence/capture_trial_archive_aws_s3.py` | `4e68d6e846eef8eb3fa8f6fd39d57908774f822b62c361b70250d450c8c39ded` | `complete_source_read` |
-| `deploy/field-evidence/test_capture_trial_archive_aws_s3.py` | `c0b50e0ee044691d21473c6a86beedde3e86cf8186a6599e74f43a0f3625e01d` | `complete_source_read` |
+| `deploy/field-evidence/capture_trial_archive_aws_s3.py` | `443ea4774ddd3e17f44d60103433025105bebaa443a0534726670cacbd17c103` | `complete_source_read` |
+| `deploy/field-evidence/test_capture_trial_archive_aws_s3.py` | `793af7217f91944f8a93a3f312f46475fce7374cb420f86c56466d7e6ff00499` | `complete_source_read` |
 | `deploy/field-evidence/test_trial_evidence_archive.py` | `c97682a53c32450f6c1dfa2f94691c4433aabffd18836fa2700cfbb79070c826` | `complete_source_read` |
 | `deploy/field-evidence/trial_evidence_archive.py` | `2c2627d40bf855db22a409d225955042c2225f9591c14374cce4adc06cc69ec5` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
@@ -660,7 +660,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `38bca528b9e22f6085a5d25250816f191e9fde7173681cf677525babfdbf7eab` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `906842d8d7f13d89071ca4fa20c769cfbe090f2ce2e569b889191a9345239335` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |
@@ -677,7 +677,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |
-| `deploy/economics/capture_retention_aws_s3.py` | `8cd3208de8512a6131c55522d541a2327a477baa8371db1602afafb505f1987c` | `complete_source_read` |
+| `deploy/economics/capture_retention_aws_s3.py` | `d0940230713a71eb38130e930130b7acba037750e9270db860465c7058ed8bcf` | `complete_source_read` |
 
 
 ### 6.76 Bind signed source receipts to episode metadata

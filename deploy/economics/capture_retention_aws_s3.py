@@ -80,7 +80,8 @@ def _validate_capture(bucket: str, version_id: str, source: dict[str, Any],
                       versioning: dict[str, Any], lock_config: dict[str, Any],
                       encryption: dict[str, Any], public_access: dict[str, Any],
                       policy_status: dict[str, Any], acl: dict[str, Any],
-                      minimum_days: int, kms_capture: dict[str, Any] | None) -> tuple[str, str]:
+                      minimum_days: int, kms_capture: dict[str, Any] | None,
+                      observed_at: datetime | None = None) -> tuple[str, str]:
     arn = identity.get("Arn")
     arn_match = re.fullmatch(r"arn:(aws(?:-[a-z0-9-]+)?):[a-z0-9-]+::([0-9]{12}):[^\s]+", arn or "")
     if (not arn_match or identity.get("Account") != arn_match.group(2)):
@@ -158,7 +159,7 @@ def _validate_capture(bucket: str, version_id: str, source: dict[str, Any],
             raise CaptureError("S3 object ACL grants access beyond the bucket owner's full control")
     if legal_hold.get("LegalHold", {}).get("Status") not in {"ON", "OFF"}:
         raise CaptureError("S3 object legal-hold response is malformed")
-    observed = datetime.now(timezone.utc)
+    observed = observed_at or datetime.now(timezone.utc)
     if expiry < observed.replace(microsecond=0) + timedelta(days=minimum_days):
         raise CaptureError("S3 retention expiry is shorter than the requested minimum")
     return arn, retain_until

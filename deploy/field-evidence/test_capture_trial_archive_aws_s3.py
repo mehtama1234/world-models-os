@@ -104,6 +104,50 @@ class TrialArchiveAwsS3CaptureTests(unittest.TestCase):
         self.assertFalse(any(any(x.startswith("put-") or x.startswith("delete-") for x in args) for args in commands))
         self.assertEqual(hashlib.sha256((output / "provider-object.json").read_bytes()).hexdigest(),
             next(row["sha256"] for row in record["evidence"] if row["kind"] == "provider_object_capture"))
+        call_count = len(self.log.read_text().splitlines())
+        script = Path(__file__).with_name("capture_trial_archive_aws_s3.py")
+        replay = subprocess.run([sys.executable, str(script), "--verify-capture", "--archive", str(self.archive),
+            "--capture-dir", str(output), "--auditor-principal", self.trust["auditor_principal"],
+            "--auditor-policy-sha256", self.trust["auditor_policy_sha256"], "--seal-principal",
+            self.trust["seal_principal"], "--seal-policy-sha256", self.trust["seal_policy_sha256"]],
+            capture_output=True, text=True)
+        self.assertEqual(replay.returncode, 0, replay.stderr)
+        offline = json.loads(replay.stdout)
+        self.assertFalse(offline["provider_queried"])
+        self.assertFalse(offline["provider_authenticity_verified"])
+        self.assertEqual(len(self.log.read_text().splitlines()), call_count)
+
+    def test_offline_replay_rejects_tampered_provider_capture(self):
+        output = self.parent / "capture"
+        self.assertEqual(self._command(output).returncode, 0)
+        path = output / "provider-object.json"
+        value = json.loads(path.read_text())
+        value["head_object"]["VersionId"] = "changed-version"
+        path.write_text(json.dumps(value))
+        script = Path(__file__).with_name("capture_trial_archive_aws_s3.py")
+        replay = subprocess.run([sys.executable, str(script), "--verify-capture", "--archive", str(self.archive),
+            "--capture-dir", str(output), "--auditor-principal", self.trust["auditor_principal"],
+            "--auditor-policy-sha256", self.trust["auditor_policy_sha256"], "--seal-principal",
+            self.trust["seal_principal"], "--seal-policy-sha256", self.trust["seal_policy_sha256"]],
+            capture_output=True, text=True)
+        self.assertEqual(replay.returncode, 1)
+        self.assertIn("saved AWS S3 response captures fail consistency checks", replay.stderr)
+
+    def test_offline_replay_rejects_record_object_ref_mismatch(self):
+        output = self.parent / "capture"
+        self.assertEqual(self._command(output).returncode, 0)
+        path = output / "trial-archive-retention-record.json"
+        record = json.loads(path.read_text())
+        record["destination"]["object_ref"] = "s3://another-bucket/other.zip"
+        path.write_text(json.dumps(record))
+        script = Path(__file__).with_name("capture_trial_archive_aws_s3.py")
+        replay = subprocess.run([sys.executable, str(script), "--verify-capture", "--archive", str(self.archive),
+            "--capture-dir", str(output), "--auditor-principal", self.trust["auditor_principal"],
+            "--auditor-policy-sha256", self.trust["auditor_policy_sha256"], "--seal-principal",
+            self.trust["seal_principal"], "--seal-policy-sha256", self.trust["seal_policy_sha256"]],
+            capture_output=True, text=True)
+        self.assertEqual(replay.returncode, 1)
+        self.assertIn("declarations do not match", replay.stderr)
 
     def test_rejects_version_mismatch_and_removes_partial_packet(self):
         os.environ["FAKE_AWS_WRONG_VERSION"] = "1"
