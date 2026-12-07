@@ -394,6 +394,42 @@ python3 deploy/field-evidence/export_pilot_field_ledger.py \
   --receipt /secure/governed/pilot/pilot-report-receipt.json
 ```
 
+Before submitting a pilot, a frame custodian can sign a digest-only description of the pilot's sampling scope. Save the exact `POST /api/v1/picking/pilots` JSON body as `pilot-protocol.json`, then create the attestation under a separately managed OpenSSH key and policy:
+
+```sh
+python3 deploy/field-evidence/pilot_frame_attestation.py \
+  --protocol /secure/governed/pilot/pilot-protocol.json \
+  --key /secure/governed/keys/pilot-frame-custodian \
+  --principal pilot-frame-custodian \
+  --allowed-signers-sha256 '<out-of-band allowed-signers SHA-256>' \
+  --output /secure/governed/pilot/pilot-frame-attestation.json
+```
+
+The signed scope binds the pilot key, frame-source reference, batch templates, sites/task families, ordered-frame digests and sizes, and effective sample sizes. Keep the attestation and exact request inside the partner's governed system. To include the signature check in the offline ledger, pass all four frame options on both `--create` and `--verify`:
+
+```sh
+python3 deploy/field-evidence/export_pilot_field_ledger.py \
+  --create \
+  --receipt /secure/governed/pilot/pilot-report-receipt.json \
+  --frame-attestation /secure/governed/pilot/pilot-frame-attestation.json \
+  --frame-allowed-signers /secure/governed/keys/pilot-frame-allowed_signers \
+  --frame-principal pilot-frame-custodian \
+  --frame-allowed-signers-sha256 '<out-of-band allowed-signers SHA-256>' \
+  --output /secure/governed/pilot/pilot-field-ledger.json
+
+python3 deploy/field-evidence/export_pilot_field_ledger.py \
+  --verify /secure/governed/pilot/pilot-field-ledger.json \
+  --receipt /secure/governed/pilot/pilot-report-receipt.json \
+  --frame-attestation /secure/governed/pilot/pilot-frame-attestation.json \
+  --frame-allowed-signers /secure/governed/keys/pilot-frame-allowed_signers \
+  --frame-principal pilot-frame-custodian \
+  --frame-allowed-signers-sha256 '<out-of-band allowed-signers SHA-256>'
+```
+
+OpenSSH verification confirms configured-key possession over matching scope bytes only. The ledger records the attestation and signer-policy digests, while signer identity, signature time, frame-source truth, frame completeness, and representativeness stay false. A custodian could sign after outcomes; prove that a record existed before collection with a separately governed trusted timestamp or append-only service. This attestation does not replace an independent audit of the source register.
+
+The exporter emits pilot field ledger schema v2. Its verifier still accepts historical v1 ledgers, including the original shape and the later shape that recorded deterministic sample replay. When verifying an old v1 ledger, do not supply frame-attestation options; signed frame evidence requires a v2 ledger so its digests are recorded.
+
 The ledger checks the report and receipt digests, including the API's per-baseline and per-stratum comparison summary when present. It independently recomputes pooled and per-stratum misses, denominators, miss rates, eligibility, arm cost totals, physical hours, savings, target status, pair counts, unnecessary holds, hold denominators/rates, and weighted loss from recomputed field verdicts, arm actions, and result rows, then rejects summaries that disagree. Before scoring, it derives each observation's failure from measured fields and intervention status, recomputes failure counts, finite field-rate bounds, `HOLD`/`RELEASE`/`UNKNOWN`, and collection completion from the frozen sample, protocol threshold, and arm actions, and rejects saved values that disagree. Version 2 pilot reports require a SHA-256 ranked draw bound to the frozen protocol, batch, and ordered frame; the disclosed seed lets this exporter replay and check the saved sample and selected indices. A version 2 report cannot omit that provenance, while version 1 reports remain exportable as legacy with `NOT_AVAILABLE_LEGACY_REPORT`. The ledger marks `DETERMINISTIC_DRAW_REPRODUCED_RANDOMNESS_UNVERIFIED`: a public saved seed does not prove seed custody, external frame freeze, frame completeness, or protection against selection manipulation. This is a consistency check, not evidence of representative random sampling.
 
 The exporter requires the complete known observation, field-audit, score-card, and comparison field sets, rejecting unrecognized or omitted summary fields. Result jobs may contain only the documented frozen-job, audit, and result fields; their result map must have exactly the WorldOS, Checklist, and Frozen gap strategies, and each arm result rejects unknown fields. Older receipts without the comparison field remain supported when their derivable score and target fields reconcile; eligibility is recomputed from saved jobs even when its summary was not stored. The exporter also matches each result job to its frozen protocol batch and accounts for every drawn sample reference. For API observations, it matches any recorded pilot ID, candidate revision, and basis to the frozen pilot. When a nested `observation_id` and `sha256` are present, it recomputes the content address from the recorded measurement inputs and outputs and rejects a mismatch; legacy records that omit both identity fields remain supported. It then binds the canonical observation digest and carries episode-manifest and source-verification status fields forward without upgrading them. When a status field is present, the exporter accepts only the API-emitted unverified value set and rejects unknown or upgraded values; legacy observations may continue to omit those optional fields. It also checks that a recorded-receipt status has all three reference fields and the claimed source digest matches, that a not-provided status has no receipt references, and that manifest-binding and field-validation statuses agree with their manifest references. Keep the receipt and ledger with the partner's source audit reports. The saved API response is unsigned and operator supplied: recalculation proves internal consistency only; it does not authenticate its author, the run reference, source bytes, physical outcome, consent/privacy/retention, or sampling frame. Missing and unlinked evidence remain visible; CI uses synthetic fixtures only.

@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from export_pilot_field_ledger import export
+from export_pilot_field_ledger import _ledger_matches, export
+from pilot_frame_attestation import create_attestation
 
 
 def digest(value):
@@ -16,8 +18,12 @@ def digest(value):
 
 def receipt(sample=("run-a", "run-b"), observed=("run-a",)):
     pilot_id = "pilot_fixture"
-    protocol = {"sample_size": len(sample), "max_field_failure_rate": .2,
+    protocol = {"pilot_key": "pilot-key", "frame_source": "partner schedule",
+                "sample_size": len(sample), "max_field_failure_rate": .2,
                 "max_miss_rate": .1, "hours_reduction_target": .3,
+                "agreement_ref": "agreement", "consent_record_ref": "consent",
+                "privacy_review_ref": "privacy", "retention_policy_ref": "retention",
+                "pair_cap": 1, "max_test_seconds_per_arm": 100,
                 "site": "site-a", "task_family": "bin-picking", "batches": [
         {"template_id": "template-a", "field_frame": list(sample),
          "site": "site-a", "task_family": "bin-picking"}]}
@@ -86,7 +92,7 @@ class PilotFieldLedgerTests(unittest.TestCase):
     def test_exports_frozen_sample_as_observed_or_missing(self):
         raw, saved = receipt()
         ledger = export(raw, saved)
-        self.assertEqual(ledger["schema"], "worldos-field-evidence-pilot-ledger/v1")
+        self.assertEqual(ledger["schema"], "worldos-field-evidence-pilot-ledger/v2")
         self.assertEqual([row["status"] for row in ledger["jobs"][0]["opportunities"]], ["COMPLETED", "MISSING"])
         self.assertEqual(ledger["jobs"][0]["opportunities"][0]["episode_manifest_id"], "episode_manifest_1")
         core = {key: value for key, value in ledger.items() if key != "ledger_sha256"}
@@ -115,6 +121,50 @@ class PilotFieldLedgerTests(unittest.TestCase):
         raw, saved = reseal(saved)
         with self.assertRaisesRegex(ValueError, "target status disagrees"):
             export(raw, saved)
+
+    def test_signed_pilot_frame_scope_is_checked_and_keeps_truth_limits_false(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            key = root / "frame-key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                           check=True, capture_output=True)
+            public = Path(str(key) + ".pub").read_text(encoding="utf-8").split()
+            principal = "pilot-frame-custodian"
+            policy = root / "allowed_signers"
+            policy.write_text(f"{principal} {public[0]} {public[1]}\n", encoding="utf-8")
+            policy_sha256 = hashlib.sha256(policy.read_bytes()).hexdigest()
+            raw, saved = receipt()
+            attestation = create_attestation(saved["pilot"]["protocol"], key, principal, policy_sha256)
+            ledger = export(raw, saved, attestation, policy, principal, policy_sha256)
+            self.assertEqual(ledger["frame_attestation"]["status"],
+                             "CONFIGURED_KEY_SIGNATURE_VERIFIED_SCOPE_MATCHED")
+            self.assertEqual(ledger["frame_attestation"]["attestation_sha256"], digest(attestation))
+            self.assertEqual(ledger["frame_attestation"]["allowed_signers_sha256"], policy_sha256)
+            self.assertFalse(ledger["frame_attestation"]["signer_identity_verified"])
+            self.assertFalse(ledger["frame_attestation"]["freeze_time_authenticated"])
+            self.assertFalse(ledger["frame_attestation"]["frame_completeness_verified"])
+            self.assertFalse(ledger["frame_attestation"]["representativeness_verified"])
+
+            saved["pilot"]["protocol"]["batches"][0]["field_frame"].append("run-c")
+            raw, saved = reseal(saved)
+            with self.assertRaisesRegex(ValueError, "content does not match"):
+                export(raw, saved, attestation, policy, principal, policy_sha256)
+
+    def test_frame_attestation_arguments_must_be_complete(self):
+        raw, saved = receipt()
+        with self.assertRaisesRegex(ValueError, "must be provided together"):
+            export(raw, saved, {}, None, "frame-custodian", "a" * 64)
+
+    def test_old_v1_ledgers_remain_verifiable_without_attestation(self):
+        raw, saved = receipt()
+        expected = export(raw, saved)
+        for omitted in ({"frame_attestation"}, {"frame_attestation", "selection_replay"}):
+            core = {key: value for key, value in expected.items()
+                    if key not in omitted and key != "ledger_sha256"}
+            core["schema"] = "worldos-field-evidence-pilot-ledger/v1"
+            legacy = {**core, "ledger_sha256": digest(core)}
+            self.assertTrue(_ledger_matches(legacy, expected))
+            self.assertFalse(_ledger_matches(legacy, expected, require_v2=True))
 
     def test_rejects_observation_outside_sample_and_duplicate_sample(self):
         raw, saved = receipt(sample=("run-a",), observed=("run-a",))

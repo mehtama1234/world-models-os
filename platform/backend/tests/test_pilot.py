@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 import json
+import hashlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from app.routers.pilots import registry
 FIELD_EVIDENCE_PATH = Path(__file__).resolve().parents[3] / "deploy" / "field-evidence"
 sys.path.insert(0, str(FIELD_EVIDENCE_PATH))
 from export_pilot_field_ledger import export as export_pilot_field_ledger
+from pilot_frame_attestation import create_attestation
 
 
 def post(api, path, payload):
@@ -221,6 +224,26 @@ def test_batch_sample_overrides_preserve_separate_frame_denominators(api):
     assert [row["audit"]["received"] for row in audits] == [1, 2]
     assert [row["audit"]["field_rate_bounds"] for row in audits] == [[0, .8], [0, .6]]
     assert [row["audit"]["verdict"] for row in audits] == ["UNKNOWN", "UNKNOWN"]
+
+
+def test_signed_frame_scope_matches_normalized_api_protocol(api, tmp_path):
+    spec = protocol(api, jobs=("attested-frame",))
+    key = tmp_path / "frame-key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                   check=True, capture_output=True)
+    public = Path(str(key) + ".pub").read_text(encoding="utf-8").split()
+    principal = "test-pilot-frame-custodian"
+    policy = tmp_path / "frame-allowed-signers"
+    policy.write_text(f"{principal} {public[0]} {public[1]}\n", encoding="utf-8")
+    policy_sha256 = hashlib.sha256(policy.read_bytes()).hexdigest()
+    attestation = create_attestation(spec, key, principal, policy_sha256)
+
+    pilot = post(api, "picking/pilots", spec)
+    receipt = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    ledger = export_pilot_field_ledger(json.dumps(receipt).encode(), receipt,
+                                       attestation, policy, principal, policy_sha256)
+    assert ledger["frame_attestation"]["status"] == "CONFIGURED_KEY_SIGNATURE_VERIFIED_SCOPE_MATCHED"
+    assert ledger["frame_attestation"]["freeze_time_authenticated"] is False
 
 
 def test_version_two_pilot_receipt_cannot_drop_sampling_provenance(api):

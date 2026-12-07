@@ -13,7 +13,10 @@ from typing import Any
 from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
 from build_trial_episode_audit_index import _audit_files, _unique_object
-from export_pilot_field_ledger import LEDGER_SCHEMA as PILOT_LEDGER_SCHEMA
+from export_pilot_field_ledger import (
+    LEDGER_SCHEMA as PILOT_LEDGER_SCHEMA,
+    LEGACY_LEDGER_SCHEMA as LEGACY_PILOT_LEDGER_SCHEMA,
+)
 from reconcile_trial_frame import _read_beneath, _serialize, validate_episode_audit_contract
 
 
@@ -47,8 +50,8 @@ def build_index(
     if auditor_allowed_signers is None or auditor_principal is None or auditor_allowed_signers_sha256 is None:
         raise ValueError("pinned auditor verification policy is required to index signed episode audit reports")
     ledger_bytes, ledger = _load(ledger_path, "pilot field ledger")
-    if ledger.get("schema") != PILOT_LEDGER_SCHEMA:
-        raise ValueError(f"pilot ledger schema must be {PILOT_LEDGER_SCHEMA}")
+    if ledger.get("schema") not in {PILOT_LEDGER_SCHEMA, LEGACY_PILOT_LEDGER_SCHEMA}:
+        raise ValueError(f"pilot ledger schema must be {PILOT_LEDGER_SCHEMA} or {LEGACY_PILOT_LEDGER_SCHEMA}")
     if ledger.get("decision") != "EXPORTED_UNVERIFIED":
         raise ValueError("pilot ledger must remain EXPORTED_UNVERIFIED")
     ledger_core = {key: value for key, value in ledger.items() if key != "ledger_sha256"}

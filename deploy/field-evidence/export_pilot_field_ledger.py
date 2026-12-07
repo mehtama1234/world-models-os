@@ -16,9 +16,11 @@ from secure_file_paths import read_bounded_regular_file, write_private_file_excl
 BACKEND_PATH = Path(__file__).resolve().parents[2] / "platform" / "backend"
 sys.path.insert(0, str(BACKEND_PATH))
 from app.engines.pilot_sampling import ALGORITHM as PILOT_SAMPLE_ALGORITHM, sample_indices
+from pilot_frame_attestation import verify_attestation as verify_pilot_frame_attestation
 
 
-LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v1"
+LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v2"
+LEGACY_LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v1"
 MAX_INPUT_BYTES = 64 * 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 PILOT_FIELD_OBSERVATION_FIELDS = frozenset({
@@ -76,6 +78,23 @@ def _digest(value: Any) -> str:
 
 def _serialize(value: dict[str, Any]) -> bytes:
     return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+
+
+def _ledger_matches(saved: dict[str, Any], expected: dict[str, Any], require_v2: bool = False) -> bool:
+    if saved == expected:
+        return True
+    if require_v2 or saved.get("schema") != LEGACY_LEDGER_SCHEMA:
+        return False
+    # Version 1 files exist both before and after sampling replay was added.
+    # Reconstruct both exact historic shapes so upgrades do not strand them.
+    for omitted in ({"frame_attestation"}, {"frame_attestation", "selection_replay"}):
+        core = {key: value for key, value in expected.items()
+                if key not in omitted and key != "ledger_sha256"}
+        core["schema"] = LEGACY_LEDGER_SCHEMA
+        legacy = {**core, "ledger_sha256": _digest(core)}
+        if saved == legacy:
+            return True
+    return False
 
 
 def _json_equal(left: Any, right: Any) -> bool:
@@ -441,19 +460,21 @@ def _verify_comparison_summary(report: dict[str, Any]) -> None:
         raise ValueError("saved pilot target status disagrees with job evidence")
 
 
-def _load(path: Path) -> tuple[bytes, dict[str, Any]]:
-    raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, "pilot receipt")
+def _load(path: Path, label: str = "pilot receipt") -> tuple[bytes, dict[str, Any]]:
+    raw = read_bounded_regular_file(path, MAX_INPUT_BYTES, label)
     try:
         value = json.loads(raw, object_pairs_hook=_unique_object,
                            parse_constant=lambda item: (_ for _ in ()).throw(ValueError(f"invalid number: {item}")))
     except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
-        raise ValueError(f"pilot receipt is not valid unambiguous JSON: {exc}") from exc
+        raise ValueError(f"{label} is not valid unambiguous JSON: {exc}") from exc
     if not isinstance(value, dict):
-        raise ValueError("pilot receipt must be a JSON object")
+        raise ValueError(f"{label} must be a JSON object")
     return raw, value
 
 
-def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
+def export(receipt_bytes: bytes, receipt: dict[str, Any], frame_attestation: dict[str, Any] | None = None,
+           frame_allowed_signers: Path | None = None, frame_principal: str | None = None,
+           frame_allowed_signers_sha256: str | None = None) -> dict[str, Any]:
     report_keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction")
     if "baseline_comparisons" in receipt:
         report_keys += ("baseline_comparisons",)
@@ -476,6 +497,15 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
     pilot_protocol = pilot.get("protocol")
     if not isinstance(pilot_protocol, dict):
         raise ValueError("saved pilot is missing its frozen protocol")
+    frame_fields = (frame_attestation, frame_allowed_signers, frame_principal, frame_allowed_signers_sha256)
+    if any(value is not None for value in frame_fields) and not all(value is not None for value in frame_fields):
+        raise ValueError("pilot frame attestation, policy, principal, and policy pin must be provided together")
+    if frame_attestation is None:
+        frame_attestation_status = "NOT_PROVIDED_UNVERIFIED"
+    else:
+        verify_pilot_frame_attestation(frame_attestation, pilot_protocol, frame_allowed_signers,
+                                       frame_principal, frame_allowed_signers_sha256)
+        frame_attestation_status = "CONFIGURED_KEY_SIGNATURE_VERIFIED_SCOPE_MATCHED"
     protocol_batches = pilot_protocol.get("batches")
     sample_size = pilot_protocol.get("sample_size")
     sampling_present = "sampling" in pilot
@@ -618,6 +648,19 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
             "randomness_source_independently_verified": False,
             "frame_completeness_verified": False,
         },
+        "frame_attestation": {
+            "status": frame_attestation_status,
+            "attestation_sha256": _digest(frame_attestation) if frame_attestation is not None else None,
+            "allowed_signers_sha256": frame_allowed_signers_sha256,
+            "principal": frame_principal,
+            "signed_scope_sha256": (frame_attestation.get("attestation", {}).get("report_sha256")
+                                    if frame_attestation is not None else None),
+            "signer_identity_verified": False,
+            "freeze_time_authenticated": False,
+            "frame_source_truth_verified": False,
+            "frame_completeness_verified": False,
+            "representativeness_verified": False,
+        },
         "jobs": rows,
         "scope": "This ledger binds a saved unsigned pilot receipt to its frozen sampled run references and locally recorded observation payloads. It does not authenticate the API response, operators, source bytes, physical outcomes, consent/privacy/retention, or sampling frame.",
     }
@@ -631,10 +674,20 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--verify", type=Path, help="verify a saved ledger against the same receipt")
     parser.add_argument("--receipt", type=Path, required=True, help="saved pilot receipt response")
     parser.add_argument("--output", type=Path, help="new ledger path; existing files are never overwritten")
+    parser.add_argument("--frame-attestation", type=Path, help="optional signed pilot frame-scope declaration")
+    parser.add_argument("--frame-allowed-signers", type=Path, help="caller-pinned OpenSSH allowed-signers policy")
+    parser.add_argument("--frame-principal", help="expected frame signer principal")
+    parser.add_argument("--frame-allowed-signers-sha256", help="out-of-band SHA-256 pin for frame signer policy")
     args = parser.parse_args(argv)
     try:
         raw, receipt = _load(args.receipt)
-        expected = export(raw, receipt)
+        frame_args = (args.frame_attestation, args.frame_allowed_signers, args.frame_principal,
+                      args.frame_allowed_signers_sha256)
+        if any(value is not None for value in frame_args) and not all(value is not None for value in frame_args):
+            raise ValueError("frame attestation verification requires all four --frame-* options")
+        _, frame_attestation = _load(args.frame_attestation, "pilot frame attestation") if args.frame_attestation else (None, None)
+        expected = export(raw, receipt, frame_attestation, args.frame_allowed_signers,
+                          args.frame_principal, args.frame_allowed_signers_sha256)
         if args.create:
             if args.output is None:
                 raise ValueError("--output is required with --create")
@@ -644,7 +697,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.output is not None:
                 raise ValueError("--output is not used with --verify")
             _, observed = _load(args.verify)
-            if observed != expected:
+            if not _ledger_matches(observed, expected, require_v2=frame_attestation is not None):
                 raise ValueError("saved pilot field ledger does not match the current receipt")
             print("OK: pilot receipt and frozen field sample reconcile")
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
