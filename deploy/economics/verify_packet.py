@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -177,7 +178,10 @@ def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str
         raise ValueError("latency_records must be an array")
     seen_refs: set[str] = set()
     for index, row in enumerate(rows):
-        expected_fields = {"source_ref", "source_sha256", "site", "task_family", "verified_setup_id"}
+        expected_fields = {
+            "source_ref", "source_sha256", "site", "task_family", "verified_setup_id",
+            "targets_frozen_utc", "targets",
+        }
         if not isinstance(row, dict) or set(row) != expected_fields:
             raise ValueError(f"latency_records[{index}] fields do not match the normalized latency reference schema")
         ref = row["source_ref"]
@@ -200,11 +204,55 @@ def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str
         for field in ("site", "task_family", "verified_setup_id"):
             if report.get(field) != row.get(field):
                 raise ValueError(f"latency_records[{index}] {field} differs from the normalized reference")
+        frozen = row.get("targets_frozen_utc")
+        start_value = metadata.get("start_utc")
+        try:
+            frozen_at = datetime.fromisoformat(frozen.replace("Z", "+00:00")) if isinstance(frozen, str) and frozen.endswith("Z") else None
+            starts_at = datetime.fromisoformat(start_value.replace("Z", "+00:00")) if isinstance(start_value, str) else None
+        except ValueError:
+            frozen_at = starts_at = None
+        if (frozen_at is None or starts_at is None or frozen_at.utcoffset() is None
+                or frozen_at.utcoffset().total_seconds() != 0 or starts_at.utcoffset() is None
+                or starts_at.utcoffset().total_seconds() != 0 or frozen_at >= starts_at):
+            raise ValueError(f"latency_records[{index}] targets_frozen_utc must precede the measurement start")
+        targets = row.get("targets")
+        target_fields = {"end_to_end_p95_max_ms", "end_to_end_p99_max_ms", "queue_p95_max_ms"}
+        if not isinstance(targets, dict) or set(targets) != target_fields:
+            raise ValueError(f"latency_records[{index}].targets must declare p95, p99, and queue p95 limits")
+        normalized_targets = {}
+        for field in sorted(target_fields):
+            try:
+                value = Decimal(str(targets[field]))
+                if not value.is_finite() or value < 0 or value > Decimal("1000000000"):
+                    raise InvalidOperation
+                normalized_targets[field] = value
+            except (InvalidOperation, ValueError):
+                raise ValueError(f"latency_records[{index}].targets.{field} must be a finite non-negative limit") from None
+        evaluation = "UNKNOWN"
+        if report["status"] == "READY_FOR_REVIEW":
+            checks = {
+                "end_to_end_p95": Decimal(report["end_to_end_ms"]["p95"]) <= normalized_targets["end_to_end_p95_max_ms"],
+                "end_to_end_p99": Decimal(report["end_to_end_ms"]["p99"]) <= normalized_targets["end_to_end_p99_max_ms"],
+                "queue_p95": Decimal(report["queue_ms"]["p95"]) <= normalized_targets["queue_p95_max_ms"],
+            }
+            evaluation = "MEETS_PREDECLARED_TARGETS" if all(checks.values()) else "MISSES_PREDECLARED_TARGETS"
+        report["targets_frozen_utc"] = frozen
+        report["targets"] = {key: str(value) for key, value in normalized_targets.items()}
+        report["target_evaluation"] = evaluation
         latency_reports.append({"source_ref": ref, **report})
-    base["latency_status"] = (
+    latency_status = (
         "READY_FOR_REVIEW" if latency_reports and all(r["status"] == "READY_FOR_REVIEW" for r in latency_reports)
         else "UNKNOWN"
     )
+    decisions = {report["target_evaluation"] for report in latency_reports}
+    latency_decision = (
+        "NOT_DECLARED" if not latency_reports else
+        "UNKNOWN" if latency_status != "READY_FOR_REVIEW" else
+        "MISSES_PREDECLARED_TARGETS" if "MISSES_PREDECLARED_TARGETS" in decisions else
+        "MEETS_PREDECLARED_TARGETS"
+    )
+    base["latency_status"] = latency_status
+    base["latency_decision"] = latency_decision
     base["latency_measurements"] = latency_reports
     rendered = (json.dumps(base, indent=2, sort_keys=True) + "\n").encode("utf-8")
     return rendered, latency_reports
@@ -463,6 +511,8 @@ def verify_packet(
     if latency_reports and latency_status != "READY_FOR_REVIEW":
         allowed_outcomes.setdefault(status, set()).add("ACKNOWLEDGE_UNKNOWN")
         allowed_outcomes.setdefault(status, set()).discard("ACCEPT")
+    elif latency_reports and reconciled.get("latency_decision") != "MEETS_PREDECLARED_TARGETS":
+        allowed_outcomes.setdefault(status, set()).discard("ACCEPT")
     if outcome not in allowed_outcomes.get(status, {"REJECT"}):
         raise ValueError(f"review outcome {outcome} is not permitted for measurement status {status}")
     review_report = _verify_signature(review_assertion_bytes, review_signature,
@@ -475,6 +525,7 @@ def verify_packet(
         "decision": "SIGNED_ECONOMICS_REVIEW_PACKET_BOUND",
         "measurement_status": reconciled.get("status"),
         "latency_status": latency_status,
+        "latency_decision": reconciled.get("latency_decision", "NOT_DECLARED"),
         "cost_per_1000_certified_decisions_usd": reconciled.get("cost_per_1000_certified_decisions_usd"),
         "measurement_input_sha256": measurement_sha256,
         "reconciliation_report_sha256": report_sha256,

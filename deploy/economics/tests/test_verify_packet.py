@@ -129,6 +129,8 @@ class EconomicsPacketTests(unittest.TestCase):
         self.measurement["latency_records"] = [{
             "source_ref": "governed://example/latency", "source_sha256": hashlib.sha256(raw).hexdigest(),
             "site": "example-site", "task_family": "example-task", "verified_setup_id": "example-setup",
+            "targets_frozen_utc": "2025-12-31T23:00:00Z",
+            "targets": {"end_to_end_p95_max_ms": 25, "end_to_end_p99_max_ms": 25, "queue_p95_max_ms": 5},
         }]
         self.measurement_bytes = self._json_bytes(self.measurement)
         manifest = {"schema_version": 1, "source_artifacts": [
@@ -148,6 +150,7 @@ class EconomicsPacketTests(unittest.TestCase):
         self._add_latency_source()
         report = json.loads(self.report_bytes)
         self.assertEqual(report["latency_status"], "READY_FOR_REVIEW")
+        self.assertEqual(report["latency_decision"], "MEETS_PREDECLARED_TARGETS")
         self.assertEqual(report["latency_measurements"][0]["end_to_end_ms"]["p95"], "20.000")
         self.assertEqual(report["latency_measurements"][0]["error_count"], 1)
         assertion, _, signature = self._review()
@@ -176,6 +179,47 @@ class EconomicsPacketTests(unittest.TestCase):
         report = self._verify(assertion, signature)
         self.assertEqual(report["measurement_status"], "READY_FOR_REVIEW")
         self.assertEqual(report["latency_status"], "UNKNOWN")
+        self.assertEqual(report["latency_decision"], "UNKNOWN")
+
+    def test_latency_acceptance_must_use_predeclared_targets_and_acceptance_pass(self):
+        self.measurement["evidence_mode"] = "OPERATOR_EVIDENCE"
+        self._add_latency_source()
+        self.measurement["latency_records"][0]["targets"]["end_to_end_p95_max_ms"] = 15
+        self.measurement_bytes = self._json_bytes(self.measurement)
+        # Rebuild the packet so the changed target itself is signed.
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+            {"source_ref": "governed://example/latency", "path": "latency.json"},
+        ]}
+        self.packet_bytes, self.report_bytes, _ = packet_module.build_packet(
+            self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
+        )
+        self.packet_path.write_bytes(self.packet_bytes)
+        self.packet_signature = self._sign(self.packet_bytes, self.preparer_key,
+                                           packet_module.PACKET_NAMESPACE, "packet-latency-miss")
+        (self.root / "review.signed.sig").unlink(missing_ok=True)
+        assertion, _, signature = self._review(outcome="ACCEPT")
+        with self.assertRaisesRegex(ValueError, "not permitted"):
+            self._verify(assertion, signature)
+        (self.root / "review.signed.sig").unlink(missing_ok=True)
+        assertion, _, signature = self._review(outcome="REJECT")
+        report = self._verify(assertion, signature)
+        self.assertEqual(report["latency_decision"], "MISSES_PREDECLARED_TARGETS")
+
+    def test_latency_target_freeze_after_measurement_start_is_rejected(self):
+        self._add_latency_source()
+        self.measurement["latency_records"][0]["targets_frozen_utc"] = "2026-01-01T00:30:00Z"
+        changed = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+            {"source_ref": "governed://example/latency", "path": "latency.json"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "must precede the measurement start"):
+            packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence, "cost-preparer")
 
     def test_build_and_verify_signed_packet_with_distinct_keys(self):
         assertion, _, signature = self._review()

@@ -119,6 +119,7 @@ class EconomicsBundleTests(unittest.TestCase):
         self._export(self.bundle_path)
         report = self._verify(self.bundle_path)
         self.assertEqual(report["source_artifact_count"], 4)
+        self.assertEqual(report["latency_decision"], "MEETS_PREDECLARED_TARGETS")
         self.assertEqual(report["latency_source_reconciliation"][0]["end_to_end_ms"]["p95"], "20.000")
         self.assertFalse(report["latency_source_reconciliation"][0]["source_authenticity_verified"])
 

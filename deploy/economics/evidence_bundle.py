@@ -387,6 +387,8 @@ def verify_bundle(
         "bundle_sha256": hashlib.sha256(raw).hexdigest(),
         "bundle_size_bytes": len(raw),
         "measurement_status": verification["measurement_status"],
+        "latency_status": verification.get("latency_status", "UNKNOWN"),
+        "latency_decision": verification.get("latency_decision", "NOT_DECLARED"),
         "packet_sha256": manifest["packet_sha256"],
         "review_outcome": manifest["review_outcome"],
         "member_count": len(contents) - 1,
