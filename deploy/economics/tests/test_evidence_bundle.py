@@ -117,7 +117,7 @@ class EconomicsBundleTests(unittest.TestCase):
             )
 
     def test_changed_source_bytes_prevent_bundle_export(self):
-        (self.packet_case.evidence / "invoice.csv").write_bytes(b"changed invoice\n")
+        (self.packet_case.evidence / "invoice.json").write_bytes(b"changed invoice\n")
         with self.assertRaisesRegex(bundle_module.BundleError, "did not verify"):
             self._export(self.bundle_path)
         self.assertFalse(self.bundle_path.exists())
@@ -129,7 +129,7 @@ class EconomicsBundleTests(unittest.TestCase):
             with zipfile.ZipFile(tampered, "w", compression=zipfile.ZIP_STORED) as target:
                 for info in source.infolist():
                     data = source.read(info.filename)
-                    if info.filename == "sources/invoice.csv":
+                    if info.filename == "sources/invoice.json":
                         data = b"changed invoice\n"
                     target.writestr(info, data)
         tampered.chmod(0o600)
@@ -189,7 +189,7 @@ class EconomicsBundleTests(unittest.TestCase):
                     copied = zipfile.ZipInfo(info.filename, date_time=info.date_time)
                     copied.create_system = 3
                     copied.compress_type = zipfile.ZIP_STORED
-                    copied.external_attr = ((stat.S_IFLNK | 0o777) << 16) if info.filename == "sources/invoice.csv" else info.external_attr
+                    copied.external_attr = ((stat.S_IFLNK | 0o777) << 16) if info.filename == "sources/invoice.json" else info.external_attr
                     target.writestr(copied, source.read(info.filename))
         symlink.chmod(0o600)
         with self.assertRaisesRegex(bundle_module.BundleError, "symlink, non-regular"):

@@ -23,17 +23,22 @@ class EconomicsPacketTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.evidence = self.root / "evidence"
         self.evidence.mkdir()
-        (self.evidence / "invoice.csv").write_bytes(b"period,amount\n2026-01,12.00\n")
+        invoice = {"schema_version": 1, "line_items": [{
+            "line_id": "invoice-line-1", "category": "compute", "currency": "USD",
+            "amount": "12.00", "period_start_utc": "2026-01-01T00:00:00Z",
+            "period_end_utc": "2026-01-02T00:00:00Z",
+        }]}
+        (self.evidence / "invoice.json").write_text(json.dumps(invoice), encoding="utf-8")
         (self.evidence / "passport-a.json").write_bytes(b'{"id":"passport-a"}\n')
         (self.evidence / "passport-b.json").write_bytes(b'{"id":"passport-b"}\n')
         fixture = json.loads((ROOT / "fixtures/synthetic-complete.json").read_text(encoding="utf-8"))
         self.measurement = copy.deepcopy(fixture)
-        self.measurement["cost_records"][0]["source_sha256"] = self._hash("invoice.csv")
+        self.measurement["cost_records"][0]["source_sha256"] = self._hash("invoice.json")
         self.measurement["receipts"][0]["evidence_sha256"] = self._hash("passport-a.json")
         self.measurement["receipts"][1]["evidence_sha256"] = self._hash("passport-b.json")
         self.measurement_bytes = self._json_bytes(self.measurement)
         manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
         ]}
@@ -104,12 +109,91 @@ class EconomicsPacketTests(unittest.TestCase):
         self.assertEqual(report["decision"], "SIGNED_ECONOMICS_REVIEW_PACKET_BOUND")
         self.assertEqual(report["measurement_status"], "SYNTHETIC_EXAMPLE")
         self.assertEqual(report["source_artifact_count"], 3)
+        self.assertEqual(report["cost_source_reconciliation"], [{
+            "source_ref": "governed://example/invoice-1", "line_count": 1,
+            "source_total": "12.00", "source_currency": "USD",
+            "computed_amount_usd": "12.000000",
+        }])
         self.assertNotEqual(report["preparer"]["key_fingerprint"], report["reviewer"]["key_fingerprint"])
         self.assertTrue(report["reviewer_differs_from_preparer_claim"])
         self.assertFalse(report["source_authenticity_verified"])
         self.assertFalse(report["reviewer_identity_verified"])
         self.assertFalse(report["reviewer_qualification_verified"])
         self.assertFalse(report["economic_measurement_independently_verified"])
+
+    def test_packet_rejects_normalized_amount_that_disagrees_with_source_lines(self):
+        self.measurement["cost_records"][0]["amount_usd"] = "12.01"
+        changed = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "does not equal structured source line total"):
+            packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence,
+                                       "cost-preparer")
+
+    def test_packet_rejects_duplicate_cost_source_line_ids(self):
+        invoice_path = self.evidence / "invoice.json"
+        invoice = json.loads(invoice_path.read_text(encoding="utf-8"))
+        invoice["line_items"].append(invoice["line_items"][0])
+        invoice_path.write_text(json.dumps(invoice), encoding="utf-8")
+        self.measurement["cost_records"][0]["source_sha256"] = self._hash("invoice.json")
+        changed = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "line_id must be non-empty and unique"):
+            packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence,
+                                       "cost-preparer")
+
+    def test_packet_rejects_source_category_currency_and_period_drift(self):
+        invoice_path = self.evidence / "invoice.json"
+        original = json.loads(invoice_path.read_text(encoding="utf-8"))
+        for field, value, message in (
+            ("category", "storage", "category and currency must match"),
+            ("currency", "EUR", "category and currency must match"),
+            ("period_end_utc", "2026-01-03T00:00:00Z", "period must exactly match"),
+        ):
+            with self.subTest(field=field):
+                invoice = json.loads(json.dumps(original))
+                invoice["line_items"][0][field] = value
+                invoice_path.write_text(json.dumps(invoice), encoding="utf-8")
+                self.measurement["cost_records"][0]["source_sha256"] = self._hash("invoice.json")
+                changed = self._json_bytes(self.measurement)
+                manifest = {"schema_version": 1, "source_artifacts": [
+                    {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+                    {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+                    {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+                ]}
+                with self.assertRaisesRegex(ValueError, message):
+                    packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence,
+                                               "cost-preparer")
+        invoice_path.write_text(json.dumps(original), encoding="utf-8")
+
+    def test_packet_reconciles_foreign_currency_and_credit_lines(self):
+        row = self.measurement["cost_records"][0]
+        row.update({"source_currency": "EUR", "fx_rate_to_usd": "1.2",
+                    "fx_rate_date_utc": "2026-01-01T00:00:00Z", "amount_usd": "14.40"})
+        invoice = {"schema_version": 1, "line_items": [
+            {"line_id": "charge", "category": "compute", "currency": "EUR", "amount": "15.00",
+             "period_start_utc": "2026-01-01T00:00:00Z", "period_end_utc": "2026-01-02T00:00:00Z"},
+            {"line_id": "credit", "category": "compute", "currency": "EUR", "amount": "-3.00",
+             "period_start_utc": "2026-01-01T00:00:00Z", "period_end_utc": "2026-01-02T00:00:00Z"},
+        ]}
+        (self.evidence / "invoice.json").write_text(json.dumps(invoice), encoding="utf-8")
+        row["source_sha256"] = self._hash("invoice.json")
+        changed = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        packet, _, _ = packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence,
+                                                 "cost-preparer")
+        self.assertTrue(packet)
 
     def test_cli_verifier_accepts_complete_separate_signature_workflow(self):
         assertion_bytes, assertion_path, signature = self._review()
@@ -134,16 +218,16 @@ class EconomicsPacketTests(unittest.TestCase):
 
     def test_builder_requires_exact_source_inventory(self):
         manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
         ]}
         with self.assertRaisesRegex(ValueError, "exactly cover"):
             packet_module.build_packet(self.measurement_bytes, self._json_bytes(manifest),
                                        self.evidence, "cost-preparer")
 
     def test_builder_and_verifier_reject_symlinked_source_artifacts(self):
-        (self.evidence / "linked.csv").symlink_to(self.evidence / "invoice.csv")
+        (self.evidence / "linked.json").symlink_to(self.evidence / "invoice.json")
         manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "linked.csv"},
+            {"source_ref": "governed://example/invoice-1", "path": "linked.json"},
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
         ]}
@@ -153,7 +237,7 @@ class EconomicsPacketTests(unittest.TestCase):
 
     def test_builder_rejects_source_path_traversal(self):
         manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "../invoice.csv"},
+            {"source_ref": "governed://example/invoice-1", "path": "../invoice.json"},
         ]}
         with self.assertRaisesRegex(ValueError, "stay beneath"):
             packet_module.build_packet(self.measurement_bytes, self._json_bytes(manifest),
@@ -161,7 +245,7 @@ class EconomicsPacketTests(unittest.TestCase):
 
     def test_rejects_changed_source_bytes(self):
         assertion, _, signature = self._review()
-        (self.evidence / "invoice.csv").write_bytes(b"tampered\n")
+        (self.evidence / "invoice.json").write_bytes(b"tampered\n")
         with self.assertRaisesRegex(ValueError, "do not match"):
             self._verify(assertion, signature)
 
@@ -185,7 +269,7 @@ class EconomicsPacketTests(unittest.TestCase):
         self.packet_bytes, self.report_bytes, _ = packet_module.build_packet(
             self.measurement_bytes,
             self._json_bytes({"schema_version": 1, "source_artifacts": [
-                {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+                {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
                 {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
                 {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
             ]}), self.evidence, "cost-preparer",
@@ -200,7 +284,7 @@ class EconomicsPacketTests(unittest.TestCase):
         self.measurement["evidence_mode"] = "OPERATOR_EVIDENCE"
         self.measurement_bytes = self._json_bytes(self.measurement)
         manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+                {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
         ]}
@@ -220,7 +304,7 @@ class EconomicsPacketTests(unittest.TestCase):
         measurement.write_bytes(self.measurement_bytes)
         manifest = self.root / "source-manifest.json"
         manifest.write_bytes(self._json_bytes({"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+                {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
         ]}))
@@ -246,7 +330,7 @@ class EconomicsPacketTests(unittest.TestCase):
         measurement.write_bytes(self.measurement_bytes)
         manifest = self.root / "source-manifest-preflight.json"
         manifest.write_bytes(self._json_bytes({"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.csv"},
+                {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
         ]}))

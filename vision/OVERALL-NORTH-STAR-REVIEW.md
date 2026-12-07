@@ -649,10 +649,10 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8d38d52b64f7c280c09c7a5a37afecd51c748f1a09daf12cea092a4a14bcf5af` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `9cb1550faaa375d517f1dcfe186623bbd88746ca73ea36f41fda884a263f2bd8` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
-| `deploy/economics/README.md` | `39373389f9444a808b71be91ab3bd69d1fe146172de75fb3178b73b3076a1c12` | `complete_source_read` |
+| `deploy/economics/README.md` | `a145201e233f3e4b1932f3434e93e9816b32920f02d5bc986419931fdd01fce6` | `selected_sections_read` |
 | `deploy/economics/evidence_bundle.py` | `bf294bb516634b1b736662ded9a65ac874fd3b3be680c0523771ef0be56803ce` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |
@@ -660,9 +660,9 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/economics/tests/test_retention_review.py` | `3cb7158a1cf56316d6b1c57ea8c296353cdb82a5083390c3b563a37792ff0f38` | `complete_source_read` |
 | `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
-| `deploy/economics/tests/test_evidence_bundle.py` | `90f7fa12f505bbab13d82cb66eeebf55ff7c7f82a17cce45aa2546d5d07aa8c8` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `d3d728610ad6e4737691c91a3db8a598824f22b63316bf5a4a5b562f05f9bbcc` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `bb2c1bc1880de6ceb65b0018d277363cbc65f7936a8faf345aa70b2c55f27802` | `complete_source_read` |
+| `deploy/economics/tests/test_evidence_bundle.py` | `459db223dff58e132cd8985352c95ff9a6e7eb2fc3676ea0d0e0abb772ee09d5` | `selected_sections_read` |
+| `deploy/economics/verify_packet.py` | `59a8367af50b94ed30ca621a9ac2a53dfb43ae7f39f07ec6e8dc8c088351779e` | `selected_sections_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `b9489762d862e162f411ad114501b4f7bf10e0ec239777b3ff4f96eee8e251e6` | `selected_sections_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |
@@ -927,3 +927,4 @@ The second-profile recheck now runs the offline verifier on the fresh capture pa
 ### 6.138 Bind independent provider rechecks to retention ACCEPT reviews
 
 Retention-review assertion schema 3 includes the exact provider-recheck report digest. `ACCEPT` requires a deterministic recheck report bound to the same source bundle and original operator as the verified retention record, with a distinct caller claim, a fresh packet that passes offline verification, and matching protection/KMS, access policy, object version, and restored bytes. Signature verification requires the same report bytes and emits its digest; the signed reviewer-authorization credential and current status/checkpoint chain remain required. `REJECT` can be recorded without a recheck. Thirteen focused retention-review tests and all 71 economics tests pass locally. Hosted validation is pending. These signatures bind exact report bytes and configured keys, not AWS response authenticity, human identity, or qualification.
+| `deploy/economics/cost_source.py` | `a7b64579bde1301c11646ebbe1ffcdecec684d82e0470c98389b83a1009c7032` | `complete_source_read` |

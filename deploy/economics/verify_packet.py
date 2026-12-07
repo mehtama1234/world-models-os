@@ -21,6 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import reconcile
+import cost_source
 
 PACKET_NAMESPACE = "worldos-economics-packet-v1"
 REVIEW_NAMESPACE = "worldos-economics-review-v1"
@@ -191,6 +192,7 @@ def build_packet(
         raise ValueError("source_artifacts must be a list")
     expected = _expected_sources(measurement)
     seen: set[tuple[str, str]] = set()
+    source_bytes_by_ref: dict[str, bytes] = {}
     total_bytes = 0
     sources = []
     for index, item in enumerate(items):
@@ -209,8 +211,14 @@ def build_packet(
             raise ValueError(f"source_artifacts[{index}] duplicates a source reference and digest")
         seen.add(binding)
         sources.append({"source_ref": ref, "path": item["path"], "sha256": digest})
+        source_bytes_by_ref[ref] = raw
     if seen != expected:
         raise ValueError("source manifest must exactly cover cost and receipt source references and declared hashes")
+    for index, row in enumerate(measurement.get("cost_records", [])):
+        try:
+            cost_source.verify_cost_source(row, source_bytes_by_ref[row["source_ref"]])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
     packet = {
         "schema_version": 1,
         "measurement_input_sha256": hashlib.sha256(measurement_bytes).hexdigest(),
@@ -312,6 +320,7 @@ def verify_packet(
     if not isinstance(listed, list):
         raise ValueError("source_artifacts must be a list")
     seen: set[tuple[str, str]] = set()
+    source_bytes_by_ref: dict[str, bytes] = {}
     total_bytes = 0
     verified_sources = []
     for index, item in enumerate(listed):
@@ -333,9 +342,17 @@ def verify_packet(
             raise ValueError(f"source_artifacts[{index}] bytes do not match the declared SHA-256")
         verified_sources.append({"source_ref": ref, "path": item["path"], "sha256": actual,
                                  "size_bytes": len(raw)})
+        source_bytes_by_ref[ref] = raw
     expected = _expected_sources(measurement)
     if seen != expected:
         raise ValueError("source_artifacts must exactly cover all declared cost and receipt source references")
+    cost_source_reports = []
+    for index, row in enumerate(measurement.get("cost_records", [])):
+        try:
+            checked = cost_source.verify_cost_source(row, source_bytes_by_ref[row["source_ref"]])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
+        cost_source_reports.append({"source_ref": row["source_ref"], **checked})
 
     preparer = packet["preparer_principal"]
     prep_report = _verify_signature(packet_bytes, packet_signature, preparer_allowed_signers,
@@ -403,6 +420,7 @@ def verify_packet(
         "reviewer_differs_from_preparer_claim": True,
         "verified_source_artifacts": verified_sources,
         "source_artifact_count": len(verified_sources),
+        "cost_source_reconciliation": cost_source_reports,
         "source_authenticity_verified": False,
         "reviewer_identity_verified": False,
         "reviewer_qualification_verified": False,
