@@ -65,27 +65,33 @@ def verify_timestamp_bytes(
         _write(data_path, freeze_bytes)
         _write(token_path, token_bytes)
         _write(cert_path, tsa_certificate_bytes)
-        verified = subprocess.run(
-            [openssl, "ts", "-verify", "-data", str(data_path), "-in", str(token_path), "-CAfile", str(cert_path)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            timeout=15, check=False,
-        )
-        if verified.returncode != 0:
-            raise ValueError("RFC 3161 signature, message imprint, or pinned TSA chain verification failed")
         decoded = subprocess.run(
             [openssl, "ts", "-reply", "-in", str(token_path), "-text"],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            timeout=15, check=False,
+            timeout=15, check=False, env={**os.environ, "LC_ALL": "C"},
         )
         if decoded.returncode != 0:
             raise ValueError("OpenSSL could not decode the RFC 3161 response")
-    match = TIME.search(decoded.stdout.decode("utf-8", errors="replace"))
-    if not match:
-        raise ValueError("RFC 3161 response has no parseable generation time")
-    try:
-        generated = datetime.strptime(match.group(1), "%b %d %H:%M:%S %Y GMT").replace(tzinfo=timezone.utc)
-    except ValueError as exc:
-        raise ValueError("RFC 3161 generation time has an unsupported format") from exc
+        match = TIME.search(decoded.stdout.decode("utf-8", errors="replace"))
+        if not match:
+            raise ValueError("RFC 3161 response has no parseable generation time")
+        generated = None
+        for format_string in ("%b %d %H:%M:%S %Y GMT", "%b %d %H:%M:%S.%f %Y GMT"):
+            try:
+                generated = datetime.strptime(match.group(1), format_string).replace(tzinfo=timezone.utc)
+                break
+            except ValueError:
+                continue
+        if generated is None:
+            raise ValueError("RFC 3161 generation time has an unsupported format")
+        verified = subprocess.run(
+            [openssl, "ts", "-verify", "-attime", str(int(generated.timestamp())),
+             "-data", str(data_path), "-in", str(token_path), "-CAfile", str(cert_path)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=15, check=False, env={**os.environ, "LC_ALL": "C"},
+        )
+        if verified.returncode != 0:
+            raise ValueError("RFC 3161 signature, message imprint, or pinned TSA chain verification at token time failed")
     before_start = generated < start
     return {
         "schema_version": 1,
@@ -93,7 +99,8 @@ def verify_timestamp_bytes(
         "freeze_sha256": hashlib.sha256(freeze_bytes).hexdigest(),
         "token_sha256": hashlib.sha256(token_bytes).hexdigest(),
         "tsa_certificate_sha256": cert_digest,
-        "timestamp_utc": generated.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp_utc": generated.isoformat(timespec="microseconds" if generated.microsecond else "seconds").replace("+00:00", "Z"),
+        "certificate_chain_evaluated_at_timestamp": True,
         "measurement_start_utc": freeze["start_utc"],
         "timestamp_signature_verified": True,
         "message_imprint_matches_freeze": True,

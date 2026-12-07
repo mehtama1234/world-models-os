@@ -507,13 +507,24 @@ Added a canonical latency-freeze record and verifier for the frozen measurement 
 
 Added an offline RFC 3161 verifier that checks the token signature and message imprint over exact latency-freeze bytes using OpenSSL and a caller-pinned TSA certificate. The normalized signed economics packet can bind the exact timestamp response and certificate bytes; replay recomputes the timestamp report and compares its generation time with the frozen measurement start. A valid late token is reported as `TIMESTAMP_NOT_PREWINDOW`, never as proof the freeze preceded collection. This establishes a cryptographically verified timestamp token under the supplied certificate pin. It does not establish pin governance, real-world TSA identity, clock quality, revocation status, sampling representativeness, or field truth.
 
+
+### 6.148 Validate RFC 3161 certificate chains at signed token time
+
+Timestamp replay now decodes the token's generation time before verification and asks OpenSSL to validate the signer chain at that instant. This supports reproducible historical review after a signer certificate expires, while requiring it to have been valid at issuance. Fractional-second token times are parsed, and a regression checks the exact historical validation epoch passed to OpenSSL. Revocation, trusted clock quality, TSA identity, certificate-pin governance, and freeze truth remain unverified.
+
 | Source | SHA-256 | Inspection scope |
-| `deploy/economics/latency_timestamp.py` | `63f48789d1b85a2470bea454ede8bd4ac46aff6f00281293b05036c7fc39d497` | `complete_source_read` |
-| `deploy/economics/tests/test_latency_timestamp.py` | `f6051b7cdab0667a6cd390b5bf0f0378a37cdb7de819e5b46d5d2f7fa97f91f7` | `complete_source_read` |
-| `deploy/economics/README.md` | `9e6276ad7e11f90a2cc171131b9b6af1f15a61286fc1b7ca3d9fde7e9aaa839f` | `complete_source_read` |
+| `deploy/economics/latency_timestamp.py` | `241dfdcc5e7310667bfd616bb415ae58316333fb4ca5f1e862c5e13fe28c1182` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `525b95ec69cddc4e20c41ab81f9a92b39e4baa9b3f8f97e909a068e22d515a8f` | `complete_source_read` |
+| `deploy/economics/README.md` | `c520e6e849659c28b0ac8db0f2448acb0235cd7f5af11513d359d4af10c91d37` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2573008c5f48cc69e32e83eb05af934b6e7defbc9356e3d2e915d4fdb0daca0c` | `selected_sections_read` |
+
+| Source | SHA-256 | Inspection scope |
+| `deploy/economics/latency_timestamp.py` | `241dfdcc5e7310667bfd616bb415ae58316333fb4ca5f1e862c5e13fe28c1182` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `525b95ec69cddc4e20c41ab81f9a92b39e4baa9b3f8f97e909a068e22d515a8f` | `complete_source_read` |
+| `deploy/economics/README.md` | `c520e6e849659c28b0ac8db0f2448acb0235cd7f5af11513d359d4af10c91d37` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `61dcb031dcdd8dc868ce52b5401dafd686e50436634e183bfaebe5344f6579d5` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `91e0e43584d29948d8e1769df4b0e988d0baf960b903d320441d5046d5650a18` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `695d0e4995b72a03325283dcde049d6166e67e4767f31b153a7e92609eb9dc63` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2573008c5f48cc69e32e83eb05af934b6e7defbc9356e3d2e915d4fdb0daca0c` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -727,10 +738,10 @@ Added an offline RFC 3161 verifier that checks the token signature and message i
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `695d0e4995b72a03325283dcde049d6166e67e4767f31b153a7e92609eb9dc63` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2573008c5f48cc69e32e83eb05af934b6e7defbc9356e3d2e915d4fdb0daca0c` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `9e6276ad7e11f90a2cc171131b9b6af1f15a61286fc1b7ca3d9fde7e9aaa839f` | `complete_source_read` |
+| `deploy/economics/README.md` | `c520e6e849659c28b0ac8db0f2448acb0235cd7f5af11513d359d4af10c91d37` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `aef47cb59c57f630a7c47800dc8ea42312f8dedcef28b4755a8a780c8eb23a0a` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |

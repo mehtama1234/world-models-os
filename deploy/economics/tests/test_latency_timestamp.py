@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +87,17 @@ class LatencyTimestampTests(unittest.TestCase):
         report = latency_timestamp.verify_timestamp_bytes(freeze, token, self.cert_bytes, self.cert_sha)
         self.assertEqual("TIMESTAMP_NOT_PREWINDOW", report["decision"])
         self.assertFalse(report["timestamp_precedes_measurement"])
+
+    def test_certificate_chain_validation_uses_signed_generation_time(self):
+        freeze = self.freeze("2027-01-01T00:00:00Z")
+        decoded = subprocess.CompletedProcess([], 0, b"Time stamp: Jan 01 00:00:00.500 2026 GMT\n", b"")
+        verified = subprocess.CompletedProcess([], 0, b"Verification: OK\n", b"")
+        with patch.object(latency_timestamp.subprocess, "run", side_effect=[decoded, verified]) as run:
+            report = latency_timestamp.verify_timestamp_bytes(freeze, b"fixture-token", self.cert_bytes, self.cert_sha)
+        self.assertEqual("TRUSTED_PREWINDOW_TIMESTAMP", report["decision"])
+        self.assertTrue(report["certificate_chain_evaluated_at_timestamp"])
+        self.assertIn("-attime", run.call_args_list[1].args[0])
+        self.assertEqual("1767225600", run.call_args_list[1].args[0][4])
 
 
 if __name__ == "__main__":
