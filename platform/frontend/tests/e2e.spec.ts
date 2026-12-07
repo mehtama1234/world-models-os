@@ -74,3 +74,29 @@ test("five live views, safety intervention and persisted remediation", async ({
   await fits();
   expect(errors).toEqual([]);
 });
+
+test("compute budget compares editable scenarios without authenticating inputs", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Compute and latency scenario" })).toBeVisible();
+  await page.getByLabel("Compute · ms/evaluation").nth(0).fill("8");
+  await page.getByLabel("Input basis").nth(1).selectOption("target_measurement");
+  await page.getByLabel("Source reference").fill("evidence://target-device/run-1");
+  await page.getByLabel("Source SHA-256").fill("a".repeat(64));
+  const response = page.waitForResponse((r) =>
+    r.url().endsWith("/economics/compare") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Calculate scenario" }).click();
+  const result = await response;
+  expect(result.status(), await result.text()).toBe(200);
+  const video = page.getByRole("row", { name: /Video diffusion/ });
+  await expect(video.getByRole("cell").nth(2)).toHaveText("8.00");
+  const flow = page.getByRole("row", { name: /Flow Map/ });
+  await expect(flow.getByText("CALLER SUPPLIED UNVERIFIED")).toBeVisible();
+  await expect(page.getByText(/Decision: SCENARIO_ONLY; authenticated: false/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

@@ -1,4 +1,5 @@
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, JsonValue, FiniteFloat
+from typing import Literal
 from .engines.adapters import RolloutOutput
 from .schemas import Model, State, World
 
@@ -196,3 +197,35 @@ class Budget(BaseModel):
     batch: int
     bandwidth: float
     rows: list[BudgetRow]
+
+
+class ComputeBudgetRow(BaseModel):
+    method: Literal["video_diffusion", "flow_map", "fast_wam", "latent_jepa"]
+    evaluations: int
+    compute_ms_per_evaluation: FiniteFloat
+    memory_traffic_mb_per_evaluation: FiniteFloat
+    peak_memory_mb_at_batch: FiniteFloat | None
+    compute_bound_ms: FiniteFloat
+    bandwidth_bound_ms: FiniteFloat
+    service_ms: FiniteFloat
+    modeled_response_ms: FiniteFloat
+    estimated_usd_per_1000_units: FiniteFloat | None
+    memory_feasible: bool | None
+    input_basis: Literal["ILLUSTRATIVE_SCENARIO", "CALLER_SUPPLIED_UNVERIFIED"]
+    source_ref: str | None
+    source_sha256: str | None
+
+
+class ComputeBudgetComparison(BaseModel):
+    decision: Literal["SCENARIO_ONLY"]
+    assertions_authenticated: bool
+    comparison_unit: Literal["model_decision", "generated_clip"]
+    hourly_price_usd: FiniteFloat
+    utilization: FiniteFloat
+    batch_size: int
+    memory_bandwidth_mb_per_ms: FiniteFloat
+    queue_delay_ms: FiniteFloat
+    overhead_ms: FiniteFloat
+    gpu_memory_limit_mb: FiniteFloat | None
+    basis: str
+    rows: list[ComputeBudgetRow]

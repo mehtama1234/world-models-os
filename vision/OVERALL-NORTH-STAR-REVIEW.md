@@ -467,7 +467,17 @@ If the evidence loop does not change the next physical experiment or make a deci
 
 These files were read directly from the repository. On 2026-12-07, source pins were refreshed for deterministic economics source-line reconciliation, shared-cost allocation basis validation, packet and portable-bundle replay regressions, the cost-allocation template, reviewer-authorization-bound portable S3 recheck bundles and their full signed-history, namespace-collision, and receiver-CLI replay coverage, PostgreSQL recovery evidence snapshot hardening and portable offline recovery bundles, operator documentation, and the execution-status ledger. On 2026-12-06, source pins were refreshed for the Alertmanager lifecycle report producer, tests, acceptance, operator instructions, CI artifact workflow, release-review binder/regressions/runbook, production alert-delivery packet verifier/tests/template, signed monitoring-attestation verifier/tests/template, release CLI integration, mTLS release binding, bounded runtime collector/tests/operator instructions, semantic monitoring parser/collector integration/reconciliation verifier/tests/locked parser dependency/live mTLS acceptance and operator instructions, the post-run monitoring artifact verifier/tests and `workflow_run` verifier workflow, the worker-acceptance release report handoff and regression, and the certified-decision economics reconciliation, signed-packet builder/verifier, portable evidence bundle exporter/restorer, operator-managed retention verifier/tests/template, detached retention review verifier/tests, and operator guide. On 2026-12-05, source pins were refreshed for the picking disposition API, cockpit, generated contract, status-ledger exporter, related regressions, field-evidence instructions, the PostgreSQL off-host retention receipt contract, verifier, tests, and operator runbook, and the signed telemetry-retention release gate and operator instructions; the worker mTLS Compose overlay, preflight, Docker test, TLS fixture, and operator instructions. The signed-provenance verifier and its regressions were read completely for the release-trust milestone. `complete_source_read` or `selected_sections_read` records the inspected scope for each local file; the findings ledger was read in full. This review is a synthesis and proposal, not a revalidation of every cited upstream research claim.
 
+
+### 6.140 Make compute and latency assumptions explicit
+
+Added an editable `/economics/compare` scenario for four model families. The response separates compute and memory-bandwidth bounds, evaluation count, response latency, queue delay, batch memory fit, and modeled cost per 1,000 units. Queue delay is excluded from GPU cost; memory infeasibility returns no cost, while unknown memory fit remains explicit. Initial values are illustrative. Caller-supplied source references and hashes are labels only and remain unverified (`assertions_authenticated=false`, `SCENARIO_ONLY`); this model is not a benchmark, speedup claim, or measured-economics result. Backend coverage checks formulas, invalid inputs, duplicate methods, provenance labels, queue treatment, and memory constraints; browser coverage exercises the editable evidence fields and mobile layout.
+
 | Source | SHA-256 | Inspection scope |
+| `platform/frontend/tests/e2e.spec.ts` | `809e0f0e56d5b22568c4889f7c1e17f5a0f4f26416d589181b3a02e56bbb669f` | `complete_source_read` |
+| `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
+| `platform/backend/tests/test_compute_budget.py` | `dac6bfe7ee47069e6b034fb3232bdf84c96b7d08510b73df8a4621e5427663b9` | `complete_source_read` |
+| `platform/backend/app/responses.py` | `13a07fbcdc1949e0ad3c106f0e6a5e3dd94ed6f4854fee5348c6162f51374dd6` | `complete_source_read` |
+| `platform/backend/app/routers/papers.py` | `f28b828711b3d83163506107e8e68bbcf68f6fe044e287737ac625e635cba150` | `complete_source_read` |
 |---|---|---|
 | `deploy/monitoring_semantics.py` | `88f156889b15d607588358360bddc03e5065764b08f808ebc6c2d0a8d650b988` | `complete_source_read` |
 | `deploy/production/monitoring-tools.in` | `0969da99a0bc2a1b71ed50584560f4588a37567ac63af3ddbaf3c4617ca5621a` | `complete_source_read` |
@@ -551,7 +561,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
-| `platform/frontend/src/lib/schema.ts` | `1ec9e70e16991f199efac7de84e37a7842d5f576a7e7209f47091f504b6e7dd0` | `selected_sections_read` |
+| `platform/frontend/src/lib/schema.ts` | `0f36457853e6e317a2c0fc7b851d3399f8ef415ec09569eb7c9bf923f380ea6f` | `complete_source_read` |
 | `platform/frontend/tests/v5.spec.ts` | `149bb6ab93d66d73fabfcd25184c0e2ad4cba86a13d2636c30b845f4d58e6707` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `2efdc5975796e5db5bbc17590ca17f22af9574e90d192d7ee454aca3fc0dc8c6` | `selected_sections_read` |
@@ -581,7 +591,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `aaaa0acb0219eb425cfdb79f29cfc28f57a012f23682ae7fb1ddcf3e7342f475` | `complete_source_read` |
-| `platform/README.md` | `b0281c90058d101a5e06e0ea45f2e62e005c561770cf066bb891057311054fb9` | `complete_source_read` |
+| `platform/README.md` | `305d3100b280a35f1d0a372548d56a1e132667c8f681cd1a68b41821d8962f81` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
 | `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
@@ -668,7 +678,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1c697b6869545b780a01a8a76dc7c9b0cc54bb76de4a7f4c8b4e5533a7a30e84` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `970a12e46c7ba1b7981917e8533ff4eecfaefd26b92bee890b31aaa7f2295129` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |

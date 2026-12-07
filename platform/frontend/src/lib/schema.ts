@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/economics/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare Compute Budget */
+        post: operations["compare_compute_budget_api_v1_economics_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts/{artifact_id}": {
         parameters: {
             query?: never;
@@ -1366,6 +1383,126 @@ export interface components {
             predicted: components["schemas"]["JsonValue"];
             observed: components["schemas"]["JsonValue"];
         };
+        /** ComputeBudgetComparison */
+        ComputeBudgetComparison: {
+            /**
+             * Decision
+             * @constant
+             */
+            decision: "SCENARIO_ONLY";
+            /** Assertions Authenticated */
+            assertions_authenticated: boolean;
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "model_decision" | "generated_clip";
+            /** Hourly Price Usd */
+            hourly_price_usd: number;
+            /** Utilization */
+            utilization: number;
+            /** Batch Size */
+            batch_size: number;
+            /** Memory Bandwidth Mb Per Ms */
+            memory_bandwidth_mb_per_ms: number;
+            /** Queue Delay Ms */
+            queue_delay_ms: number;
+            /** Overhead Ms */
+            overhead_ms: number;
+            /** Gpu Memory Limit Mb */
+            gpu_memory_limit_mb: number | null;
+            /** Basis */
+            basis: string;
+            /** Rows */
+            rows: components["schemas"]["ComputeBudgetRow"][];
+        };
+        /** ComputeBudgetInput */
+        ComputeBudgetInput: {
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "model_decision" | "generated_clip";
+            /** Hourly Price Usd */
+            hourly_price_usd: number;
+            /** Utilization */
+            utilization: number;
+            /** Batch Size */
+            batch_size: number;
+            /** Memory Bandwidth Mb Per Ms */
+            memory_bandwidth_mb_per_ms: number;
+            /** Queue Delay Ms */
+            queue_delay_ms: number;
+            /** Overhead Ms */
+            overhead_ms: number;
+            /** Gpu Memory Limit Mb */
+            gpu_memory_limit_mb?: number | null;
+            /** Methods */
+            methods: components["schemas"]["ComputeMethodInput"][];
+        };
+        /** ComputeBudgetRow */
+        ComputeBudgetRow: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "video_diffusion" | "flow_map" | "fast_wam" | "latent_jepa";
+            /** Evaluations */
+            evaluations: number;
+            /** Compute Ms Per Evaluation */
+            compute_ms_per_evaluation: number;
+            /** Memory Traffic Mb Per Evaluation */
+            memory_traffic_mb_per_evaluation: number;
+            /** Peak Memory Mb At Batch */
+            peak_memory_mb_at_batch: number | null;
+            /** Compute Bound Ms */
+            compute_bound_ms: number;
+            /** Bandwidth Bound Ms */
+            bandwidth_bound_ms: number;
+            /** Service Ms */
+            service_ms: number;
+            /** Modeled Response Ms */
+            modeled_response_ms: number;
+            /** Estimated Usd Per 1000 Units */
+            estimated_usd_per_1000_units: number | null;
+            /** Memory Feasible */
+            memory_feasible: boolean | null;
+            /**
+             * Input Basis
+             * @enum {string}
+             */
+            input_basis: "ILLUSTRATIVE_SCENARIO" | "CALLER_SUPPLIED_UNVERIFIED";
+            /** Source Ref */
+            source_ref: string | null;
+            /** Source Sha256 */
+            source_sha256: string | null;
+        };
+        /** ComputeMethodInput */
+        ComputeMethodInput: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "video_diffusion" | "flow_map" | "fast_wam" | "latent_jepa";
+            /** Evaluations */
+            evaluations: number;
+            /** Compute Ms Per Evaluation */
+            compute_ms_per_evaluation: number;
+            /** Memory Traffic Mb Per Evaluation */
+            memory_traffic_mb_per_evaluation: number;
+            /** Peak Memory Mb At Batch */
+            peak_memory_mb_at_batch?: number | null;
+            /**
+             * Basis
+             * @default illustrative
+             * @enum {string}
+             */
+            basis: "illustrative" | "target_measurement";
+            /** Source Ref */
+            source_ref?: string | null;
+            /** Source Sha256 */
+            source_sha256?: string | null;
+        };
         /** Condition */
         Condition: {
             /** Setup */
@@ -2675,6 +2812,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Budget"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_compute_budget_api_v1_economics_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputeBudgetInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeBudgetComparison"];
                 };
             };
             /** @description Validation Error */
