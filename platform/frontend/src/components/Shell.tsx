@@ -20,8 +20,9 @@ function StatusStrip({ onOpenPalette }: { onOpenPalette: () => void }) {
       <span
         className="status-pill epistemic"
         data-testid="status-epistemic-pill"
+        title="claims_allowed: false — draft awaiting independent human Meaning Review"
       >
-        DRAFT_ONLY · claims_allowed: false
+        DRAFT_ONLY · unreviewed
       </span>
       <button
         type="button"

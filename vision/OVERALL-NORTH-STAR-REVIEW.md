@@ -1075,7 +1075,7 @@ The offline pilot ledger can optionally verify an RFC 3161 response against the 
 
 The desktop/mobile fleet acceptance flow now submits synthetic post-rollback episode manifests and a sealed picking decision through the existing recovery form, then verifies `POST /fleet/deployments/{id}/resume` returns an active fleet in `SHADOW` with a valid fourth event. This uncovered and fixed a kernel schema violation: the scenario name now hashes the full deployment/site/task scope into a bounded deterministic ID. The evidence covers only synthetic local fixtures and one-process API/UI integration, not an independently operated site or real recovery outcome.
 
-| `platform/frontend/src/components/Shell.tsx` | `6486d99ae1ee6216f11c1a1266b059f748b8b37ed2f8e4b33c9b3715bfaf4ddd` | `selected_sections_read` |
+| `platform/frontend/src/components/Shell.tsx` | `691beff6586deac32d5c76cb47e2b37aa5c97d33657c735285442f8afe398afb` | `selected_sections_read` |
 
 | `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `selected_sections_read` |
 | `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `selected_sections_read` |
@@ -1139,7 +1139,7 @@ Added a statically rendered public landing page at `/` with direct routes into s
 | `platform/frontend/src/app/app/page.tsx` | `d4084cea767e3c0efca1007ebdeaae0be18520f5c05b2cae1cc4d89a62136f31` | `complete_source_read` |
 | `platform/frontend/src/app/layout.tsx` | `8d1b56b6884b2119893d8c8e5971b79801531a6d656c3105d18a0a8525cf684a` | `complete_source_read` |
 | `platform/frontend/src/app/style.css` | `0009eafa70118cda62e18dbd6731d3cfb200b0e4b1e61700bff3bc851eafc189` | `complete_source_read` |
-| `platform/frontend/src/components/Shell.tsx` | `6486d99ae1ee6216f11c1a1266b059f748b8b37ed2f8e4b33c9b3715bfaf4ddd` | `complete_source_read` |
+| `platform/frontend/src/components/Shell.tsx` | `691beff6586deac32d5c76cb47e2b37aa5c97d33657c735285442f8afe398afb` | `complete_source_read` |
 | `platform/frontend/tests/landing.spec.ts` | `947585231a28f77fb1ba12401561b0577dad9d2e7c58ba2266509c865831f122` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
 | `platform/frontend/tests/v5.spec.ts` | `879d79875b9e14da7d9b61f0d0908dc1cc965738b5d94929e80b0a9eb3e95527` | `complete_source_read` |
