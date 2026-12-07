@@ -130,16 +130,20 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             public = Path(str(private) + ".pub").read_text().split()
             signers = self.parent / f"{stem}.allowed_signers"
             signers.write_text(f"{principal} {public[0]} {public[1]}\n")
+            signers.chmod(0o600)
             return private, signers
 
         def sign(path, private, namespace):
             subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(private), "-n", namespace, str(path)],
                            check=True, capture_output=True, timeout=30)
-            return Path(str(path) + ".sig")
+            signature = Path(str(path) + ".sig")
+            signature.chmod(0o600)
+            return signature
 
         def write_json(name, value):
             path = self.parent / name
             path.write_text(json.dumps(value, sort_keys=True, indent=2) + "\n")
+            path.chmod(0o600)
             return path
 
         def digest(path):
@@ -462,6 +466,11 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
                 qualification_policy_sha256="f" * 64, reviewed_at=reviewed_at,
             ),
         }
+        review_signers.chmod(0o600)
+        signature_path.chmod(0o600)
+        for value in authorization.values():
+            if isinstance(value, Path):
+                value.chmod(0o600)
         verify_args = [
             sys.executable, str(review_cli), "verify",
             "--bundle", str(self.case.bundle), "--restored-bundle", str(original / "retrieved-economics-evidence.zip"),

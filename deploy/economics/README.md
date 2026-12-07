@@ -261,7 +261,7 @@ python3 deploy/economics/retention_review_bundle.py verify \
   --report-out /secure/worldos/economics/portable-retention-review-verification.json
 ```
 
-The verifier checks the deterministic archive inventory and every member digest, then reconstructs the signed review and reruns the existing retention and reviewer-authorization verifiers. The result replays validity as of the signed review time so a later audit can reproduce that decision. It does not establish current retention, authenticate AWS responses or source files, prove off-host custody, or verify reviewer identity or qualification. Treat the archive and reports as sensitive operational evidence; use private mode-0700 directories and do not commit them to the repository.
+The verifier checks the deterministic archive inventory and every member digest, then reconstructs the original and independent S3 capture packets, recomputes their offline comparison, and reruns the signed retention and reviewer-authorization verifiers. The result replays validity as of the signed review time so a later audit can reproduce that decision. It does not establish current retention, authenticate AWS responses or source files, prove off-host custody, or verify reviewer identity or qualification. Use mode-0700 evidence directories and mode-0600 input files, including signatures and allowed-signer policies; `ssh-keygen -Y sign` may create a signature with broader permissions, so restrict its mode before export. Treat the archive and reports as sensitive operational evidence and do not commit them to the repository.
 
 ## Metric contract
 
