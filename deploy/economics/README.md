@@ -258,10 +258,15 @@ python3 deploy/economics/retention_review_bundle.py export --help
 
 python3 deploy/economics/retention_review_bundle.py verify \
   --bundle /secure/worldos/economics/portable-retention-review.zip \
+  --preparer-allowed-signers-sha256 PREPARER_POLICY_SHA256 \
+  --reviewer-allowed-signers-sha256 PACKET_REVIEWER_POLICY_SHA256 \
+  --review-allowed-signers-sha256 RETENTION_REVIEW_POLICY_SHA256 \
+  --authority-allowed-signers-sha256 QUALIFICATION_AUTHORITY_POLICY_SHA256 \
+  --checkpoint-allowed-signers-sha256 STATUS_CHECKPOINT_POLICY_SHA256 \
   --report-out /secure/worldos/economics/portable-retention-review-verification.json
 ```
 
-The verifier checks the deterministic archive inventory and every member digest, then reconstructs the original and independent S3 capture packets, recomputes their offline comparison, and reruns the signed retention and reviewer-authorization verifiers. The result replays validity as of the signed review time so a later audit can reproduce that decision. It does not establish current retention, authenticate AWS responses or source files, prove off-host custody, or verify reviewer identity or qualification. Use mode-0700 evidence directories and mode-0600 input files, including signatures and allowed-signer policies; `ssh-keygen -Y sign` may create a signature with broader permissions, so restrict its mode before export. Treat the archive and reports as sensitive operational evidence and do not commit them to the repository.
+Obtain all five signer-policy pins from the reviewer's separately governed configuration and pass them to `verify`; the archive's embedded values must match those out-of-band trust anchors. The verifier checks the deterministic archive inventory and every member digest, then reconstructs the original and independent S3 capture packets, recomputes their offline comparison, and reruns the signed retention and reviewer-authorization verifiers. The result replays validity as of the signed review time so a later audit can reproduce that decision. It does not establish current retention, authenticate AWS responses or source files, prove off-host custody, or verify reviewer identity or qualification. Use mode-0700 evidence directories and mode-0600 input files, including signatures and allowed-signer policies; `ssh-keygen -Y sign` may create a signature with broader permissions, so restrict its mode before export. Treat the archive and reports as sensitive operational evidence and do not commit them to the repository.
 
 ## Metric contract
 

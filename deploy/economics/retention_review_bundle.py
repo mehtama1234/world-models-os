@@ -48,6 +48,11 @@ AUTH_VALUE_KEYS = {
     "checkpoint_history_sha256", "status_history_sha256",
 }
 AUTH_FIELDS = set(AUTH_PATH_KEYS) | AUTH_VALUE_KEYS
+POLICY_PIN_KEYS = {
+    "preparer_allowed_signers_sha256", "reviewer_allowed_signers_sha256",
+    "review_allowed_signers_sha256", "authority_allowed_signers_sha256",
+    "checkpoint_allowed_signers_sha256",
+}
 CAPTURE_FILES = {
     "capture-manifest.json", "retention-record-patch.json", "retention-record.json",
     "provider-object.json", "access-policy.json", "restore.json", "retrieved-economics-evidence.zip",
@@ -165,6 +170,10 @@ def _check_auth(authorization: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(value, str) or not value:
             raise HandoffError(f"reviewer authorization {key} must be a non-empty string")
         result[key] = value
+    for key in ("authority_allowed_signers_sha256", "checkpoint_allowed_signers_sha256",
+                "checkpoint_sha256", "checkpoint_history_sha256", "status_history_sha256"):
+        if not verify_packet.SHA256_RE.fullmatch(result[key]):
+            raise HandoffError(f"reviewer authorization {key} must be lowercase SHA-256")
     return result
 
 
@@ -421,8 +430,13 @@ def export_bundle(*, bundle_path: Path, record_path: Path, evidence_root: Path,
     return hashlib.sha256(raw).hexdigest(), manifest
 
 
-def verify_bundle(bundle_path: Path, *, report_out: Path, ssh_keygen: str = "ssh-keygen") -> dict[str, Any]:
+def verify_bundle(bundle_path: Path, *, policy_pins: dict[str, str], report_out: Path,
+                  ssh_keygen: str = "ssh-keygen") -> dict[str, Any]:
     """Verify archive structure, every member digest, and replay the signed review."""
+    if (not isinstance(policy_pins, dict) or set(policy_pins) != POLICY_PIN_KEYS
+            or any(not isinstance(value, str) or not verify_packet.SHA256_RE.fullmatch(value)
+                   for value in policy_pins.values())):
+        raise HandoffError("verification requires all five out-of-band signer-policy SHA-256 pins")
     raw = _read(bundle_path, "retention review handoff", MAX_ARCHIVE_BYTES)
     try:
         archive = zipfile.ZipFile(BytesIO(raw), "r")
@@ -510,6 +524,18 @@ def verify_bundle(bundle_path: Path, *, report_out: Path, ssh_keygen: str = "ssh
                    for name in ("preparer_allowed_signers_sha256", "reviewer_allowed_signers_sha256",
                                 "review_allowed_signers_sha256"))):
         raise HandoffError("handoff verification config fields do not match schema version 1")
+    authorization_config = config["authorization"]
+    if not isinstance(authorization_config, dict) or set(authorization_config) != AUTH_VALUE_KEYS:
+        raise HandoffError("handoff authorization config fields do not match schema version 1")
+    embedded_pins = {
+        "preparer_allowed_signers_sha256": config["preparer_allowed_signers_sha256"],
+        "reviewer_allowed_signers_sha256": config["reviewer_allowed_signers_sha256"],
+        "review_allowed_signers_sha256": config["review_allowed_signers_sha256"],
+        "authority_allowed_signers_sha256": authorization_config["authority_allowed_signers_sha256"],
+        "checkpoint_allowed_signers_sha256": authorization_config["checkpoint_allowed_signers_sha256"],
+    }
+    if embedded_pins != policy_pins:
+        raise HandoffError("handoff signer policies do not match the out-of-band trust-anchor pins")
     with tempfile.TemporaryDirectory(prefix="worldos-retention-handoff-restore-") as directory:
         root = Path(directory)
         result = _run_review(root, files, config, ssh_keygen=ssh_keygen)
@@ -525,6 +551,7 @@ def verify_bundle(bundle_path: Path, *, report_out: Path, ssh_keygen: str = "ssh
         "handoff_size_bytes": len(raw),
         "review_outcome": result["review_outcome"],
         "member_count": len(files),
+        "verified_signer_policy_pins": dict(sorted(policy_pins.items())),
         "retention_review_verified": True,
         "independent_recheck_capture_included": True,
         "provider_responses_authenticated": False,
@@ -554,12 +581,16 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument("--ssh-keygen", default="ssh-keygen")
     verify = commands.add_parser("verify", help="replay a portable retention review")
     verify.add_argument("--bundle", type=Path, required=True)
+    for key in sorted(POLICY_PIN_KEYS):
+        verify.add_argument(f"--{key.replace('_', '-')}", required=True)
     verify.add_argument("--report-out", type=Path, required=True)
     verify.add_argument("--ssh-keygen", default="ssh-keygen")
     args = parser.parse_args(argv)
     try:
         if args.command == "verify":
-            result = verify_bundle(args.bundle, report_out=args.report_out, ssh_keygen=args.ssh_keygen)
+            policy_pins = {key: getattr(args, key) for key in POLICY_PIN_KEYS}
+            result = verify_bundle(args.bundle, policy_pins=policy_pins,
+                                   report_out=args.report_out, ssh_keygen=args.ssh_keygen)
         else:
             authorization = {}
             for key in AUTH_FIELDS:

@@ -517,6 +517,13 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         handoff_module = importlib.import_module("retention_review_bundle")
         handoff_path = self.parent / "portable-retention-review.zip"
         review_policy_sha = hashlib.sha256(review_signers.read_bytes()).hexdigest()
+        handoff_policy_pins = {
+            "preparer_allowed_signers_sha256": self.case.preparer_sha,
+            "reviewer_allowed_signers_sha256": self.case.reviewer_sha,
+            "review_allowed_signers_sha256": review_policy_sha,
+            "authority_allowed_signers_sha256": authorization["authority_allowed_signers_sha256"],
+            "checkpoint_allowed_signers_sha256": authorization["checkpoint_allowed_signers_sha256"],
+        }
         handoff_sha, handoff_manifest = handoff_module.export_bundle(
             bundle_path=self.case.bundle,
             restored_bundle_path=original / "retrieved-economics-evidence.zip",
@@ -533,7 +540,9 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertEqual(handoff_sha, hashlib.sha256(handoff_path.read_bytes()).hexdigest())
         self.assertEqual(stat.S_IMODE(handoff_path.stat().st_mode), 0o600)
         handoff_report_path = self.parent / "portable-retention-review-verification.json"
-        handoff_report = handoff_module.verify_bundle(handoff_path, report_out=handoff_report_path)
+        handoff_report = handoff_module.verify_bundle(
+            handoff_path, policy_pins=handoff_policy_pins, report_out=handoff_report_path,
+        )
         self.assertEqual(handoff_report["decision"], "VERIFIED_PORTABLE_SIGNED_RETENTION_REVIEW")
         self.assertEqual(handoff_report["review_outcome"], "ACCEPT")
         self.assertTrue(handoff_report["reviewer_authorization_credential_signature_verified"])
@@ -562,11 +571,22 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             self.assertEqual(handoff_module.main(export_args), 0)
         self.assertEqual(hashlib.sha256(cli_handoff_path.read_bytes()).hexdigest(), handoff_sha)
         cli_handoff_report = self.parent / "portable-retention-review-cli-verification.json"
+        verify_cli_args = ["verify", "--bundle", str(cli_handoff_path)]
+        for key, value in handoff_policy_pins.items():
+            verify_cli_args.extend((f"--{key.replace('_', '-')}", value))
+        verify_cli_args.extend(("--report-out", str(cli_handoff_report)))
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(handoff_module.main([
-                "verify", "--bundle", str(cli_handoff_path), "--report-out", str(cli_handoff_report),
-            ]), 0)
+            self.assertEqual(handoff_module.main(verify_cli_args), 0)
         self.assertEqual(json.loads(cli_handoff_report.read_text()), handoff_report)
+
+        untrusted_policy_pins = handoff_policy_pins.copy()
+        untrusted_policy_pins["review_allowed_signers_sha256"] = "0" * 64
+        untrusted_report_path = self.parent / "untrusted-retention-review-verification.json"
+        with self.assertRaisesRegex(handoff_module.HandoffError, "out-of-band trust-anchor pins"):
+            handoff_module.verify_bundle(
+                handoff_path, policy_pins=untrusted_policy_pins, report_out=untrusted_report_path,
+            )
+        self.assertFalse(untrusted_report_path.exists())
 
         tampered_handoff = self.parent / "tampered-portable-retention-review.zip"
         with zipfile.ZipFile(handoff_path) as source:
@@ -588,7 +608,9 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         tampered_handoff.chmod(0o600)
         rejected_handoff = self.parent / "tampered-handoff-report.json"
         with self.assertRaisesRegex(handoff_module.HandoffError, "provider recheck report differs from the deterministic capture comparison"):
-            handoff_module.verify_bundle(tampered_handoff, report_out=rejected_handoff)
+            handoff_module.verify_bundle(
+                tampered_handoff, policy_pins=handoff_policy_pins, report_out=rejected_handoff,
+            )
         self.assertFalse(rejected_handoff.exists())
 
         tampered_recheck = json.loads(provider_report.read_text())
