@@ -478,6 +478,37 @@ def recheck_capture(*, bundle_path: Path, capture_dir: Path, recheck_dir: Path,
         reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
         aws_cli=aws_cli, profile=profile, region=region,
     )
+    return verify_recheck_capture(
+        bundle_path=bundle_path, capture_dir=capture_dir, recheck_dir=recheck_dir,
+        preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+    )
+
+
+def verify_recheck_capture(*, bundle_path: Path, capture_dir: Path, recheck_dir: Path,
+                           preparer_allowed_signers_sha256: str,
+                           reviewer_allowed_signers_sha256: str) -> dict[str, Any]:
+    """Recompute an independent-profile recheck from two preserved capture directories."""
+    verify_capture(
+        bundle_path=bundle_path, capture_dir=capture_dir,
+        preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
+        reviewer_allowed_signers_sha256=reviewer_allowed_signers_sha256,
+    )
+
+    def load(directory: Path, name: str) -> dict[str, Any]:
+        try:
+            raw = retention._read_beneath(directory, name, name, MAX_PROVIDER_RESPONSE_BYTES)
+            value = json.loads(raw.decode("utf-8"), object_pairs_hook=retention._pairs)
+        except (OSError, UnicodeError, json.JSONDecodeError, retention.RetentionError) as exc:
+            raise CaptureError(f"cannot read bounded recheck capture {name}") from exc
+        if not isinstance(value, dict):
+            raise CaptureError(f"recheck capture {name} must be a JSON object")
+        return value
+
+    original_manifest = load(capture_dir, "capture-manifest.json")
+    original_provider = load(capture_dir, "provider-object.json")
+    original_access = load(capture_dir, "access-policy.json")
+    original_restore = load(capture_dir, "restore.json")
     fresh_offline_report = verify_capture(
         bundle_path=bundle_path, capture_dir=recheck_dir,
         preparer_allowed_signers_sha256=preparer_allowed_signers_sha256,
@@ -486,8 +517,12 @@ def recheck_capture(*, bundle_path: Path, capture_dir: Path, recheck_dir: Path,
     fresh_provider = load(recheck_dir, "provider-object.json")
     fresh_access = load(recheck_dir, "access-policy.json")
     fresh_restore = load(recheck_dir, "restore.json")
+    bucket, key, version_id = (original_provider.get("bucket"), original_provider.get("key"),
+                               original_provider.get("version_id"))
     original_arn = original_provider.get("caller_identity", {}).get("Arn")
     fresh_arn = fresh_provider.get("caller_identity", {}).get("Arn")
+    if not isinstance(bucket, str) or not isinstance(key, str) or not isinstance(version_id, str):
+        raise CaptureError("original capture does not name one exact S3 object version")
     if not isinstance(original_arn, str) or not isinstance(fresh_arn, str) or original_arn == fresh_arn:
         raise CaptureError("provider recheck must use a distinct caller ARN from the original capture")
 

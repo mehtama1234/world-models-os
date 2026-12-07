@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -22,6 +23,7 @@ SPEC.loader.exec_module(capture_module)
 
 FAKE_AWS = r'''#!/usr/bin/env python3
 import json, os, shutil, sys
+from datetime import datetime, timedelta, timezone
 args = sys.argv[1:]
 log = os.environ.get("WORLDOS_FAKE_AWS_LOG")
 if log:
@@ -40,10 +42,11 @@ op = args[args.index("s3api") + 1] if "s3api" in args else (
 )
 bundle = os.environ.get("WORLDOS_FAKE_AWS_BUNDLE")
 size = os.path.getsize(bundle) if bundle else 0
+retention_expiry = os.environ["WORLDOS_FAKE_AWS_RETENTION_EXPIRY"]
 responses = {
   "get-caller-identity": {"UserId":"AROA123:worldos-capture","Account":"123456789012","Arn":"arn:aws:sts::123456789012:assumed-role/worldos-capture/session"},
-  "head-object": {"AcceptRanges":"bytes","ContentLength":size,"ContentType":"application/zip","VersionId":requested_version,"ServerSideEncryption":"aws:kms","SSEKMSKeyId":"arn:aws:kms:us-east-1:123456789012:key/example","ObjectLockMode":"COMPLIANCE","ObjectLockRetainUntilDate":"2027-12-07T00:00:00Z"},
-  "get-object-retention": {"Retention":{"Mode":"COMPLIANCE","RetainUntilDate":"2027-12-07T00:00:00Z"}},
+  "head-object": {"AcceptRanges":"bytes","ContentLength":size,"ContentType":"application/zip","VersionId":requested_version,"ServerSideEncryption":"aws:kms","SSEKMSKeyId":"arn:aws:kms:us-east-1:123456789012:key/example","ObjectLockMode":"COMPLIANCE","ObjectLockRetainUntilDate":retention_expiry},
+  "get-object-retention": {"Retention":{"Mode":"COMPLIANCE","RetainUntilDate":retention_expiry}},
   "get-object-legal-hold": {"LegalHold":{"Status":"OFF"}},
   "get-bucket-versioning": {"Status":"Enabled"},
   "get-object-lock-configuration": {"ObjectLockConfiguration":{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":365}}}},
@@ -69,7 +72,9 @@ if op == "describe-key" and os.environ.get("WORLDOS_FAKE_AWS_KMS_DISABLED") == "
     responses[op]["KeyMetadata"]["KeyState"] = "Disabled"
 if op == "get-object-retention" and os.environ.get("WORLDOS_FAKE_AWS_RECHECK_RETENTION") == "1" and \
         "--profile" in args and args[args.index("--profile") + 1] == "independent-reviewer":
-    responses[op]["Retention"]["RetainUntilDate"] = "2027-12-08T00:00:00Z"
+    responses[op]["Retention"]["RetainUntilDate"] = (
+        datetime.fromisoformat(retention_expiry.replace("Z", "+00:00")) + timedelta(days=1)
+    ).isoformat().replace("+00:00", "Z")
 print(json.dumps(responses[op]))
 '''
 
@@ -94,9 +99,13 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             "WORLDOS_FAKE_AWS_EXTERNAL_ACL",
             "WORLDOS_FAKE_AWS_KMS_DISABLED",
             "WORLDOS_FAKE_AWS_RECHECK_RETENTION",
+            "WORLDOS_FAKE_AWS_RETENTION_EXPIRY",
         )}
         os.environ["WORLDOS_FAKE_AWS_BUNDLE"] = str(self.case.bundle)
         os.environ["WORLDOS_FAKE_AWS_LOG"] = str(self.log_path)
+        os.environ["WORLDOS_FAKE_AWS_RETENTION_EXPIRY"] = (
+            (datetime.now(timezone.utc) + timedelta(days=400)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        )
         for name in ("WORLDOS_FAKE_AWS_FAIL", "WORLDOS_FAKE_AWS_PUBLIC", "WORLDOS_FAKE_AWS_WRONG_VERSION",
                      "WORLDOS_FAKE_AWS_EXTERNAL_ACL"):
             os.environ.pop(name, None)
@@ -495,6 +504,83 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
         self.assertEqual(verified["reviewer_authorization_checkpoint_sha256"], authorization["checkpoint_sha256"])
         self.assertFalse(verified["reviewer_identity_verified"])
         self.assertFalse(verified["reviewer_qualification_verified"])
+
+        handoff_module = importlib.import_module("retention_review_bundle")
+        handoff_path = self.parent / "portable-retention-review.zip"
+        review_policy_sha = hashlib.sha256(review_signers.read_bytes()).hexdigest()
+        handoff_sha, handoff_manifest = handoff_module.export_bundle(
+            bundle_path=self.case.bundle,
+            restored_bundle_path=original / "retrieved-economics-evidence.zip",
+            recheck_evidence_root=independent,
+            record_path=original / "retention-record.json", evidence_root=original,
+            retention_report_path=operator_report_path, provider_recheck_report_path=provider_report,
+            assertion_path=assertion_path, signature_path=signature_path,
+            allowed_signers_path=review_signers, authorization=authorization,
+            preparer_allowed_signers_sha256=self.case.preparer_sha,
+            reviewer_allowed_signers_sha256=self.case.reviewer_sha,
+            review_allowed_signers_sha256=review_policy_sha, output_path=handoff_path,
+        )
+        self.assertEqual(handoff_manifest["decision"], "PORTABLE_SIGNED_RETENTION_REVIEW")
+        self.assertEqual(handoff_sha, hashlib.sha256(handoff_path.read_bytes()).hexdigest())
+        self.assertEqual(stat.S_IMODE(handoff_path.stat().st_mode), 0o600)
+        handoff_report_path = self.parent / "portable-retention-review-verification.json"
+        handoff_report = handoff_module.verify_bundle(handoff_path, report_out=handoff_report_path)
+        self.assertEqual(handoff_report["decision"], "VERIFIED_PORTABLE_SIGNED_RETENTION_REVIEW")
+        self.assertEqual(handoff_report["review_outcome"], "ACCEPT")
+        self.assertTrue(handoff_report["reviewer_authorization_credential_signature_verified"])
+        self.assertFalse(handoff_report["provider_responses_authenticated"])
+        self.assertFalse(handoff_report["offhost_retention_verified"])
+        self.assertEqual(stat.S_IMODE(handoff_report_path.stat().st_mode), 0o600)
+
+        cli_handoff_path = self.parent / "portable-retention-review-cli.zip"
+        export_args = ["export"]
+        for flag, value in (
+            ("bundle", self.case.bundle),
+            ("restored-bundle", original / "retrieved-economics-evidence.zip"),
+            ("record", original / "retention-record.json"), ("evidence-root", original),
+            ("recheck-evidence-root", independent), ("report", operator_report_path),
+            ("provider-recheck-report", provider_report), ("assertion", assertion_path),
+            ("signature", signature_path), ("allowed-signers", review_signers),
+            ("preparer-allowed-signers-sha256", self.case.preparer_sha),
+            ("reviewer-allowed-signers-sha256", self.case.reviewer_sha),
+            ("review-allowed-signers-sha256", review_policy_sha),
+        ):
+            export_args.extend((f"--{flag}", str(value)))
+        for auth_key, value in authorization.items():
+            export_args.extend((f"--{handoff_module.AUTH_FLAGS[auth_key]}", str(value)))
+        export_args.extend(("--output", str(cli_handoff_path)))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(handoff_module.main(export_args), 0)
+        self.assertEqual(hashlib.sha256(cli_handoff_path.read_bytes()).hexdigest(), handoff_sha)
+        cli_handoff_report = self.parent / "portable-retention-review-cli-verification.json"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(handoff_module.main([
+                "verify", "--bundle", str(cli_handoff_path), "--report-out", str(cli_handoff_report),
+            ]), 0)
+        self.assertEqual(json.loads(cli_handoff_report.read_text()), handoff_report)
+
+        tampered_handoff = self.parent / "tampered-portable-retention-review.zip"
+        with zipfile.ZipFile(handoff_path) as source:
+            source_infos = {info.filename: info for info in source.infolist()}
+            contents = {info.filename: source.read(info.filename) for info in source.infolist()}
+        changed = json.loads(contents["provider-recheck-report.json"])
+        changed["recheck_caller_arn"] = "arn:aws:iam::999999999999:user/forged"
+        contents["provider-recheck-report.json"] = json.dumps(changed, sort_keys=True, indent=2).encode() + b"\n"
+        handoff_manifest_data = json.loads(contents["manifest.json"])
+        for member in handoff_manifest_data["members"]:
+            if member["path"] == "provider-recheck-report.json":
+                member["sha256"] = hashlib.sha256(contents["provider-recheck-report.json"]).hexdigest()
+                member["size_bytes"] = len(contents["provider-recheck-report.json"])
+                break
+        contents["manifest.json"] = json.dumps(handoff_manifest_data, sort_keys=True, indent=2).encode() + b"\n"
+        with zipfile.ZipFile(tampered_handoff, "w") as target:
+            for name in sorted(contents):
+                target.writestr(source_infos[name], contents[name])
+        tampered_handoff.chmod(0o600)
+        rejected_handoff = self.parent / "tampered-handoff-report.json"
+        with self.assertRaisesRegex(handoff_module.HandoffError, "provider recheck report differs from the deterministic capture comparison"):
+            handoff_module.verify_bundle(tampered_handoff, report_out=rejected_handoff)
+        self.assertFalse(rejected_handoff.exists())
 
         tampered_recheck = json.loads(provider_report.read_text())
         tampered_recheck["original_capture_manifest_sha256"] = "0" * 64

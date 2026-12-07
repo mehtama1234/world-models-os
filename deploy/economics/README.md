@@ -249,6 +249,20 @@ operational cost records belong in the numerator regardless of outcome.
 
 This procedure defines the operational metric; it does not provide billing data or establish any observed cost. Until a deployment completes this record with provider/edge meters and reconciled issuance artifacts, WorldOS must report cost per certified decision as `UNKNOWN`. A worker's declared per-call estimate and route receipt estimate are not billed cost.
 
+## Portable retention review handoff
+
+`retention_review_bundle.py export` creates a deterministic archive only after replaying the signed retention review. It includes the original and restored economics bundles, retention record and verification report, original capture bytes, independent-profile recheck packet and report, signed review assertion, signature, signer policies, and the reviewer credential/status/checkpoint chain. Export requires the exact signer-policy SHA-256 pins and the authorization inputs accepted by `retention_review.py verify`.
+
+```sh
+python3 deploy/economics/retention_review_bundle.py export --help
+
+python3 deploy/economics/retention_review_bundle.py verify \
+  --bundle /secure/worldos/economics/portable-retention-review.zip \
+  --report-out /secure/worldos/economics/portable-retention-review-verification.json
+```
+
+The verifier checks the deterministic archive inventory and every member digest, then reconstructs the signed review and reruns the existing retention and reviewer-authorization verifiers. The result replays validity as of the signed review time so a later audit can reproduce that decision. It does not establish current retention, authenticate AWS responses or source files, prove off-host custody, or verify reviewer identity or qualification. Treat the archive and reports as sensitive operational evidence; use private mode-0700 directories and do not commit them to the repository.
+
 ## Metric contract
 
 For one frozen measurement window and deployment scope:
