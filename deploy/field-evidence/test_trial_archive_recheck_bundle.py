@@ -268,6 +268,12 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         self.assertTrue(cli_result["reviewer_authorization_credential_signature_verified"])
         self.assertFalse(cli_result["reviewer_identity_verified"])
         self.assertFalse(cli_result["reviewer_qualification_verified"])
+        for relative in ("status-history/prior.json.sig", "checkpoint-history/prior.json.sig"):
+            changed_path = self.capture.parent / ("changed-" + relative.replace("/", "-") + ".zip")
+            rejected_cli = subprocess.run([sys.executable, str(cli), "verify", "--bundle", str(changed_path),
+                *pins, *auth_args], capture_output=True, text=True)
+            self.assertEqual(rejected_cli.returncode, 1, rejected_cli.stderr)
+            self.assertIn("signature verification failed", rejected_cli.stderr)
 
     def test_portable_bundle_rejects_tampered_member(self):
         bundle = self.capture.parent / "bundle.zip"
