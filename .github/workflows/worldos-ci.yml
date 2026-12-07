@@ -70,6 +70,12 @@ jobs:
           WORLDOS_POSTGRES_TEST_URL: postgresql+psycopg://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source
         run: python -m pytest -q tests/test_worker_breaker_postgres.py
 
+      - name: Test atomic fleet recovery rollback on PostgreSQL
+        working-directory: platform/backend
+        env:
+          WORLDOS_POSTGRES_TEST_URL: postgresql+psycopg://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source
+        run: python -m pytest -q tests/test_fleet.py::test_postgresql_recovery_rollback_is_atomic
+
       - name: Build and smoke-test production API image
         env:
           WORLDOS_DATABASE_URL: postgresql+psycopg://worldos:worldos-ci-only-password@127.0.0.1:5432/worldos_source

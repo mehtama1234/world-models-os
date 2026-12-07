@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Table,
     create_engine,
+    inspect,
     select,
 )
 from sqlalchemy.dialects import postgresql, sqlite
@@ -23,10 +24,12 @@ from .config import DATABASE_URL, REVIEW
 
 engine = create_engine(DATABASE_URL)
 meta = MetaData()
+# ``fleet_deployment_`` plus a SHA-256 digest requires 81 characters.
+ARTIFACT_ID_CAPACITY = 160
 records = Table(
     "artifacts",
     meta,
-    Column("id", String(80), primary_key=True),
+    Column("id", String(ARTIFACT_ID_CAPACITY), primary_key=True),
     Column("kind", String(32), index=True),
     Column("inputs", JSON, nullable=False),
     Column("result", JSON, nullable=False),
@@ -44,6 +47,31 @@ worker_route_counters = Table(
     Column("counter_name", String(80), primary_key=True),
     Column("value", BigInteger, nullable=False),
 )
+
+
+def migrate_identifier_columns(target_engine=None):
+    """Widen legacy PostgreSQL identifier columns before serving traffic."""
+    target_engine = target_engine or engine
+    if target_engine.dialect.name != "postgresql":
+        return
+    columns = (
+        ("artifacts", "id"),
+        ("fleet_states", "deployment_id"),
+        ("fleet_event_index", "deployment_id"),
+    )
+    with target_engine.begin() as conn:
+        inspector = inspect(conn)
+        for table, name in columns:
+            column = next(
+                item for item in inspector.get_columns(table)
+                if item["name"] == name
+            )
+            capacity = getattr(column["type"], "length", None)
+            if capacity is not None and capacity < ARTIFACT_ID_CAPACITY:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE "{table}" ALTER COLUMN "{name}" '
+                    f'TYPE VARCHAR({ARTIFACT_ID_CAPACITY})'
+                )
 
 
 def digest(value):

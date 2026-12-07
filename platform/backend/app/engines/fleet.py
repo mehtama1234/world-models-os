@@ -33,7 +33,7 @@ DEFAULT_ACQUISITION_BUDGET = 24
 fleet_states = Table(
     "fleet_states",
     db.meta,
-    Column("deployment_id", String(80), primary_key=True),
+    Column("deployment_id", String(db.ARTIFACT_ID_CAPACITY), primary_key=True),
     Column("state_json", JSON, nullable=False),
     Column("updated_at", String(64), nullable=False),
     extend_existing=True,
@@ -42,7 +42,7 @@ fleet_states = Table(
 fleet_event_index = Table(
     "fleet_event_index",
     db.meta,
-    Column("deployment_id", String(80), primary_key=True),
+    Column("deployment_id", String(db.ARTIFACT_ID_CAPACITY), primary_key=True),
     Column("sequence", Integer, primary_key=True),
     Column("event_id", String(80), nullable=False, unique=True),
 )

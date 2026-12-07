@@ -1,12 +1,15 @@
 """End-to-end tests for Multi-Site Progressive Fleet Rollout & Auto-Rollback Control Plane."""
 
 import hashlib
+import os
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, func, select, update
+from sqlalchemy import inspect
 
 from app import db
 from app.engines import fleet as fleet_engine
@@ -448,6 +451,90 @@ def test_fresh_physical_pairs_recertify_and_resume_rolled_back_stratum(fleet_api
     assert result["sites"]["hq_cell_a"]["stage"] == "SHADOW"
     assert result["sites"]["hq_cell_a"]["active_revision"] == "candidate-v5"
     assert result["events"][-1]["type"] == "RECOVERY_RESUME"
+
+def test_postgresql_recovery_rollback_is_atomic(monkeypatch):
+    url = os.getenv("WORLDOS_POSTGRES_TEST_URL")
+    if not url:
+        pytest.skip("WORLDOS_POSTGRES_TEST_URL is not configured")
+    monkeypatch.setenv("WORLDOS_ENVIRONMENT", "test")
+    engine = create_engine(url)
+    db.meta.create_all(engine)
+    with engine.begin() as conn:
+        # Simulate the prior release's narrower PostgreSQL schema and exercise
+        # the same startup migration before this release accepts traffic.
+        conn.exec_driver_sql('ALTER TABLE "artifacts" ALTER COLUMN "id" TYPE VARCHAR(80)')
+        conn.exec_driver_sql('ALTER TABLE "fleet_states" ALTER COLUMN "deployment_id" TYPE VARCHAR(80)')
+        conn.exec_driver_sql('ALTER TABLE "fleet_event_index" ALTER COLUMN "deployment_id" TYPE VARCHAR(80)')
+    db.migrate_identifier_columns(engine)
+    inspector = inspect(engine)
+    assert inspector.get_columns("artifacts")[0]["type"].length == db.ARTIFACT_ID_CAPACITY
+    for table in ("fleet_states", "fleet_event_index"):
+        column = next(item for item in inspector.get_columns(table)
+                      if item["name"] == "deployment_id")
+        assert column["type"].length == db.ARTIFACT_ID_CAPACITY
+    monkeypatch.setattr(db, "engine", engine)
+    test_app = FastAPI()
+    test_app.include_router(kernel_router.router, prefix="/api/v1")
+    test_app.include_router(episodes_router.router, prefix="/api/v1")
+    test_app.include_router(picking_router.router, prefix="/api/v1")
+    test_app.include_router(fleet_router.router, prefix="/api/v1")
+
+    try:
+        with TestClient(test_app, base_url="http://testserver/api/v1/") as client:
+            suffix = uuid4().hex
+            cycle = _run_cycle(client, scenario=f"postgres-atomic-recovery-{suffix}")
+            deployment = client.post("fleet/deployments", json={
+                "cycle_id": cycle["cycle_id"],
+                "candidate_revision": "candidate-v5",
+                "incumbent_revision": "incumbent-v4",
+                "sites": ["hq_cell_a"],
+            })
+            assert deployment.status_code == 200, deployment.text
+            deployment_id = deployment.json()["deployment_id"]
+            rollback = client.post(f"fleet/deployments/{deployment_id}/telemetry", json={
+                "site": "hq_cell_a", "latency_ms": 300,
+                "observed_pairs": 2, "failures": 0,
+                "task_family": "bin_picking",
+            })
+            assert rollback.status_code == 200, rollback.text
+            assert rollback.json()["fleet_status"] == "HALTED_ROLLBACK"
+
+            physical_refs = [f"postgres-recovery-{suffix}-{index}" for index in range(6)]
+            certificate_id, manifests = _create_recovery_certificate(
+                client, f"postgres-atomic-{suffix}", physical_refs
+            )
+            recovery = {
+                "site": "hq_cell_a",
+                "task_family": "bin_picking",
+                "train_episodes": [
+                    _recovery_episode(manifests[physical_refs[1]]),
+                    _recovery_episode(manifests[physical_refs[3]]),
+                ],
+                "val_episodes": [_recovery_episode(manifests[physical_refs[5]])],
+                "planned_steps": 4800,
+                "physical_certificate_id": certificate_id,
+            }
+            with engine.connect() as conn:
+                before = conn.execute(select(func.count()).select_from(db.records)).scalar_one()
+
+            def fail_final_resume(*args, **kwargs):
+                raise HTTPException(409, "simulated recovery projection write failure")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(fleet_engine, "resume_after_recertification", fail_final_resume)
+                failed = client.post(f"fleet/deployments/{deployment_id}/resume", json=recovery)
+
+            assert failed.status_code == 409
+            assert "simulated recovery projection write failure" in failed.json()["detail"]
+            with engine.connect() as conn:
+                after = conn.execute(select(func.count()).select_from(db.records)).scalar_one()
+            assert after == before
+            halted = client.get(f"fleet/deployments/{deployment_id}").json()
+            assert halted["fleet_status"] == "HALTED_ROLLBACK"
+            assert halted["sites"]["hq_cell_a"]["status"] == "ROLLED_BACK"
+    finally:
+        engine.dispose()
+
 
 def test_2_certified_issued_cycle_promotes_cleanly_through_all_stages(fleet_api):
     client, _ = fleet_api

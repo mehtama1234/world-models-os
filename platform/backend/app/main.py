@@ -39,6 +39,7 @@ from .routers import (
 @asynccontextmanager
 async def lifespan(app):
     db.meta.create_all(db.engine)
+    db.migrate_identifier_columns(db.engine)
     worker_tls_metrics.initialize()
     if REDIS_URL:
         from redis.asyncio import Redis
