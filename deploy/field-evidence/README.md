@@ -243,6 +243,26 @@ For the comparison report from `--recheck-capture`, pass that report as `--repor
 
 The verifier rejects non-ready reports, changed report bytes, policy mismatches, and invalid signatures. The receipt binds an operator-supplied reviewer decision and references only. `signature_verified` means the signature matched the caller-pinned key policy; real reviewer identity, qualification, independence, provider behavior, off-host retention, and the truth of assertions remain unverified. An `ACCEPT` is not authorization to enable claims or treat field outcomes as established.
 
+To verify the two saved S3 captures, exact comparison report, reviewer signature, and reviewer policy as one offline packet, run:
+
+```bash
+python3 deploy/field-evidence/verify_trial_archive_recheck_review.py \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --capture-dir /secure/governed/study/s3-capture-2026-12-07 \
+  --recheck-dir /secure/governed/study/s3-recheck-2026-12-08 \
+  --recheck-report /secure/governed/study/s3-recheck-2026-12-08-report.json \
+  --review /secure/governed/study/s3-recheck-review.json \
+  --allowed-signers /secure/governed/keys/retention-reviewers \
+  --reviewer-principal independent-reviewer \
+  --reviewer-policy-sha256 GOVERNED_RETENTION_REVIEWERS_SHA256 \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+```
+
+This command makes no AWS requests and rejects changed captures, report bytes, review bytes, or caller-pinned policy. Its packet decision is the signed `ACCEPT` or `HOLD`; all identity, qualification, independence, provider-authenticity, and assertion-truth flags remain false.
+
 ### Capture an exact trial archive from AWS S3
 
 `capture_trial_archive_aws_s3.py` can query a versioned S3 object and restore its exact bytes into a new private evidence directory. It uses AWS CLI read operations for caller identity, the exact object version, Object Lock, encryption/KMS, versioning, public-access controls, bucket policy status, ACL, and `GetObject`. The configured identity needs the corresponding read-only AWS actions; do not grant upload, delete, or retention mutation permissions for this capture. Example:
