@@ -183,6 +183,9 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
         "start_utc": document["start_utc"],
         "end_utc": document["end_utc"],
         "sample_plan_frozen_utc": document["sample_plan_frozen_utc"],
+        "planned_sample_ids_sha256": hashlib.sha256(
+            json.dumps(sorted(planned_ids), separators=(",", ":")).encode()
+        ).hexdigest(),
         "planned_sample_count": len(planned_ids),
         "observed_planned_sample_count": len(ids),
         "missing_sample_count": len(missing_ids),

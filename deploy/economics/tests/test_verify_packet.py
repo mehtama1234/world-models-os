@@ -105,6 +105,27 @@ class EconomicsPacketTests(unittest.TestCase):
 
     def _add_latency_source(self, *, complete=True):
         metadata = self.measurement["measurement"]
+        planned_ids = ["latency-sample-1", "latency-sample-2"]
+        targets = {"end_to_end_p95_max_ms": 25, "end_to_end_p99_max_ms": 25, "queue_p95_max_ms": 5}
+        freeze_doc = {
+            "schema_version": 1, "measurement_id": metadata["measurement_id"],
+            "deployment_id": metadata["deployment_id"], "source_commit": metadata["source_commit"],
+            "policy_revision": metadata["policy_revision"], "site": "example-site",
+            "task_family": "example-task", "verified_setup_id": "example-setup",
+            "start_utc": metadata["start_utc"], "end_utc": metadata["end_utc"],
+            "frozen_utc": "2025-12-31T23:00:00Z", "targets": targets,
+            "planned_sample_ids": planned_ids,
+        }
+        freeze_bytes = packet_module.latency_freeze.prepare_bytes(self._json_bytes(freeze_doc))
+        (self.evidence / "latency-freeze.json").write_bytes(freeze_bytes)
+        freeze_key, freeze_policy = self._make_key("latency-freeze-preparer")
+        self.latency_freeze_key = freeze_key
+        freeze_signature = self._sign(freeze_bytes, freeze_key, packet_module.latency_freeze.NAMESPACE,
+                                      "latency-freeze")
+        freeze_signature_bytes = freeze_signature.read_bytes()
+        (self.evidence / "latency-freeze.sig").write_bytes(freeze_signature_bytes)
+        freeze_policy_bytes = freeze_policy.read_bytes()
+        (self.evidence / "latency-freeze.allowed_signers").write_bytes(freeze_policy_bytes)
         document = {
             "schema_version": 1,
             "measurement_id": metadata["measurement_id"],
@@ -117,7 +138,7 @@ class EconomicsPacketTests(unittest.TestCase):
             "start_utc": metadata["start_utc"],
             "end_utc": metadata["end_utc"],
             "sample_plan_frozen_utc": "2025-12-31T23:00:00Z",
-            "planned_sample_ids": ["latency-sample-1", "latency-sample-2"],
+            "planned_sample_ids": planned_ids,
             "telemetry_complete": complete,
             "samples": [
                 {"sample_id": "latency-sample-1", "observed_utc": "2026-01-01T12:00:00Z",
@@ -132,17 +153,29 @@ class EconomicsPacketTests(unittest.TestCase):
             "source_ref": "governed://example/latency", "source_sha256": hashlib.sha256(raw).hexdigest(),
             "site": "example-site", "task_family": "example-task", "verified_setup_id": "example-setup",
             "targets_frozen_utc": "2025-12-31T23:00:00Z",
-            "targets": {"end_to_end_p95_max_ms": 25, "end_to_end_p99_max_ms": 25, "queue_p95_max_ms": 5},
+            "targets": targets,
+            "freeze_ref": "governed://example/latency-freeze",
+            "freeze_sha256": hashlib.sha256(freeze_bytes).hexdigest(),
+            "freeze_signature_ref": "governed://example/latency-freeze-signature",
+            "freeze_signature_sha256": hashlib.sha256(freeze_signature_bytes).hexdigest(),
+            "freeze_policy_ref": "governed://example/latency-freeze-policy",
+            "freeze_policy_sha256": hashlib.sha256(freeze_policy_bytes).hexdigest(),
+            "freeze_principal": "latency-freeze-preparer",
         }]
         self.measurement_bytes = self._json_bytes(self.measurement)
-        manifest = {"schema_version": 1, "source_artifacts": [
+        self.latency_manifest_entries = [
             {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
             {"source_ref": "governed://example/latency", "path": "latency.json"},
-        ]}
+            {"source_ref": "governed://example/latency-freeze", "path": "latency-freeze.json"},
+            {"source_ref": "governed://example/latency-freeze-signature", "path": "latency-freeze.sig"},
+            {"source_ref": "governed://example/latency-freeze-policy", "path": "latency-freeze.allowed_signers"},
+        ]
         self.packet_bytes, self.report_bytes, self.assertion_template = packet_module.build_packet(
-            self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
+            self.measurement_bytes,
+            self._json_bytes({"schema_version": 1, "source_artifacts": self.latency_manifest_entries}),
+            self.evidence, "cost-preparer",
         )
         self.packet_path.write_bytes(self.packet_bytes)
         self.packet_signature = self._sign(self.packet_bytes, self.preparer_key,
@@ -170,6 +203,24 @@ class EconomicsPacketTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bytes do not match"):
             self._verify(assertion, signature)
 
+    def test_packet_rejects_signed_freeze_for_another_site(self):
+        self._add_latency_source()
+        freeze_doc = json.loads((self.evidence / "latency-freeze.json").read_text(encoding="utf-8"))
+        freeze_doc["site"] = "different-site"
+        freeze_bytes = packet_module.latency_freeze.prepare_bytes(self._json_bytes(freeze_doc))
+        (self.evidence / "latency-freeze.json").write_bytes(freeze_bytes)
+        signature = self._sign(freeze_bytes, self.latency_freeze_key,
+                               packet_module.latency_freeze.NAMESPACE, "latency-freeze-other-site")
+        signature_bytes = signature.read_bytes()
+        (self.evidence / "latency-freeze.sig").write_bytes(signature_bytes)
+        row = self.measurement["latency_records"][0]
+        row["freeze_sha256"] = hashlib.sha256(freeze_bytes).hexdigest()
+        row["freeze_signature_sha256"] = hashlib.sha256(signature_bytes).hexdigest()
+        changed = self._json_bytes(self.measurement)
+        with self.assertRaisesRegex(ValueError, "signed freeze site differs"):
+            packet_module.build_packet(changed, self._json_bytes({"schema_version": 1,
+                "source_artifacts": self.latency_manifest_entries}), self.evidence, "cost-preparer")
+
     def test_accept_requires_complete_declared_latency_samples(self):
         self.measurement["evidence_mode"] = "OPERATOR_EVIDENCE"
         self._add_latency_source(complete=False)
@@ -186,15 +237,13 @@ class EconomicsPacketTests(unittest.TestCase):
     def test_latency_acceptance_must_use_predeclared_targets_and_acceptance_pass(self):
         self.measurement["evidence_mode"] = "OPERATOR_EVIDENCE"
         self._add_latency_source()
-        self.measurement["latency_records"][0]["targets"]["end_to_end_p95_max_ms"] = 15
+        changed = json.loads((self.evidence / "latency.json").read_text(encoding="utf-8"))
+        changed["samples"][1]["end_to_end_ms"] = 30
+        changed_raw = self._json_bytes(changed)
+        (self.evidence / "latency.json").write_bytes(changed_raw)
+        self.measurement["latency_records"][0]["source_sha256"] = hashlib.sha256(changed_raw).hexdigest()
         self.measurement_bytes = self._json_bytes(self.measurement)
-        # Rebuild the packet so the changed target itself is signed.
-        manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
-            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
-            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
-            {"source_ref": "governed://example/latency", "path": "latency.json"},
-        ]}
+        manifest = {"schema_version": 1, "source_artifacts": self.latency_manifest_entries}
         self.packet_bytes, self.report_bytes, _ = packet_module.build_packet(
             self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
         )
@@ -214,12 +263,7 @@ class EconomicsPacketTests(unittest.TestCase):
         self._add_latency_source()
         self.measurement["latency_records"][0]["targets_frozen_utc"] = "2026-01-01T00:30:00Z"
         changed = self._json_bytes(self.measurement)
-        manifest = {"schema_version": 1, "source_artifacts": [
-            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
-            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
-            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
-            {"source_ref": "governed://example/latency", "path": "latency.json"},
-        ]}
+        manifest = {"schema_version": 1, "source_artifacts": self.latency_manifest_entries}
         with self.assertRaisesRegex(ValueError, "must precede the measurement start"):
             packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence, "cost-preparer")
 

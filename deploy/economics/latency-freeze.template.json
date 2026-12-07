@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "measurement_id": "REPLACE_WITH_FROZEN_MEASUREMENT_ID",
+  "deployment_id": "REPLACE_WITH_DEPLOYMENT_ID",
+  "source_commit": "0000000000000000000000000000000000000000",
+  "policy_revision": "REPLACE_WITH_FROZEN_POLICY_REVISION",
+  "site": "REPLACE_WITH_ONE_SITE",
+  "task_family": "REPLACE_WITH_ONE_TASK_FAMILY",
+  "verified_setup_id": "REPLACE_WITH_SETUP_REFERENCE",
+  "start_utc": "2026-01-01T00:00:00Z",
+  "end_utc": "2026-01-01T01:00:00Z",
+  "frozen_utc": "2025-12-31T23:00:00Z",
+  "targets": {
+    "end_to_end_p95_max_ms": 100,
+    "end_to_end_p99_max_ms": 150,
+    "queue_p95_max_ms": 20
+  },
+  "planned_sample_ids": [
+    "REPLACE_WITH_NON_PII_SAMPLE_ID_1",
+    "REPLACE_WITH_NON_PII_SAMPLE_ID_2"
+  ]
+}

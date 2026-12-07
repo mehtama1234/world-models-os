@@ -299,13 +299,39 @@ Keep this measurement separate from target-device latency acceptance: record p50
 
 `reconcile_latency.py` computes descriptive p50/p95/p99 end-to-end and queue latency from exact, bounded telemetry-export bytes. Run one measurement per frozen site, task family, policy, and setup scope; do not pool scopes to hide site differences. Use non-PII unique sample IDs and preserve a pre-window `planned_sample_ids` inventory with `sample_plan_frozen_utc` earlier than the measurement start. Every planned request must have exactly one observed row, including failed, held, blocked, and not-run outcomes; an unplanned row is invalid and a missing planned row keeps the result `UNKNOWN`. The input contract is illustrated by [latency-samples.template.json](latency-samples.template.json). `telemetry_complete` is an operator assertion; the report does not prove that the export is complete or representative.
 
+#### Sign the freeze before the measurement window
+
+Use [latency-freeze.template.json](latency-freeze.template.json) to capture the exact measurement scope, start/end, target limits, and planned sample IDs. Prepare the canonical bytes before the window begins:
+
+```sh
+python3 deploy/economics/latency_freeze.py prepare \
+  /secure/worldos/economics/latency-freeze-input.json \
+  --freeze-out /secure/worldos/economics/latency-freeze.json
+
+ssh-keygen -Y sign -f /secure/worldos/economics/latency-freeze-preparer.key \
+  -n worldos-latency-freeze-v1 \
+  /secure/worldos/economics/latency-freeze.json
+
+python3 deploy/economics/latency_freeze.py verify \
+  /secure/worldos/economics/latency-freeze.json \
+  --signature /secure/worldos/economics/latency-freeze.json.sig \
+  --allowed-signers /secure/worldos/economics/latency-freeze.allowed_signers \
+  --allowed-signers-sha256 FREEZE_POLICY_SHA256 \
+  --principal latency-preparer \
+  --report-out /secure/worldos/economics/latency-freeze-verification.json
+```
+
+Retain the freeze bytes, detached signature, signer policy and their digests in the governed measurement store before collecting samples. The packet's normalized `latency_records` row must reference all three source artifacts (`freeze_ref`, `freeze_signature_ref`, `freeze_policy_ref` and corresponding hashes) and `freeze_principal`. Packet build and replay verify the signature under the caller-pinned policy, require a freeze principal different from the cost packet preparer, and compare scope, targets, plan IDs, and freeze time against the telemetry and cost measurement.
+
+The signature proves possession of a configured key over exact bytes; OpenSSH does not provide a trusted signing timestamp. The signed `frozen_utc` remains a claim. To prove the record existed before collection, retain it in a separately governed append-only or trusted timestamp service before the window. The verifier deliberately reports `freeze_time_authenticated: false`, signer identity false, and sample representativeness false.
+
 ```sh
 python3 deploy/economics/reconcile_latency.py \
   /secure/worldos/economics/target-device-latency.json \
   --output /secure/worldos/economics/target-device-latency-report.json
 ```
 
-The CLI rejects duplicate JSON keys and sample IDs, unknown fields, invalid or out-of-window timestamps, negative/non-finite values, queue time greater than end-to-end time, symlinked/non-regular inputs, and files over 5 MiB. It records the exact input SHA-256, uses nearest-rank percentiles, and creates a private report without overwrite. `READY_FOR_REVIEW` means only that the supplied input asserts completeness, all planned IDs appear exactly once, and structural checks pass. The report keeps source authenticity, representativeness, and independent-review flags false; it does not verify a setup identity, safety event, or physical result. To bind the telemetry into the signed economics packet, add a normalized `latency_records` row with `source_ref`, `source_sha256`, `site`, `task_family`, `verified_setup_id`, `targets_frozen_utc`, and `targets`. Freeze the targets before `measurement.start_utc`; the exact target fields are `end_to_end_p95_max_ms`, `end_to_end_p99_max_ms`, and `queue_p95_max_ms`. The telemetry export also binds a `planned_sample_ids` inventory and `sample_plan_frozen_utc`; packet replay requires the plan time to precede the frozen measurement window and the observed IDs to match exactly. The signed report compares recomputed percentiles with those operator-declared limits and records `MEETS_PREDECLARED_TARGETS` or `MISSES_PREDECLARED_TARGETS`. Packet build and offline verification rerun the latency reconciler, bind its exact summary into the signed report, and require the telemetry scope to match the frozen measurement. The latency decision remains separate from cost readiness and does not authenticate any claim. If a packet declares latency sources but their completeness assertion is false, the verifier rejects reviewer outcome `ACCEPT`; `ACKNOWLEDGE_UNKNOWN` remains available. `ACCEPT` is also rejected when any declared scope misses its predeclared latency targets. An `ACCEPT` over a packet with latency sources therefore covers structurally complete data meeting operator-declared limits, not the limits’ appropriateness, source truth, or representativeness. No latency values from the synthetic tests or template are observations about WorldOS.
+The CLI rejects duplicate JSON keys and sample IDs, unknown fields, invalid or out-of-window timestamps, negative/non-finite values, queue time greater than end-to-end time, symlinked/non-regular inputs, and files over 5 MiB. It records the exact input SHA-256, uses nearest-rank percentiles, and creates a private report without overwrite. `READY_FOR_REVIEW` means only that the supplied input asserts completeness, all planned IDs appear exactly once, and structural checks pass. The report keeps source authenticity, representativeness, and independent-review flags false; it does not verify a setup identity, safety event, or physical result. To bind the telemetry into the signed economics packet, add a normalized `latency_records` row with `source_ref`, `source_sha256`, `site`, `task_family`, `verified_setup_id`, `targets_frozen_utc`, `targets`, the three signed-freeze source references and hashes, and `freeze_principal`. Packet replay requires the signed freeze to match the cost measurement, telemetry scope, targets, sample IDs, and freeze timestamp. The signed report compares recomputed percentiles with the operator-declared limits and records `MEETS_PREDECLARED_TARGETS` or `MISSES_PREDECLARED_TARGETS`. The latency decision remains separate from cost readiness and does not authenticate any claim. If a packet declares latency sources but their completeness assertion is false, the verifier rejects reviewer outcome `ACCEPT`; `ACKNOWLEDGE_UNKNOWN` remains available. `ACCEPT` is also rejected when any declared scope misses its predeclared latency targets. An `ACCEPT` over a packet with latency sources therefore covers structurally complete data meeting operator-declared limits, not the limits’ appropriateness, source truth, or representativeness. No latency values from the synthetic tests or template are observations about WorldOS.
 
 ## Reconcile after measurement
 

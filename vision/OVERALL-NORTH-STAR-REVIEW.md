@@ -497,10 +497,18 @@ Normalized latency scopes now bind operator-declared p95 end-to-end, p99 end-to-
 
 Latency telemetry now carries a unique non-PII planned sample-ID inventory and a freeze timestamp before the declared measurement window. The reconciler rejects unplanned observations, keeps the result `UNKNOWN` when planned observations are missing, and reports the exact inventory difference. This makes operator completeness assertions inspectable and replayable but cannot authenticate the plan timestamp, prove that IDs map to real requests, or establish a representative sampling frame.
 
+
+### 6.146 Bind premeasurement latency scope with a detached signature
+
+Added a canonical latency-freeze record and verifier for the frozen measurement scope, UTC window, target limits, and planned sample IDs. The signed economics packet now binds the exact freeze record, detached OpenSSH signature, and caller-pinned allowed-signers bytes; replay compares signature, signer principal, scope, targets, sample plan, and freeze time with the telemetry and cost measurement. Freeze signer and packet preparer must differ. This verifies configured-key possession and byte consistency only. The declared time is not trusted-timestamped; real-world identity, pre-window custody, target appropriateness, representativeness, and field truth remain unverified.
+
 | Source | SHA-256 | Inspection scope |
+| `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
+| `deploy/economics/latency_freeze.py` | `bec9629e76acc4e04c6a067a40008f95d2a4f0def133e28107308941b2a6028f` | `complete_source_read` |
+| `deploy/economics/latency-freeze.template.json` | `cf5477ae022386c75d059fc6ed3b77d3993bc45bab3c65c467827f9367e2f067` | `complete_source_read` |
 | `deploy/economics/latency-samples.template.json` | `eec6b22a2b9eb6bb6b91b4f70bb8ccc1d81b0cdde1beb041de6161cc1f08bc35` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile_latency.py` | `ab2d0315990a55f43d1bfdb00ea6a590c7e80b60de26b93facb96f669ff0a22f` | `complete_source_read` |
-| `deploy/economics/reconcile_latency.py` | `757040487103207eed009956dc2886ec16d32ce22306c2306c8f02a295b9c4e9` | `complete_source_read` |
+| `deploy/economics/reconcile_latency.py` | `042feac3ac62127bd3b4b84ca92073b7aa666d275af1faac109037118d8ae3e5` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `809e0f0e56d5b22568c4889f7c1e17f5a0f4f26416d589181b3a02e56bbb669f` | `complete_source_read` |
 | `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
 | `platform/backend/tests/test_compute_budget.py` | `f5ae6a5412d94b8939a1a8fc57b8892e077c353415833ac8353e99f85438e08a` | `complete_source_read` |
@@ -706,10 +714,10 @@ Latency telemetry now carries a unique non-PII planned sample-ID inventory and a
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8a740aa5976eea87c0e8e793777415f76115d38f598500f465b034043b637a9b` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `2bd05b57240f6066d6f39013015f177401be53706ebb78537a7a9c0861a6d80a` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `c5533ad39ff42001bdab8f6670850574935246d8a3310991695d35000ceccfc6` | `complete_source_read` |
+| `deploy/economics/README.md` | `7f6ed22059a17cf172917b809b2b69ee3f1e9209cde9f09a05c6f3bbd928bf8e` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `aef47cb59c57f630a7c47800dc8ea42312f8dedcef28b4755a8a780c8eb23a0a` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |
@@ -717,9 +725,9 @@ Latency telemetry now carries a unique non-PII planned sample-ID inventory and a
 | `deploy/economics/tests/test_retention_review.py` | `3cb7158a1cf56316d6b1c57ea8c296353cdb82a5083390c3b563a37792ff0f38` | `complete_source_read` |
 | `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
-| `deploy/economics/tests/test_evidence_bundle.py` | `ca86dfb5507041a99ec5065c54914cfbf6180b6a4dab4289efc045b05ed2ee39` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `46ceb9680f78d5b9b0f8bbc0e4b35d677145a8ce618541d43da4797b30e46308` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `627e39e75f8ea86e9d6c1e54267c2df66eb7f941f96d6885f0a6b88374f4c578` | `complete_source_read` |
+| `deploy/economics/tests/test_evidence_bundle.py` | `645074d2ce97e2da632b7da5ee0e0ea83a37ad1a355465abf4ea33f6461f0d9f` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `0b33bed0de1557945ab6cf83d426ea96bba557c7aa8c43061dbd5fc12f195c1a` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `20841812942dae4fd39c237ac8fae735dc29036bebf99bf24fae1e93ecba00c2` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |

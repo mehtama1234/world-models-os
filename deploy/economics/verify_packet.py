@@ -24,6 +24,7 @@ from typing import Any
 import reconcile
 import cost_source
 import reconcile_latency
+import latency_freeze
 
 PACKET_NAMESPACE = "worldos-economics-packet-v1"
 REVIEW_NAMESPACE = "worldos-economics-review-v1"
@@ -150,6 +151,9 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
         ("receipts", "evidence_ref", "evidence_sha256"),
         ("cost_records", "allocation_basis_ref", "allocation_basis_sha256"),
         ("latency_records", "source_ref", "source_sha256"),
+        ("latency_records", "freeze_ref", "freeze_sha256"),
+        ("latency_records", "freeze_signature_ref", "freeze_signature_sha256"),
+        ("latency_records", "freeze_policy_ref", "freeze_policy_sha256"),
     ):
         rows = measurement.get(group, [])
         if not isinstance(rows, list):
@@ -167,7 +171,9 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
     return expected
 
 
-def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str, bytes]) -> tuple[bytes, list[dict[str, Any]]]:
+def _reconciliation_report_bytes(
+    measurement: Any, source_bytes_by_ref: dict[str, bytes], preparer_principal: str | None = None,
+) -> tuple[bytes, list[dict[str, Any]]]:
     """Bind deterministic cost and telemetry summaries into one review report."""
     base = reconcile.reconcile(measurement)
     latency_reports = []
@@ -180,7 +186,9 @@ def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str
     for index, row in enumerate(rows):
         expected_fields = {
             "source_ref", "source_sha256", "site", "task_family", "verified_setup_id",
-            "targets_frozen_utc", "targets",
+            "targets_frozen_utc", "targets", "freeze_ref", "freeze_sha256",
+            "freeze_signature_ref", "freeze_signature_sha256", "freeze_policy_ref",
+            "freeze_policy_sha256", "freeze_principal",
         }
         if not isinstance(row, dict) or set(row) != expected_fields:
             raise ValueError(f"latency_records[{index}] fields do not match the normalized latency reference schema")
@@ -198,6 +206,29 @@ def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str
             raise ValueError(f"latency_records[{index}] source reconciliation failed: {report.get('errors')}")
         if report.get("source_sha256") != row["source_sha256"]:
             raise ValueError(f"latency_records[{index}] source digest does not match exact telemetry bytes")
+        staged = {}
+        for ref_field, digest_field, label in (
+            ("freeze_ref", "freeze_sha256", "freeze record"),
+            ("freeze_signature_ref", "freeze_signature_sha256", "freeze signature"),
+            ("freeze_policy_ref", "freeze_policy_sha256", "freeze signer policy"),
+        ):
+            source_ref, declared = row.get(ref_field), row.get(digest_field)
+            source_raw = source_bytes_by_ref.get(source_ref) if isinstance(source_ref, str) else None
+            if source_raw is None or not isinstance(declared, str) or hashlib.sha256(source_raw).hexdigest() != declared:
+                raise ValueError(f"latency_records[{index}] {label} bytes or digest are invalid")
+            staged[label] = source_raw
+        freeze_report = latency_freeze.verify_freeze_bytes(
+            staged["freeze record"], staged["freeze signature"], staged["freeze signer policy"],
+            row["freeze_policy_sha256"], row["freeze_principal"],
+        )
+        if preparer_principal is not None and row["freeze_principal"] == preparer_principal:
+            raise ValueError(f"latency_records[{index}] freeze principal must differ from packet preparer")
+        for field in ("measurement_id", "deployment_id", "source_commit", "policy_revision", "start_utc", "end_utc"):
+            if freeze_report.get(field) != metadata.get(field):
+                raise ValueError(f"latency_records[{index}] signed freeze {field} differs from the frozen measurement")
+        for field in ("site", "task_family", "verified_setup_id"):
+            if freeze_report.get(field) != row.get(field):
+                raise ValueError(f"latency_records[{index}] signed freeze {field} differs from the telemetry scope")
         for field in ("measurement_id", "deployment_id", "source_commit", "policy_revision", "start_utc", "end_utc"):
             if report.get(field) != metadata.get(field):
                 raise ValueError(f"latency_records[{index}] {field} differs from the frozen cost measurement")
@@ -228,6 +259,15 @@ def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str
                 normalized_targets[field] = value
             except (InvalidOperation, ValueError):
                 raise ValueError(f"latency_records[{index}].targets.{field} must be a finite non-negative limit") from None
+        if (freeze_report["freeze_sha256"] != row["freeze_sha256"]
+                or freeze_report["frozen_utc"] != frozen
+                or report.get("sample_plan_frozen_utc") != freeze_report["frozen_utc"]
+                or freeze_report["target_sha256"] != hashlib.sha256(json.dumps(
+                    {key: str(value) for key, value in sorted(normalized_targets.items())},
+                    sort_keys=True, separators=(",", ":"),
+                ).encode()).hexdigest()
+                or freeze_report["planned_sample_ids_sha256"] != report.get("planned_sample_ids_sha256")):
+            raise ValueError(f"latency_records[{index}] signed freeze does not match targets, sample plan, or freeze time")
         evaluation = "UNKNOWN"
         if report["status"] == "READY_FOR_REVIEW":
             checks = {
@@ -239,6 +279,7 @@ def _reconciliation_report_bytes(measurement: Any, source_bytes_by_ref: dict[str
         report["targets_frozen_utc"] = frozen
         report["targets"] = {key: str(value) for key, value in normalized_targets.items()}
         report["target_evaluation"] = evaluation
+        report["freeze_report"] = freeze_report
         latency_reports.append({"source_ref": ref, **report})
     latency_status = (
         "READY_FOR_REVIEW" if latency_reports and all(r["status"] == "READY_FOR_REVIEW" for r in latency_reports)
@@ -321,7 +362,7 @@ def build_packet(
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
-    report_bytes, _ = _reconciliation_report_bytes(measurement, source_bytes_by_ref)
+    report_bytes, _ = _reconciliation_report_bytes(measurement, source_bytes_by_ref, preparer_principal)
     packet = {
         "schema_version": 1,
         "measurement_input_sha256": hashlib.sha256(measurement_bytes).hexdigest(),
@@ -459,7 +500,9 @@ def verify_packet(
             raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
         cost_source_reports.append({"source_ref": row["source_ref"], **checked})
 
-    rendered, latency_reports = _reconciliation_report_bytes(measurement, source_bytes_by_ref)
+    rendered, latency_reports = _reconciliation_report_bytes(
+        measurement, source_bytes_by_ref, packet.get("preparer_principal"),
+    )
     reconciled = _json_bytes(rendered, "reconciliation report")
     report_sha256 = hashlib.sha256(rendered).hexdigest()
     if packet["reconciliation_report_sha256"] != report_sha256:
