@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from trial_archive_review import create_review, verify_review
+
+
+class TrialArchiveReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="worldos-trial-review-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.root.chmod(0o700)
+        self.key = self.root / "reviewer-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.key)], check=True)
+        public = Path(str(self.key) + ".pub").read_text().split()
+        self.principal = "independent-reviewer"
+        self.policy = self.root / "reviewers"
+        self.policy.write_text(f"{self.principal} {public[0]} {public[1]}\n")
+        self.policy.chmod(0o600)
+        self.policy_sha = hashlib.sha256(self.policy.read_bytes()).hexdigest()
+        self.report = self.root / "ready-report.json"
+        self.report.write_text(json.dumps({"schema": "worldos-trial-archive-retention-verification/v1",
+            "decision": "READY_FOR_INDEPENDENT_REVIEW", "archive_sha256": "a" * 64}, sort_keys=True, indent=2) + "\n")
+        self.review = self.root / "review.json"
+
+    def _create(self, decision="ACCEPT"):
+        return create_review(self.report, self.review, self.key, principal=self.principal,
+            policy_sha256=self.policy_sha, decision=decision, observed_utc="2026-12-07T12:00:00Z",
+            qualification_ref="governed-qualification-record", rationale_ref="review-notes-009")
+
+    def _verify(self):
+        return verify_review(self.report, self.review, self.policy,
+            expected_principal=self.principal, expected_policy_sha256=self.policy_sha)
+
+    def test_signed_accept_receipt_binds_exact_ready_report(self):
+        self._create()
+        result = self._verify()
+        self.assertTrue(result["signature_verified"])
+        self.assertFalse(result["reviewer_identity_verified"])
+        self.assertFalse(result["reviewer_qualification_verified"])
+        self.assertFalse(result["assertions_authenticated"])
+
+    def test_hold_is_a_valid_signed_review_decision(self):
+        self._create("HOLD")
+        self.assertEqual(self._verify()["decision"], "HOLD")
+
+    def test_changed_report_bytes_break_binding(self):
+        self._create()
+        self.report.write_text(self.report.read_text() + " ")
+        with self.assertRaisesRegex(ValueError, "exact ready report"):
+            self._verify()
+
+    def test_nonready_report_cannot_be_reviewed(self):
+        value = json.loads(self.report.read_text())
+        value["decision"] = "NOT_RUN"
+        self.report.write_text(json.dumps(value))
+        with self.assertRaisesRegex(ValueError, "only for a READY"):
+            self._create()
+
+    def test_caller_policy_pin_is_required(self):
+        self._create()
+        with self.assertRaisesRegex(ValueError, "policy digest does not match"):
+            verify_review(self.report, self.review, self.policy, expected_principal=self.principal,
+                          expected_policy_sha256="0" * 64)
+
+
+if __name__ == "__main__":
+    unittest.main()

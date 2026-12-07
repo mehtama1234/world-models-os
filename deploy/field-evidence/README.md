@@ -215,6 +215,32 @@ python3 deploy/field-evidence/trial_archive_retention.py \
 
 The verifier replays both source and retrieved archives, compares their exact bytes, checks the declared version, protection window, and capture digests, and emits `READY_FOR_INDEPENDENT_REVIEW` only when the handoff fields are complete. The captures and record remain operator-supplied assertions. Even a ready report sets provider authenticity, off-host retention, operator identity, reviewer identity, and physical-evidence authenticity to false; it is not a storage-provider check or a qualified human review. Incomplete records remain `NOT_RUN`.
 
+## Sign an independent review decision for a retention handoff
+
+Once the retention verifier emits `READY_FOR_INDEPENDENT_REVIEW`, an authorized reviewer can sign an `ACCEPT` or `HOLD` receipt that pins the exact report bytes. Keep the review key and reviewer allowlist in the governed review boundary. Pin the allowlist digest independently when verifying:
+
+```bash
+python3 deploy/field-evidence/trial_archive_review.py create \
+  --report /secure/governed/study/trial-archive-retention-report.json \
+  --output /secure/governed/study/trial-archive-review.json \
+  --key /secure/governed/keys/retention-reviewer-key \
+  --principal independent-reviewer \
+  --policy-sha256 GOVERNED_RETENTION_REVIEWERS_SHA256 \
+  --decision ACCEPT \
+  --observed-utc 2026-12-07T12:00:00Z \
+  --qualification-ref governed-qualification-record-ref \
+  --rationale-ref governed-review-notes-ref
+
+python3 deploy/field-evidence/trial_archive_review.py verify \
+  --report /secure/governed/study/trial-archive-retention-report.json \
+  --review /secure/governed/study/trial-archive-review.json \
+  --allowed-signers /secure/governed/keys/retention-reviewers \
+  --principal independent-reviewer \
+  --policy-sha256 GOVERNED_RETENTION_REVIEWERS_SHA256
+```
+
+The verifier rejects non-ready reports, changed report bytes, policy mismatches, and invalid signatures. The receipt binds an operator-supplied reviewer decision and references only. `signature_verified` means the signature matched the caller-pinned key policy; real reviewer identity, qualification, independence, provider behavior, off-host retention, and the truth of assertions remain unverified. An `ACCEPT` is not authorization to enable claims or treat field outcomes as established.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:
