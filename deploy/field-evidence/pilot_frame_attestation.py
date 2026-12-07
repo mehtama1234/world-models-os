@@ -6,9 +6,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +24,8 @@ NAMESPACE = "worldos-pilot-frame-attestation-v1"
 FIELD = "attestation"
 MAX_BYTES = 16 * 1024 * 1024
 MAX_KEY_BYTES = 1024 * 1024
+MAX_TIMESTAMP_BYTES = 5 * 1024 * 1024
+TIMESTAMP_TIME = re.compile(r"^Time stamp:\s*(.+?)\s*$", re.MULTILINE)
 PROTOCOL_FIELDS = {
     "pilot_key", "site", "task_family", "agreement_ref", "consent_record_ref", "privacy_review_ref",
     "retention_policy_ref", "frame_source", "max_field_failure_rate", "max_miss_rate", "pair_cap",
@@ -182,6 +188,102 @@ def verify_attestation(attestation: dict[str, Any], protocol: dict[str, Any],
             raise ValueError(f"pilot frame signature verification failed: {type(exc).__name__}") from exc
     if result.returncode:
         raise ValueError("pilot frame signature verification failed")
+
+
+def verify_timestamp_bytes(attestation_bytes: bytes, token_bytes: bytes, tsa_certificate_bytes: bytes,
+                           tsa_certificate_sha256: str, request_bytes: bytes,
+                           request_sha256: str, openssl: str = "openssl") -> dict[str, Any]:
+    """Verify a pinned RFC 3161 token over exact frame-attestation bytes and request."""
+    sources = (attestation_bytes, token_bytes, tsa_certificate_bytes, request_bytes)
+    if any(not isinstance(value, bytes) or len(value) > MAX_TIMESTAMP_BYTES for value in sources):
+        raise ValueError("pilot frame timestamp inputs must be bounded byte strings")
+    for pin, label in ((tsa_certificate_sha256, "TSA certificate"),
+                       (request_sha256, "timestamp request")):
+        if not isinstance(pin, str) or not re.fullmatch(r"[0-9a-f]{64}", pin):
+            raise ValueError(f"{label} pin must be lowercase SHA-256")
+    cert_sha = hashlib.sha256(tsa_certificate_bytes).hexdigest()
+    request_sha = hashlib.sha256(request_bytes).hexdigest()
+    if cert_sha != tsa_certificate_sha256:
+        raise ValueError("TSA certificate does not match the caller-pinned SHA-256")
+    if request_sha != request_sha256:
+        raise ValueError("timestamp request does not match the caller-pinned SHA-256")
+    if not shutil.which(openssl):
+        raise ValueError("OpenSSL executable is unavailable")
+    with tempfile.TemporaryDirectory(prefix="worldos-pilot-frame-timestamp-") as directory:
+        root = Path(directory)
+        attestation_path, token_path = root / "attestation.json", root / "timestamp.tsr"
+        cert_path, request_path = root / "tsa.pem", root / "timestamp.tsq"
+        attestation_path.write_bytes(attestation_bytes)
+        token_path.write_bytes(token_bytes)
+        cert_path.write_bytes(tsa_certificate_bytes)
+        request_path.write_bytes(request_bytes)
+        env = {**os.environ, "LC_ALL": "C"}
+        try:
+            decoded = subprocess.run(
+                [openssl, "ts", "-reply", "-in", str(token_path), "-text"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=15, check=False, env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"OpenSSL timestamp decoding failed: {type(exc).__name__}") from exc
+        if decoded.returncode:
+            raise ValueError("OpenSSL could not decode the RFC 3161 response")
+        try:
+            decoded_request = subprocess.run(
+                [openssl, "ts", "-query", "-in", str(request_path), "-text"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=15, check=False, env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"OpenSSL timestamp request decoding failed: {type(exc).__name__}") from exc
+        if decoded_request.returncode or not re.search(
+                r"^Nonce:\s*.+$", decoded_request.stdout.decode("utf-8", errors="replace"), re.MULTILINE):
+            raise ValueError("RFC 3161 request must decode and contain a nonce")
+        match = TIMESTAMP_TIME.search(decoded.stdout.decode("utf-8", errors="replace"))
+        if not match:
+            raise ValueError("RFC 3161 response has no parseable generation time")
+        generated = None
+        for format_string in ("%b %d %H:%M:%S %Y GMT", "%b %d %H:%M:%S.%f %Y GMT"):
+            try:
+                generated = datetime.strptime(match.group(1), format_string).replace(tzinfo=timezone.utc)
+                break
+            except ValueError:
+                continue
+        if generated is None:
+            raise ValueError("RFC 3161 generation time has an unsupported format")
+        verify_args = [openssl, "ts", "-verify", "-attime", str(int(generated.timestamp())),
+                       "-data", str(attestation_path), "-in", str(token_path), "-CAfile", str(cert_path)]
+        try:
+            verified = subprocess.run(
+                verify_args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=15, check=False, env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"OpenSSL timestamp verification failed: {type(exc).__name__}") from exc
+        if verified.returncode:
+            raise ValueError("RFC 3161 signature, attestation imprint, or pinned TSA chain failed")
+        try:
+            request_verified = subprocess.run(
+                [openssl, "ts", "-verify", "-attime", str(int(generated.timestamp())),
+                 "-queryfile", str(request_path), "-in", str(token_path), "-CAfile", str(cert_path)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=15, check=False, env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"OpenSSL timestamp request verification failed: {type(exc).__name__}") from exc
+        if request_verified.returncode:
+            raise ValueError("RFC 3161 response does not match the caller-pinned request")
+    return {
+        "generation_time_utc": generated.isoformat().replace("+00:00", "Z"),
+        "timestamp_token_sha256": hashlib.sha256(token_bytes).hexdigest(),
+        "tsa_certificate_sha256": cert_sha,
+        "timestamp_request_sha256": request_sha,
+        "attestation_file_sha256": hashlib.sha256(attestation_bytes).hexdigest(),
+        "timestamp_signature_verified": True,
+        "request_nonce_verified": True,
+        "tsa_identity_independently_verified": False,
+        "tsa_clock_independently_verified": False,
+    }
 
 
 def _read_json(path: Path) -> dict[str, Any]:

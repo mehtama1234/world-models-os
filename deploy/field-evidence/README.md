@@ -426,7 +426,16 @@ python3 deploy/field-evidence/export_pilot_field_ledger.py \
   --frame-allowed-signers-sha256 '<out-of-band allowed-signers SHA-256>'
 ```
 
-OpenSSH verification confirms configured-key possession over matching scope bytes only. The ledger records the attestation and signer-policy digests, while signer identity, signature time, frame-source truth, frame completeness, and representativeness stay false. A custodian could sign after outcomes; prove that a record existed before collection with a separately governed trusted timestamp or append-only service. This attestation does not replace an independent audit of the source register.
+OpenSSH verification confirms configured-key possession over matching scope bytes only. The ledger records the attestation and signer-policy digests, while signer identity, signature time, frame-source truth, frame completeness, and representativeness stay false. To timestamp the exact signed file, create an RFC 3161 query and retain the exact query, response, and caller-pinned TSA certificate in the governed evidence boundary:
+
+```sh
+umask 077
+openssl ts -query -data /secure/governed/pilot/pilot-frame-attestation.json -sha256 -cert \\
+  -out /secure/governed/pilot/pilot-frame.tsq
+# Submit pilot-frame.tsq to the governed TSA and save its RFC 3161 response as pilot-frame.tsr.
+```
+
+Pass all timestamp inputs and out-of-band SHA-256 pins on both ledger creation and verification using `--frame-timestamp-token`, `--frame-timestamp-tsa-certificate`, `--frame-timestamp-tsa-certificate-sha256`, `--frame-timestamp-request`, and `--frame-timestamp-request-sha256`. Timestamped evidence produces ledger schema v3; indexes accept v1, v2, and v3. The exporter checks the token over the exact attestation bytes, verifies the exact saved request including its nonce, and records the token generation time and a comparison to the pilot's reported `frozen_at` only when that value parses as a timezone-aware timestamp. That comparison is against an unsigned reported time. It does not authenticate the pilot freeze time, TSA identity or clock quality, signer identity, frame-source truth, frame completeness, or representativeness. The timestamp does not replace an independent audit of the source register.
 
 The exporter emits pilot field ledger schema v2. Its verifier still accepts historical v1 ledgers, including the original shape and the later shape that recorded deterministic sample replay. When verifying an old v1 ledger, do not supply frame-attestation options; signed frame evidence requires a v2 ledger so its digests are recorded.
 

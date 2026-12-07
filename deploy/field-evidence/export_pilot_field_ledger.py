@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,12 @@ from secure_file_paths import read_bounded_regular_file, write_private_file_excl
 BACKEND_PATH = Path(__file__).resolve().parents[2] / "platform" / "backend"
 sys.path.insert(0, str(BACKEND_PATH))
 from app.engines.pilot_sampling import ALGORITHM as PILOT_SAMPLE_ALGORITHM, sample_indices
-from pilot_frame_attestation import verify_attestation as verify_pilot_frame_attestation
+from pilot_frame_attestation import (verify_attestation as verify_pilot_frame_attestation,
+                                     verify_timestamp_bytes as verify_pilot_frame_timestamp)
 
 
 LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v2"
+TIMESTAMP_LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v3"
 LEGACY_LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v1"
 MAX_INPUT_BYTES = 64 * 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -83,14 +86,17 @@ def _serialize(value: dict[str, Any]) -> bytes:
 def _ledger_matches(saved: dict[str, Any], expected: dict[str, Any], require_v2: bool = False) -> bool:
     if saved == expected:
         return True
-    if require_v2 or saved.get("schema") != LEGACY_LEDGER_SCHEMA:
+    if require_v2 or saved.get("schema") not in {LEGACY_LEDGER_SCHEMA, LEDGER_SCHEMA}:
         return False
     # Version 1 files exist both before and after sampling replay was added.
     # Reconstruct both exact historic shapes so upgrades do not strand them.
-    for omitted in ({"frame_attestation"}, {"frame_attestation", "selection_replay"}):
+    historic_shapes = [({"frame_attestation"}, LEGACY_LEDGER_SCHEMA),
+                       ({"frame_attestation", "selection_replay"}, LEGACY_LEDGER_SCHEMA),
+                       ({"frame_attestation_timestamp"}, LEDGER_SCHEMA)]
+    for omitted, historic_schema in historic_shapes:
         core = {key: value for key, value in expected.items()
                 if key not in omitted and key != "ledger_sha256"}
-        core["schema"] = LEGACY_LEDGER_SCHEMA
+        core["schema"] = historic_schema
         legacy = {**core, "ledger_sha256": _digest(core)}
         if saved == legacy:
             return True
@@ -474,7 +480,8 @@ def _load(path: Path, label: str = "pilot receipt") -> tuple[bytes, dict[str, An
 
 def export(receipt_bytes: bytes, receipt: dict[str, Any], frame_attestation: dict[str, Any] | None = None,
            frame_allowed_signers: Path | None = None, frame_principal: str | None = None,
-           frame_allowed_signers_sha256: str | None = None) -> dict[str, Any]:
+           frame_allowed_signers_sha256: str | None = None, frame_attestation_bytes: bytes | None = None,
+           timestamp_evidence: dict[str, Any] | None = None) -> dict[str, Any]:
     report_keys = ("pilot", "jobs", "collection_complete", "scores", "hours_reduction")
     if "baseline_comparisons" in receipt:
         report_keys += ("baseline_comparisons",)
@@ -506,6 +513,22 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any], frame_attestation: dic
         verify_pilot_frame_attestation(frame_attestation, pilot_protocol, frame_allowed_signers,
                                        frame_principal, frame_allowed_signers_sha256)
         frame_attestation_status = "CONFIGURED_KEY_SIGNATURE_VERIFIED_SCOPE_MATCHED"
+    if timestamp_evidence is not None and (frame_attestation is None or frame_attestation_bytes is None):
+        raise ValueError("frame timestamp evidence requires the exact signed frame-attestation file")
+    if timestamp_evidence is not None:
+        timestamp_evidence = dict(timestamp_evidence)
+        frozen_at = pilot.get("frozen_at")
+        comparison = None
+        if isinstance(frozen_at, str):
+            try:
+                reported_freeze = datetime.fromisoformat(frozen_at.replace("Z", "+00:00"))
+                generated = datetime.fromisoformat(timestamp_evidence["generation_time_utc"].replace("Z", "+00:00"))
+                if reported_freeze.tzinfo is not None and generated.tzinfo is not None:
+                    comparison = generated < reported_freeze
+            except (ValueError, KeyError, TypeError):
+                pass
+        timestamp_evidence["timestamp_precedes_reported_pilot_frozen_at"] = comparison
+        timestamp_evidence["reported_pilot_frozen_at"] = frozen_at if isinstance(frozen_at, str) else None
     protocol_batches = pilot_protocol.get("batches")
     sample_size = pilot_protocol.get("sample_size")
     sampling_present = "sampling" in pilot
@@ -635,7 +658,7 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any], frame_attestation: dic
                      "sample_size": len(sample), "opportunities": opportunities})
 
     core = {
-        "schema": LEDGER_SCHEMA,
+        "schema": TIMESTAMP_LEDGER_SCHEMA if timestamp_evidence is not None else LEDGER_SCHEMA,
         "decision": "EXPORTED_UNVERIFIED",
         "pilot_ref": pilot_id,
         "receipt_ref": receipt_id,
@@ -661,6 +684,7 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any], frame_attestation: dic
             "frame_completeness_verified": False,
             "representativeness_verified": False,
         },
+        **({"frame_attestation_timestamp": timestamp_evidence} if timestamp_evidence is not None else {}),
         "jobs": rows,
         "scope": "This ledger binds a saved unsigned pilot receipt to its frozen sampled run references and locally recorded observation payloads. It does not authenticate the API response, operators, source bytes, physical outcomes, consent/privacy/retention, or sampling frame.",
     }
@@ -678,6 +702,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frame-allowed-signers", type=Path, help="caller-pinned OpenSSH allowed-signers policy")
     parser.add_argument("--frame-principal", help="expected frame signer principal")
     parser.add_argument("--frame-allowed-signers-sha256", help="out-of-band SHA-256 pin for frame signer policy")
+    parser.add_argument("--frame-timestamp-token", type=Path, help="optional RFC 3161 response over exact attestation bytes")
+    parser.add_argument("--frame-timestamp-tsa-certificate", type=Path, help="caller-pinned TSA certificate")
+    parser.add_argument("--frame-timestamp-tsa-certificate-sha256", help="out-of-band TSA certificate SHA-256")
+    parser.add_argument("--frame-timestamp-request", type=Path, help="exact RFC 3161 request sent to the TSA")
+    parser.add_argument("--frame-timestamp-request-sha256", help="out-of-band exact timestamp request SHA-256")
     args = parser.parse_args(argv)
     try:
         raw, receipt = _load(args.receipt)
@@ -685,9 +714,26 @@ def main(argv: list[str] | None = None) -> int:
                       args.frame_allowed_signers_sha256)
         if any(value is not None for value in frame_args) and not all(value is not None for value in frame_args):
             raise ValueError("frame attestation verification requires all four --frame-* options")
-        _, frame_attestation = _load(args.frame_attestation, "pilot frame attestation") if args.frame_attestation else (None, None)
+        frame_raw, frame_attestation = _load(args.frame_attestation, "pilot frame attestation") if args.frame_attestation else (None, None)
+        timestamp_args = (args.frame_timestamp_token, args.frame_timestamp_tsa_certificate,
+                          args.frame_timestamp_tsa_certificate_sha256, args.frame_timestamp_request,
+                          args.frame_timestamp_request_sha256)
+        if any(value is not None for value in timestamp_args) and not all(value is not None for value in timestamp_args):
+            raise ValueError("frame timestamp verification requires all five --frame-timestamp options")
+        timestamp_evidence = None
+        if all(value is not None for value in timestamp_args):
+            if frame_raw is None:
+                raise ValueError("frame timestamp verification requires --frame-attestation")
+            token = read_bounded_regular_file(args.frame_timestamp_token, MAX_INPUT_BYTES, "RFC 3161 token")
+            certificate = read_bounded_regular_file(args.frame_timestamp_tsa_certificate, MAX_INPUT_BYTES, "TSA certificate")
+            request = read_bounded_regular_file(args.frame_timestamp_request, MAX_INPUT_BYTES, "RFC 3161 request")
+            timestamp_evidence = verify_pilot_frame_timestamp(
+                frame_raw, token, certificate, args.frame_timestamp_tsa_certificate_sha256,
+                request, args.frame_timestamp_request_sha256,
+            )
         expected = export(raw, receipt, frame_attestation, args.frame_allowed_signers,
-                          args.frame_principal, args.frame_allowed_signers_sha256)
+                          args.frame_principal, args.frame_allowed_signers_sha256, frame_raw,
+                          timestamp_evidence)
         if args.create:
             if args.output is None:
                 raise ValueError("--output is required with --create")

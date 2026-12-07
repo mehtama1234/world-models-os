@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `08cf236260498ffe5fe4795d05ab295f5dfa3827e48e1be0098b5e80a9e5466c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `08cf236260498ffe5fe4795d05ab295f5dfa3827e48e1be0098b5e80a9e5466c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `08cf236260498ffe5fe4795d05ab295f5dfa3827e48e1be0098b5e80a9e5466c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `08cf236260498ffe5fe4795d05ab295f5dfa3827e48e1be0098b5e80a9e5466c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -593,11 +593,11 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `a1534211a928f72fb9b9592ff0cd1960beeb9277d14b56b7cbf22174d31dda1b` | `complete_source_read` |
-| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `af957df9526e652ad1e7297047eb16326d1a6367c479634afb98ee01553aa9ab` | `complete_source_read` |
-| `deploy/field-evidence/test_pilot_frame_attestation.py` | `81d5e2582d27a8709a619d32d3c344dc31f6bd2a1e2b569e2166f8db487ab8bd` | `complete_source_read` |
-| `deploy/field-evidence/pilot_frame_attestation.py` | `04f006b03d24ad357a738241dbb5a06136823b1f6da7afbefeb9db577668f85e` | `complete_source_read` |
-| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `a07a7b6d9f37a4c55b1616b527897ad0fee35f9937a52d20bfe2b7ca2b9a5d1b` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `e119b7432e9eac6f36a433dc713f362eeeead18354f47845478058e08839a184` | `complete_source_read` |
+| `deploy/field-evidence/test_export_pilot_field_ledger.py` | `0d395081574948efcac4e97351e869eceb99d947f88cfcf1aff187d5008e6b7f` | `complete_source_read` |
+| `deploy/field-evidence/test_pilot_frame_attestation.py` | `f155fe7c9eab6c6a96668439ee5abba92581c5abd4b0dc08bdcd32e1bbb63e45` | `complete_source_read` |
+| `deploy/field-evidence/pilot_frame_attestation.py` | `9c7d6362b9a6283c5ecba76fbefa3e80e68e0b70799f9461bef93703bdb6a283` | `complete_source_read` |
+| `deploy/field-evidence/build_pilot_episode_audit_index.py` | `4075af51fd63f27f596b21f0efd5e301d07e37452dd162e173b6defd0c6e84e8` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
 | `deploy/field-evidence/verify_pilot_evidence_bundle.py` | `376d44657e901e2df060cc9f37e5490eb4a4a35cfeb89087136481b580972fd5` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_pilot_evidence_bundle.py` | `1068aa02985429192b313701a3b82fff3012e9c793552db88eaebb670ca05bc5` | `complete_source_read` |
@@ -615,7 +615,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `8793d8ff632c90a25a3ea98150b40b16fdea38add785895c78e459b6cacb92dc` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `02813e85ec2edd2f8c5901994f0cfd35f49a268f6648896e98c6f23c72416803` | `complete_source_read` |
 | `deploy/field-evidence/seal_trial_evidence_bundle.py` | `660f22c228b9cacaf88040373ce2584bf9500f8a13a52950648800bd137cd117` | `complete_source_read` |
 | `deploy/field-evidence/test_seal_trial_evidence_bundle.py` | `83478af920d2a090fead6b5bc7681495f154d7e425192af72a1984bea95a73a7` | `complete_source_read` |
 | `deploy/field-evidence/trial-archive-retention-record.template.json` | `d93f7e57fbd5ae5be432ba1906348e60c6b8dd5fa721417862c0d7c336520f44` | `complete_source_read` |
@@ -770,7 +770,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `08cf236260498ffe5fe4795d05ab295f5dfa3827e48e1be0098b5e80a9e5466c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1055,3 +1055,7 @@ Retention-review assertion schema 3 includes the exact provider-recheck report d
 ### 6.139 Package PostgreSQL recovery evidence for offline review
 
 `recovery_record_bundle.py` creates a deterministic bounded ZIP containing the exact recovery record and every referenced staged evidence file, plus the detached review signature and allowlist when present. Offline verification checks an exact member inventory, caller-pinned allowlist digest and reviewer principal, record signature, every staged digest, and the existing recovery-record thresholds. A `PASS` requires a signed reviewer packet; the encrypted database backup remains in its separately managed store. This is offline consistency and configured-key-possession verification only. It does not authenticate the provider, deployment, human identity, qualification, or off-host custody.
+
+### 6.189 Bind a timestamp token to the signed pilot frame statement
+
+The offline pilot ledger can optionally verify an RFC 3161 response against the exact signed frame-attestation file, a caller-pinned TSA certificate, and the exact caller-pinned request bytes including its nonce. Timestamped records use ledger schema v3, record hashes and generation time, and remain indexable with v1/v2 compatibility. A comparison to `frozen_at` is emitted only against the pilot's unsigned reported timestamp; it does not authenticate that freeze time, TSA identity or clock, signer identity, frame-source truth, completeness, or representativeness. Local tests use synthetic inputs and a mocked OpenSSL verification response; no partner TSA, pilot source, or physical outcome has been checked. Claims remain draft-only.

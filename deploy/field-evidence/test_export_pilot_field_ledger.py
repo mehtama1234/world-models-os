@@ -144,11 +144,35 @@ class PilotFieldLedgerTests(unittest.TestCase):
             self.assertFalse(ledger["frame_attestation"]["freeze_time_authenticated"])
             self.assertFalse(ledger["frame_attestation"]["frame_completeness_verified"])
             self.assertFalse(ledger["frame_attestation"]["representativeness_verified"])
-
             saved["pilot"]["protocol"]["batches"][0]["field_frame"].append("run-c")
             raw, saved = reseal(saved)
             with self.assertRaisesRegex(ValueError, "content does not match"):
                 export(raw, saved, attestation, policy, principal, policy_sha256)
+
+    def test_timestamped_attestation_uses_v3_and_compares_only_to_reported_freeze_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw, saved = receipt()
+            saved["pilot"]["frozen_at"] = "2026-12-07T13:00:00Z"
+            raw, saved = reseal(saved)
+            key = root / "frame-key"
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                           check=True, capture_output=True)
+            public = Path(str(key) + ".pub").read_text().split()
+            policy = root / "allowed_signers"
+            policy.write_text(f"frame-custodian {public[0]} {public[1]}\n")
+            policy_sha = hashlib.sha256(policy.read_bytes()).hexdigest()
+            attestation = create_attestation(saved["pilot"]["protocol"], key, "frame-custodian", policy_sha)
+            frame_bytes = (json.dumps(attestation, sort_keys=True, indent=2) + "\n").encode()
+            evidence = {"generation_time_utc": "2026-12-07T12:00:00Z", "timestamp_signature_verified": True,
+                        "request_nonce_verified": True, "tsa_identity_independently_verified": False,
+                        "tsa_clock_independently_verified": False}
+            ledger = export(raw, saved, attestation, policy, "frame-custodian", policy_sha,
+                            frame_bytes, evidence)
+            self.assertEqual(ledger["schema"], "worldos-field-evidence-pilot-ledger/v3")
+            self.assertTrue(ledger["frame_attestation_timestamp"]["timestamp_precedes_reported_pilot_frozen_at"])
+            self.assertFalse(ledger["frame_attestation"]["freeze_time_authenticated"])
+
 
     def test_frame_attestation_arguments_must_be_complete(self):
         raw, saved = receipt()

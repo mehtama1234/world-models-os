@@ -4,7 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pilot_frame_attestation import create_attestation, verify_attestation
+from unittest.mock import patch
+
+from pilot_frame_attestation import create_attestation, verify_attestation, verify_timestamp_bytes
 
 
 def protocol():
@@ -41,6 +43,29 @@ def trust(root: Path):
 
 
 class PilotFrameAttestationTests(unittest.TestCase):
+    def test_rfc3161_verification_binds_exact_attestation_and_pinned_request(self):
+        attestation, token, certificate, request = b'{"signed":true}\n', b"token", b"certificate", b"request"
+        decoded = subprocess.CompletedProcess([], 0, b"Time stamp: Dec 07 12:00:00 2026 GMT\n", b"")
+        decoded_request = subprocess.CompletedProcess([], 0, b"Nonce: 0x1234\n", b"")
+        verified = subprocess.CompletedProcess([], 0, b"Verification: OK\n", b"")
+        with patch("pilot_frame_attestation.shutil.which", return_value="/usr/bin/openssl"), \
+             patch("pilot_frame_attestation.subprocess.run", side_effect=[decoded, decoded_request, verified, verified]) as run:
+            report = verify_timestamp_bytes(
+                attestation, token, certificate, hashlib.sha256(certificate).hexdigest(),
+                request, hashlib.sha256(request).hexdigest(),
+            )
+        self.assertEqual(report["generation_time_utc"], "2026-12-07T12:00:00Z")
+        self.assertEqual(report["attestation_file_sha256"], hashlib.sha256(attestation).hexdigest())
+        self.assertEqual(report["timestamp_request_sha256"], hashlib.sha256(request).hexdigest())
+        self.assertFalse(report["tsa_clock_independently_verified"])
+        self.assertIn("-data", run.call_args_list[2].args[0])
+        self.assertIn("-queryfile", run.call_args_list[3].args[0])
+
+    def test_rfc3161_rejects_wrong_caller_pinned_request(self):
+        with self.assertRaisesRegex(ValueError, "request does not match"):
+            verify_timestamp_bytes(b"frame", b"token", b"certificate", hashlib.sha256(b"certificate").hexdigest(),
+                                   b"request", "0" * 64)
+
     def test_signed_frame_scope_verifies_against_pinned_policy(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
