@@ -316,12 +316,105 @@ def verify_capture(*, archive_path: Path, capture_dir: Path, trust: dict[str, st
         "scope": "Local byte, declared-response consistency, and archive replay only. No AWS request was made; captures remain unauthenticated operator evidence."}
 
 
+def recheck_capture(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
+                    trust: dict[str, str], profile: str, region: str | None = None,
+                    aws_cli: str = "aws", report_out: Path | None = None) -> dict[str, Any]:
+    """Capture the same S3 version with a second AWS profile and compare offline."""
+    if not isinstance(profile, str) or not profile.strip():
+        raise CaptureError("an explicit second AWS CLI profile is required")
+    verify_capture(archive_path=archive_path, capture_dir=capture_dir, trust=trust)
+    original_manifest = _json(read_bounded_regular_file(capture_dir / "capture-manifest.json",
+        MAX_EVIDENCE_BYTES, "original capture manifest"), "original capture manifest")
+    original_provider = _json(read_bounded_regular_file(capture_dir / "provider-object.json",
+        MAX_PROVIDER_RESPONSE_BYTES, "original provider capture"), "original provider capture")
+    if profile == original_manifest.get("aws_profile"):
+        raise CaptureError("second AWS profile must differ from the original profile reference")
+    if region is None:
+        region = original_manifest.get("aws_region")
+    elif region != original_manifest.get("aws_region"):
+        raise CaptureError("second-profile recheck must use the original AWS region reference")
+    bucket, key, version = (original_manifest.get("bucket"), original_manifest.get("key"),
+                            original_manifest.get("version_id"))
+    if not all(isinstance(value, str) for value in (bucket, key, version)):
+        raise CaptureError("original capture does not identify one immutable S3 object version")
+    fresh_report = capture(archive_path=archive_path, output_dir=recheck_dir, bucket=bucket,
+        key=key, version_id=version, trust=trust, aws_cli=aws_cli, profile=profile, region=region)
+    result = verify_recheck_capture(archive_path=archive_path, capture_dir=capture_dir,
+        recheck_dir=recheck_dir, trust=trust)
+    if fresh_report.get("archive_sha256") != result.get("archive_sha256"):
+        raise CaptureError("fresh capture report archive digest changed during recheck")
+    if report_out is not None:
+        write_private_file_exclusive(report_out, _serialize(result), "trial archive AWS S3 recheck report")
+    return result
+
+
+def verify_recheck_capture(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
+                           trust: dict[str, str]) -> dict[str, Any]:
+    """Recompute a second-profile S3 recheck from two preserved capture directories."""
+    verify_capture(archive_path=archive_path, capture_dir=capture_dir, trust=trust)
+    verify_capture(archive_path=archive_path, capture_dir=recheck_dir, trust=trust)
+
+    def load(directory: Path, name: str, limit: int = MAX_PROVIDER_RESPONSE_BYTES) -> tuple[dict[str, Any], bytes]:
+        raw = read_bounded_regular_file(directory / name, limit, name)
+        return _json(raw, name), raw
+
+    original_manifest, original_manifest_raw = load(capture_dir, "capture-manifest.json", MAX_EVIDENCE_BYTES)
+    fresh_manifest, fresh_manifest_raw = load(recheck_dir, "capture-manifest.json", MAX_EVIDENCE_BYTES)
+    original_provider, _ = load(capture_dir, "provider-object.json")
+    fresh_provider, _ = load(recheck_dir, "provider-object.json")
+    original_access, _ = load(capture_dir, "access-policy.json")
+    fresh_access, _ = load(recheck_dir, "access-policy.json")
+    original_restore, _ = load(capture_dir, "restore.json")
+    fresh_restore, _ = load(recheck_dir, "restore.json")
+    original_caller = original_provider.get("caller_identity", {}).get("Arn")
+    fresh_caller = fresh_provider.get("caller_identity", {}).get("Arn")
+    if not isinstance(original_caller, str) or not isinstance(fresh_caller, str) or original_caller == fresh_caller:
+        raise CaptureError("second-profile recheck must report a different caller ARN")
+    if not fresh_manifest.get("aws_profile") or fresh_manifest.get("aws_profile") == original_manifest.get("aws_profile"):
+        raise CaptureError("second capture does not record a distinct AWS CLI profile reference")
+    if fresh_manifest.get("aws_region") != original_manifest.get("aws_region"):
+        raise CaptureError("second capture does not use the original AWS region reference")
+
+    def without_query_time(value: dict[str, Any], *, omit_identity: bool = False) -> dict[str, Any]:
+        result = {key: item for key, item in value.items() if key != "queried_utc"}
+        if omit_identity:
+            result.pop("caller_identity", None)
+        return result
+
+    if without_query_time(original_provider, omit_identity=True) != without_query_time(fresh_provider, omit_identity=True):
+        raise CaptureError("second-profile recheck observed different object protection or encryption state")
+    if without_query_time(original_access) != without_query_time(fresh_access):
+        raise CaptureError("second-profile recheck observed different public-access policy")
+    restore_fields = ("bucket", "key", "version_id", "retrieved_archive_sha256", "retrieved_archive_size_bytes")
+    if any(original_restore.get(field) != fresh_restore.get(field) for field in restore_fields):
+        raise CaptureError("second-profile recheck restored different S3 object bytes or version")
+    digest = original_manifest.get("archive_sha256")
+    report = {"schema": "worldos-trial-archive-s3-recheck/v1", "decision": "READY_FOR_INDEPENDENT_REVIEW",
+        "archive_sha256": digest, "bucket": original_manifest["bucket"], "key": original_manifest["key"],
+        "version_id": original_manifest["version_id"], "original_caller_principal": original_caller,
+        "recheck_caller_principal": fresh_caller, "original_profile_ref": original_manifest.get("aws_profile"),
+        "recheck_profile_ref": fresh_manifest["aws_profile"], "distinct_caller_claimed": True,
+        "object_protection_matches": True, "public_access_policy_matches": True,
+        "restored_archive_matches": True,
+        "original_capture_manifest_sha256": hashlib.sha256(original_manifest_raw).hexdigest(),
+        "recheck_capture_manifest_sha256": hashlib.sha256(fresh_manifest_raw).hexdigest(),
+        "provider_rechecked": True, "provider_responses_authenticated": False,
+        "offhost_retention_verified": False, "reviewer_identity_verified": False,
+        "reviewer_qualification_verified": False,
+        "scope": "A second AWS CLI profile produced locally consistent responses for the same pinned object version and archive bytes. Distinct profile and ARN claims do not authenticate separate people, accounts, AWS endpoints, provider responses, independence, or off-host custody."}
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-capture", action="store_true", help="offline replay of an existing capture; makes no AWS requests")
+    parser.add_argument("--recheck-capture", action="store_true", help="query and compare the same version under a second AWS profile")
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, help="new private output directory for live AWS capture")
     parser.add_argument("--capture-dir", type=Path, help="existing private capture directory for offline replay")
+    parser.add_argument("--recheck-output-dir", type=Path, help="new private directory for the second-profile capture")
+    parser.add_argument("--recheck-profile", help="separately configured AWS CLI profile for the second capture")
+    parser.add_argument("--report-out", type=Path, help="optional private no-overwrite path for the recheck report")
     parser.add_argument("--bucket")
     parser.add_argument("--key")
     parser.add_argument("--version-id")
@@ -337,13 +430,24 @@ def main(argv: list[str] | None = None) -> int:
         "seal_principal": args.seal_principal, "seal_policy_sha256": args.seal_policy_sha256}
     try:
         if args.verify_capture:
-            if args.output_dir or args.bucket or args.key or args.version_id or args.profile or args.region:
+            if (args.recheck_capture or args.output_dir or args.bucket or args.key or args.version_id
+                    or args.profile or args.region or args.recheck_output_dir or args.recheck_profile or args.report_out):
                 raise CaptureError("offline replay accepts only --archive, --capture-dir, and trust pins")
             if not args.capture_dir:
                 raise CaptureError("offline replay requires --capture-dir")
             result = verify_capture(archive_path=args.archive, capture_dir=args.capture_dir, trust=trust)
+        elif args.recheck_capture:
+            if (args.output_dir or args.bucket or args.key or args.version_id or args.profile
+                    or not args.recheck_output_dir or not args.recheck_profile):
+                raise CaptureError("recheck requires --archive, original --capture-dir, --recheck-output-dir, --recheck-profile, and trust pins")
+            if not args.capture_dir:
+                raise CaptureError("recheck requires the original --capture-dir")
+            result = recheck_capture(archive_path=args.archive, capture_dir=args.capture_dir,
+                recheck_dir=args.recheck_output_dir, trust=trust, profile=args.recheck_profile,
+                region=args.region, aws_cli=args.aws_cli, report_out=args.report_out)
         else:
-            if not args.output_dir or not args.bucket or not args.key or not args.version_id or args.capture_dir:
+            if (not args.output_dir or not args.bucket or not args.key or not args.version_id or args.capture_dir
+                    or args.recheck_output_dir or args.recheck_profile or args.report_out):
                 raise CaptureError("live capture requires --output-dir, --bucket, --key, and --version-id")
             result = capture(archive_path=args.archive, output_dir=args.output_dir, bucket=args.bucket,
                 key=args.key, version_id=args.version_id, trust=trust, aws_cli=args.aws_cli,

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,7 +23,7 @@ if os.environ.get("FAKE_AWS_FAIL") and os.environ["FAKE_AWS_FAIL"] in args: rais
 op=args[args.index("s3api")+1] if "s3api" in args else "get-caller-identity"
 version=args[args.index("--version-id")+1] if "--version-id" in args else "version-42"
 size=os.path.getsize(os.environ["TRIAL_ARCHIVE"])
-expiry=(datetime.now(timezone.utc)+timedelta(days=400)).replace(microsecond=0).isoformat().replace("+00:00","Z")
+expiry=os.environ["FAKE_AWS_RETENTION_EXPIRY"]
 responses={
  "get-caller-identity":{"Account":"123456789012","Arn":"arn:aws:sts::123456789012:assumed-role/trial-capture/session"},
  "head-object":{"ContentLength":size,"VersionId":version,"ServerSideEncryption":"AES256","ObjectLockMode":"COMPLIANCE"},
@@ -38,6 +39,8 @@ responses={
 }
 if op=="head-object" and os.environ.get("FAKE_AWS_WRONG_VERSION"): responses[op]["VersionId"]="changed-version"
 if op=="get-bucket-policy-status" and os.environ.get("FAKE_AWS_PUBLIC"): responses[op]["PolicyStatus"]["IsPublic"]=True
+if "--profile" in args and args[args.index("--profile")+1]=="independent-reviewer" and not os.environ.get("FAKE_AWS_SAME_CALLER"):
+ responses["get-caller-identity"]["Arn"]="arn:aws:sts::123456789012:assumed-role/trial-capture-secondary/session"
 if op=="get-object": shutil.copyfile(os.environ["TRIAL_ARCHIVE"],args[-1])
 print(json.dumps(responses[op]))
 '''
@@ -64,10 +67,12 @@ class TrialArchiveAwsS3CaptureTests(unittest.TestCase):
         self.aws.chmod(0o700)
         self.log = self.root / "aws-calls.jsonl"
         self.old_env = {k: os.environ.get(k) for k in ("FAKE_AWS_LOG", "TRIAL_ARCHIVE", "FAKE_AWS_FAIL",
-            "FAKE_AWS_WRONG_VERSION", "FAKE_AWS_PUBLIC")}
+            "FAKE_AWS_WRONG_VERSION", "FAKE_AWS_PUBLIC", "FAKE_AWS_SAME_CALLER", "FAKE_AWS_RETENTION_EXPIRY")}
         os.environ["FAKE_AWS_LOG"] = str(self.log)
         os.environ["TRIAL_ARCHIVE"] = str(self.archive)
-        for key in ("FAKE_AWS_FAIL", "FAKE_AWS_WRONG_VERSION", "FAKE_AWS_PUBLIC"):
+        os.environ["FAKE_AWS_RETENTION_EXPIRY"] = (datetime.now(timezone.utc) + timedelta(days=400)).replace(
+            microsecond=0).isoformat().replace("+00:00", "Z")
+        for key in ("FAKE_AWS_FAIL", "FAKE_AWS_WRONG_VERSION", "FAKE_AWS_PUBLIC", "FAKE_AWS_SAME_CALLER"):
             os.environ.pop(key, None)
         self.addCleanup(self._restore_env)
 
@@ -84,6 +89,15 @@ class TrialArchiveAwsS3CaptureTests(unittest.TestCase):
             "--auditor-policy-sha256", self.trust["auditor_policy_sha256"], "--seal-principal",
             self.trust["seal_principal"], "--seal-policy-sha256", self.trust["seal_policy_sha256"],
             "--aws-cli", str(self.aws), *extra], capture_output=True, text=True)
+
+    def _recheck_command(self, original: Path, output: Path, report: Path):
+        script = Path(__file__).with_name("capture_trial_archive_aws_s3.py")
+        return subprocess.run([sys.executable, str(script), "--recheck-capture", "--archive", str(self.archive),
+            "--capture-dir", str(original), "--recheck-output-dir", str(output), "--recheck-profile",
+            "independent-reviewer", "--report-out", str(report), "--region", "us-east-1", "--aws-cli", str(self.aws),
+            "--auditor-principal", self.trust["auditor_principal"], "--auditor-policy-sha256",
+            self.trust["auditor_policy_sha256"], "--seal-principal", self.trust["seal_principal"],
+            "--seal-policy-sha256", self.trust["seal_policy_sha256"]], capture_output=True, text=True)
 
     def test_captures_one_immutable_version_and_exact_archive_bytes(self):
         output = self.parent / "capture"
@@ -169,6 +183,28 @@ class TrialArchiveAwsS3CaptureTests(unittest.TestCase):
         second = self._command(output)
         self.assertEqual(second.returncode, 1)
         self.assertIn("must be new", second.stderr)
+
+    def test_second_profile_rechecks_same_archive_and_writes_bound_report(self):
+        original, fresh, report = self.parent / "original", self.parent / "recheck", self.parent / "recheck-report.json"
+        self.assertEqual(self._command(original, "--profile", "trial-archive-operator", "--region", "us-east-1").returncode, 0)
+        result = self._recheck_command(original, fresh, report)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        value = json.loads(result.stdout)
+        self.assertEqual(value["decision"], "READY_FOR_INDEPENDENT_REVIEW")
+        self.assertTrue(value["distinct_caller_claimed"])
+        self.assertFalse(value["provider_responses_authenticated"])
+        self.assertFalse(value["offhost_retention_verified"])
+        self.assertEqual(json.loads(report.read_text()), value)
+        self.assertNotEqual(value["original_caller_principal"], value["recheck_caller_principal"])
+
+    def test_second_profile_rejects_same_caller_arn(self):
+        original, fresh, report = self.parent / "original", self.parent / "recheck", self.parent / "recheck-report.json"
+        self.assertEqual(self._command(original, "--profile", "trial-archive-operator", "--region", "us-east-1").returncode, 0)
+        os.environ["FAKE_AWS_SAME_CALLER"] = "1"
+        result = self._recheck_command(original, fresh, report)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("different caller ARN", result.stderr)
+        self.assertFalse(report.exists())
 
 
 if __name__ == "__main__":

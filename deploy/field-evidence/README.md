@@ -277,6 +277,24 @@ python3 deploy/field-evidence/capture_trial_archive_aws_s3.py \
 
 Offline replay rechecks each saved response's shape and cross-bindings, the exact evidence-file digests in the retention record, the captured retention window as of the original query time, and the retrieved archive bytes/signatures. Its report explicitly says `provider_queried=false`; it establishes saved-packet consistency only and cannot prove that AWS returned those bytes or that the object remains retained.
 
+An operator can also query the same immutable version through a second AWS CLI profile and preserve a comparison report:
+
+```bash
+python3 deploy/field-evidence/capture_trial_archive_aws_s3.py \
+  --recheck-capture \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --capture-dir /secure/governed/study/s3-capture-2026-12-07 \
+  --recheck-output-dir /secure/governed/study/s3-recheck-2026-12-08 \
+  --recheck-profile independent-retention-reviewer \
+  --report-out /secure/governed/study/s3-recheck-2026-12-08-report.json \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+```
+
+The recheck requires a distinct profile reference and observed caller ARN, keeps the source archive, object version, and region fixed, and compares object protection, access policy, and restored bytes. The signed reviewer workflow can evaluate the comparison report with the saved capture packets. A distinct profile name and ARN are still operator-supplied claims; neither the recheck nor its signature authenticates separate human or account ownership, provider response bytes, or reviewer qualification.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:
