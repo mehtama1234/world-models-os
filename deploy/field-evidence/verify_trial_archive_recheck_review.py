@@ -24,7 +24,8 @@ def verify_packet(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
         recheck_dir=recheck_dir, report_path=report_path, trust=trust)
     review = verify_review(report_path, review_path, allowed_signers_path,
         expected_principal=reviewer_principal, expected_policy_sha256=reviewer_policy_sha256)
-    if review.get("schema") != "worldos-trial-archive-review-verification/v2" \
+    if review.get("schema") not in {"worldos-trial-archive-review-verification/v2",
+                                      "worldos-trial-archive-review-verification/v3"} \
             or review.get("subject_kind") != "trial-archive-s3-recheck":
         raise RetentionError("signed review is not bound to an S3 recheck report")
     archive = read_bounded_regular_file(archive_path, 256 * 1024 * 1024, "source trial archive")

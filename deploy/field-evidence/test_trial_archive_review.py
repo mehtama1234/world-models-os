@@ -120,6 +120,25 @@ class TrialArchiveReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "consistent S3 recheck"):
             self._create()
 
+    def test_authorized_recheck_review_signs_qualification_policy_digest(self):
+        self.report.write_text(json.dumps({"schema": "worldos-trial-archive-s3-recheck/v1",
+            "decision": "READY_FOR_INDEPENDENT_REVIEW", "archive_sha256": "c" * 64,
+            "distinct_caller_claimed": True, "object_protection_matches": True,
+            "public_access_policy_matches": True, "restored_archive_matches": True,
+            "provider_responses_authenticated": False, "offhost_retention_verified": False},
+            sort_keys=True, indent=2) + "\n")
+        qualification_policy_sha = "d" * 64
+        receipt = create_review(self.report, self.review, self.key, principal=self.principal,
+            policy_sha256=self.policy_sha, decision="ACCEPT", observed_utc="2026-12-07T12:00:00Z",
+            qualification_ref="governed-qualification-record", rationale_ref="review-notes-009",
+            qualification_policy_sha256=qualification_policy_sha)
+        self.assertEqual(receipt["schema"], "worldos-trial-archive-review/v3")
+        self.assertEqual(receipt["qualification_policy_sha256"], qualification_policy_sha)
+        verified = self._verify()
+        self.assertEqual(verified["schema"], "worldos-trial-archive-review-verification/v3")
+        self.assertEqual(verified["subject_kind"], "trial-archive-s3-recheck")
+        self.assertFalse(verified["reviewer_qualification_verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -243,6 +243,30 @@ For the comparison report from `--recheck-capture`, pass that report as `--repor
 
 The verifier rejects non-ready reports, changed report bytes, policy mismatches, and invalid signatures. The receipt binds an operator-supplied reviewer decision and references only. `signature_verified` means the signature matched the caller-pinned key policy; real reviewer identity, qualification, independence, provider behavior, off-host retention, and the truth of assertions remain unverified. An `ACCEPT` is not authorization to enable claims or treat field outcomes as established.
 
+An `ACCEPT` can additionally bind a signed qualification-policy digest in review schema v3. Create that receipt by passing `--qualification-policy-sha256 QUALIFICATION_POLICY_SHA256` to the `create` command. To verify it against the platform's reviewer credential and current status/checkpoint chain, use `verify_authorized_trial_archive_review.py` with the same archive, capture, report, reviewer policy, and trust pins, plus:
+
+```text
+--credential /secure/governed/review/reviewer-credential.json
+--credential-signature /secure/governed/review/reviewer-credential.json.sig
+--authority-allowed-signers /secure/governed/keys/qualification-authority
+--authority-principal qualification-authority
+--authority-allowed-signers-sha256 AUTHORITY_POLICY_SHA256
+--checkpoint /secure/governed/review/status-checkpoint.json
+--checkpoint-sha256 CHECKPOINT_SHA256
+--checkpoint-signature /secure/governed/review/status-checkpoint.json.sig
+--checkpoint-allowed-signers /secure/governed/keys/checkpoint-approvers
+--checkpoint-principal checkpoint-approver
+--checkpoint-allowed-signers-sha256 CHECKPOINT_POLICY_SHA256
+--checkpoint-history /secure/governed/review/checkpoint-history.json
+--checkpoint-history-sha256 CHECKPOINT_HISTORY_SHA256
+--status-history /secure/governed/review/status-history.json
+--status-history-sha256 STATUS_HISTORY_SHA256
+--status /secure/governed/review/reviewer-status.json
+--status-signature /secure/governed/review/reviewer-status.json.sig
+```
+
+The credential must bind the signed reviewer principal and policy, qualification reference and policy digest, review time, and exact `trial_archive_s3_recheck_review` scope. Verification requires the current signed status snapshot and its separately signed checkpoint histories. The report can say `reviewer_scope_authorized=true` and `reviewer_authorization_credential_signature_verified=true`; it still sets `reviewer_identity_verified=false` and `reviewer_qualification_verified=false`, because the signatures establish configured-key possession and status-chain consistency rather than a person's identity or professional qualification.
+
 To verify the two saved S3 captures, exact comparison report, reviewer signature, and reviewer policy as one offline packet, run:
 
 ```bash
