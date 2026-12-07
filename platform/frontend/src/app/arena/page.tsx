@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ParetoScatterPlot } from "@/components/ParetoScatterPlot";
 import { ErrorText, Heading, Metric } from "@/components/Shell";
 import { api, useAction } from "@/lib/api";
 
@@ -225,6 +226,31 @@ export default function MultiModelParetoArenaPage() {
                   {result.pareto_frontier_names.join(", ") || "—"}
                 </strong>
               </p>
+
+              {(() => {
+                const maxVisualProxy = result.adapters.reduce(
+                  (best, row) => Math.max(best, row.visual_proxy),
+                  -Infinity,
+                );
+                return (
+                  <ParetoScatterPlot
+                    adapters={result.adapters.map((row) => ({
+                      name: row.adapter,
+                      latency_ms: row.latency_ms,
+                      utility: row.closed_loop_utility,
+                      visual_proxy: row.visual_proxy,
+                      cost_per_1000_decisions_usd:
+                        row.cost_per_1000_decisions_usd,
+                      on_pareto_frontier: row.pareto_optimal,
+                      proxy_inversion:
+                        result.proxy_inversion_detected &&
+                        !row.pareto_optimal &&
+                        row.visual_proxy === maxVisualProxy,
+                    }))}
+                    paretoNames={result.pareto_frontier_names}
+                  />
+                );
+              })()}
 
               <div className="tablewrap">
                 <table>

@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
+import { LoopDagGraph } from "@/components/LoopDagGraph";
 import { ErrorText, Heading, Metric } from "@/components/Shell";
 import { api } from "@/lib/api";
 
@@ -372,9 +374,29 @@ export default function ClosedLoopOrchestratorPage() {
                   <code style={{ overflowWrap: "anywhere" }}>{run.run_id}</code>
                 </p>
               </div>
-              <button type="button" onClick={downloadBundleJson}>
-                Download closed-loop bundle JSON
-              </button>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "10px",
+                  alignItems: "center",
+                }}
+              >
+                <Link
+                  href="/audit"
+                  style={{
+                    color: "#c8522a",
+                    fontWeight: 600,
+                    fontSize: "14px",
+                    textDecoration: "underline",
+                  }}
+                >
+                  Inspect hash-chained audit ledger
+                </Link>
+                <button type="button" onClick={downloadBundleJson}>
+                  Download closed-loop bundle JSON
+                </button>
+              </div>
             </div>
 
             <div style={{ marginTop: "12px", overflowWrap: "anywhere" }}>
@@ -386,6 +408,8 @@ export default function ClosedLoopOrchestratorPage() {
                 {run.run_sha256}
               </code>
             </div>
+
+            <LoopDagGraph stages={run.stages} />
 
             <div
               style={{

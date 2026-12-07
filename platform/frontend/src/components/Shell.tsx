@@ -1,37 +1,63 @@
 "use client";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { S, useRead } from "@/lib/api";
 import { usePathname } from "next/navigation";
-const nav = [
-  ["/app", "Overview"],
-  ["/picking", "Picking cell"],
-  ["/promotion", "Paired promotion"],
-  ["/pilot", "Pilot & field audit"],
-  ["/sim", "Counterfactual studio"],
-  ["/wam", "Runtime monitor"],
-  ["/sandbox", "Executable sandbox"],
-  ["/truthbench", "TruthBench"],
-  ["/passport", "Release passport"],
-  ["/kernel", "World kernel"],
-  ["/fleet", "Fleet rollout"],
-  ["/workers", "Worker mesh"],
-  ["/episodes", "Evidence intake"],
-  ["/review", "Meaning review"],
-  ["/dossier", "Decision dossier"],
-  ["/arena", "Pareto arena"],
-  ["/onboarding", "Prod preflight"],
-  ["/retrain", "Retrain compiler"],
-  ["/loop", "Closed loop"],
-];
+import { CommandPalette, WORKSPACE_NAV_GROUPS } from "./CommandPalette";
+
+function StatusStrip({ onOpenPalette }: { onOpenPalette: () => void }) {
+  const health = useRead<S["Health"]>("/health");
+  const isReady = Boolean(health.data && !health.error);
+  return (
+    <div className="status-strip" aria-label="Workspace status">
+      <span
+        className={`status-pill ${isReady ? "ready" : "check"}`}
+        data-testid="status-ready-pill"
+      >
+        <span className="status-dot" aria-hidden="true" />
+        {isReady ? "API ready" : "API check"}
+      </span>
+      <span
+        className="status-pill epistemic"
+        data-testid="status-epistemic-pill"
+      >
+        DRAFT_ONLY · claims_allowed: false
+      </span>
+      <button
+        type="button"
+        className="status-pill cmdk-btn"
+        data-testid="cmdk-trigger"
+        onClick={onOpenPalette}
+        aria-label="Open command palette"
+      >
+        ⌘K Jump
+      </button>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(true);
+
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const togglePalette = useCallback(() => setPaletteOpen((v) => !v), []);
+
   if (current === "/") {
     return (
       <>
         <header className="bar landing-bar">
-          <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">◉</span> WorldOS</Link>
+          <Link href="/" className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              ◉
+            </span>{" "}
+            WorldOS
+          </Link>
           <span className="mast">WORLD MODEL OPERATING PLATFORM</span>
-          <Link href="/app" className="landing-signin">Open the workspace <span aria-hidden="true">→</span></Link>
+          <Link href="/app" className="landing-signin">
+            Open the workspace <span aria-hidden="true">→</span>
+          </Link>
         </header>
         <main className="landing-main">{children}</main>
       </>
@@ -39,29 +65,57 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
   return (
     <>
-      <header className="bar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ◉
-          </span>{" "}
-          WorldOS
-        </Link>
-        <span className="mast">WORLD MODEL OPERATING PLATFORM</span>
+      <a className="skip-link" href="#main-content">
+        Skip to workspace
+      </a>
+      <header className="bar workspace-bar">
+        <div className="bar-brand">
+          <Link href="/" className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              ◉
+            </span>{" "}
+            WorldOS
+          </Link>
+          <span className="mast">WORLD MODEL OPERATING PLATFORM</span>
+        </div>
+        <StatusStrip onOpenPalette={() => setPaletteOpen(true)} />
       </header>
       <div className="shell">
-        <nav aria-label="Workspace">
-          {nav.map(([url, title]) => (
-            <Link
-              key={url}
-              href={url}
-              aria-current={current === url ? "page" : undefined}
-            >
-              {title}
-            </Link>
-          ))}
+        <nav aria-label="Workspace" data-open={navOpen ? "true" : "false"}>
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            {navOpen ? "Hide menu" : "Show menu"}
+          </button>
+          <div className={`nav-groups${navOpen ? "" : " is-collapsed"}`}>
+            {WORKSPACE_NAV_GROUPS.map((group) => (
+              <div key={group.section} className="nav-group">
+                <span className="nav-group-label">{group.section}</span>
+                {group.items.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    prefetch={false}
+                    aria-current={current === item.href ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
         </nav>
-        <main>{children}</main>
+        <main id="main-content">{children}</main>
       </div>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={closePalette}
+        onToggle={togglePalette}
+        currentPath={current}
+      />
     </>
   );
 }

@@ -1075,7 +1075,7 @@ The offline pilot ledger can optionally verify an RFC 3161 response against the 
 
 The desktop/mobile fleet acceptance flow now submits synthetic post-rollback episode manifests and a sealed picking decision through the existing recovery form, then verifies `POST /fleet/deployments/{id}/resume` returns an active fleet in `SHADOW` with a valid fourth event. This uncovered and fixed a kernel schema violation: the scenario name now hashes the full deployment/site/task scope into a bounded deterministic ID. The evidence covers only synthetic local fixtures and one-process API/UI integration, not an independently operated site or real recovery outcome.
 
-| `platform/frontend/src/components/Shell.tsx` | `40bd2b1e7cc99409bc5e23b4e7c9481af911654d28401c485d07c3d1e8d67cde` | `selected_sections_read` |
+| `platform/frontend/src/components/Shell.tsx` | `6486d99ae1ee6216f11c1a1266b059f748b8b37ed2f8e4b33c9b3715bfaf4ddd` | `selected_sections_read` |
 
 | `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `selected_sections_read` |
 | `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `selected_sections_read` |
@@ -1127,7 +1127,7 @@ The command-center dashboard now reads the backend `/api/v1/ready` response and 
 The command-center readiness panel supports an operator-triggered refresh, cancels superseded or unmounted requests, and records when the displayed checks were last received. A valid 503 replaces the prior result with the backend's current `NOT_READY` checks. An unexpected response or network failure preserves the last sample but labels it `STALE` and surfaces the error, avoiding a green status based on an old sample. Desktop and mobile acceptance exercises `READY → NOT_READY → STALE`, including a database/auth diagnostic response. Full local platform acceptance passes with 304 backend tests (9 skipped), production frontend build, generated API types, and 46 browser cases. Hosted run 47785221923 passed Platform Acceptance, PostgreSQL Backup/Restore Integration, and Zero-GPU/source-pin/claims on code commit `e4edfd69e33141fed5bb0970a70de36020db889e`. These are synthetic UI transitions; the app does not claim continuous monitoring or probe the physical system.
 
 | `platform/frontend/src/app/page.tsx` | `3233bc368ac28f7b77c82c157d3ccdc712296db2e761032a91d98b6d3836d658` | `complete_source_read` |
-| `platform/frontend/src/app/style.css` | `3b0e1031dcb95ccbaabdacc16d3ab4b28e745bde1f8b7541a12c46c321b9e643` | `complete_source_read` |
+| `platform/frontend/src/app/style.css` | `0009eafa70118cda62e18dbd6731d3cfb200b0e4b1e61700bff3bc851eafc189` | `complete_source_read` |
 | `platform/frontend/src/lib/api.ts` | `12e5b81609c58c68ddf8055d5e1f8a2916f020b58ffc21a28f7825743ebde415` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
 
@@ -1138,8 +1138,8 @@ Added a statically rendered public landing page at `/` with direct routes into s
 | `platform/frontend/src/app/page.tsx` | `3233bc368ac28f7b77c82c157d3ccdc712296db2e761032a91d98b6d3836d658` | `complete_source_read` |
 | `platform/frontend/src/app/app/page.tsx` | `d4084cea767e3c0efca1007ebdeaae0be18520f5c05b2cae1cc4d89a62136f31` | `complete_source_read` |
 | `platform/frontend/src/app/layout.tsx` | `8d1b56b6884b2119893d8c8e5971b79801531a6d656c3105d18a0a8525cf684a` | `complete_source_read` |
-| `platform/frontend/src/app/style.css` | `3b0e1031dcb95ccbaabdacc16d3ab4b28e745bde1f8b7541a12c46c321b9e643` | `complete_source_read` |
-| `platform/frontend/src/components/Shell.tsx` | `40bd2b1e7cc99409bc5e23b4e7c9481af911654d28401c485d07c3d1e8d67cde` | `complete_source_read` |
+| `platform/frontend/src/app/style.css` | `0009eafa70118cda62e18dbd6731d3cfb200b0e4b1e61700bff3bc851eafc189` | `complete_source_read` |
+| `platform/frontend/src/components/Shell.tsx` | `6486d99ae1ee6216f11c1a1266b059f748b8b37ed2f8e4b33c9b3715bfaf4ddd` | `complete_source_read` |
 | `platform/frontend/tests/landing.spec.ts` | `947585231a28f77fb1ba12401561b0577dad9d2e7c58ba2266509c865831f122` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
 | `platform/frontend/tests/v5.spec.ts` | `879d79875b9e14da7d9b61f0d0908dc1cc965738b5d94929e80b0a9eb3e95527` | `complete_source_read` |
