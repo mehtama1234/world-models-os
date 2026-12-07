@@ -492,10 +492,15 @@ When a signed economics packet declares latency sources but their completeness a
 
 Normalized latency scopes now bind operator-declared p95 end-to-end, p99 end-to-end, and p95 queue limits plus a freeze timestamp earlier than the measurement window. Packet replay recomputes the exact distribution and reports whether it meets those limits. Reviewer `ACCEPT` is rejected for incomplete telemetry or any declared-scope miss; incomplete data can be acknowledged as unknown and a miss can be rejected. This controls outcome handling around a declared target, but cannot authenticate that the target was actually predeclared or establish that it is appropriate, safe, or representative.
 
+
+### 6.145 Check latency telemetry against a frozen sample inventory
+
+Latency telemetry now carries a unique non-PII planned sample-ID inventory and a freeze timestamp before the declared measurement window. The reconciler rejects unplanned observations, keeps the result `UNKNOWN` when planned observations are missing, and reports the exact inventory difference. This makes operator completeness assertions inspectable and replayable but cannot authenticate the plan timestamp, prove that IDs map to real requests, or establish a representative sampling frame.
+
 | Source | SHA-256 | Inspection scope |
-| `deploy/economics/latency-samples.template.json` | `5197bfcfe4ff92a3c7a95a591162b944b32105ba83c3da90e3193c1acf340d9e` | `complete_source_read` |
-| `deploy/economics/tests/test_reconcile_latency.py` | `30b10ae76ffe91da449b493ea9cb1e73c9348e7bff0e7bb1ecad04c4bcd1518b` | `complete_source_read` |
-| `deploy/economics/reconcile_latency.py` | `6c09cb6d136f59b6bdbd6791b4914f8b0c1c75ec55003067872079d56416ff05` | `complete_source_read` |
+| `deploy/economics/latency-samples.template.json` | `eec6b22a2b9eb6bb6b91b4f70bb8ccc1d81b0cdde1beb041de6161cc1f08bc35` | `complete_source_read` |
+| `deploy/economics/tests/test_reconcile_latency.py` | `ab2d0315990a55f43d1bfdb00ea6a590c7e80b60de26b93facb96f669ff0a22f` | `complete_source_read` |
+| `deploy/economics/reconcile_latency.py` | `757040487103207eed009956dc2886ec16d32ce22306c2306c8f02a295b9c4e9` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `809e0f0e56d5b22568c4889f7c1e17f5a0f4f26416d589181b3a02e56bbb669f` | `complete_source_read` |
 | `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
 | `platform/backend/tests/test_compute_budget.py` | `f5ae6a5412d94b8939a1a8fc57b8892e077c353415833ac8353e99f85438e08a` | `complete_source_read` |
@@ -701,10 +706,10 @@ Normalized latency scopes now bind operator-declared p95 end-to-end, p99 end-to-
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `571fd0e85ca5d05e2adf04b6a64fa8ed52904ff52d35970114a9c42a4c8b9d4f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8a740aa5976eea87c0e8e793777415f76115d38f598500f465b034043b637a9b` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `00e4e6c7f995f3932f9808b0dbd8c9fe6bbffc1eb7089a63a8abb69c402e4885` | `complete_source_read` |
+| `deploy/economics/README.md` | `c5533ad39ff42001bdab8f6670850574935246d8a3310991695d35000ceccfc6` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `aef47cb59c57f630a7c47800dc8ea42312f8dedcef28b4755a8a780c8eb23a0a` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |
@@ -714,7 +719,7 @@ Normalized latency scopes now bind operator-declared p95 end-to-end, p99 end-to-
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `ca86dfb5507041a99ec5065c54914cfbf6180b6a4dab4289efc045b05ed2ee39` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `46ceb9680f78d5b9b0f8bbc0e4b35d677145a8ce618541d43da4797b30e46308` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `c804e54c1bfef33f23545cb9bf702958a1f6bd66b599a5de40c4a0ab2f9e7773` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `627e39e75f8ea86e9d6c1e54267c2df66eb7f941f96d6885f0a6b88374f4c578` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |

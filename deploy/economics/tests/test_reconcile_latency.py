@@ -28,6 +28,8 @@ class LatencyReconcileTests(unittest.TestCase):
             "verified_setup_id": "setup-a",
             "start_utc": "2026-01-01T00:00:00Z",
             "end_utc": "2026-01-01T01:00:00Z",
+            "sample_plan_frozen_utc": "2025-12-31T23:00:00Z",
+            "planned_sample_ids": [f"sample-{i}" for i in range(1, 5)],
             "telemetry_complete": True,
             "samples": [
                 {"sample_id": f"sample-{i}", "observed_utc": f"2026-01-01T00:0{i}:00Z",
@@ -46,6 +48,7 @@ class LatencyReconcileTests(unittest.TestCase):
         self.assertEqual(report["safety_intervention_count"], 1)
         self.assertEqual(report["outcome_counts"]["ISSUED"], 2)
         self.assertEqual(report["source_sha256"], "b" * 64)
+        self.assertTrue(report["sample_inventory_complete"])
         self.assertFalse(report["source_authenticity_verified"])
 
     def test_incomplete_telemetry_remains_unknown(self):
@@ -62,6 +65,24 @@ class LatencyReconcileTests(unittest.TestCase):
         doc = self.sample_document()
         doc["samples"][0]["observed_utc"] = "2026-01-01T02:00:00Z"
         self.assertTrue(any("within the frozen UTC window" in e for e in module.reconcile(doc, "b" * 64)["errors"]))
+
+    def test_missing_planned_sample_keeps_status_unknown(self):
+        doc = self.sample_document()
+        doc["samples"].pop()
+        report = module.reconcile(doc, "b" * 64)
+        self.assertEqual(report["status"], "UNKNOWN")
+        self.assertEqual(report["missing_sample_ids"], ["sample-4"])
+        self.assertFalse(report["sample_inventory_complete"])
+
+    def test_rejects_unplanned_samples_and_late_frozen_sample_plan(self):
+        doc = self.sample_document()
+        doc["samples"][0]["sample_id"] = "unexpected"
+        self.assertTrue(any("absent from the frozen sample plan" in e
+                            for e in module.reconcile(doc, "b" * 64)["errors"]))
+        doc = self.sample_document()
+        doc["sample_plan_frozen_utc"] = "2026-01-01T00:00:00Z"
+        self.assertTrue(any("must precede the measurement start" in e
+                            for e in module.reconcile(doc, "b" * 64)["errors"]))
 
     def test_rejects_negative_latency_and_unexpected_fields(self):
         doc = self.sample_document()

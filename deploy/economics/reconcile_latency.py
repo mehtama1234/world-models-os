@@ -86,7 +86,8 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
     if not isinstance(document, dict) or set(document) != {
         "schema_version", "measurement_id", "deployment_id", "source_commit",
         "policy_revision", "site", "task_family", "verified_setup_id",
-        "start_utc", "end_utc", "telemetry_complete", "samples",
+        "start_utc", "end_utc", "sample_plan_frozen_utc", "planned_sample_ids",
+        "telemetry_complete", "samples",
     }:
         return {"status": "INVALID", "errors": ["input fields must match worldos-latency-samples-v1"]}
     if isinstance(document["schema_version"], bool) or document["schema_version"] != 1:
@@ -99,6 +100,19 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
     start, end = _utc(document["start_utc"]), _utc(document["end_utc"])
     if start is None or end is None or (start and end and end <= start):
         errors.append("start_utc/end_utc must be ordered ISO-8601 UTC timestamps")
+    plan_frozen = _utc(document["sample_plan_frozen_utc"])
+    if plan_frozen is None or (start and plan_frozen >= start):
+        errors.append("sample_plan_frozen_utc must precede the measurement start")
+    planned = document["planned_sample_ids"]
+    planned_ids: set[str] = set()
+    if not isinstance(planned, list) or not planned or len(planned) > MAX_SAMPLES:
+        errors.append(f"planned_sample_ids must contain 1 to {MAX_SAMPLES} identifiers")
+        planned = []
+    for i, sample_id in enumerate(planned):
+        if not isinstance(sample_id, str) or not sample_id.strip() or sample_id in planned_ids:
+            errors.append(f"planned_sample_ids[{i}] must be non-empty and unique")
+        else:
+            planned_ids.add(sample_id)
     if not isinstance(document["telemetry_complete"], bool):
         errors.append("telemetry_complete must be a boolean operator assertion")
     samples = document["samples"]
@@ -122,6 +136,8 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
             errors.append(f"{prefix}.sample_id must be non-empty and unique")
         else:
             ids.add(sid)
+            if sid not in planned_ids:
+                errors.append(f"{prefix}.sample_id is absent from the frozen sample plan")
         observed = _utc(sample["observed_utc"])
         if observed is None or (start and observed < start) or (end and observed > end):
             errors.append(f"{prefix}.observed_utc must be within the frozen UTC window")
@@ -151,7 +167,9 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
             interventions += 1
     if errors:
         return {"status": "INVALID", "errors": errors}
-    complete = document["telemetry_complete"] is True
+    missing_ids = sorted(planned_ids - ids)
+    sample_plan_complete = not missing_ids and ids == planned_ids
+    complete = document["telemetry_complete"] is True and sample_plan_complete
     return {
         "status": "READY_FOR_REVIEW" if complete else "UNKNOWN",
         "evidence_mode": "OPERATOR_SUPPLIED_UNVERIFIED",
@@ -164,6 +182,12 @@ def reconcile(document: Any, source_sha256: str) -> dict[str, Any]:
         "verified_setup_id": document["verified_setup_id"],
         "start_utc": document["start_utc"],
         "end_utc": document["end_utc"],
+        "sample_plan_frozen_utc": document["sample_plan_frozen_utc"],
+        "planned_sample_count": len(planned_ids),
+        "observed_planned_sample_count": len(ids),
+        "missing_sample_count": len(missing_ids),
+        "sample_inventory_complete": sample_plan_complete,
+        "missing_sample_ids": missing_ids,
         "source_sha256": source_sha256,
         "sample_count": len(e2e),
         "end_to_end_ms": {f"p{int(p * 100)}": _percentile(e2e, p) for p in (Decimal("0.50"), Decimal("0.95"), Decimal("0.99"))},

@@ -116,6 +116,8 @@ class EconomicsPacketTests(unittest.TestCase):
             "verified_setup_id": "example-setup",
             "start_utc": metadata["start_utc"],
             "end_utc": metadata["end_utc"],
+            "sample_plan_frozen_utc": "2025-12-31T23:00:00Z",
+            "planned_sample_ids": ["latency-sample-1", "latency-sample-2"],
             "telemetry_complete": complete,
             "samples": [
                 {"sample_id": "latency-sample-1", "observed_utc": "2026-01-01T12:00:00Z",

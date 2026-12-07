@@ -9,6 +9,8 @@
   "verified_setup_id": "REPLACE_WITH_SETUP_REFERENCE",
   "start_utc": "2026-01-01T00:00:00Z",
   "end_utc": "2026-01-01T01:00:00Z",
+  "sample_plan_frozen_utc": "2025-12-31T23:00:00Z",
+  "planned_sample_ids": ["REPLACE_WITH_NON_PII_UNIQUE_SAMPLE_ID"],
   "telemetry_complete": false,
   "samples": [
     {
