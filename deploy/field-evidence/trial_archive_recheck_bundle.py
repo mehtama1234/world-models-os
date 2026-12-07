@@ -112,6 +112,59 @@ def _read_capture(capture_dir: Path, prefix: str) -> dict[str, bytes]:
     return result
 
 
+def _materialize_authorization_history_aliases(root: Path) -> None:
+    """Restore history-relative filenames inside the private replay directory.
+
+    Signed history manifests pin their exact original bytes and refer to sibling
+    filenames. The bundle uses canonical member names, so create checked copies
+    under those referenced relative paths without changing the pinned manifests.
+    """
+    history_sources = (
+        ("checkpoint-history.json", {"checkpoint": "checkpoint.json",
+            "signature": "checkpoint.sig", "allowed_signers": "checkpoint-allowed-signers"}),
+        ("status-history.json", {"status": "status.json", "signature": "status.sig",
+            "allowed_signers": "authority-allowed-signers"}),
+    )
+    auth_root = root / "authorization"
+    for history_name, source_names in history_sources:
+        history_path = auth_root / history_name
+        try:
+            history = json.loads(history_path.read_text(encoding="utf-8"), object_pairs_hook=_pairs)
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise RetentionError("portable reviewer authorization history is invalid") from exc
+        if not isinstance(history, dict):
+            raise RetentionError("portable reviewer authorization history must be an object")
+        entries_name = "checkpoints" if history_name.startswith("checkpoint") else "statuses"
+        entries = history.get(entries_name)
+        if not isinstance(entries, list) or not 1 <= len(entries) <= 1000:
+            raise RetentionError("portable reviewer authorization history entries are invalid")
+        alias_bytes = 0
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise RetentionError("portable reviewer authorization history entry is invalid")
+            for field, canonical in source_names.items():
+                relative = entry.get(field)
+                if not isinstance(relative, str) or not _safe_name(relative):
+                    raise RetentionError("portable reviewer authorization history paths must be safe relative names")
+                source = auth_root / canonical
+                target = auth_root / relative
+                try:
+                    target.resolve().relative_to(auth_root.resolve())
+                except ValueError as exc:
+                    raise RetentionError("portable reviewer authorization history path escapes its bundle") from exc
+                content = source.read_bytes()
+                if target.exists():
+                    if target.is_symlink() or not target.is_file() or target.read_bytes() != content:
+                        raise RetentionError("portable reviewer authorization history path collides with another member")
+                    continue
+                alias_bytes += len(content)
+                if alias_bytes > MAX_TOTAL_BYTES:
+                    raise RetentionError("portable reviewer authorization history aliases exceed the size limit")
+                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                target.write_bytes(content)
+                target.chmod(0o600)
+
+
 def _verify_member_inputs(members: dict[str, bytes], *, trust: dict[str, str],
                           reviewer_principal: str, reviewer_policy_sha256: str,
                           authorization: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -133,6 +186,8 @@ def _verify_member_inputs(members: dict[str, bytes], *, trust: dict[str, str],
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             path.write_bytes(content)
             path.chmod(0o600)
+        if authorization is not None:
+            _materialize_authorization_history_aliases(root)
         args = {"archive_path": root / "source/trial-evidence-archive.zip",
             "capture_dir": root / "captures/original", "recheck_dir": root / "captures/recheck",
             "report_path": root / "review/recheck-report.json", "review_path": root / "review/review-receipt.json",
@@ -314,6 +369,8 @@ def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principa
         "member_count": len(members), "review_decision": offline["decision"],
         "signature_verified": True, "saved_recheck_claims_consistent": True,
         "reviewer_scope_authorized": authorization is not None,
+        "reviewer_authorization_credential_signature_verified": authorization is not None,
+        "reviewer_authorization_status_sequence": offline.get("reviewer_authorization_status_sequence"),
         "provider_queried": False, "provider_responses_authenticated": False,
         "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
         "assertions_authenticated": False, "offhost_retention_verified": False,

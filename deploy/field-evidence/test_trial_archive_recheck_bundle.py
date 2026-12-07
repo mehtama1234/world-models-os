@@ -8,12 +8,11 @@ import subprocess
 import sys
 import unittest
 import zipfile
-from unittest.mock import patch
 
 from test_capture_trial_archive_aws_s3 import TrialArchiveAwsS3CaptureTests
 from trial_archive_review import create_review
 from trial_archive_recheck_bundle import AUTH_FILE_MEMBERS, export_bundle, verify_bundle
-from verify_trial_archive_recheck_review import verify_packet
+from verify_authorized_trial_archive_review import AUTH_FIELDS
 
 
 class TrialArchiveRecheckBundleTests(unittest.TestCase):
@@ -70,34 +69,94 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             policy_sha256=self.policy_sha, decision="ACCEPT", observed_utc="2026-12-07T12:00:00Z",
             qualification_ref="qualification-record-ref", qualification_policy_sha256="d" * 64,
             rationale_ref="review-rationale-ref")
-        auth = {name: self.capture.root / f"authorization-{name}" for name in AUTH_FILE_MEMBERS}
-        auth.update({name: f"pin-{name}" for name in (
-            "authority_principal", "authority_allowed_signers_sha256", "checkpoint_sha256",
-            "checkpoint_principal", "checkpoint_allowed_signers_sha256",
-            "checkpoint_history_sha256", "status_history_sha256")})
-        for name, path in ((key, value) for key, value in auth.items() if key in AUTH_FILE_MEMBERS):
-            path.write_text(f"synthetic {name}\n")
-            path.chmod(0o600)
+        root = self.capture.root
+        authority_key = root / "qualification-authority-key"
+        checkpoint_key = root / "checkpoint-approver-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(authority_key)], check=True)
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(checkpoint_key)], check=True)
+        authority_public = Path(str(authority_key) + ".pub").read_text().split()
+        checkpoint_public = Path(str(checkpoint_key) + ".pub").read_text().split()
+        authority_signers = root / "qualification-authority-keys"
+        checkpoint_signers = root / "status-approvers.keys"
+        authority_signers.write_text(f"qualification-authority {authority_public[0]} {authority_public[1]}\n")
+        checkpoint_signers.write_text(f"checkpoint-approver {checkpoint_public[0]} {checkpoint_public[1]}\n")
+        authority_policy_sha = hashlib.sha256(authority_signers.read_bytes()).hexdigest()
+        checkpoint_policy_sha = hashlib.sha256(checkpoint_signers.read_bytes()).hexdigest()
 
-        def replay(*args, authorization, **kwargs):
-            packet = verify_packet(*args, **kwargs)
-            return {**packet, "reviewer_scope_authorized": True,
-                "reviewer_authorization_credential_signature_verified": True,
-                "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
-                "assertions_authenticated": False}
+        credential = root / "reviewer-declaration.json"
+        credential.write_text(json.dumps({"schema_version": 1, "credential_id": "review-credential-1",
+            "reviewer_principal": self.reviewer, "review_allowed_signers_sha256": self.policy_sha,
+            "qualification_ref": "qualification-record-ref", "qualification_policy_sha256": "d" * 64,
+            "scopes": ["trial_archive_s3_recheck_review"], "valid_from_utc": "2026-12-01T00:00:00Z",
+            "valid_until_utc": "2026-12-31T00:00:00Z"}, sort_keys=True, indent=2) + "\n")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
+            "worldos-reviewer-authorization-v1", str(credential)], check=True, capture_output=True)
+        credential_signature = Path(str(credential) + ".sig")
+
+        status = root / "reviewer-status-current.json"
+        status.write_text(json.dumps({"schema_version": 1, "status_id": "reviewer-status-1", "sequence": 1,
+            "previous_status_sha256": None, "issued_utc": "2026-12-07T11:30:00Z",
+            "valid_until_utc": "2026-12-07T12:30:00Z", "revoked_credentials": []},
+            sort_keys=True, indent=2) + "\n")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
+            "worldos-reviewer-authorization-status-v1", str(status)], check=True, capture_output=True)
+        status_signature = Path(str(status) + ".sig")
+        status_sha = hashlib.sha256(status.read_bytes()).hexdigest()
+        status_history = root / "status-governance-history.json"
+        status_history.write_text(json.dumps({"schema_version": 1, "history_id": "reviewer-status-history-1",
+            "qualification_authority_principal": "qualification-authority", "statuses": [{
+                "status": status.name, "signature": status_signature.name,
+                "allowed_signers": authority_signers.name, "principal": "qualification-authority",
+                "allowed_signers_sha256": authority_policy_sha, "expected_sha256": status_sha}]},
+            sort_keys=True, indent=2) + "\n")
+        status_history_sha = hashlib.sha256(status_history.read_bytes()).hexdigest()
+
+        checkpoint = root / "approved-status-floor.json"
+        checkpoint.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "reviewer-checkpoint-1",
+            "minimum_sequence": 1, "previous_checkpoint_sha256": None,
+            "authority_allowed_signers_sha256": authority_policy_sha,
+            "status_history_manifest_sha256": status_history_sha, "status_tip_sha256": status_sha,
+            "status_tip_sequence": 1, "issued_utc": "2026-12-07T11:30:00Z",
+            "valid_until_utc": "2026-12-07T12:30:00Z"}, sort_keys=True, indent=2) + "\n")
+        checkpoint_sha = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+        checkpoint_signature = Path(str(checkpoint) + ".sig")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(checkpoint_key), "-n",
+            "worldos-reviewer-authorization-status-checkpoint-v1", str(checkpoint)], check=True, capture_output=True)
+        checkpoint_history = root / "approver-history.json"
+        checkpoint_history.write_text(json.dumps({"schema_version": 1, "history_id": "reviewer-checkpoint-history-1",
+            "qualification_authority_principal": "qualification-authority", "checkpoints": [{
+                "checkpoint": checkpoint.name, "signature": checkpoint_signature.name,
+                "allowed_signers": checkpoint_signers.name, "principal": "checkpoint-approver",
+                "allowed_signers_sha256": checkpoint_policy_sha,
+                "authority_allowed_signers_sha256": authority_policy_sha, "expected_sha256": checkpoint_sha}]},
+            sort_keys=True, indent=2) + "\n")
+        checkpoint_history_sha = hashlib.sha256(checkpoint_history.read_bytes()).hexdigest()
+        auth = {
+            "credential": credential, "credential_signature": credential_signature,
+            "authority_allowed_signers": authority_signers, "authority_principal": "qualification-authority",
+            "authority_allowed_signers_sha256": authority_policy_sha, "checkpoint": checkpoint,
+            "checkpoint_sha256": checkpoint_sha, "checkpoint_signature": checkpoint_signature,
+            "checkpoint_allowed_signers": checkpoint_signers, "checkpoint_principal": "checkpoint-approver",
+            "checkpoint_allowed_signers_sha256": checkpoint_policy_sha,
+            "checkpoint_history": checkpoint_history, "checkpoint_history_sha256": checkpoint_history_sha,
+            "status_history": status_history, "status_history_sha256": status_history_sha,
+            "status": status, "status_signature": status_signature,
+        }
+        self.assertEqual(set(auth), set(AUTH_FIELDS))
 
         bundle = self.capture.parent / "authorized-bundle.zip"
-        with patch("trial_archive_recheck_bundle.verify_authorized_packet", side_effect=replay):
-            created = export_bundle(archive_path=self.archive, capture_dir=self.original,
-                recheck_dir=self.recheck, report_path=self.report, review_path=authorized_receipt,
-                allowed_signers_path=self.policy, output_path=bundle, trust=self.trust,
-                reviewer_principal=self.reviewer, reviewer_policy_sha256=self.policy_sha,
-                authorization=auth)
-            verified = verify_bundle(bundle_path=bundle, trust=self.trust,
-                reviewer_principal=self.reviewer, reviewer_policy_sha256=self.policy_sha,
-                authorization=auth)
+        created = export_bundle(archive_path=self.archive, capture_dir=self.original,
+            recheck_dir=self.recheck, report_path=self.report, review_path=authorized_receipt,
+            allowed_signers_path=self.policy, output_path=bundle, trust=self.trust,
+            reviewer_principal=self.reviewer, reviewer_policy_sha256=self.policy_sha,
+            authorization=auth)
+        verified = verify_bundle(bundle_path=bundle, trust=self.trust,
+            reviewer_principal=self.reviewer, reviewer_policy_sha256=self.policy_sha,
+            authorization=auth)
         self.assertTrue(created["reviewer_scope_authorized"])
         self.assertTrue(verified["reviewer_scope_authorized"])
+        self.assertTrue(verified["reviewer_authorization_credential_signature_verified"])
+        self.assertEqual(verified["reviewer_authorization_status_sequence"], 1)
         self.assertFalse(verified["reviewer_identity_verified"])
         self.assertFalse(verified["reviewer_qualification_verified"])
         with zipfile.ZipFile(bundle) as archive:
