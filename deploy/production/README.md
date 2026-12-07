@@ -121,6 +121,18 @@ docker compose --file deploy/production/compose.yaml ps
 
 The local readiness endpoint confirms application database connectivity, PostgreSQL persistence, and API write-auth configuration. Test the authorized write path and the separate metrics credential through the approved local or ingress path before proceeding. To stop containers while preserving data, use `docker compose --file deploy/production/compose.yaml down`; deleting the named volumes deletes local database and metrics history.
 
+## PostgreSQL identifier schema upgrade
+
+The API applies its idempotent PostgreSQL identifier-width migration during startup, after creating missing tables and before serving traffic. It widens `artifacts.id`, `fleet_states.deployment_id`, and `fleet_event_index.deployment_id` to `VARCHAR(160)`. The fleet deployment artifact key includes a 17-character prefix and a 64-character digest, so the previous 80-character limit rejected valid deployments. The reference Compose database user owns these tables. For an externally managed database with a restricted runtime role, apply the same DDL with the deployment's migration role before rolling out this version, then grant the runtime role its normal application access:
+
+```sql
+ALTER TABLE artifacts ALTER COLUMN id TYPE VARCHAR(160);
+ALTER TABLE fleet_states ALTER COLUMN deployment_id TYPE VARCHAR(160);
+ALTER TABLE fleet_event_index ALTER COLUMN deployment_id TYPE VARCHAR(160);
+```
+
+The PostgreSQL acceptance test simulates the old widths, executes the startup migration, and verifies that failed fleet recovery rolls back its kernel artifacts. The test does not establish backup validity, database failover, or a production restore drill.
+
 ## Reproduce the stack acceptance
 
 From the repository root:

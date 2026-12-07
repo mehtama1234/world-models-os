@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ed05c00d9daaa37a8401a4f21da582d6481c04bd2b8124b1fd420c5b7813a7ee` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ed05c00d9daaa37a8401a4f21da582d6481c04bd2b8124b1fd420c5b7813a7ee` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ed05c00d9daaa37a8401a4f21da582d6481c04bd2b8124b1fd420c5b7813a7ee` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ed05c00d9daaa37a8401a4f21da582d6481c04bd2b8124b1fd420c5b7813a7ee` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -641,13 +641,14 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 
 ### 6.193 Verify fleet recovery transaction rollback on PostgreSQL
 
-Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character digest), which exceeded the previous 80-character artifact and state columns in PostgreSQL. The schema now allows 160 characters, and application startup widens the existing PostgreSQL columns before serving traffic. The disposable PostgreSQL integration test recreates the old column widths, runs the migration, then issues a recovery cycle and injects failure in the final fleet projection. It verifies that the transaction rolls back every new artifact and leaves the site halted. The exact test passed on the workflow's pinned PostgreSQL 16 image; hosted validation is pending. No database failover or physical-site recovery is established.
+Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character digest), which exceeded the previous 80-character artifact and state columns in PostgreSQL. The schema now allows 160 characters, and application startup widens the existing PostgreSQL columns before serving traffic. The disposable PostgreSQL integration test recreates the old column widths, runs the migration, then issues a recovery cycle and injects failure in the final fleet projection. It verifies that the transaction rolls back every new artifact and leaves the site halted. The exact test passed on the workflow's pinned PostgreSQL 16 image; hosted validation is pending. The production README documents startup migration privileges and equivalent DDL for externally managed databases. No database failover or physical-site recovery is established.
 
 | `platform/backend/app/db.py` | `d6a123809cc1c8eb10f8a117a31b849731d011be1733d5651a53c78378ef8e3b` | `complete_source_read` |
 | `platform/backend/app/engines/fleet.py` | `fc2c8643dc124790c4ddaed272b393d5f9c2cfb7a098ff8b67337af987c72eb1` | `selected_sections_read` |
 | `platform/backend/app/main.py` | `15ba0e75dc97c830dde5ca6f1dc08ad990c0ba4b8641f0a65949c33026073f53` | `selected_sections_read` |
 | `platform/backend/tests/test_fleet.py` | `16b68738988517111fbaa0a3d55ed2ed2204dff7a9c854bd42d6c99ae2de6686` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `fd7891e38e013bdd8e7563feb3769506daf951c53f2284ad96e06bb77b05eef3` | `selected_sections_read` |
+| `deploy/production/README.md` | `d506fccef2a3fd4920622bbd7952a479e59c4e0b60ec095e6ee0ed562d32a513` | `complete_source_read` |
 | `platform/backend/tests/test_pilot.py` | `11016f24e044980cff2d3caab198391d5a74325e866cf7d1296a27eed159e4a6` | `complete_source_read` |
 | `platform/backend/tests/test_pilot_sampling.py` | `f479d7deda29fb00d3e246f7d6cdc0bb7b2f46a1f7610c364965a68656c12cd2` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
@@ -721,7 +722,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `290b293f30cc9b72b67afcfd25dab8aa0829237f88109904c84079bda3f5c67b` | `complete_source_read` |
+| `deploy/production/README.md` | `d506fccef2a3fd4920622bbd7952a479e59c4e0b60ec095e6ee0ed562d32a513` | `complete_source_read` |
 | `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
 | `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
 | `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
@@ -780,7 +781,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ed05c00d9daaa37a8401a4f21da582d6481c04bd2b8124b1fd420c5b7813a7ee` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
