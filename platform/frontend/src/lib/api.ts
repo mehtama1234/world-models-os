@@ -3,11 +3,7 @@ import { useEffect, useState } from "react";
 import type { components } from "./schema";
 export type S = components["schemas"];
 export const base = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
-export type Readiness = {
-  status: "ready" | "not_ready";
-  checks: Record<string, string>;
-  scope: string;
-};
+export type Readiness = S["ReadinessResponse"];
 export async function api<T>(
   path: string,
   body?: unknown,

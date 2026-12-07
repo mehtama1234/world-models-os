@@ -59,6 +59,20 @@ def test_readiness_reports_database_and_auth_without_exposing_secrets(api, monke
     }
 
 
+def test_readiness_openapi_documents_ready_and_not_ready_response_shapes(api):
+    from app.main import app
+
+    operation = app.openapi()["paths"]["/api/v1/ready"]["get"]
+
+    assert operation["operationId"] == "readiness_api_v1_ready_get"
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ReadinessResponse"
+    }
+    assert operation["responses"]["503"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ReadinessResponse"
+    }
+
+
 def test_readiness_fails_closed_for_production_without_write_auth(api, monkeypatch):
     monkeypatch.setenv("WORLDOS_ENVIRONMENT", "production")
     monkeypatch.setenv("WORLDOS_REQUIRE_API_AUTH", "false")

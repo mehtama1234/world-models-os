@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import BaseModel
 from . import db
 from .config import REDIS_URL
 from .request_limits import (
@@ -181,7 +182,19 @@ def prometheus_metrics(request: Request):
     )
 
 
-@app.get("/api/v1/ready", include_in_schema=False)
+class ReadinessResponse(BaseModel):
+    status: str
+    checks: dict[str, str]
+    scope: str
+
+
+@app.get(
+    "/api/v1/ready",
+    response_model=ReadinessResponse,
+    responses={503: {"model": ReadinessResponse, "description": "Application is not ready"}},
+    summary="Readiness",
+    description="Check application database connectivity, production persistence configuration, and write/metrics authorization configuration. This does not establish external worker, device, partner, billing, reviewer, or physical readiness.",
+)
 def readiness():
     """Report application DB, production persistence, and API-auth readiness."""
     _, _, auth_invalid = _api_auth_configuration()

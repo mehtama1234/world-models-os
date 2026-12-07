@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description Check application database connectivity, production persistence configuration, and write/metrics authorization configuration. This does not establish external worker, device, partner, billing, reviewer, or physical readiness.
+         */
+        get: operations["readiness_api_v1_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1935,6 +1955,17 @@ export interface components {
             /** Batches */
             batches: components["schemas"]["Batch"][];
         };
+        /** ReadinessResponse */
+        ReadinessResponse: {
+            /** Status */
+            status: string;
+            /** Checks */
+            checks: {
+                [key: string]: string;
+            };
+            /** Scope */
+            scope: string;
+        };
         /** RecoveryEpisode */
         RecoveryEpisode: {
             /** Episode Id */
@@ -2734,6 +2765,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    readiness_api_v1_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+            /** @description Application is not ready */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;
