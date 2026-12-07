@@ -581,8 +581,8 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `vision/NORTH-STAR-V2-WORLD-KERNEL.md` | `f1edf40db2a4dcf78379dd2239a61046108170bdd29a47e6c3405e0ccd584ef7` | `complete_source_read` |
 | `vision/NORTH-STAR-V4-FLEET-GOVERNANCE.md` | `60ea037062ad6b018cbe6a2d1d4789e48c1e790b4d682c93f7d3358d76ee29ad` | `complete_source_read` |
 | `vision/PAIRED-PROMOTION-PROTOCOL.md` | `6a7ce3731cff9c0b37f4cce2a537d319c4eac602c3c61ee34a64a42a4f5418ce` | `complete_source_read` |
-| `papers/CATALOG.md` | `d85226d69e6ba2b58e12e247b8d4441a3c781e2a4ad5cf6ecabfe12a70d894ea` | `complete_source_read` |
-| `papers/findings-ledger.json` | `8f9e837370e2bc1aea03d4478d711a1a6ddb780af26481cd1554d9a8a0bc0288` | `complete_source_read` |
+| `papers/CATALOG.md` | `df0718321839c5bb1717ec2c84714553c37955ad260cfb776b751ea28c9706f5` | `complete_source_read` |
+| `papers/findings-ledger.json` | `4a0120681a64e1460d1ea203459ebc11f3f88d4f6b65d99ae7b4e40c7510fbe7` | `complete_source_read` |
 | `papers/COSMO-SMALL-WAM-43-EXPERIMENTS.md` | `b47a094bbfde3957e7966673a496fb78f73bcb6adb207d885f9eb6003da08d60` | `complete_source_read` |
 | [Pinned public Cosmo model card](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/README.md) | `40ad34f339db5607e3abd25a0e22801a9cc02b0f35145928eda05246865c124d` | `complete_source_read` |
 | [Pinned public WAM checkpoint](https://huggingface.co/Mandred009/cosmo-wam-so101-stack91-dino/resolve/8c0ca708bd74c0edfea59729b08f84b6c45dcacd/wam.pt) | `2b1725855ff21ad605f9fe599744541f14f4db5dd8618cce57a0889ccd108355` | complete checkpoint loaded for inference |
