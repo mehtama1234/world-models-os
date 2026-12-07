@@ -166,9 +166,28 @@ test("multi-site fleet rollout rolls back, re-certifies synthetic episodes, and 
   const certificate = await certificateResponse.json();
   expect(certificate.decision.state).toBe("RELEASE");
 
-  await page.getByLabel("Sealed physical certificate ID").fill(certificate.decision_id);
+  await page.getByLabel("Sealed physical certificate ID").fill("missing-recovery-certificate");
   await page.getByLabel("Training episodes (JSON)").fill(JSON.stringify([episodeEvidence[1], episodeEvidence[3]]));
   await page.getByLabel("Validation episodes (JSON)").fill(JSON.stringify([episodeEvidence[5]]));
+  const rejectedRecoveryPromise = page.waitForResponse((response) =>
+    response.url().includes(`/fleet/deployments/${deployment.deployment_id}/resume`) &&
+    response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Run fresh kernel cycle and resume in shadow" }).click();
+  const rejectedRecovery = await rejectedRecoveryPromise;
+  expect(rejectedRecovery.status()).toBe(409);
+  await expect(page.getByText(
+    "Physical release certificate integrity verification failed",
+    { exact: true },
+  )).toBeVisible();
+  await expect(page.getByLabel("Training episodes (JSON)")).toHaveValue(
+    JSON.stringify([episodeEvidence[1], episodeEvidence[3]]),
+  );
+  await expect(page.getByLabel("Validation episodes (JSON)")).toHaveValue(
+    JSON.stringify([episodeEvidence[5]]),
+  );
+
+  await page.getByLabel("Sealed physical certificate ID").fill(certificate.decision_id);
   const recoveryResponsePromise = page.waitForResponse((response) =>
     response.url().includes(`/fleet/deployments/${deployment.deployment_id}/resume`) &&
     response.request().method() === "POST",
