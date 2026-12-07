@@ -155,6 +155,34 @@ python3 deploy/field-evidence/seal_trial_evidence_bundle.py \
 
 Verification recomputes the frame, assignments, trial ledger, reconciliation report, and episode-audit index and checks current audit report bytes before checking the seal signature against the pinned partner policy. `PASS` requires the target count to be met and every evaluable trial linked to a passing signed local episode audit; otherwise the internally consistent packet is `INCOMPLETE` (exit code 2). The signature binds exact bytes and proves configured-key possession only. It does not authenticate signer identity, WorldOS, source origin, physical outcome truth, consent, privacy, retention, or representative sampling. An incomplete packet may be sealed for preservation, but verification continues to report `INCOMPLETE`.
 
+## Export and replay a portable sealed trial archive
+
+After sealing, package the exact trial inputs, audit index and reports, both public signer policies, and the seal into a deterministic ZIP for transfer to a separate partner system. The auditor policy digest and bundle signer policy digest must be obtained from the partner's governed configuration. The output is created privately and is never overwritten:
+
+```bash
+python3 deploy/field-evidence/trial_evidence_archive.py \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-ledger.json \
+  --reconciliation /secure/governed/study/trial-reconciliation.json \
+  --audit-index /secure/governed/study/episode-audit-index.json \
+  --audit-root /secure/governed/study/episode-audits \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal /secure/governed/study/trial-bundle-seal.json \
+  --seal-allowed-signers /secure/governed/keys/allowed_signers \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256 \
+  --archive-out /secure/governed/study/trial-evidence-archive.zip
+
+python3 deploy/field-evidence/trial_evidence_archive.py \
+  --verify-archive /secure/governed/study/trial-evidence-archive.zip \
+  --report-out /secure/governed/study/trial-evidence-archive-verification.json
+```
+
+Replay checks the exact archive inventory and digests, rebuilds the trial chain in a private temporary directory, re-verifies every episode-audit attestation and the bundle seal, then emits a deterministic report. The archive has bounded member and total sizes and rejects duplicate, reordered, compressed, symlink, traversal, or digest-mismatched members. `PASS` remains an internal consistency result; it does not prove who signed, where source data originated, whether physical outcomes are true or representative, or whether the archive has been retained off-host. Keep the policies and archive in the partner's governed evidence boundary; CI fixtures are synthetic.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:
