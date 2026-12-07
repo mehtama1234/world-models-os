@@ -645,7 +645,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 
 | `platform/backend/app/db.py` | `d6a123809cc1c8eb10f8a117a31b849731d011be1733d5651a53c78378ef8e3b` | `complete_source_read` |
 | `platform/backend/app/engines/fleet.py` | `fc2c8643dc124790c4ddaed272b393d5f9c2cfb7a098ff8b67337af987c72eb1` | `selected_sections_read` |
-| `platform/backend/app/main.py` | `e2915734431e1ab9370c6f4ac61e6ae4b2f99a11cec28647e223dd8912bcf3d2` | `selected_sections_read` |
+| `platform/backend/app/main.py` | `a71e6a75466b812569ecfd06c5b491082243a62c2b9d47d3f2f13dceb89e9770` | `selected_sections_read` |
 | `platform/backend/tests/test_fleet.py` | `16b68738988517111fbaa0a3d55ed2ed2204dff7a9c854bd42d6c99ae2de6686` | `complete_source_read` |
 | `.github/workflows/worldos-ci.yml` | `95e2094f9bd8e70231443fd387d2e6948bad26138e4ec84a7e51717a80b2bf4f` | `selected_sections_read` |
 | `deploy/production/README.md` | `f660afbf07895ba2841c36308e55233c31d3ffed5732ab1cb552d41181ec195a` | `complete_source_read` |
@@ -664,7 +664,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
 | `platform/frontend/src/lib/api.ts` | `12e5b81609c58c68ddf8055d5e1f8a2916f020b58ffc21a28f7825743ebde415` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
-| `platform/frontend/src/lib/schema.ts` | `11161863cdeb0d9bc87611cccd8910d084605ce3160b4932d2b1ef8e9911076c` | `complete_source_read` |
+| `platform/frontend/src/lib/schema.ts` | `e1fad16ace1bbd89d5f24eb33e77f917e1bc4ac75d5e62de935e5039cd51ff55` | `complete_source_read` |
 | `platform/frontend/tests/v5.spec.ts` | `879d79875b9e14da7d9b61f0d0908dc1cc965738b5d94929e80b0a9eb3e95527` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `2efdc5975796e5db5bbc17590ca17f22af9574e90d192d7ee454aca3fc0dc8c6` | `selected_sections_read` |
@@ -693,7 +693,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/test_release_publication_workflow.py` | `ec5f7bd13240273403094fbcfbf7d059baa7e3a842dd87ee0fd6bd0f0b58a355` | `complete_source_read` |
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
-| `platform/backend/app/main.py` | `e2915734431e1ab9370c6f4ac61e6ae4b2f99a11cec28647e223dd8912bcf3d2` | `complete_source_read` |
+| `platform/backend/app/main.py` | `a71e6a75466b812569ecfd06c5b491082243a62c2b9d47d3f2f13dceb89e9770` | `complete_source_read` |
 | `platform/README.md` | `a0a15de704e381cffc4866898d0f4345a99da02a06aabee3aba0dd6d9511600d` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
@@ -1075,7 +1075,7 @@ The offline pilot ledger can optionally verify an RFC 3161 response against the 
 
 The desktop/mobile fleet acceptance flow now submits synthetic post-rollback episode manifests and a sealed picking decision through the existing recovery form, then verifies `POST /fleet/deployments/{id}/resume` returns an active fleet in `SHADOW` with a valid fourth event. This uncovered and fixed a kernel schema violation: the scenario name now hashes the full deployment/site/task scope into a bounded deterministic ID. The evidence covers only synthetic local fixtures and one-process API/UI integration, not an independently operated site or real recovery outcome.
 
-| `platform/frontend/src/components/Shell.tsx` | `044d8041458282eaec06dffe04aec6b9d31f70634b92957e6bd49100650b8690` | `selected_sections_read` |
+| `platform/frontend/src/components/Shell.tsx` | `7916bb9af37e59232a3acfa0db8ae2f6063f9bfab24e9daea2c3dd2c6c555e2f` | `selected_sections_read` |
 
 | `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `selected_sections_read` |
 | `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `selected_sections_read` |
@@ -1116,10 +1116,10 @@ The command-center dashboard now reads the backend `/api/v1/ready` response and 
 
 `GET /api/v1/ready` is now documented in OpenAPI with one `ReadinessResponse` schema for both 200 and 503 results. The cockpit uses that generated TypeScript schema while retaining the ability to parse diagnostic response bodies when the backend returns 503. A backend regression checks both documented response shapes, and desktop/mobile browser acceptance covers ready and unavailable states. Full local acceptance passes with 304 backend tests (9 skipped), clean OpenAPI type regeneration, and 46 Playwright cases. Hosted run 639 passed all required gates on exact commit `f3e3feefb9969c104c9ce03d7f732656f98813f5`; external or physical readiness is not implied by the response.
 
-| `platform/backend/app/main.py` | `e2915734431e1ab9370c6f4ac61e6ae4b2f99a11cec28647e223dd8912bcf3d2` | `complete_source_read` |
+| `platform/backend/app/main.py` | `a71e6a75466b812569ecfd06c5b491082243a62c2b9d47d3f2f13dceb89e9770` | `complete_source_read` |
 | `platform/backend/tests/test_api_auth.py` | `b7db280c503957a2118db6a732e48865ee2fab99bb2881c8d33d342dcf645067` | `complete_source_read` |
 | `platform/frontend/src/lib/api.ts` | `12e5b81609c58c68ddf8055d5e1f8a2916f020b58ffc21a28f7825743ebde415` | `complete_source_read` |
-| `platform/frontend/src/lib/schema.ts` | `11161863cdeb0d9bc87611cccd8910d084605ce3160b4932d2b1ef8e9911076c` | `complete_source_read` |
+| `platform/frontend/src/lib/schema.ts` | `e1fad16ace1bbd89d5f24eb33e77f917e1bc4ac75d5e62de935e5039cd51ff55` | `complete_source_read` |
 
 
 ### 6.198 Keep cockpit readiness current and make stale data explicit
@@ -1139,7 +1139,7 @@ Added a statically rendered public landing page at `/` with direct routes into s
 | `platform/frontend/src/app/app/page.tsx` | `d4084cea767e3c0efca1007ebdeaae0be18520f5c05b2cae1cc4d89a62136f31` | `complete_source_read` |
 | `platform/frontend/src/app/layout.tsx` | `8d1b56b6884b2119893d8c8e5971b79801531a6d656c3105d18a0a8525cf684a` | `complete_source_read` |
 | `platform/frontend/src/app/style.css` | `3b0e1031dcb95ccbaabdacc16d3ab4b28e745bde1f8b7541a12c46c321b9e643` | `complete_source_read` |
-| `platform/frontend/src/components/Shell.tsx` | `044d8041458282eaec06dffe04aec6b9d31f70634b92957e6bd49100650b8690` | `complete_source_read` |
+| `platform/frontend/src/components/Shell.tsx` | `7916bb9af37e59232a3acfa0db8ae2f6063f9bfab24e9daea2c3dd2c6c555e2f` | `complete_source_read` |
 | `platform/frontend/tests/landing.spec.ts` | `947585231a28f77fb1ba12401561b0577dad9d2e7c58ba2266509c865831f122` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
 | `platform/frontend/tests/v5.spec.ts` | `879d79875b9e14da7d9b61f0d0908dc1cc965738b5d94929e80b0a9eb3e95527` | `complete_source_read` |

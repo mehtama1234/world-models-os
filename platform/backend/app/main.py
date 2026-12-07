@@ -34,6 +34,7 @@ from .routers import (
     reviews,
     episodes,
     torch_bridge,
+    dossier,
 )
 
 
@@ -261,5 +262,6 @@ for module in (
     reviews,
     episodes,
     torch_bridge,
+    dossier,
 ):
     app.include_router(module.router, prefix="/api/v1")

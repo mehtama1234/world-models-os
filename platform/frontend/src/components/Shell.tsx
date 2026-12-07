@@ -17,6 +17,7 @@ const nav = [
   ["/workers", "Worker mesh"],
   ["/episodes", "Evidence intake"],
   ["/review", "Meaning review"],
+  ["/dossier", "Decision dossier"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();
