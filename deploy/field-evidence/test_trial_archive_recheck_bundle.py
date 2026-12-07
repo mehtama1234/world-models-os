@@ -162,6 +162,30 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         with zipfile.ZipFile(bundle) as archive:
             self.assertTrue(set(AUTH_FILE_MEMBERS.values()).issubset(archive.namelist()))
 
+        cli_bundle = self.capture.parent / "authorized-cli-bundle.zip"
+        cli = Path(__file__).with_name("trial_archive_recheck_bundle.py")
+        pins = ["--auditor-principal", self.trust["auditor_principal"],
+            "--auditor-policy-sha256", self.trust["auditor_policy_sha256"],
+            "--seal-principal", self.trust["seal_principal"],
+            "--seal-policy-sha256", self.trust["seal_policy_sha256"],
+            "--reviewer-principal", self.reviewer, "--reviewer-policy-sha256", self.policy_sha]
+        auth_args = [arg for name in AUTH_FIELDS for arg in (f"--{name.replace('_', '-')}", str(auth[name]))]
+        created_cli = subprocess.run([sys.executable, str(cli), "create", "--archive", str(self.archive),
+            "--capture-dir", str(self.original), "--recheck-dir", str(self.recheck),
+            "--recheck-report", str(self.report), "--review", str(authorized_receipt),
+            "--allowed-signers", str(self.policy), "--output", str(cli_bundle), *pins, *auth_args],
+            capture_output=True, text=True)
+        self.assertEqual(created_cli.returncode, 0, created_cli.stderr)
+        self.assertTrue(json.loads(created_cli.stdout)["reviewer_scope_authorized"])
+        verified_cli = subprocess.run([sys.executable, str(cli), "verify", "--bundle", str(cli_bundle),
+            *pins, *auth_args], capture_output=True, text=True)
+        self.assertEqual(verified_cli.returncode, 0, verified_cli.stderr)
+        cli_result = json.loads(verified_cli.stdout)
+        self.assertEqual(cli_result["decision"], "PASS")
+        self.assertTrue(cli_result["reviewer_authorization_credential_signature_verified"])
+        self.assertFalse(cli_result["reviewer_identity_verified"])
+        self.assertFalse(cli_result["reviewer_qualification_verified"])
+
     def test_portable_bundle_rejects_tampered_member(self):
         bundle = self.capture.parent / "bundle.zip"
         self._export(bundle)
