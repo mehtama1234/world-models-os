@@ -157,6 +157,8 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
         ("latency_records", "freeze_policy_ref", "freeze_policy_sha256"),
         ("latency_records", "timestamp_token_ref", "timestamp_token_sha256"),
         ("latency_records", "tsa_certificate_ref", "tsa_certificate_sha256"),
+        ("latency_records", "tsa_crl_ref", "tsa_crl_sha256"),
+        ("latency_records", "tsa_signer_certificate_ref", "tsa_signer_certificate_sha256"),
     ):
         rows = measurement.get(group, [])
         if not isinstance(rows, list):
@@ -194,7 +196,11 @@ def _reconciliation_report_bytes(
             "freeze_policy_sha256", "freeze_principal",
         }
         timestamp_fields = {"timestamp_token_ref", "timestamp_token_sha256", "tsa_certificate_ref", "tsa_certificate_sha256"}
-        if not isinstance(row, dict) or set(row) not in (expected_fields, expected_fields | timestamp_fields):
+        crl_fields = {"tsa_crl_ref", "tsa_crl_sha256"}
+        signer_certificate_fields = {"tsa_signer_certificate_ref", "tsa_signer_certificate_sha256"}
+        allowed_row_fields = (expected_fields, expected_fields | timestamp_fields,
+                              expected_fields | timestamp_fields | crl_fields | signer_certificate_fields)
+        if not isinstance(row, dict) or set(row) not in allowed_row_fields:
             raise ValueError(f"latency_records[{index}] fields do not match the normalized latency reference schema")
         ref = row["source_ref"]
         if not isinstance(ref, str) or not ref.strip():
@@ -238,9 +244,22 @@ def _reconciliation_report_bytes(
                 if source_raw is None or not isinstance(declared, str) or hashlib.sha256(source_raw).hexdigest() != declared:
                     raise ValueError(f"latency_records[{index}] {label} bytes or digest are invalid")
                 timestamp_sources[label] = source_raw
+            if crl_fields | signer_certificate_fields <= set(row):
+                crl_ref, crl_digest = row["tsa_crl_ref"], row["tsa_crl_sha256"]
+                crl_bytes = source_bytes_by_ref.get(crl_ref) if isinstance(crl_ref, str) else None
+                if crl_bytes is None or not isinstance(crl_digest, str) or hashlib.sha256(crl_bytes).hexdigest() != crl_digest:
+                    raise ValueError(f"latency_records[{index}] TSA CRL bytes or digest are invalid")
+                signer_ref, signer_digest = row["tsa_signer_certificate_ref"], row["tsa_signer_certificate_sha256"]
+                signer_bytes = source_bytes_by_ref.get(signer_ref) if isinstance(signer_ref, str) else None
+                if signer_bytes is None or not isinstance(signer_digest, str) or hashlib.sha256(signer_bytes).hexdigest() != signer_digest:
+                    raise ValueError(f"latency_records[{index}] TSA signer certificate bytes or digest are invalid")
+            else:
+                crl_bytes = crl_digest = signer_bytes = signer_digest = None
             timestamp_report = latency_timestamp.verify_timestamp_bytes(
                 staged["freeze record"], timestamp_sources["RFC 3161 timestamp token"],
                 timestamp_sources["TSA trust certificate"], row["tsa_certificate_sha256"],
+                crl_bytes=crl_bytes, crl_sha256=crl_digest,
+                tsa_signer_certificate_bytes=signer_bytes, tsa_signer_certificate_sha256=signer_digest,
             )
         if preparer_principal is not None and row["freeze_principal"] == preparer_principal:
             raise ValueError(f"latency_records[{index}] freeze principal must differ from packet preparer")

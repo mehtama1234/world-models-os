@@ -21,15 +21,37 @@ class LatencyTimestampTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.tmp.name)
-        cls.key, cls.cert = cls.root / "tsa.key", cls.root / "tsa.pem"
+        cls.key, cls.cert = cls.root / "root.key", cls.root / "root.pem"
         subprocess.run([
             "openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-x509", "-days", "2",
             "-keyout", str(cls.key), "-out", str(cls.cert), "-subj", "/CN=WorldOS Test TSA",
-            "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "keyUsage=critical,digitalSignature",
-            "-addext", "extendedKeyUsage=critical,timeStamping",
+            "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,digitalSignature,keyCertSign,cRLSign",
         ], check=True, capture_output=True)
         cls.cert_bytes = cls.cert.read_bytes()
         cls.cert_sha = hashlib.sha256(cls.cert_bytes).hexdigest()
+        cls.tsa_key, cls.tsa_cert, csr = cls.root / "tsa.key", cls.root / "tsa.pem", cls.root / "tsa.csr"
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", str(cls.tsa_key),
+                        "-out", str(csr), "-subj", "/CN=WorldOS RFC3161 Signer"], check=True, capture_output=True)
+        cls.new_certs = cls.root / "newcerts"
+        cls.new_certs.mkdir()
+        database, serial, crlnumber = cls.root / "index.txt", cls.root / "serial", cls.root / "crlnumber"
+        database.write_text("")
+        serial.write_text("1000\n")
+        crlnumber.write_text("1000\n")
+        cls.ca_config = cls.root / "ca.cnf"
+        cls.ca_config.write_text(
+            f"[ ca ]\ndefault_ca=signing_ca\n[ signing_ca ]\ndatabase={database}\nnew_certs_dir={cls.new_certs}\n"
+            f"certificate={cls.cert}\nprivate_key={cls.key}\nserial={serial}\ncrlnumber={crlnumber}\n"
+            "default_md=sha256\ndefault_days=2\ndefault_crl_days=2\npolicy=signer_policy\nx509_extensions=tsa_signer\n"
+            "[ signer_policy ]\ncommonName=supplied\n[ tsa_signer ]\nbasicConstraints=critical,CA:FALSE\n"
+            "keyUsage=critical,digitalSignature\nextendedKeyUsage=critical,timeStamping\n"
+        )
+        subprocess.run(["openssl", "ca", "-batch", "-config", str(cls.ca_config), "-in", str(csr),
+                        "-out", str(cls.tsa_cert)], check=True, capture_output=True)
+        cls.crl = cls.root / "tsa.crl"
+        subprocess.run(["openssl", "ca", "-gencrl", "-config", str(cls.ca_config), "-out", str(cls.crl)],
+                       check=True, capture_output=True)
+        cls.crl_bytes = cls.crl.read_bytes()
 
     @classmethod
     def tearDownClass(cls):
@@ -43,7 +65,7 @@ class LatencyTimestampTests(unittest.TestCase):
         data.write_bytes(freeze_bytes)
         config.write_text(
             f"[ tsa ]\ndefault_tsa=tsa_config1\n[ tsa_config1 ]\nserial={serial}\n"
-            f"crypto_device=builtin\nsigner_cert={self.cert}\nsigner_key={self.key}\n"
+            f"crypto_device=builtin\nsigner_cert={self.tsa_cert}\nsigner_key={self.tsa_key}\n"
             "signer_digest=sha256\ndefault_policy=1.2.3.4.1\ndigests=sha256\n"
             "accuracy=secs:1\nordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n"
         )
@@ -98,6 +120,49 @@ class LatencyTimestampTests(unittest.TestCase):
         self.assertTrue(report["certificate_chain_evaluated_at_timestamp"])
         self.assertIn("-attime", run.call_args_list[1].args[0])
         self.assertEqual("1767225600", run.call_args_list[1].args[0][4])
+
+    def test_pinned_crl_is_checked_at_timestamp_time(self):
+        freeze = self.freeze("2027-01-01T00:00:00Z")
+        token = self.make_token(freeze)
+        report = latency_timestamp.verify_timestamp_bytes(
+            freeze, token, self.cert_bytes, self.cert_sha,
+            crl_bytes=self.crl_bytes, crl_sha256=hashlib.sha256(self.crl_bytes).hexdigest(),
+            tsa_signer_certificate_bytes=self.tsa_cert.read_bytes(),
+            tsa_signer_certificate_sha256=hashlib.sha256(self.tsa_cert.read_bytes()).hexdigest(),
+        )
+        self.assertEqual("CHECKED_NOT_REVOKED_AT_TOKEN_TIME", report["revocation_status"])
+        self.assertTrue(report["revocation_status_checked"])
+
+    def test_revoked_tsa_signer_certificate_is_rejected(self):
+        freeze = self.freeze("2027-01-01T00:00:00Z")
+        token = self.make_token(freeze)
+        revoked = self.root / "revoked.crl"
+        subprocess.run(["openssl", "ca", "-batch", "-config", str(self.ca_config), "-revoke", str(self.tsa_cert)],
+                       check=True, capture_output=True)
+        subprocess.run(["openssl", "ca", "-gencrl", "-config", str(self.ca_config), "-out", str(revoked)],
+                       check=True, capture_output=True)
+        crl_bytes = revoked.read_bytes()
+        with self.assertRaisesRegex(ValueError, "CRL validation at token time"):
+            latency_timestamp.verify_timestamp_bytes(
+                freeze, token, self.cert_bytes, self.cert_sha,
+                crl_bytes=crl_bytes, crl_sha256=hashlib.sha256(crl_bytes).hexdigest(),
+                tsa_signer_certificate_bytes=self.tsa_cert.read_bytes(),
+                tsa_signer_certificate_sha256=hashlib.sha256(self.tsa_cert.read_bytes()).hexdigest(),
+            )
+
+    def test_crl_requires_exact_pinned_bytes(self):
+        with self.assertRaisesRegex(ValueError, "must be provided together"):
+            latency_timestamp.verify_timestamp_bytes(
+                self.freeze("2027-01-01T00:00:00Z"), b"token", self.cert_bytes,
+                self.cert_sha, crl_bytes=b"crl",
+            )
+        with self.assertRaisesRegex(ValueError, "caller-pinned SHA-256"):
+            latency_timestamp.verify_timestamp_bytes(
+                self.freeze("2027-01-01T00:00:00Z"), b"token", self.cert_bytes,
+                self.cert_sha, crl_bytes=b"crl", crl_sha256="0" * 64,
+                tsa_signer_certificate_bytes=self.tsa_cert.read_bytes(),
+                tsa_signer_certificate_sha256=hashlib.sha256(self.tsa_cert.read_bytes()).hexdigest(),
+            )
 
 
 if __name__ == "__main__":

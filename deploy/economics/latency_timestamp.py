@@ -23,6 +23,7 @@ from pathlib import Path
 MAX_BYTES = 5 * 1024 * 1024
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 TIME = re.compile(r"^Time stamp:\s*(.+?)\s*$", re.MULTILINE)
+PEM_CERT = re.compile(rb"-----BEGIN CERTIFICATE-----\s+.+?-----END CERTIFICATE-----\s*", re.DOTALL)
 
 
 def _write(path: Path, value: bytes) -> None:
@@ -36,6 +37,10 @@ def verify_timestamp_bytes(
     tsa_certificate_bytes: bytes,
     tsa_certificate_sha256: str,
     openssl: str = "openssl",
+    crl_bytes: bytes | None = None,
+    crl_sha256: str | None = None,
+    tsa_signer_certificate_bytes: bytes | None = None,
+    tsa_signer_certificate_sha256: str | None = None,
 ) -> dict[str, object]:
     """Verify a DER/PEM RFC 3161 response and extract its TSA generation time."""
     if any(len(value) > MAX_BYTES for value in (freeze_bytes, token_bytes, tsa_certificate_bytes)):
@@ -45,6 +50,16 @@ def verify_timestamp_bytes(
     cert_digest = hashlib.sha256(tsa_certificate_bytes).hexdigest()
     if cert_digest != tsa_certificate_sha256:
         raise ValueError("TSA certificate does not match the caller-pinned SHA-256")
+    crl_options = (crl_bytes, crl_sha256, tsa_signer_certificate_bytes, tsa_signer_certificate_sha256)
+    if any(value is not None for value in crl_options) and not all(value is not None for value in crl_options):
+        raise ValueError("CRL bytes, CRL pin, TSA signer certificate, and its pin must be provided together")
+    if crl_bytes is not None:
+        if len(crl_bytes) > MAX_BYTES or len(tsa_signer_certificate_bytes or b"") > MAX_BYTES:
+            raise ValueError("CRL or TSA signer certificate exceeds the 5 MiB limit")
+        if not SHA256.fullmatch(crl_sha256 or "") or hashlib.sha256(crl_bytes).hexdigest() != crl_sha256:
+            raise ValueError("CRL does not match the caller-pinned SHA-256")
+        if not SHA256.fullmatch(tsa_signer_certificate_sha256 or "") or hashlib.sha256(tsa_signer_certificate_bytes or b"").hexdigest() != tsa_signer_certificate_sha256:
+            raise ValueError("TSA signer certificate does not match the caller-pinned SHA-256")
     try:
         import latency_freeze
         freeze = latency_freeze._parse(freeze_bytes)
@@ -65,6 +80,11 @@ def verify_timestamp_bytes(
         _write(data_path, freeze_bytes)
         _write(token_path, token_bytes)
         _write(cert_path, tsa_certificate_bytes)
+        crl_path = root / "tsa.crl"
+        signer_path = root / "tsa-signer.pem"
+        if crl_bytes is not None:
+            _write(crl_path, crl_bytes)
+            _write(signer_path, tsa_signer_certificate_bytes)
         decoded = subprocess.run(
             [openssl, "ts", "-reply", "-in", str(token_path), "-text"],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -84,14 +104,52 @@ def verify_timestamp_bytes(
                 continue
         if generated is None:
             raise ValueError("RFC 3161 generation time has an unsupported format")
+        verify_command = [openssl, "ts", "-verify", "-attime", str(int(generated.timestamp())),
+                          "-data", str(data_path), "-in", str(token_path), "-CAfile", str(cert_path)]
         verified = subprocess.run(
-            [openssl, "ts", "-verify", "-attime", str(int(generated.timestamp())),
-             "-data", str(data_path), "-in", str(token_path), "-CAfile", str(cert_path)],
+            verify_command,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             timeout=15, check=False, env={**os.environ, "LC_ALL": "C"},
         )
         if verified.returncode != 0:
             raise ValueError("RFC 3161 signature, message imprint, or pinned TSA chain verification at token time failed")
+        if crl_bytes is not None:
+            token_path_der = root / "token.der"
+            token_certificates = root / "token-certificates.pem"
+            for command in (
+                [openssl, "ts", "-reply", "-in", str(token_path), "-token_out", "-out", str(token_path_der)],
+                [openssl, "pkcs7", "-inform", "DER", "-in", str(token_path_der), "-print_certs", "-out", str(token_certificates)],
+            ):
+                extracted = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                            stderr=subprocess.PIPE, timeout=15, check=False)
+                if extracted.returncode != 0:
+                    raise ValueError("could not extract certificates from RFC 3161 token for revocation checking")
+            signer_der = subprocess.run([openssl, "x509", "-in", str(signer_path), "-outform", "DER"],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         timeout=15, check=False)
+            if signer_der.returncode != 0:
+                raise ValueError("caller-pinned TSA signer certificate is not a valid X.509 certificate")
+            token_cert_bytes = token_certificates.read_bytes()
+            matched = False
+            for pem in PEM_CERT.findall(token_cert_bytes):
+                candidate = root / "token-signer-candidate.pem"
+                _write(candidate, pem)
+                candidate_der = subprocess.run([openssl, "x509", "-in", str(candidate), "-outform", "DER"],
+                                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                               timeout=15, check=False)
+                if candidate_der.returncode == 0 and candidate_der.stdout == signer_der.stdout:
+                    matched = True
+                    break
+            if not matched:
+                raise ValueError("caller-pinned TSA signer certificate is absent from the signed timestamp token")
+            revoked = subprocess.run(
+                [openssl, "verify", "-attime", str(int(generated.timestamp())), "-CAfile", str(cert_path),
+                 "-CRLfile", str(crl_path), "-crl_check", str(signer_path)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=15, check=False, env={**os.environ, "LC_ALL": "C"},
+            )
+            if revoked.returncode != 0:
+                raise ValueError("TSA signer certificate fails caller-pinned CRL validation at token time")
     before_start = generated < start
     return {
         "schema_version": 1,
@@ -101,6 +159,10 @@ def verify_timestamp_bytes(
         "tsa_certificate_sha256": cert_digest,
         "timestamp_utc": generated.isoformat(timespec="microseconds" if generated.microsecond else "seconds").replace("+00:00", "Z"),
         "certificate_chain_evaluated_at_timestamp": True,
+        "revocation_status": "CHECKED_NOT_REVOKED_AT_TOKEN_TIME" if crl_bytes is not None else "NOT_CHECKED",
+        "revocation_status_checked": crl_bytes is not None,
+        "crl_sha256": crl_sha256,
+        "tsa_signer_certificate_sha256": tsa_signer_certificate_sha256,
         "measurement_start_utc": freeze["start_utc"],
         "timestamp_signature_verified": True,
         "message_imprint_matches_freeze": True,
@@ -108,7 +170,11 @@ def verify_timestamp_bytes(
         "timestamp_precedes_measurement": before_start,
         "tsa_identity_independently_verified": False,
         "tsa_clock_independently_verified": False,
-        "claim_boundary": "OpenSSL verified the RFC 3161 token over the exact freeze bytes against the caller-pinned TSA certificate; pin governance, TSA identity, clock quality, revocation state, and sample representativeness remain outside this check.",
+        "claim_boundary": (
+            "OpenSSL verified the RFC 3161 token over exact freeze bytes and checked the caller-pinned TSA signer certificate against the supplied pinned CRL at token time; pin governance, TSA identity, clock quality, and sample representativeness remain outside this check."
+            if crl_bytes is not None else
+            "OpenSSL verified the RFC 3161 token over exact freeze bytes against the caller-pinned TSA trust certificate; certificate revocation was not checked, and pin governance, TSA identity, clock quality, and sample representativeness remain outside this check."
+        ),
     }
 
 
@@ -137,11 +203,20 @@ def main() -> int:
     parser.add_argument("token", type=Path, help="RFC 3161 timestamp response/token")
     parser.add_argument("tsa_certificate", type=Path)
     parser.add_argument("--tsa-certificate-sha256", required=True)
+    parser.add_argument("--crl", type=Path, help="optional caller-pinned CRL covering the TSA signer certificate")
+    parser.add_argument("--crl-sha256", help="out-of-band SHA-256 pin for --crl")
+    parser.add_argument("--tsa-signer-certificate", type=Path, help="optional exact TSA signer certificate embedded in the token")
+    parser.add_argument("--tsa-signer-certificate-sha256", help="out-of-band SHA-256 pin for the TSA signer certificate")
     parser.add_argument("--report-out", type=Path, required=True)
     parser.add_argument("--openssl", default="openssl")
     args = parser.parse_args()
     try:
-        report = verify_timestamp_bytes(_read(args.freeze), _read(args.token), _read(args.tsa_certificate), args.tsa_certificate_sha256, args.openssl)
+        report = verify_timestamp_bytes(
+            _read(args.freeze), _read(args.token), _read(args.tsa_certificate), args.tsa_certificate_sha256,
+            args.openssl, _read(args.crl) if args.crl else None, args.crl_sha256,
+            _read(args.tsa_signer_certificate) if args.tsa_signer_certificate else None,
+            args.tsa_signer_certificate_sha256,
+        )
         from reconcile import write_report_exclusive
         write_report_exclusive(args.report_out, (json.dumps(report, indent=2, sort_keys=True) + "\n").encode())
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

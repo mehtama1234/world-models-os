@@ -336,7 +336,22 @@ python3 deploy/economics/latency_timestamp.py \
   --report-out /secure/worldos/economics/latency-timestamp-verification.json
 ```
 
-The verifier decodes the token generation time, then asks OpenSSL to validate the RFC 3161 signature, exact-freeze message imprint, and pinned certificate chain at that signed generation time. It then compares the token time with `start_utc`. This supports historical replay after a timestamp certificate expires, while still requiring the certificate to have been valid at issuance. To bind the same evidence into signed economics packet replay, add `timestamp_token_ref`, `timestamp_token_sha256`, `tsa_certificate_ref`, and `tsa_certificate_sha256` to the normalized latency row and include both exact files in the source manifest. These four fields are optional together; incomplete pairs are rejected. Packet replay recomputes the timestamp report, including `TIMESTAMP_NOT_PREWINDOW` when a valid token was issued at or after measurement start. A certificate pin is only as trustworthy as its external governance. This verifier does not establish real-world TSA identity, clock quality, certificate revocation status, or sample representativeness.
+The verifier decodes the token generation time, then asks OpenSSL to validate the RFC 3161 signature, exact-freeze message imprint, and pinned certificate chain at that signed generation time. It then compares the token time with `start_utc`. This supports historical replay after a timestamp certificate expires, while still requiring the certificate to have been valid at issuance. To check signer revocation, also pass a caller-pinned CRL and the exact TSA signer certificate embedded in the token, together with out-of-band SHA-256 pins for both:
+
+```bash
+python3 deploy/economics/latency_timestamp.py \
+  /secure/worldos/economics/latency-freeze.json \
+  /secure/worldos/economics/latency-freeze.tsr \
+  /secure/worldos/trust/latency-tsa-root.pem \
+  --tsa-certificate-sha256 '<out-of-band trust-certificate SHA-256>' \
+  --crl /secure/worldos/trust/latency-tsa.crl \
+  --crl-sha256 '<out-of-band CRL SHA-256>' \
+  --tsa-signer-certificate /secure/worldos/trust/latency-tsa-signer.pem \
+  --tsa-signer-certificate-sha256 '<out-of-band signer-certificate SHA-256>' \
+  --report-out /secure/worldos/economics/latency-timestamp-verification.json
+```
+
+OpenSSL confirms that the supplied signer certificate is present in the token and checks its chain and CRL status at token time. Without both extra files and pins, revocation remains `NOT_CHECKED`. To bind the same evidence into signed economics packet replay, add `timestamp_token_ref`, `timestamp_token_sha256`, `tsa_certificate_ref`, and `tsa_certificate_sha256` to the normalized latency row and include both exact files in the source manifest. If checking revocation, also add `tsa_crl_ref`, `tsa_crl_sha256`, `tsa_signer_certificate_ref`, and `tsa_signer_certificate_sha256`, and include those exact files. These fields must be provided in complete groups; partial evidence is rejected. Packet replay recomputes the timestamp report, including `TIMESTAMP_NOT_PREWINDOW` when a valid token was issued at or after measurement start. Certificate and CRL pins are only as trustworthy as their external governance. This verifier does not establish real-world TSA identity, clock quality, or sample representativeness.
 
 ```sh
 python3 deploy/economics/reconcile_latency.py \

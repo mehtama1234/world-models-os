@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -103,7 +104,7 @@ class EconomicsPacketTests(unittest.TestCase):
             reviewer_allowed_signers_sha256=reviewer_digest or hashlib.sha256(reviewer_policy.read_bytes()).hexdigest(),
         )
 
-    def _add_latency_source(self, *, complete=True, include_timestamp=False):
+    def _add_latency_source(self, *, complete=True, include_timestamp=False, include_crl=False):
         metadata = self.measurement["measurement"]
         planned_ids = ["latency-sample-1", "latency-sample-2"]
         targets = {"end_to_end_p95_max_ms": 25, "end_to_end_p99_max_ms": 25, "queue_p95_max_ms": 5}
@@ -162,6 +163,23 @@ class EconomicsPacketTests(unittest.TestCase):
                 {"source_ref": token_ref, "path": "latency.tsr"},
                 {"source_ref": cert_ref, "path": "tsa.pem"},
             ]
+            if include_crl:
+                crl_bytes = b"synthetic-crl-fixture"
+                crl_ref = "governed://example/tsa-crl"
+                (self.evidence / "tsa.crl").write_bytes(crl_bytes)
+                timestamp_measurement_fields.update({
+                    "tsa_crl_ref": crl_ref,
+                    "tsa_crl_sha256": hashlib.sha256(crl_bytes).hexdigest(),
+                })
+                timestamp_source_entries.append({"source_ref": crl_ref, "path": "tsa.crl"})
+                signer_cert_bytes = b"synthetic-signer-certificate-fixture"
+                signer_cert_ref = "governed://example/tsa-signer-certificate"
+                (self.evidence / "tsa-signer.pem").write_bytes(signer_cert_bytes)
+                timestamp_measurement_fields.update({
+                    "tsa_signer_certificate_ref": signer_cert_ref,
+                    "tsa_signer_certificate_sha256": hashlib.sha256(signer_cert_bytes).hexdigest(),
+                })
+                timestamp_source_entries.append({"source_ref": signer_cert_ref, "path": "tsa-signer.pem"})
         document = {
             "schema_version": 1,
             "measurement_id": metadata["measurement_id"],
@@ -241,6 +259,23 @@ class EconomicsPacketTests(unittest.TestCase):
         verified = self._verify(assertion, signature)
         replayed = verified["latency_source_reconciliation"][0]["timestamp_report"]
         self.assertEqual(timestamp, replayed)
+
+    def test_packet_binds_optional_crl_bytes_and_report(self):
+        crl_report = {
+            "decision": "TIMESTAMP_NOT_PREWINDOW", "timestamp_signature_verified": True,
+            "message_imprint_matches_freeze": True, "revocation_status": "CHECKED_NOT_REVOKED_AT_TOKEN_TIME",
+            "revocation_status_checked": True,
+        }
+        with patch.object(packet_module.latency_timestamp, "verify_timestamp_bytes", return_value=crl_report) as verify_timestamp:
+            self._add_latency_source(include_timestamp=True, include_crl=True)
+            self.assertEqual(b"synthetic-crl-fixture", verify_timestamp.call_args.kwargs["crl_bytes"])
+            self.assertEqual(b"synthetic-signer-certificate-fixture",
+                             verify_timestamp.call_args.kwargs["tsa_signer_certificate_bytes"])
+            report = json.loads(self.report_bytes)
+            self.assertEqual(crl_report, report["latency_measurements"][0]["timestamp_report"])
+            assertion, _, signature = self._review()
+            verified = self._verify(assertion, signature)
+            self.assertEqual(crl_report, verified["latency_source_reconciliation"][0]["timestamp_report"])
 
     def test_packet_rejects_latency_scope_drift_and_mutated_source_bytes(self):
         self._add_latency_source()
