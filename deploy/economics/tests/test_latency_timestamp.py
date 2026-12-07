@@ -135,13 +135,13 @@ class LatencyTimestampTests(unittest.TestCase):
 
     def test_revoked_tsa_signer_certificate_is_rejected(self):
         freeze = self.freeze("2027-01-01T00:00:00Z")
-        token = self.make_token(freeze)
         revoked = self.root / "revoked.crl"
         subprocess.run(["openssl", "ca", "-batch", "-config", str(self.ca_config), "-revoke", str(self.tsa_cert)],
                        check=True, capture_output=True)
         subprocess.run(["openssl", "ca", "-gencrl", "-config", str(self.ca_config), "-out", str(revoked)],
                        check=True, capture_output=True)
         crl_bytes = revoked.read_bytes()
+        token = self.make_token(freeze)
         with self.assertRaisesRegex(ValueError, "CRL validation at token time"):
             latency_timestamp.verify_timestamp_bytes(
                 freeze, token, self.cert_bytes, self.cert_sha,
