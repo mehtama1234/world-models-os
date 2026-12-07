@@ -649,7 +649,7 @@ These files were read directly from the repository. On 2026-12-06, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `056c8d0ddac07eb0511b4ebfb50c8b1aa5f2bb7ffd401c070ef260a92647cda0` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `e9bbf927cece0dd85df87018b209a8afea51f142ecac7daa7c8f06866caad25d` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `cdf6941c823edeaeb166e22d0ac33e5170551f14bfa9ed20ca7996b4fe274118` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile.py` | `c96917715374a691d276402368ee0ade624f5e8de01cb365291f711d1f4af65b` | `complete_source_read` |
 | `deploy/economics/README.md` | `b8a73a5d268ee4f67a1ba42ffc471982be934acec4fac624abe497011bc39967` | `complete_source_read` |
