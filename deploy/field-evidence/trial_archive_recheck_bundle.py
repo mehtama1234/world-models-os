@@ -112,57 +112,47 @@ def _read_capture(capture_dir: Path, prefix: str) -> dict[str, bytes]:
     return result
 
 
-def _materialize_authorization_history_aliases(root: Path) -> None:
-    """Restore history-relative filenames inside the private replay directory.
+def _authorization_history_references(raw: bytes, *, kind: str) -> set[str]:
+    try:
+        history = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs)
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise RetentionError("portable reviewer authorization history is invalid") from exc
+    if not isinstance(history, dict):
+        raise RetentionError("portable reviewer authorization history must be an object")
+    entries_name = "checkpoints" if kind == "checkpoint" else "statuses"
+    path_fields = ("checkpoint", "signature", "allowed_signers") if kind == "checkpoint" else (
+        "status", "signature", "allowed_signers")
+    entries = history.get(entries_name)
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 1000:
+        raise RetentionError("portable reviewer authorization history entries are invalid")
+    result = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise RetentionError("portable reviewer authorization history entry is invalid")
+        for field in path_fields:
+            relative = entry.get(field)
+            if not isinstance(relative, str) or not _safe_name(relative):
+                raise RetentionError("portable reviewer authorization history paths must be safe relative names")
+            result.add(f"authorization/{relative}")
+    return result
 
-    Signed history manifests pin their exact original bytes and refer to sibling
-    filenames. The bundle uses canonical member names, so create checked copies
-    under those referenced relative paths without changing the pinned manifests.
-    """
-    history_sources = (
-        ("checkpoint-history.json", {"checkpoint": "checkpoint.json",
-            "signature": "checkpoint.sig", "allowed_signers": "checkpoint-allowed-signers"}),
-        ("status-history.json", {"status": "status.json", "signature": "status.sig",
-            "allowed_signers": "authority-allowed-signers"}),
-    )
-    auth_root = root / "authorization"
-    for history_name, source_names in history_sources:
-        history_path = auth_root / history_name
-        try:
-            history = json.loads(history_path.read_text(encoding="utf-8"), object_pairs_hook=_pairs)
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            raise RetentionError("portable reviewer authorization history is invalid") from exc
-        if not isinstance(history, dict):
-            raise RetentionError("portable reviewer authorization history must be an object")
-        entries_name = "checkpoints" if history_name.startswith("checkpoint") else "statuses"
-        entries = history.get(entries_name)
-        if not isinstance(entries, list) or not 1 <= len(entries) <= 1000:
-            raise RetentionError("portable reviewer authorization history entries are invalid")
-        alias_bytes = 0
-        for entry in entries:
-            if not isinstance(entry, dict):
-                raise RetentionError("portable reviewer authorization history entry is invalid")
-            for field, canonical in source_names.items():
-                relative = entry.get(field)
-                if not isinstance(relative, str) or not _safe_name(relative):
-                    raise RetentionError("portable reviewer authorization history paths must be safe relative names")
-                source = auth_root / canonical
-                target = auth_root / relative
-                try:
-                    target.resolve().relative_to(auth_root.resolve())
-                except ValueError as exc:
-                    raise RetentionError("portable reviewer authorization history path escapes its bundle") from exc
-                content = source.read_bytes()
-                if target.exists():
-                    if target.is_symlink() or not target.is_file() or target.read_bytes() != content:
-                        raise RetentionError("portable reviewer authorization history path collides with another member")
-                    continue
-                alias_bytes += len(content)
-                if alias_bytes > MAX_TOTAL_BYTES:
-                    raise RetentionError("portable reviewer authorization history aliases exceed the size limit")
-                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                target.write_bytes(content)
-                target.chmod(0o600)
+
+def _authorization_history_members(authorization: dict[str, Any],
+                                   members: dict[str, bytes]) -> dict[str, bytes]:
+    result: dict[str, bytes] = {}
+    for name, kind in (("checkpoint_history", "checkpoint"), ("status_history", "status")):
+        manifest_member = AUTH_FILE_MEMBERS[name]
+        references = _authorization_history_references(members[manifest_member], kind=kind)
+        history_path = Path(authorization[name])
+        for member in references:
+            relative = member.removeprefix("authorization/")
+            content = read_bounded_regular_file(history_path.parent / relative, MAX_MEMBER_BYTES,
+                f"reviewer authorization history member {relative}")
+            existing = members.get(member, result.get(member))
+            if existing is not None and existing != content:
+                raise RetentionError("portable reviewer authorization history path collides with another member")
+            result[member] = content
+    return result
 
 
 def _verify_member_inputs(members: dict[str, bytes], *, trust: dict[str, str],
@@ -186,8 +176,6 @@ def _verify_member_inputs(members: dict[str, bytes], *, trust: dict[str, str],
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             path.write_bytes(content)
             path.chmod(0o600)
-        if authorization is not None:
-            _materialize_authorization_history_aliases(root)
         args = {"archive_path": root / "source/trial-evidence-archive.zip",
             "capture_dir": root / "captures/original", "recheck_dir": root / "captures/recheck",
             "report_path": root / "review/recheck-report.json", "review_path": root / "review/review-receipt.json",
@@ -222,6 +210,7 @@ def _source_members(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
         for name, member in AUTH_FILE_MEMBERS.items():
             members[member] = read_bounded_regular_file(Path(authorization[name]), MAX_MEMBER_BYTES,
                 f"reviewer authorization {name}")
+        members.update(_authorization_history_members(authorization, members))
     if sum(len(value) for value in members.values()) > MAX_TOTAL_BYTES:
         raise RetentionError("portable recheck bundle exceeds total member size limit")
     packet = _verify_member_inputs(members, trust=trust, reviewer_principal=reviewer_principal,
@@ -283,10 +272,8 @@ def _read_bundle(path: Path) -> tuple[dict[str, bytes], dict[str, Any], bytes]:
         names = [info.filename for info in infos]
         if len(names) != len(set(names)) or any(not _safe_name(name) for name in names):
             raise RetentionError("portable recheck bundle has duplicate or unsafe member paths")
-        if "manifest.json" not in names or len(names) not in {
-            len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + 1,
-            len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + len(AUTH_FILE_MEMBERS) + 1,
-        }:
+        max_names = len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + len(AUTH_FILE_MEMBERS) + 6_000 + 1
+        if "manifest.json" not in names or not len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + 1 <= len(names) <= max_names:
             raise RetentionError("portable recheck bundle has an incomplete member inventory")
         members: dict[str, bytes] = {}
         total = 0
@@ -331,6 +318,9 @@ def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principa
     expected_names.update(f"captures/{prefix}/{name}" for prefix in ("original", "recheck") for name in CAPTURE_FILES)
     if authorization is not None:
         expected_names.update(AUTH_FILE_MEMBERS.values())
+        for name, kind in (("checkpoint-history", "checkpoint"), ("status-history", "status")):
+            expected_names.update(_authorization_history_references(
+                members[f"authorization/{name}.json"], kind=kind))
     if set(members) != expected_names:
         raise RetentionError("portable recheck bundle has missing or unexpected members")
     inventory = [{"path": name, "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}

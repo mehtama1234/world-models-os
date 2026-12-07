@@ -93,9 +93,19 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             "worldos-reviewer-authorization-v1", str(credential)], check=True, capture_output=True)
         credential_signature = Path(str(credential) + ".sig")
 
+        prior_status = root / "historical-reviewer-status.json"
+        prior_status.write_text(json.dumps({"schema_version": 1, "status_id": "reviewer-status-0", "sequence": 1,
+            "previous_status_sha256": None, "issued_utc": "2026-12-07T10:30:00Z",
+            "valid_until_utc": "2026-12-07T11:30:00Z", "revoked_credentials": []},
+            sort_keys=True, indent=2) + "\n")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
+            "worldos-reviewer-authorization-status-v1", str(prior_status)], check=True, capture_output=True)
+        prior_status_signature = Path(str(prior_status) + ".sig")
+        prior_status_sha = hashlib.sha256(prior_status.read_bytes()).hexdigest()
+
         status = root / "reviewer-status-current.json"
-        status.write_text(json.dumps({"schema_version": 1, "status_id": "reviewer-status-1", "sequence": 1,
-            "previous_status_sha256": None, "issued_utc": "2026-12-07T11:30:00Z",
+        status.write_text(json.dumps({"schema_version": 1, "status_id": "reviewer-status-1", "sequence": 2,
+            "previous_status_sha256": prior_status_sha, "issued_utc": "2026-12-07T11:30:00Z",
             "valid_until_utc": "2026-12-07T12:30:00Z", "revoked_credentials": []},
             sort_keys=True, indent=2) + "\n")
         subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(authority_key), "-n",
@@ -105,18 +115,33 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         status_history = root / "status-governance-history.json"
         status_history.write_text(json.dumps({"schema_version": 1, "history_id": "reviewer-status-history-1",
             "qualification_authority_principal": "qualification-authority", "statuses": [{
+                "status": prior_status.name, "signature": prior_status_signature.name,
+                "allowed_signers": authority_signers.name, "principal": "qualification-authority",
+                "allowed_signers_sha256": authority_policy_sha, "expected_sha256": prior_status_sha}, {
                 "status": status.name, "signature": status_signature.name,
                 "allowed_signers": authority_signers.name, "principal": "qualification-authority",
                 "allowed_signers_sha256": authority_policy_sha, "expected_sha256": status_sha}]},
             sort_keys=True, indent=2) + "\n")
         status_history_sha = hashlib.sha256(status_history.read_bytes()).hexdigest()
 
-        checkpoint = root / "approved-status-floor.json"
-        checkpoint.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "reviewer-checkpoint-1",
+        prior_checkpoint = root / "earlier-status-checkpoint.json"
+        prior_checkpoint.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "reviewer-checkpoint-0",
             "minimum_sequence": 1, "previous_checkpoint_sha256": None,
             "authority_allowed_signers_sha256": authority_policy_sha,
             "status_history_manifest_sha256": status_history_sha, "status_tip_sha256": status_sha,
-            "status_tip_sequence": 1, "issued_utc": "2026-12-07T11:30:00Z",
+            "status_tip_sequence": 2, "issued_utc": "2026-12-07T11:30:00Z",
+            "valid_until_utc": "2026-12-07T12:30:00Z"}, sort_keys=True, indent=2) + "\n")
+        prior_checkpoint_sha = hashlib.sha256(prior_checkpoint.read_bytes()).hexdigest()
+        prior_checkpoint_signature = Path(str(prior_checkpoint) + ".sig")
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(checkpoint_key), "-n",
+            "worldos-reviewer-authorization-status-checkpoint-v1", str(prior_checkpoint)], check=True, capture_output=True)
+
+        checkpoint = root / "approved-status-floor.json"
+        checkpoint.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "reviewer-checkpoint-1",
+            "minimum_sequence": 2, "previous_checkpoint_sha256": prior_checkpoint_sha,
+            "authority_allowed_signers_sha256": authority_policy_sha,
+            "status_history_manifest_sha256": status_history_sha, "status_tip_sha256": status_sha,
+            "status_tip_sequence": 2, "issued_utc": "2026-12-07T11:30:00Z",
             "valid_until_utc": "2026-12-07T12:30:00Z"}, sort_keys=True, indent=2) + "\n")
         checkpoint_sha = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
         checkpoint_signature = Path(str(checkpoint) + ".sig")
@@ -125,6 +150,11 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         checkpoint_history = root / "approver-history.json"
         checkpoint_history.write_text(json.dumps({"schema_version": 1, "history_id": "reviewer-checkpoint-history-1",
             "qualification_authority_principal": "qualification-authority", "checkpoints": [{
+                "checkpoint": prior_checkpoint.name, "signature": prior_checkpoint_signature.name,
+                "allowed_signers": checkpoint_signers.name, "principal": "checkpoint-approver",
+                "allowed_signers_sha256": checkpoint_policy_sha,
+                "authority_allowed_signers_sha256": authority_policy_sha,
+                "expected_sha256": prior_checkpoint_sha}, {
                 "checkpoint": checkpoint.name, "signature": checkpoint_signature.name,
                 "allowed_signers": checkpoint_signers.name, "principal": "checkpoint-approver",
                 "allowed_signers_sha256": checkpoint_policy_sha,
@@ -156,11 +186,13 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         self.assertTrue(created["reviewer_scope_authorized"])
         self.assertTrue(verified["reviewer_scope_authorized"])
         self.assertTrue(verified["reviewer_authorization_credential_signature_verified"])
-        self.assertEqual(verified["reviewer_authorization_status_sequence"], 1)
+        self.assertEqual(verified["reviewer_authorization_status_sequence"], 2)
         self.assertFalse(verified["reviewer_identity_verified"])
         self.assertFalse(verified["reviewer_qualification_verified"])
         with zipfile.ZipFile(bundle) as archive:
             self.assertTrue(set(AUTH_FILE_MEMBERS.values()).issubset(archive.namelist()))
+            self.assertIn("authorization/historical-reviewer-status.json", archive.namelist())
+            self.assertIn("authorization/earlier-status-checkpoint.json", archive.namelist())
 
         cli_bundle = self.capture.parent / "authorized-cli-bundle.zip"
         cli = Path(__file__).with_name("trial_archive_recheck_bundle.py")
