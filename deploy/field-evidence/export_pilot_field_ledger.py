@@ -13,6 +13,10 @@ from typing import Any
 
 from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 
+BACKEND_PATH = Path(__file__).resolve().parents[2] / "platform" / "backend"
+sys.path.insert(0, str(BACKEND_PATH))
+from app.engines.pilot_sampling import ALGORITHM as PILOT_SAMPLE_ALGORITHM, sample_indices
+
 
 LEDGER_SCHEMA = "worldos-field-evidence-pilot-ledger/v1"
 MAX_INPUT_BYTES = 64 * 1024 * 1024
@@ -474,6 +478,25 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("saved pilot is missing its frozen protocol")
     protocol_batches = pilot_protocol.get("batches")
     sample_size = pilot_protocol.get("sample_size")
+    sampling = pilot.get("sampling")
+    replay_state = "NOT_AVAILABLE_LEGACY_REPORT"
+    if sampling is not None:
+        if (not isinstance(sampling, dict)
+                or set(sampling) != {"algorithm", "seed_hex", "seed_sha256", "source",
+                                     "randomness_source_independently_verified", "frame_completeness_verified",
+                                     "draws", "claim_boundary"}
+                or sampling.get("algorithm") != PILOT_SAMPLE_ALGORITHM
+                or sampling.get("source") != "python-secrets-token-hex-32"
+                or sampling.get("randomness_source_independently_verified") is not False
+                or sampling.get("frame_completeness_verified") is not False
+                or sampling.get("claim_boundary") != "The disclosed seed reproduces the saved draw; its origin and frame completeness or protection against selection manipulation are not independently verified."
+                or not isinstance(sampling.get("seed_hex"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", sampling["seed_hex"])
+                or sampling.get("seed_sha256") != hashlib.sha256(bytes.fromhex(sampling["seed_hex"])).hexdigest()
+                or not isinstance(sampling.get("draws"), list)
+                or len(sampling["draws"]) != len(protocol_batches)):
+            raise ValueError("saved pilot has invalid sampling provenance")
+        replay_state = "DETERMINISTIC_DRAW_REPRODUCED_RANDOMNESS_UNVERIFIED"
 
     pilot_jobs = report["jobs"]
     frozen_jobs = pilot.get("jobs")
@@ -508,6 +531,9 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
         effective_site = batch.get("site") or pilot_protocol.get("site")
         effective_task_family = batch.get("task_family") or pilot_protocol.get("task_family")
         if (frozen_job.get("template_id") != batch.get("template_id")
+                or result_job.get("sample", sample) != sample
+                or result_job.get("frame_size", len(frame) if isinstance(frame, list) else None)
+                != (len(frame) if isinstance(frame, list) else None)
                 or not isinstance(frame, list) or not all(isinstance(x, str) and x for x in frame)
                 or len(frame) != len(set(frame)) or frozen_job.get("frame_size") != len(frame)
                 or type(effective_sample_size) is not int or effective_sample_size < 1
@@ -516,6 +542,23 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
                 or frozen_job.get("task_family") != effective_task_family
                 or len(sample) != effective_sample_size or not set(sample).issubset(frame)):
             raise ValueError(f"pilot job {job_ref} does not match its frozen field frame")
+        if sampling is not None:
+            draw = sampling["draws"][position]
+            if (not isinstance(draw, dict)
+                    or set(draw) != {"batch_index", "frame_sha256", "frame_size", "sample_size", "selected_indices"}
+                    or type(draw.get("batch_index")) is not int or draw["batch_index"] != position
+                    or draw.get("frame_sha256") != _digest(frame)
+                    or draw.get("frame_size") != len(frame)
+                    or draw.get("sample_size") != effective_sample_size):
+                raise ValueError(f"pilot job {job_ref} sampling draw does not match its frozen frame")
+            try:
+                expected_indices = sample_indices(sampling["seed_hex"], _digest(pilot_protocol), position,
+                                                  frame, effective_sample_size)
+            except ValueError as exc:
+                raise ValueError(f"pilot job {job_ref} has invalid sampling inputs") from exc
+            if (draw["selected_indices"] != expected_indices
+                    or sample != [frame[index] for index in expected_indices]):
+                raise ValueError(f"pilot job {job_ref} sample does not replay from its disclosed seed")
         audit = result_job.get("audit")
         observations = audit.get("observations") if isinstance(audit, dict) else None
         if not isinstance(observations, dict) or not set(observations).issubset(sample):
@@ -563,6 +606,12 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
         "receipt_file_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
         "pilot_report_sha256": report_sha,
         "protocol_sha256": _digest(pilot_protocol),
+        "selection_replay": {
+            "status": replay_state,
+            "algorithm": PILOT_SAMPLE_ALGORITHM if sampling is not None else None,
+            "randomness_source_independently_verified": False,
+            "frame_completeness_verified": False,
+        },
         "jobs": rows,
         "scope": "This ledger binds a saved unsigned pilot receipt to its frozen sampled run references and locally recorded observation payloads. It does not authenticate the API response, operators, source bytes, physical outcomes, consent/privacy/retention, or sampling frame.",
     }

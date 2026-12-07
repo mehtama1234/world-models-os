@@ -1,4 +1,5 @@
 """Prospective three-arm physical pilot with a separate, randomly drawn field audit."""
+import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -9,6 +10,7 @@ from sqlalchemy import Column, String, Table, select, update
 from .. import db
 from ..engines.release import candidate_failure
 from ..engines.release_benchmark import STRATEGIES
+from ..engines.pilot_sampling import ALGORITHM as PILOT_SAMPLE_ALGORITHM, sample_indices
 from ..schemas import Contract
 from .episodes import manifest_binding
 from .picking import (
@@ -77,10 +79,12 @@ def start(req: Protocol):
             raise HTTPException(409, "Pilot key already has a different frozen protocol")
         if saved["artifact"]:
             return db.get(conn, saved["artifact"], "pilot")
+        sample_seed = secrets.token_hex(32)
         rng = secrets.SystemRandom()
         jobs = []
+        sampling_draws = []
         scope = None
-        for batch in req.batches:
+        for batch_index, batch in enumerate(req.batches):
             sample_size = batch.sample_size or req.sample_size
             batch_site = batch.site or req.site
             batch_task_family = batch.task_family or req.task_family
@@ -109,14 +113,27 @@ def start(req: Protocol):
                     "template_id": batch.template_id,
                 })
                 arms[strategy] = arm["study"]["study_id"]
+            selected_indices = sample_indices(sample_seed, signature, batch_index, batch.field_frame, sample_size)
+            sampling_draws.append({"batch_index": batch_index, "frame_sha256": db.digest(batch.field_frame),
+                                   "frame_size": len(batch.field_frame), "sample_size": sample_size,
+                                   "selected_indices": selected_indices})
             jobs.append({"template_id": batch.template_id, "job": source["study_key"],
                          "arms": arms, "suggested_arm_order": list(arms),
-                         "sample": rng.sample(batch.field_frame, sample_size),
+                         "sample": [batch.field_frame[i] for i in selected_indices],
                          "sample_size": sample_size,
                          "site": batch_site, "task_family": batch_task_family,
                          "frame_size": len(batch.field_frame)})
         frozen = db.save(conn, "pilot", "pilot_id", spec, {
-            "protocol": spec, "jobs": jobs, "cell": scope[0], "metric": scope[2],
+            "protocol": spec, "jobs": jobs,
+            "sampling": {
+                "algorithm": PILOT_SAMPLE_ALGORITHM, "seed_hex": sample_seed,
+                "seed_sha256": hashlib.sha256(bytes.fromhex(sample_seed)).hexdigest(),
+                "source": "python-secrets-token-hex-32",
+                "randomness_source_independently_verified": False,
+                "frame_completeness_verified": False, "draws": sampling_draws,
+                "claim_boundary": "The disclosed seed reproduces the saved draw; its origin and frame completeness or protection against selection manipulation are not independently verified.",
+            },
+            "cell": scope[0], "metric": scope[2],
             "candidate": scope[3], "incumbent": scope[4],
             "miss_cost": scope[5], "unnecessary_hold_cost": scope[6],
             "data_handling": {

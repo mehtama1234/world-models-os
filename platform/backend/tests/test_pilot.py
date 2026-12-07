@@ -196,6 +196,13 @@ def test_batch_sample_overrides_preserve_separate_frame_denominators(api):
     pilot = post(api, "picking/pilots", spec)
     assert [job["sample_size"] for job in pilot["jobs"]] == [2, 4]
     assert [len(job["sample"]) for job in pilot["jobs"]] == [2, 4]
+    sampling = pilot["sampling"]
+    assert sampling["randomness_source_independently_verified"] is False
+    assert sampling["frame_completeness_verified"] is False
+    assert len(sampling["seed_hex"]) == 64
+    assert [draw["selected_indices"] for draw in sampling["draws"]] == [
+        [spec["batches"][i]["field_frame"].index(ref) for ref in job["sample"]]
+        for i, job in enumerate(pilot["jobs"])]
 
     too_large = {**spec, "pilot_key": "oversized-sample"}
     too_large["batches"] = [dict(spec["batches"][0], sample_size=6), spec["batches"][1]]
@@ -367,6 +374,13 @@ def test_pooled_miss_rate_cannot_hide_failing_site_task_stratum(api):
     receipt = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     ledger = export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)
     assert ledger["pilot_ref"] == pilot["pilot_id"]
+    assert ledger["selection_replay"]["status"] == "DETERMINISTIC_DRAW_REPRODUCED_RANDOMNESS_UNVERIFIED"
+
+    forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    forged["pilot"]["sampling"]["draws"][0]["selected_indices"] = [999]
+    forged = reseal_pilot_receipt(forged)
+    with pytest.raises(ValueError, match="does not replay"):
+        export_pilot_field_ledger(json.dumps(forged).encode(), forged)
 
     forged = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
     observation = next(iter(forged["jobs"][0]["audit"]["observations"].values()))
