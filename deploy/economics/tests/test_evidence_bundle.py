@@ -64,12 +64,52 @@ class EconomicsBundleTests(unittest.TestCase):
         self.assertEqual(report["bundle_size_bytes"], len(self.bundle_path.read_bytes()))
         self.assertEqual(report["measurement_status"], "SYNTHETIC_EXAMPLE")
         self.assertEqual(report["source_artifact_count"], 3)
+        self.assertEqual(report["cost_source_reconciliation"][0]["allocation_method"], "DIRECT")
         self.assertFalse(report["source_authenticity_verified"])
         self.assertFalse(report["reviewer_identity_verified"])
         self.assertFalse(report["reviewer_qualification_verified"])
         self.assertFalse(report["offhost_retention_verified"])
         self.assertEqual(manifest["decision"], "PORTABLE_ECONOMICS_EVIDENCE_BUNDLE")
         self.assertEqual(stat.S_IMODE(self.bundle_path.stat().st_mode), 0o600)
+
+    def test_shared_cost_basis_survives_portable_bundle_replay(self):
+        case = self.packet_case
+        row = case.measurement["cost_records"][0]
+        row.update({"allocation_mode": "SHARED", "amount_usd": "6.00",
+                    "allocation_basis_ref": "governed://example/allocation-1"})
+        basis = {
+            "schema_version": 1, "measurement_id": "SYNTHETIC-ONLY-001",
+            "cost_source_ref": row["source_ref"], "method": "usage_share",
+            "basis_unit": "worker-seconds", "basis_description": "One half share.",
+            "numerator": "1", "denominator": "2",
+            "period_start_utc": row["period_start_utc"],
+            "period_end_utc": row["period_end_utc"],
+        }
+        allocation_path = case.evidence / "allocation.json"
+        allocation_path.write_text(json.dumps(basis), encoding="utf-8")
+        row["allocation_basis_sha256"] = hashlib.sha256(allocation_path.read_bytes()).hexdigest()
+        case.measurement_bytes = case._json_bytes(case.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/allocation-1", "path": "allocation.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        case.packet_bytes, _, _ = bundle_module.verify_packet.build_packet(
+            case.measurement_bytes, case._json_bytes(manifest), case.evidence, "cost-preparer",
+        )
+        case.packet_path.write_bytes(case.packet_bytes)
+        case.packet_signature = case._sign(
+            case.packet_bytes, case.preparer_key, bundle_module.verify_packet.PACKET_NAMESPACE, "shared-cost-bundle",
+        )
+        Path(str(case.root / "review.signed") + ".sig").unlink(missing_ok=True)
+        case.assertion_bytes, case.assertion_path, case.review_signature = case._review()
+        case._verify(case.assertion_bytes, case.review_signature)
+        self._export(self.bundle_path)
+        report = self._verify(self.bundle_path)
+        self.assertEqual(report["source_artifact_count"], 4)
+        self.assertEqual(report["cost_source_reconciliation"][0]["computed_amount_usd"], "6.000000")
+        self.assertEqual(report["cost_source_reconciliation"][0]["allocation_method"], "usage_share")
 
     def test_cli_exports_and_restores_the_portable_archive(self):
         case = self.packet_case

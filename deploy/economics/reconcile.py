@@ -166,6 +166,17 @@ def reconcile(record: Any) -> dict[str, Any]:
         if _nonempty(ref):
             if ref in cost_refs: errors.append(f"{prefix}.source_ref is duplicated")
             cost_refs.add(ref)
+        allocation_mode = row.get("allocation_mode")
+        if not isinstance(allocation_mode, str) or allocation_mode not in {"DIRECT", "SHARED"}:
+            errors.append(f"{prefix}.allocation_mode must be DIRECT or SHARED")
+        allocation_ref, allocation_digest = row.get("allocation_basis_ref"), row.get("allocation_basis_sha256")
+        if allocation_mode == "DIRECT" and (allocation_ref is not None or allocation_digest is not None):
+            errors.append(f"{prefix} DIRECT cost must not declare an allocation basis")
+        if allocation_mode == "SHARED":
+            if not _nonempty(allocation_ref):
+                errors.append(f"{prefix}.allocation_basis_ref must be non-empty for SHARED cost")
+            if not isinstance(allocation_digest, str) or not SHA256.fullmatch(allocation_digest):
+                errors.append(f"{prefix}.allocation_basis_sha256 must be lowercase SHA-256 for SHARED cost")
         if row.get("currency") != "USD": errors.append(f"{prefix}.currency must be USD after documented conversion")
         if not _nonempty(row.get("source_currency")): errors.append(f"{prefix}.source_currency must identify the billed currency")
         if not _nonempty(row.get("tax_discount_treatment")): errors.append(f"{prefix}.tax_discount_treatment must be documented")

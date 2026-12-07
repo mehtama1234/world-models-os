@@ -373,6 +373,7 @@ def verify_bundle(
         "review_outcome": manifest["review_outcome"],
         "member_count": len(contents) - 1,
         "source_artifact_count": len(source_paths),
+        "cost_source_reconciliation": verification.get("cost_source_reconciliation", []),
         "source_authenticity_verified": False,
         "reviewer_identity_verified": False,
         "reviewer_qualification_verified": False,

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "measurement_id": "REPLACE_WITH_FROZEN_MEASUREMENT_ID",
+  "cost_source_ref": "REPLACE_WITH_SHARED_COST_SOURCE_REF",
+  "method": "REPLACE_WITH_FROZEN_ALLOCATION_METHOD",
+  "basis_unit": "REPLACE_WITH_MEASURED_BASIS_UNIT",
+  "basis_description": "REPLACE_WITH_REPRODUCIBLE_BASIS_AND_SOURCE_REFERENCES",
+  "numerator": "REPLACE_WITH_NONNEGATIVE_INTEGER",
+  "denominator": "REPLACE_WITH_POSITIVE_INTEGER",
+  "period_start_utc": "REPLACE_WITH_WINDOW_START_UTC",
+  "period_end_utc": "REPLACE_WITH_WINDOW_END_UTC"
+}

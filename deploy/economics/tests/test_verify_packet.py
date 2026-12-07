@@ -112,6 +112,8 @@ class EconomicsPacketTests(unittest.TestCase):
         self.assertEqual(report["cost_source_reconciliation"], [{
             "source_ref": "governed://example/invoice-1", "line_count": 1,
             "source_total": "12.00", "source_currency": "USD",
+            "gross_source_total_usd": "12.00", "allocation_method": "DIRECT",
+            "allocation_numerator": "1", "allocation_denominator": "1",
             "computed_amount_usd": "12.000000",
         }])
         self.assertNotEqual(report["preparer"]["key_fingerprint"], report["reviewer"]["key_fingerprint"])
@@ -129,7 +131,7 @@ class EconomicsPacketTests(unittest.TestCase):
             {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
             {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
         ]}
-        with self.assertRaisesRegex(ValueError, "does not equal structured source line total"):
+        with self.assertRaisesRegex(ValueError, "does not equal source total times FX and allocation share"):
             packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence,
                                        "cost-preparer")
 
@@ -194,6 +196,94 @@ class EconomicsPacketTests(unittest.TestCase):
         packet, _, _ = packet_module.build_packet(changed, self._json_bytes(manifest), self.evidence,
                                                  "cost-preparer")
         self.assertTrue(packet)
+
+    def test_packet_recomputes_shared_cost_allocation_and_reports_the_basis(self):
+        row = self.measurement["cost_records"][0]
+        row["allocation_mode"] = "SHARED"
+        row["amount_usd"] = "6.00"
+        row["allocation_basis_ref"] = "governed://example/allocation-1"
+        basis = {
+            "schema_version": 1, "measurement_id": "SYNTHETIC-ONLY-001",
+            "cost_source_ref": row["source_ref"], "method": "usage_share",
+            "basis_unit": "worker-seconds",
+            "basis_description": "This deployment used half of the billed worker-seconds.",
+            "numerator": "1", "denominator": "2",
+            "period_start_utc": row["period_start_utc"],
+            "period_end_utc": row["period_end_utc"],
+        }
+        basis_path = self.evidence / "allocation.json"
+        basis_path.write_text(json.dumps(basis), encoding="utf-8")
+        row["allocation_basis_sha256"] = self._hash("allocation.json")
+        self.measurement_bytes = self._json_bytes(self.measurement)
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/allocation-1", "path": "allocation.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        self.packet_bytes, _, _ = packet_module.build_packet(
+            self.measurement_bytes, self._json_bytes(manifest), self.evidence, "cost-preparer",
+        )
+        self.packet_path.write_bytes(self.packet_bytes)
+        self.packet_signature = self._sign(
+            self.packet_bytes, self.preparer_key, packet_module.PACKET_NAMESPACE, "shared-cost-packet",
+        )
+        assertion, _, signature = self._review()
+        report = self._verify(assertion, signature)
+        self.assertEqual(report["cost_source_reconciliation"][0]["computed_amount_usd"], "6.000000")
+        self.assertEqual(report["cost_source_reconciliation"][0]["allocation_numerator"], "1")
+        self.assertEqual(report["cost_source_reconciliation"][0]["allocation_denominator"], "2")
+
+    def test_packet_rejects_shared_cost_without_valid_basis_artifact(self):
+        row = self.measurement["cost_records"][0]
+        row["allocation_mode"] = "SHARED"
+        row["amount_usd"] = "6.00"
+        row["allocation_basis_ref"] = "governed://example/allocation-1"
+        row["allocation_basis_sha256"] = "a" * 64
+        manifest = {"schema_version": 1, "source_artifacts": [
+            {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+            {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+            {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "exactly cover cost, allocation, and receipt"):
+            packet_module.build_packet(self._json_bytes(self.measurement), self._json_bytes(manifest),
+                                       self.evidence, "cost-preparer")
+
+    def test_packet_rejects_misaligned_or_invalid_allocation_basis(self):
+        row = self.measurement["cost_records"][0]
+        row["allocation_mode"] = "SHARED"
+        row["amount_usd"] = "6.00"
+        row["allocation_basis_ref"] = "governed://example/allocation-1"
+        basis = {
+            "schema_version": 1, "measurement_id": "SYNTHETIC-ONLY-001",
+            "cost_source_ref": row["source_ref"], "method": "usage_share",
+            "basis_unit": "worker-seconds", "basis_description": "A predeclared share.",
+            "numerator": "1", "denominator": "2",
+            "period_start_utc": row["period_start_utc"],
+            "period_end_utc": row["period_end_utc"],
+        }
+        basis_path = self.evidence / "allocation-invalid.json"
+        for changes, message in (
+            ({"measurement_id": "OTHER-MEASUREMENT"}, "bind the measurement"),
+            ({"cost_source_ref": "governed://example/other-invoice"}, "bind the measurement"),
+            ({"numerator": "3"}, "integer shares with 0 <= numerator <= denominator"),
+            ({"period_end_utc": "2026-01-03T00:00:00Z"}, "period must exactly match"),
+            ({"method": "x" * 129}, "non-empty and within limits"),
+        ):
+            with self.subTest(changes=changes):
+                invalid_basis = basis | changes
+                basis_path.write_text(json.dumps(invalid_basis), encoding="utf-8")
+                row["allocation_basis_sha256"] = self._hash("allocation-invalid.json")
+                manifest = {"schema_version": 1, "source_artifacts": [
+                    {"source_ref": "governed://example/invoice-1", "path": "invoice.json"},
+                    {"source_ref": "governed://example/allocation-1", "path": "allocation-invalid.json"},
+                    {"source_ref": "governed://example/passport-1", "path": "passport-a.json"},
+                    {"source_ref": "governed://example/passport-2", "path": "passport-b.json"},
+                ]}
+                with self.assertRaisesRegex(ValueError, message):
+                    packet_module.build_packet(self._json_bytes(self.measurement),
+                                               self._json_bytes(manifest), self.evidence,
+                                               "cost-preparer")
 
     def test_cli_verifier_accepts_complete_separate_signature_workflow(self):
         assertion_bytes, assertion_path, signature = self._review()

@@ -146,6 +146,7 @@ def _expected_sources(measurement: Any) -> set[tuple[str, str]]:
     for group, ref_field, digest_field in (
         ("cost_records", "source_ref", "source_sha256"),
         ("receipts", "evidence_ref", "evidence_sha256"),
+        ("cost_records", "allocation_basis_ref", "allocation_basis_sha256"),
     ):
         rows = measurement.get(group, [])
         if not isinstance(rows, list):
@@ -213,10 +214,17 @@ def build_packet(
         sources.append({"source_ref": ref, "path": item["path"], "sha256": digest})
         source_bytes_by_ref[ref] = raw
     if seen != expected:
-        raise ValueError("source manifest must exactly cover cost and receipt source references and declared hashes")
+        raise ValueError("source manifest must exactly cover cost, allocation, and receipt references and declared hashes")
+    metadata = measurement.get("measurement")
+    measurement_id = metadata.get("measurement_id") if isinstance(metadata, dict) else None
     for index, row in enumerate(measurement.get("cost_records", [])):
         try:
-            cost_source.verify_cost_source(row, source_bytes_by_ref[row["source_ref"]])
+            allocation_ref = row.get("allocation_basis_ref")
+            allocation_raw = source_bytes_by_ref.get(allocation_ref) if allocation_ref else None
+            cost_source.verify_cost_source(
+                row, source_bytes_by_ref[row["source_ref"]], allocation_raw=allocation_raw,
+                measurement_id=measurement_id,
+            )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
     packet = {
@@ -345,11 +353,18 @@ def verify_packet(
         source_bytes_by_ref[ref] = raw
     expected = _expected_sources(measurement)
     if seen != expected:
-        raise ValueError("source_artifacts must exactly cover all declared cost and receipt source references")
+        raise ValueError("source_artifacts must exactly cover all declared cost, allocation, and receipt references")
+    metadata = measurement.get("measurement")
+    measurement_id = metadata.get("measurement_id") if isinstance(metadata, dict) else None
     cost_source_reports = []
     for index, row in enumerate(measurement.get("cost_records", [])):
         try:
-            checked = cost_source.verify_cost_source(row, source_bytes_by_ref[row["source_ref"]])
+            allocation_ref = row.get("allocation_basis_ref")
+            allocation_raw = source_bytes_by_ref.get(allocation_ref) if allocation_ref else None
+            checked = cost_source.verify_cost_source(
+                row, source_bytes_by_ref[row["source_ref"]], allocation_raw=allocation_raw,
+                measurement_id=measurement_id,
+            )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"cost_records[{index}] source reconciliation failed: {exc}") from exc
         cost_source_reports.append({"source_ref": row["source_ref"], **checked})

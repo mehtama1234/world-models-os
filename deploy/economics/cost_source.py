@@ -29,12 +29,67 @@ def _decimal(value: Any, label: str) -> Decimal:
     return parsed
 
 
-def verify_cost_source(row: dict[str, Any], raw: bytes) -> dict[str, Any]:
+def verify_cost_source(
+    row: dict[str, Any], raw: bytes, *, allocation_raw: bytes | None = None,
+    measurement_id: str | None = None,
+) -> dict[str, Any]:
     """Verify source-currency line totals and scope against one normalized row.
 
     This binds a declared amount to a structured export, but cannot authenticate
     the export's origin, completeness, or tax/discount interpretation.
     """
+    mode = row.get("allocation_mode")
+    if not isinstance(mode, str) or mode not in {"DIRECT", "SHARED"}:
+        raise ValueError("normalized cost allocation_mode must be DIRECT or SHARED")
+    allocation = row.get("allocation_basis_ref")
+    allocation_digest = row.get("allocation_basis_sha256")
+    shared = mode == "SHARED"
+    numerator, denominator = Decimal(1), Decimal(1)
+    allocation_method = "DIRECT"
+    if shared:
+        if (not isinstance(allocation, str) or not allocation.strip()
+                or not isinstance(allocation_digest, str)
+                or len(allocation_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in allocation_digest)):
+            raise ValueError("shared cost requires an allocation basis reference and lowercase SHA-256")
+        if allocation_raw is None:
+            raise ValueError("shared cost allocation basis bytes are missing")
+        try:
+            basis = json.loads(allocation_raw.decode("utf-8"), object_pairs_hook=_pairs,
+                               parse_float=Decimal, parse_int=Decimal)
+        except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+            raise ValueError("allocation basis must be valid structured JSON") from exc
+        if not isinstance(basis, dict) or set(basis) != {
+            "schema_version", "measurement_id", "cost_source_ref", "method", "basis_unit",
+            "basis_description", "numerator", "denominator", "period_start_utc", "period_end_utc",
+        }:
+            raise ValueError("allocation basis fields must match schema worldos-cost-allocation-v1")
+        if isinstance(basis["schema_version"], bool) or basis["schema_version"] != 1:
+            raise ValueError("allocation basis schema_version must equal integer 1")
+        if basis["measurement_id"] != measurement_id or basis["cost_source_ref"] != row.get("source_ref"):
+            raise ValueError("allocation basis must bind the measurement and exact cost source reference")
+        if (basis["period_start_utc"] != row.get("period_start_utc")
+                or basis["period_end_utc"] != row.get("period_end_utc")):
+            raise ValueError("allocation basis period must exactly match the normalized cost record")
+        if (not isinstance(basis["method"], str) or not basis["method"].strip()
+                or len(basis["method"]) > 128
+                or not isinstance(basis["basis_unit"], str) or not basis["basis_unit"].strip()
+                or len(basis["basis_unit"]) > 64
+                or not isinstance(basis["basis_description"], str)
+                or not basis["basis_description"].strip()
+                or len(basis["basis_description"].encode("utf-8")) > 2048):
+            raise ValueError("allocation basis method, unit, and description must be non-empty and within limits")
+        numerator = _decimal(basis["numerator"], "allocation numerator")
+        denominator = _decimal(basis["denominator"], "allocation denominator")
+        if (numerator != numerator.to_integral_value() or denominator != denominator.to_integral_value()
+                or numerator < 0 or denominator <= 0 or numerator > denominator):
+            raise ValueError("allocation basis requires integer shares with 0 <= numerator <= denominator")
+        allocation_method = basis["method"]
+    elif allocation_raw is not None:
+        raise ValueError("direct cost must not include an allocation basis artifact")
+    elif allocation is not None or allocation_digest is not None:
+        raise ValueError("direct cost must not declare an allocation basis")
+
     try:
         document = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
                               parse_float=Decimal, parse_int=Decimal,
@@ -81,11 +136,15 @@ def verify_cost_source(row: dict[str, Any], raw: bytes) -> dict[str, Any]:
     try:
         with localcontext() as context:
             context.prec = 80
-            computed = (source_total * fx).quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
+            gross_usd = source_total * fx
+            computed = (gross_usd * numerator / denominator).quantize(
+                Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
             expected = declared.quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
     except InvalidOperation as exc:
         raise ValueError("normalized cost total is outside supported decimal precision") from exc
     if not computed.is_finite() or computed != expected:
-        raise ValueError("normalized USD amount does not equal structured source line total times FX rate")
+        raise ValueError("normalized USD amount does not equal source total times FX and allocation share")
     return {"line_count": len(lines), "source_total": str(source_total),
-            "source_currency": currency, "computed_amount_usd": str(computed)}
+            "source_currency": currency, "gross_source_total_usd": str(gross_usd),
+            "allocation_method": allocation_method, "allocation_numerator": str(numerator),
+            "allocation_denominator": str(denominator), "computed_amount_usd": str(computed)}

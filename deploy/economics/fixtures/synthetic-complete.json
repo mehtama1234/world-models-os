@@ -13,7 +13,7 @@
   },
   "cost_sources_complete": true,
   "cost_records": [
-    {"source_ref":"governed://example/invoice-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_type":"invoice","category":"compute","amount_usd":"12.00","currency":"USD","source_currency":"USD","fx_rate_to_usd":"1","tax_discount_treatment":"Example: tax included, no discounts","period_start_utc":"2026-01-01T00:00:00Z","period_end_utc":"2026-01-02T00:00:00Z"}
+    {"source_ref":"governed://example/invoice-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_type":"invoice","category":"compute","allocation_mode":"DIRECT","amount_usd":"12.00","currency":"USD","source_currency":"USD","fx_rate_to_usd":"1","tax_discount_treatment":"Example: tax included, no discounts","period_start_utc":"2026-01-01T00:00:00Z","period_end_utc":"2026-01-02T00:00:00Z"}
   ],
   "attempts_complete": true,
   "attempts": [

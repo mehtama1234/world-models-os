@@ -59,9 +59,29 @@ class EconomicsReconcileTests(unittest.TestCase):
         self.assertEqual(report["status"], "INVALID")
         self.assertTrue(any("contained in the measurement window" in error for error in report["errors"]))
 
+    def test_shared_cost_requires_hashed_allocation_basis(self):
+        record = self.fixture()
+        row = record["cost_records"][0]
+        row["allocation_mode"] = "SHARED"
+        report = reconcile_module.reconcile(record)
+        self.assertEqual(report["status"], "INVALID")
+        self.assertTrue(any("allocation_basis_ref" in error for error in report["errors"]))
+        self.assertTrue(any("allocation_basis_sha256" in error for error in report["errors"]))
+
+    def test_direct_cost_rejects_allocation_basis_metadata(self):
+        record = self.fixture()
+        row = record["cost_records"][0]
+        row["allocation_basis_ref"] = "governed://example/allocation"
+        row["allocation_basis_sha256"] = "a" * 64
+        report = reconcile_module.reconcile(record)
+        self.assertEqual(report["status"], "INVALID")
+        self.assertTrue(any("DIRECT cost must not declare an allocation basis" in error
+                            for error in report["errors"]))
+
     def test_malformed_unhashable_fields_return_invalid_instead_of_crashing(self):
         record = self.fixture()
         record["cost_records"][0]["source_ref"] = ["bad"]
+        record["cost_records"][0]["allocation_mode"] = ["DIRECT"]
         record["attempts"][0]["outcome"] = ["ISSUED"]
         record["receipts"][0]["status"] = ["ISSUED"]
         report = reconcile_module.reconcile(record)
