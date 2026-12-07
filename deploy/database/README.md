@@ -152,3 +152,25 @@ python3 deploy/database/verify_recovery_record.py \
 ```
 
 The signature covers the exact JSON bytes, including whitespace, and therefore its declared evidence digests. The verifier checks the exact packet bytes before accepting the signature. A valid signature proves possession of the configured private key under the supplied allowlist; it does not prove the named person's identity, reviewer qualification, or independence. The report always leaves `assertions_authenticated` false.
+
+## Package an offline recovery review bundle
+
+After the record and its staged artifacts have been checked, package the exact record bytes and every referenced evidence file for an offline reviewer. A `PASS` record must include the detached review signature, allowlist, a caller-supplied SHA-256 pin for that allowlist, and the same principal declared as the independent reviewer:
+
+```bash
+python3 deploy/database/recovery_record_bundle.py create \
+  --record /secure/recovery-evidence/recovery-record.json \
+  --evidence-root /secure/recovery-evidence/staged \
+  --signature /secure/recovery-evidence/recovery-record.json.sig \
+  --allowed-signers /secure/recovery-keys/allowed_signers \
+  --allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --principal recovery-reviewer \
+  --output /secure/recovery-evidence/recovery-review-bundle.zip
+
+python3 deploy/database/recovery_record_bundle.py verify \
+  --bundle /secure/recovery-evidence/recovery-review-bundle.zip \
+  --allowed-signers-sha256 REVIEWER_POLICY_SHA256 \
+  --principal recovery-reviewer
+```
+
+Verification checks the fixed ZIP inventory, exact record digest, every staged evidence digest, recovery thresholds, and the detached signature. It performs no database restore or provider query. The bundle does not contain the encrypted database backup itself; keep that object under its separately governed encrypted retention policy. The ZIP is not encrypted and may contain provider or deployment metadata, so keep it in protected storage and encrypt it before transfer when required. Successful replay establishes internal byte consistency and configured-key possession only; deployment facts, provider truth, human identity, reviewer qualification, and actual off-host custody remain external.
