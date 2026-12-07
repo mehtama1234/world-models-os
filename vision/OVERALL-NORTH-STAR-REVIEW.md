@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -781,7 +781,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `742bbf2b741138a2dd09e21aea84b0b3e44c3f5cccecf581a6bfe46d3731aabc` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1077,8 +1077,8 @@ The desktop/mobile fleet acceptance flow now submits synthetic post-rollback epi
 
 | `platform/frontend/src/components/Shell.tsx` | `30583586118cd72f8ed1ebf2f6e83df6c1e7d50b8673a4d73f54f5137a95404e` | `selected_sections_read` |
 
-| `platform/frontend/src/app/fleet/page.tsx` | `b6e4ffd6d2d560c01d788a53c6250bc2e9e35aaf83c507f5664599954042d424` | `selected_sections_read` |
-| `platform/frontend/tests/fleet.spec.ts` | `a117c34da94ba39d031bf525cbfbe044b6a284a5bcb36e06335de59bf0d75da1` | `selected_sections_read` |
+| `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `selected_sections_read` |
+| `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `selected_sections_read` |
 
 ### 6.192 Keep fleet recertification and resume atomic
 
@@ -1091,5 +1091,13 @@ The fleet recovery API runs kernel-cycle issuance and the final fleet resume pro
 
 The fleet browser acceptance submits an invalid certificate before the valid one, checks the backend’s exact integrity error appears in the recovery alert, and confirms the operator’s train and validation episode inputs remain intact for correction. It then submits the valid sealed certificate and verifies the site resumes in `SHADOW`. This covers synthetic desktop/mobile UI behavior only; no operator or physical recovery is authenticated.
 
-| `platform/frontend/src/app/fleet/page.tsx` | `b6e4ffd6d2d560c01d788a53c6250bc2e9e35aaf83c507f5664599954042d424` | `selected_sections_read` |
-| `platform/frontend/tests/fleet.spec.ts` | `a117c34da94ba39d031bf525cbfbe044b6a284a5bcb36e06335de59bf0d75da1` | `complete_source_read` |
+| `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `selected_sections_read` |
+| `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `complete_source_read` |
+
+
+### 6.195 Reject malformed recovery manifests before submission
+
+The recovery form now parses each episode input as JSON and requires an array before calling the API. Desktop/mobile acceptance supplies malformed training JSON, checks the field-specific accessible error, and confirms no recovery request was sent. After correcting the input, the test observes the backend certificate error and preserved manifests, then completes a valid synthetic recovery. This verifies form behavior only; evidence is synthetic and operator or physical outcomes remain unverified.
+
+| `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `complete_source_read` |
+| `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `complete_source_read` |

@@ -98,6 +98,19 @@ function shortHash(value: string, length = 12): string {
   return value.length > length ? `${value.slice(0, length)}…` : value;
 }
 
+function parseRecoveryEpisodes(value: string, label: string): unknown[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error(`${label} episodes must be valid JSON.`);
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error(`${label} episodes must be a JSON array.`);
+  }
+  return parsed;
+}
+
 export default function FleetRolloutPage() {
   const [deployment, setDeployment] = useState<FleetDeployment | null>(null);
   const [eventVerification, setEventVerification] = useState<FleetEventVerification | null>(null);
@@ -255,10 +268,12 @@ export default function FleetRolloutPage() {
   function resumeRolledBackSite() {
     if (!deployment || !haltedSite) return;
     void recoveryAction.run(async () => {
+      const trainEpisodes = parseRecoveryEpisodes(trainManifest, "Training");
+      const validationEpisodes = parseRecoveryEpisodes(validationManifest, "Validation");
       const updated = await api<FleetDeployment>(
         `/fleet/deployments/${encodeURIComponent(deployment.deployment_id)}/resume`,
         { site: haltedSite.site, task_family: haltedSite.task_family,
-          train_episodes: JSON.parse(trainManifest), val_episodes: JSON.parse(validationManifest),
+          train_episodes: trainEpisodes, val_episodes: validationEpisodes,
           planned_steps: 4800, target_steps_per_demo: 2400,
           physical_certificate_id: physicalCertificateId },
       );

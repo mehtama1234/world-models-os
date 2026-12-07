@@ -167,6 +167,18 @@ test("multi-site fleet rollout rolls back, re-certifies synthetic episodes, and 
   expect(certificate.decision.state).toBe("RELEASE");
 
   await page.getByLabel("Sealed physical certificate ID").fill("missing-recovery-certificate");
+  let recoveryRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes(`/fleet/deployments/${deployment.deployment_id}/resume`)) {
+      recoveryRequests += 1;
+    }
+  });
+  await page.getByLabel("Training episodes (JSON)").fill("not-json");
+  await page.getByLabel("Validation episodes (JSON)").fill("[]");
+  await page.getByRole("button", { name: "Run fresh kernel cycle and resume in shadow" }).click();
+  await expect(page.getByText("Training episodes must be valid JSON.", { exact: true })).toBeVisible();
+  expect(recoveryRequests).toBe(0);
+
   await page.getByLabel("Training episodes (JSON)").fill(JSON.stringify([episodeEvidence[1], episodeEvidence[3]]));
   await page.getByLabel("Validation episodes (JSON)").fill(JSON.stringify([episodeEvidence[5]]));
   const rejectedRecoveryPromise = page.waitForResponse((response) =>
