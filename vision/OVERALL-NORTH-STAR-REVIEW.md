@@ -470,14 +470,14 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 
 ### 6.140 Make compute and latency assumptions explicit
 
-Added an editable `/economics/compare` scenario for four model families. The response separates compute and memory-bandwidth bounds, evaluation count, response latency, queue delay, batch memory fit, and modeled cost per 1,000 units. Queue delay is excluded from GPU cost; memory infeasibility returns no cost, while unknown memory fit remains explicit. Initial values are illustrative. Caller-supplied source references and hashes are labels only and remain unverified (`assertions_authenticated=false`, `SCENARIO_ONLY`); this model is not a benchmark, speedup claim, or measured-economics result. Backend coverage checks formulas, invalid inputs, duplicate methods, provenance labels, queue treatment, and memory constraints; browser coverage exercises the editable evidence fields and mobile layout.
+Added an editable `/economics/compare` scenario for four model families. The response separates compute and memory-bandwidth bounds, evaluation count, response latency, queue delay, batch memory fit, and modeled cost per 1,000 units. Per-evaluation memory traffic is multiplied by batch size before computing the bandwidth bound. Queue delay is excluded from GPU cost; memory infeasibility returns no cost, while unknown memory fit remains explicit. Initial values are illustrative. Caller-supplied source references and hashes are labels only and remain unverified (`assertions_authenticated=false`, `SCENARIO_ONLY`); this model is not a benchmark, speedup claim, or measured-economics result. Backend coverage checks formulas, invalid inputs, duplicate methods, provenance labels, queue treatment, and memory constraints; browser coverage exercises the editable evidence fields and mobile layout.
 
 | Source | SHA-256 | Inspection scope |
 | `platform/frontend/tests/e2e.spec.ts` | `809e0f0e56d5b22568c4889f7c1e17f5a0f4f26416d589181b3a02e56bbb669f` | `complete_source_read` |
 | `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
-| `platform/backend/tests/test_compute_budget.py` | `dac6bfe7ee47069e6b034fb3232bdf84c96b7d08510b73df8a4621e5427663b9` | `complete_source_read` |
+| `platform/backend/tests/test_compute_budget.py` | `f5ae6a5412d94b8939a1a8fc57b8892e077c353415833ac8353e99f85438e08a` | `complete_source_read` |
 | `platform/backend/app/responses.py` | `13a07fbcdc1949e0ad3c106f0e6a5e3dd94ed6f4854fee5348c6162f51374dd6` | `complete_source_read` |
-| `platform/backend/app/routers/papers.py` | `f28b828711b3d83163506107e8e68bbcf68f6fe044e287737ac625e635cba150` | `complete_source_read` |
+| `platform/backend/app/routers/papers.py` | `a98fe07bb0aae588a4ac18a3536126092b89cd2da38f3a1d80c9b0e6e4ae67a6` | `complete_source_read` |
 |---|---|---|
 | `deploy/monitoring_semantics.py` | `88f156889b15d607588358360bddc03e5065764b08f808ebc6c2d0a8d650b988` | `complete_source_read` |
 | `deploy/production/monitoring-tools.in` | `0969da99a0bc2a1b71ed50584560f4588a37567ac63af3ddbaf3c4617ca5621a` | `complete_source_read` |
@@ -591,7 +591,7 @@ Added an editable `/economics/compare` scenario for four model families. The res
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `aaaa0acb0219eb425cfdb79f29cfc28f57a012f23682ae7fb1ddcf3e7342f475` | `complete_source_read` |
-| `platform/README.md` | `305d3100b280a35f1d0a372548d56a1e132667c8f681cd1a68b41821d8962f81` | `complete_source_read` |
+| `platform/README.md` | `c25d012ed1451484078c74d3580542ac6b9a353b3b7aa6f75660122506095df7` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
 | `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
@@ -678,7 +678,7 @@ Added an editable `/economics/compare` scenario for four model families. The res
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `970a12e46c7ba1b7981917e8533ff4eecfaefd26b92bee890b31aaa7f2295129` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `b2e15a9ebd2ca83cbcb823686faacc3a369265994685f7df1d5a5d1116f5705a` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |

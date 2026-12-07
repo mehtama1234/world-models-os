@@ -31,10 +31,10 @@ def test_compute_budget_uses_input_bound_and_separates_queue_from_gpu_cost(api):
     assert report["decision"] == "SCENARIO_ONLY"
     assert report["assertions_authenticated"] is False
     assert row["compute_bound_ms"] == 1
-    assert row["bandwidth_bound_ms"] == 5
-    assert row["service_ms"] == 12
-    assert row["modeled_response_ms"] == 15
-    assert row["estimated_usd_per_1000_units"] == 0.005
+    assert row["bandwidth_bound_ms"] == 10
+    assert row["service_ms"] == 22
+    assert row["modeled_response_ms"] == 25
+    assert row["estimated_usd_per_1000_units"] == pytest.approx(1000 * 22 * 3 / (3_600_000 * 2))
     assert row["memory_feasible"] is True
     assert row["input_basis"] == "ILLUSTRATIVE_SCENARIO"
 

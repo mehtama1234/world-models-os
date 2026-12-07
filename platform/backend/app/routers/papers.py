@@ -146,7 +146,7 @@ def compare_compute_budget(req: ComputeBudgetInput) -> out.ComputeBudgetComparis
     rows = []
     for item in req.methods:
         compute_bound = item.compute_ms_per_evaluation
-        bandwidth_bound = item.memory_traffic_mb_per_evaluation / req.memory_bandwidth_mb_per_ms
+        bandwidth_bound = (item.memory_traffic_mb_per_evaluation * req.batch_size) / req.memory_bandwidth_mb_per_ms
         service = req.overhead_ms + item.evaluations * max(compute_bound, bandwidth_bound)
         response = service + req.queue_delay_ms
         memory_feasible = (None if req.gpu_memory_limit_mb is None or item.peak_memory_mb_at_batch is None
