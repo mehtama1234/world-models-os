@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d0c09f96690bf28a4124ef9f78b1156d75a6566e714724f923e491662809b730` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `acddc68b0712690b08d85742762ec98a90fd8868f46cb38133236317db3a62c9` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d0c09f96690bf28a4124ef9f78b1156d75a6566e714724f923e491662809b730` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `acddc68b0712690b08d85742762ec98a90fd8868f46cb38133236317db3a62c9` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d0c09f96690bf28a4124ef9f78b1156d75a6566e714724f923e491662809b730` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `acddc68b0712690b08d85742762ec98a90fd8868f46cb38133236317db3a62c9` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d0c09f96690bf28a4124ef9f78b1156d75a6566e714724f923e491662809b730` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `acddc68b0712690b08d85742762ec98a90fd8868f46cb38133236317db3a62c9` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -781,7 +781,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d0c09f96690bf28a4124ef9f78b1156d75a6566e714724f923e491662809b730` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `acddc68b0712690b08d85742762ec98a90fd8868f46cb38133236317db3a62c9` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1105,7 +1105,7 @@ The recovery form now parses each episode input as JSON and requires an array be
 
 ### 6.196 Surface backend readiness in the cockpit
 
-The command-center dashboard now reads the backend `/api/v1/ready` response and displays its component checks, overall ready state, and declared scope. A 503 readiness response is parsed as diagnostic state so PostgreSQL or authorization failures appear as `NOT_READY` with their checks rather than disappearing behind a generic HTTP error. Desktop and mobile browser acceptance checks the live backend response and its explicit limitation that physical readiness is not covered, plus a simulated 503 payload that verifies database and authorization failures remain visible. Full local platform acceptance passes: 303 backend tests (9 skipped), production frontend build, live API smoke checks, and 46 Playwright cases. Hosted run 637 is validating the preceding integrated recovery milestone; this cockpit change is not yet included in hosted CI. The display reports only the existing narrow application check and does not establish worker, device, reviewer, partner, or physical readiness.
+The command-center dashboard now reads the backend `/api/v1/ready` response and displays its component checks, overall ready state, and declared scope. A 503 readiness response is parsed as diagnostic state so PostgreSQL or authorization failures appear as `NOT_READY` with their checks rather than disappearing behind a generic HTTP error. Desktop and mobile browser acceptance checks the live backend response and its explicit limitation that physical readiness is not covered, plus a simulated 503 payload that verifies database and authorization failures remain visible. Full local platform acceptance passes: 303 backend tests (9 skipped), production frontend build, live API smoke checks, and 46 Playwright cases. Hosted run 638 passed all required gates on exact commit `d7cc112ef6e0d51f1cc07d7a377de7be26007041`. The display reports only the existing narrow application check and does not establish worker, device, reviewer, partner, or physical readiness.
 
 | `platform/frontend/src/app/page.tsx` | `f68998b8e27fc247a5b4f4329957a733fd68c09e616fd2c8993472124069f8de` | `complete_source_read` |
 | `platform/frontend/src/lib/api.ts` | `51b1cba2001e342180490833ac9ede5b116f9e5b1c323103775cc0426db1d662` | `complete_source_read` |
@@ -1114,7 +1114,7 @@ The command-center dashboard now reads the backend `/api/v1/ready` response and 
 
 ### 6.197 Publish readiness as a typed backend contract
 
-`GET /api/v1/ready` is now documented in OpenAPI with one `ReadinessResponse` schema for both 200 and 503 results. The cockpit uses that generated TypeScript schema while retaining the ability to parse diagnostic response bodies when the backend returns 503. A backend regression checks both documented response shapes, and desktop/mobile browser acceptance covers ready and unavailable states. The full local platform suite passes after the generated schema is checked in; no external or physical readiness is implied by this contract.
+`GET /api/v1/ready` is now documented in OpenAPI with one `ReadinessResponse` schema for both 200 and 503 results. The cockpit uses that generated TypeScript schema while retaining the ability to parse diagnostic response bodies when the backend returns 503. A backend regression checks both documented response shapes, and desktop/mobile browser acceptance covers ready and unavailable states. Full local acceptance passes with 304 backend tests (9 skipped), clean OpenAPI type regeneration, and 46 Playwright cases. Hosted run 639 is validating this contract; external or physical readiness is not implied by the response.
 
 | `platform/backend/app/main.py` | `e2915734431e1ab9370c6f4ac61e6ae4b2f99a11cec28647e223dd8912bcf3d2` | `complete_source_read` |
 | `platform/backend/tests/test_api_auth.py` | `b7db280c503957a2118db6a732e48865ee2fab99bb2881c8d33d342dcf645067` | `complete_source_read` |
