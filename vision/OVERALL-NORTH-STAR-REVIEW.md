@@ -522,7 +522,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/field-evidence/test_trial_archive_retention.py` | `41e8e64eee482a716e74945818b709c4cd97b5435f87bb32a1a04407cd9afa97` | `complete_source_read` |
 | `deploy/field-evidence/trial_archive_retention.py` | `20ca6a88863591b689594304fbc2cbc82dee71fd9cdd0fa48e80203f9bb7786f` | `complete_source_read` |
 | `deploy/field-evidence/trial_archive_review.py` | `7abd958ec7a0339b34874cbb987310d3e00d6ce05b2d5a8d7fa34fb9dc37ee99` | `complete_source_read` |
-| `deploy/field-evidence/test_trial_archive_review.py` | `5d932a31fa3fcccf6b75b75a4d4acbbb3524f40c9ebbf96259f93f6440ef179d` | `complete_source_read` |
+| `deploy/field-evidence/test_trial_archive_review.py` | `3aa432324eea567c75967f8a7f356b132e7a625eea9598ebda39e7b810473f20` | `complete_source_read` |
 | `deploy/field-evidence/test_trial_evidence_archive.py` | `c97682a53c32450f6c1dfa2f94691c4433aabffd18836fa2700cfbb79070c826` | `complete_source_read` |
 | `deploy/field-evidence/trial_evidence_archive.py` | `2c2627d40bf855db22a409d225955042c2225f9591c14374cce4adc06cc69ec5` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
@@ -658,7 +658,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a8755ea8ec24a81fe1d4d0d4a582b1fde3561b70cbdc9e6ee7a3de8cfa3d511f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `66ad37fe48627b71d860b25809229ecbde9201311f5f785eda9576db6c1b475e` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |

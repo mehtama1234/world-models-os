@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -68,6 +69,27 @@ class TrialArchiveReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "policy digest does not match"):
             verify_review(self.report, self.review, self.policy, expected_principal=self.principal,
                           expected_policy_sha256="0" * 64)
+
+    def test_cli_create_and_verify_round_trip(self):
+        script = Path(__file__).with_name("trial_archive_review.py")
+        create = subprocess.run([sys.executable, str(script), "create", "--report", str(self.report),
+            "--output", str(self.review), "--key", str(self.key), "--principal", self.principal,
+            "--policy-sha256", self.policy_sha, "--decision", "ACCEPT", "--observed-utc", "2026-12-07T12:00:00Z",
+            "--qualification-ref", "governed-qualification-record", "--rationale-ref", "review-notes-009"],
+            capture_output=True, text=True)
+        self.assertEqual(create.returncode, 0, create.stderr)
+        verify = subprocess.run([sys.executable, str(script), "verify", "--report", str(self.report),
+            "--review", str(self.review), "--allowed-signers", str(self.policy), "--principal", self.principal,
+            "--policy-sha256", self.policy_sha], capture_output=True, text=True)
+        self.assertEqual(verify.returncode, 0, verify.stderr)
+        self.assertTrue(json.loads(verify.stdout)["signature_verified"])
+        again = subprocess.run([sys.executable, str(script), "create", "--report", str(self.report),
+            "--output", str(self.review), "--key", str(self.key), "--principal", self.principal,
+            "--policy-sha256", self.policy_sha, "--decision", "ACCEPT", "--observed-utc", "2026-12-07T12:00:00Z",
+            "--qualification-ref", "governed-qualification-record", "--rationale-ref", "review-notes-009"],
+            capture_output=True, text=True)
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("exists", again.stderr)
 
 
 if __name__ == "__main__":
