@@ -517,28 +517,42 @@ Timestamp replay now decodes the token's generation time before verification and
 
 When an operator supplies the exact TSA signer certificate embedded in the RFC 3161 token and a caller-pinned CRL, verification checks signer-certificate presence in the token, chains it to the pinned trust certificate, and evaluates CRL status at token generation time. A revoked signer is rejected; without the full pinned CRL group the result remains `NOT_CHECKED`. Signed economics packets bind the CRL and signer-certificate bytes for portable replay; a real-token export-and-offline-restore regression confirms revocation results survive the bundle. The supplied pins and CRL authority remain operator-governed; this does not prove TSA identity, independent clock quality, or the freeze's real-world truth.
 
-| Source | SHA-256 | Inspection scope |
-| `deploy/economics/latency_timestamp.py` | `0a2448be3685e486deb453f9bd1ab2e87ef5ba6a2d545249a3bcc5cc89a021e7` | `complete_source_read` |
-| `deploy/economics/tests/test_latency_timestamp.py` | `548b41818f78be0e5c24c1ea50d5bc4575c0a4b0bbc7ac84048de4da4ef001fa` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `0fd4795a60b487e82a4274e235276a05db19768d68606265ad1aa77b48b111b0` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `01f781b044be4781bae14bbbcd7a1a75daa5c924391fbab65088d499b5e7b6fa` | `complete_source_read` |
-| `deploy/economics/tests/test_evidence_bundle.py` | `188d9b675051e029370a88ed917b7b3eee7194c8b7c96ba81d58d3f00ec0c69c` | `complete_source_read` |
-| `deploy/economics/README.md` | `fd742c9c4d807dc5c1d2cf31c470187bf2f54ea75dbba34811c0235b324a1bb2` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8316ab2e16251ca65b491b90fba7a3c890bdda19121ea6e771051d34f2b16b37` | `selected_sections_read` |
+
+### 6.150 Bind timestamp responses to the exact RFC 3161 request
+
+Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact freeze bytes. During verification, the pinned request must match the returned token's nonce and any requested policy, while a separate response check binds the token imprint to the freeze bytes. Signed economics packets and portable bundles preserve and replay the request. A substituted request with the same freeze digest is rejected. This establishes request/response byte linkage, not TSA identity, clock quality, trust-pin governance, representative sampling, or freeze truth.
 
 | Source | SHA-256 | Inspection scope |
-| `deploy/economics/latency_timestamp.py` | `0a2448be3685e486deb453f9bd1ab2e87ef5ba6a2d545249a3bcc5cc89a021e7` | `complete_source_read` |
-| `deploy/economics/tests/test_latency_timestamp.py` | `548b41818f78be0e5c24c1ea50d5bc4575c0a4b0bbc7ac84048de4da4ef001fa` | `complete_source_read` |
-| `deploy/economics/README.md` | `fd742c9c4d807dc5c1d2cf31c470187bf2f54ea75dbba34811c0235b324a1bb2` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8316ab2e16251ca65b491b90fba7a3c890bdda19121ea6e771051d34f2b16b37` | `selected_sections_read` |
+| `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
+| `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
+| `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `84940892098c604518f174a493a436f54478f5beb7e2d4196b14542fbf0d31f0` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
-| `deploy/economics/latency_timestamp.py` | `0a2448be3685e486deb453f9bd1ab2e87ef5ba6a2d545249a3bcc5cc89a021e7` | `complete_source_read` |
-| `deploy/economics/tests/test_latency_timestamp.py` | `548b41818f78be0e5c24c1ea50d5bc4575c0a4b0bbc7ac84048de4da4ef001fa` | `complete_source_read` |
-| `deploy/economics/README.md` | `fd742c9c4d807dc5c1d2cf31c470187bf2f54ea75dbba34811c0235b324a1bb2` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `0fd4795a60b487e82a4274e235276a05db19768d68606265ad1aa77b48b111b0` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `01f781b044be4781bae14bbbcd7a1a75daa5c924391fbab65088d499b5e7b6fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8316ab2e16251ca65b491b90fba7a3c890bdda19121ea6e771051d34f2b16b37` | `selected_sections_read` |
+| `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
+| `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
+| `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `84940892098c604518f174a493a436f54478f5beb7e2d4196b14542fbf0d31f0` | `selected_sections_read` |
+
+| Source | SHA-256 | Inspection scope |
+| `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
+| `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `84940892098c604518f174a493a436f54478f5beb7e2d4196b14542fbf0d31f0` | `selected_sections_read` |
+
+| Source | SHA-256 | Inspection scope |
+| `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
+| `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
+| `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `84940892098c604518f174a493a436f54478f5beb7e2d4196b14542fbf0d31f0` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -752,10 +766,10 @@ When an operator supplies the exact TSA signer certificate embedded in the RFC 3
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `8316ab2e16251ca65b491b90fba7a3c890bdda19121ea6e771051d34f2b16b37` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `84940892098c604518f174a493a436f54478f5beb7e2d4196b14542fbf0d31f0` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `fd742c9c4d807dc5c1d2cf31c470187bf2f54ea75dbba34811c0235b324a1bb2` | `complete_source_read` |
+| `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `aef47cb59c57f630a7c47800dc8ea42312f8dedcef28b4755a8a780c8eb23a0a` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |
@@ -763,9 +777,9 @@ When an operator supplies the exact TSA signer certificate embedded in the RFC 3
 | `deploy/economics/tests/test_retention_review.py` | `3cb7158a1cf56316d6b1c57ea8c296353cdb82a5083390c3b563a37792ff0f38` | `complete_source_read` |
 | `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
-| `deploy/economics/tests/test_evidence_bundle.py` | `188d9b675051e029370a88ed917b7b3eee7194c8b7c96ba81d58d3f00ec0c69c` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `0fd4795a60b487e82a4274e235276a05db19768d68606265ad1aa77b48b111b0` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `01f781b044be4781bae14bbbcd7a1a75daa5c924391fbab65088d499b5e7b6fa` | `complete_source_read` |
+| `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |

@@ -131,9 +131,11 @@ class EconomicsBundleTests(unittest.TestCase):
         self.addCleanup(tsa_fixture.tearDownClass)
         fixture = tsa_fixture("test_pinned_crl_is_checked_at_timestamp_time")
         freeze_bytes = (case.evidence / "latency-freeze.json").read_bytes()
-        token_bytes = fixture.make_token(freeze_bytes)
+        request_bytes = fixture.make_request(freeze_bytes)
+        token_bytes = fixture.make_token(freeze_bytes, request_bytes)
         artifacts = {
             "timestamp_ref": ("governed://example/latency-timestamp", "latency.tsr", token_bytes),
+            "request_ref": ("governed://example/latency-timestamp-request", "latency.tsq", request_bytes),
             "trust_ref": ("governed://example/tsa-trust", "tsa-root.pem", tsa_fixture.cert_bytes),
             "crl_ref": ("governed://example/tsa-crl", "tsa.crl", tsa_fixture.crl_bytes),
             "signer_ref": ("governed://example/tsa-signer", "tsa-signer.pem", tsa_fixture.tsa_cert.read_bytes()),
@@ -142,6 +144,8 @@ class EconomicsBundleTests(unittest.TestCase):
         row.update({
             "timestamp_token_ref": artifacts["timestamp_ref"][0],
             "timestamp_token_sha256": hashlib.sha256(token_bytes).hexdigest(),
+            "timestamp_request_ref": artifacts["request_ref"][0],
+            "timestamp_request_sha256": hashlib.sha256(request_bytes).hexdigest(),
             "tsa_certificate_ref": artifacts["trust_ref"][0],
             "tsa_certificate_sha256": hashlib.sha256(tsa_fixture.cert_bytes).hexdigest(),
             "tsa_crl_ref": artifacts["crl_ref"][0],
@@ -172,8 +176,9 @@ class EconomicsBundleTests(unittest.TestCase):
         timestamp = report["latency_source_reconciliation"][0]["timestamp_report"]
         self.assertTrue(timestamp["timestamp_signature_verified"])
         self.assertTrue(timestamp["message_imprint_matches_freeze"])
+        self.assertTrue(timestamp["request_nonce_verified"])
         self.assertEqual("CHECKED_NOT_REVOKED_AT_TOKEN_TIME", timestamp["revocation_status"])
-        self.assertEqual(11, report["source_artifact_count"])
+        self.assertEqual(12, report["source_artifact_count"])
 
     def test_cli_exports_and_restores_the_portable_archive(self):
         case = self.packet_case

@@ -57,7 +57,14 @@ class LatencyTimestampTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def make_token(self, freeze_bytes):
+    def make_request(self, freeze_bytes):
+        data, query = self.root / "request-freeze.bin", self.root / "external-request.tsq"
+        data.write_bytes(freeze_bytes)
+        subprocess.run(["openssl", "ts", "-query", "-data", str(data), "-sha256", "-cert", "-out", str(query)],
+                       check=True, capture_output=True)
+        return query.read_bytes()
+
+    def make_token(self, freeze_bytes, request_bytes=None):
         data, query, token = self.root / "freeze.bin", self.root / "request.tsq", self.root / "reply.tsr"
         config = self.root / "tsa.cnf"
         serial = self.root / "serial"
@@ -69,7 +76,10 @@ class LatencyTimestampTests(unittest.TestCase):
             "signer_digest=sha256\ndefault_policy=1.2.3.4.1\ndigests=sha256\n"
             "accuracy=secs:1\nordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n"
         )
-        subprocess.run(["openssl", "ts", "-query", "-data", str(data), "-sha256", "-cert", "-out", str(query)], check=True, capture_output=True)
+        if request_bytes is None:
+            subprocess.run(["openssl", "ts", "-query", "-data", str(data), "-sha256", "-cert", "-out", str(query)], check=True, capture_output=True)
+        else:
+            query.write_bytes(request_bytes)
         subprocess.run(["openssl", "ts", "-reply", "-queryfile", str(query), "-config", str(config), "-out", str(token)], check=True, capture_output=True)
         return token.read_bytes()
 
@@ -149,6 +159,42 @@ class LatencyTimestampTests(unittest.TestCase):
                 tsa_signer_certificate_bytes=self.tsa_cert.read_bytes(),
                 tsa_signer_certificate_sha256=hashlib.sha256(self.tsa_cert.read_bytes()).hexdigest(),
             )
+
+    def test_timestamp_response_is_bound_to_the_original_request_nonce(self):
+        freeze = self.freeze("2027-01-01T00:00:00Z")
+        request = self.make_request(freeze)
+        token = self.make_token(freeze, request)
+        report = latency_timestamp.verify_timestamp_bytes(
+            freeze, token, self.cert_bytes, self.cert_sha,
+            request_bytes=request, request_sha256=hashlib.sha256(request).hexdigest(),
+        )
+        self.assertTrue(report["request_nonce_verified"])
+        self.assertEqual(hashlib.sha256(request).hexdigest(), report["request_sha256"])
+        substituted_request = self.make_request(freeze)
+        self.assertNotEqual(request, substituted_request)
+        with self.assertRaisesRegex(ValueError, "does not match the caller-pinned timestamp request"):
+            latency_timestamp.verify_timestamp_bytes(
+                freeze, token, self.cert_bytes, self.cert_sha,
+                request_bytes=substituted_request,
+                request_sha256=hashlib.sha256(substituted_request).hexdigest(),
+            )
+
+    def test_request_cli_writes_private_no_overwrite_timestamp_request(self):
+        freeze_path = self.root / "request-cli-freeze.json"
+        request_path = self.root / "request-cli.tsq"
+        freeze_path.write_bytes(self.freeze("2027-01-01T00:00:00Z"))
+        result = subprocess.run([
+            sys.executable, str(ROOT / "latency_timestamp.py"), "request", str(freeze_path),
+            "--request-out", str(request_path),
+        ], capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertTrue(request_path.read_bytes())
+        self.assertEqual(0o600, request_path.stat().st_mode & 0o777)
+        repeated = subprocess.run([
+            sys.executable, str(ROOT / "latency_timestamp.py"), "request", str(freeze_path),
+            "--request-out", str(request_path),
+        ], capture_output=True, text=True)
+        self.assertNotEqual(0, repeated.returncode)
 
     def test_crl_requires_exact_pinned_bytes(self):
         with self.assertRaisesRegex(ValueError, "must be provided together"):
