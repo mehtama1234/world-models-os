@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fcde191f501344bbcd92fcb510276b12b558fe235b52b7f9507c2c10f33df873` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fcde191f501344bbcd92fcb510276b12b558fe235b52b7f9507c2c10f33df873` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fcde191f501344bbcd92fcb510276b12b558fe235b52b7f9507c2c10f33df873` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fcde191f501344bbcd92fcb510276b12b558fe235b52b7f9507c2c10f33df873` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -654,7 +654,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `0f36457853e6e317a2c0fc7b851d3399f8ef415ec09569eb7c9bf923f380ea6f` | `complete_source_read` |
-| `platform/frontend/tests/v5.spec.ts` | `149bb6ab93d66d73fabfcd25184c0e2ad4cba86a13d2636c30b845f4d58e6707` | `selected_sections_read` |
+| `platform/frontend/tests/v5.spec.ts` | `f3ec9639aaf8c1ee954d048abaecb9697f202d1c52a5e387a297058244abae3b` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `2efdc5975796e5db5bbc17590ca17f22af9574e90d192d7ee454aca3fc0dc8c6` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
@@ -770,7 +770,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `1478b0f38661577ecc220423afae45c061c71ad03fe366999dc4f8bc7a519746` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `fcde191f501344bbcd92fcb510276b12b558fe235b52b7f9507c2c10f33df873` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1059,3 +1059,5 @@ Retention-review assertion schema 3 includes the exact provider-recheck report d
 ### 6.189 Bind a timestamp token to the signed pilot frame statement
 
 The offline pilot ledger can optionally verify an RFC 3161 response against the exact signed frame-attestation file, a caller-pinned TSA certificate, and the exact caller-pinned request bytes including its nonce. Timestamped records use ledger schema v3, record hashes and generation time, and remain indexable with v1/v2 compatibility. A comparison to `frozen_at` is emitted only against the pilot's unsigned reported timestamp; it does not authenticate that freeze time, TSA identity or clock, signer identity, frame-source truth, completeness, or representativeness. Local tests use synthetic inputs and a mocked OpenSSL verification response; no partner TSA, pilot source, or physical outcome has been checked. Claims remain draft-only.
+
+| `platform/frontend/src/components/Shell.tsx` | `30583586118cd72f8ed1ebf2f6e83df6c1e7d50b8673a4d73f54f5137a95404e` | `selected_sections_read` |

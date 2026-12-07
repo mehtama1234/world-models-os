@@ -1,6 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 
+test("navigation exposes the paired promotion and pilot evidence views", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Paired promotion" }).click();
+  await expect(page.getByRole("heading", { name: "Paired policy promotion" })).toBeVisible();
+  await page.getByRole("link", { name: "Pilot & field audit" }).click();
+  await expect(page.getByRole("heading", { name: "Pilot and field audit" })).toBeVisible();
+});
+
 test("WorldOS v5 worker and Meaning Review views stay live and responsive", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });

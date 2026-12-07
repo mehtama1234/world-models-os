@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 const nav = [
   ["/", "Overview"],
   ["/picking", "Picking cell"],
+  ["/promotion", "Paired promotion"],
+  ["/pilot", "Pilot & field audit"],
   ["/sim", "Counterfactual studio"],
   ["/wam", "Runtime monitor"],
   ["/sandbox", "Executable sandbox"],
