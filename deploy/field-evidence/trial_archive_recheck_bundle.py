@@ -18,9 +18,11 @@ import zipfile
 from secure_file_paths import read_bounded_regular_file, write_private_file_exclusive
 from trial_archive_retention import RetentionError
 from trial_evidence_archive import MAX_ARCHIVE_BYTES
+from verify_authorized_trial_archive_review import AUTH_FIELDS, verify_authorized_packet
 from verify_trial_archive_recheck_review import verify_packet
 
 SCHEMA = "worldos-trial-archive-s3-recheck-bundle/v1"
+AUTHORIZED_SCHEMA = "worldos-trial-archive-s3-recheck-bundle/v2"
 MAX_MEMBER_BYTES = 128 * 1024 * 1024
 MAX_TOTAL_BYTES = 300 * 1024 * 1024
 MAX_BUNDLE_BYTES = 320 * 1024 * 1024
@@ -32,6 +34,23 @@ CAPTURE_FILES = (
 FIXED_FILES = (
     "review/allowed-signers", "review/recheck-report.json", "review/review-receipt.json",
     "source/trial-evidence-archive.zip", "verification/packet.json",
+)
+AUTH_FILE_MEMBERS = {
+    "credential": "authorization/credential.json",
+    "credential_signature": "authorization/credential.sig",
+    "authority_allowed_signers": "authorization/authority-allowed-signers",
+    "checkpoint": "authorization/checkpoint.json",
+    "checkpoint_signature": "authorization/checkpoint.sig",
+    "checkpoint_allowed_signers": "authorization/checkpoint-allowed-signers",
+    "checkpoint_history": "authorization/checkpoint-history.json",
+    "status_history": "authorization/status-history.json",
+    "status": "authorization/status.json",
+    "status_signature": "authorization/status.sig",
+}
+AUTH_SCALAR_FIELDS = (
+    "authority_principal", "authority_allowed_signers_sha256", "checkpoint_sha256",
+    "checkpoint_principal", "checkpoint_allowed_signers_sha256",
+    "checkpoint_history_sha256", "status_history_sha256",
 )
 
 
@@ -49,8 +68,8 @@ def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _manifest(members: dict[str, bytes], *, trust: dict[str, str], reviewer_principal: str,
-              reviewer_policy_sha256: str) -> dict[str, Any]:
-    return {"schema": SCHEMA,
+              reviewer_policy_sha256: str, authorization: dict[str, Any] | None = None) -> dict[str, Any]:
+    result = {"schema": AUTHORIZED_SCHEMA if authorization is not None else SCHEMA,
         "members": [{"path": name, "sha256": hashlib.sha256(content).hexdigest(),
                      "size_bytes": len(content)} for name, content in sorted(members.items())],
         "auditor_principal": trust["auditor_principal"],
@@ -62,6 +81,10 @@ def _manifest(members: dict[str, bytes], *, trust: dict[str, str], reviewer_prin
         "provider_responses_authenticated": False, "caller_identity_authenticated": False,
         "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
         "assertions_authenticated": False, "offhost_retention_verified": False}
+    if authorization is not None:
+        result["reviewer_scope_authorized"] = True
+        result["reviewer_authorization_pins"] = {key: authorization[key] for key in AUTH_SCALAR_FIELDS}
+    return result
 
 
 def _zip_info(name: str) -> zipfile.ZipInfo:
@@ -90,7 +113,18 @@ def _read_capture(capture_dir: Path, prefix: str) -> dict[str, bytes]:
 
 
 def _verify_member_inputs(members: dict[str, bytes], *, trust: dict[str, str],
-                          reviewer_principal: str, reviewer_policy_sha256: str) -> dict[str, Any]:
+                          reviewer_principal: str, reviewer_policy_sha256: str,
+                          authorization: dict[str, Any] | None = None) -> dict[str, Any]:
+    try:
+        review = json.loads(members["review/review-receipt.json"].decode("utf-8"), object_pairs_hook=_pairs)
+    except (KeyError, UnicodeError, json.JSONDecodeError) as exc:
+        raise RetentionError("portable bundle review receipt is invalid") from exc
+    if not isinstance(review, dict):
+        raise RetentionError("portable bundle review receipt must be an object")
+    if review.get("schema") == "worldos-trial-archive-review/v3" and authorization is None:
+        raise RetentionError("qualification-bound review bundles require the complete authorization chain")
+    if authorization is not None and review.get("schema") != "worldos-trial-archive-review/v3":
+        raise RetentionError("reviewer authorization bundle requires a qualification-bound review schema v3")
     with tempfile.TemporaryDirectory(prefix="worldos-s3-recheck-inputs-") as temp_name:
         root = Path(temp_name)
         root.chmod(0o700)
@@ -99,17 +133,24 @@ def _verify_member_inputs(members: dict[str, bytes], *, trust: dict[str, str],
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             path.write_bytes(content)
             path.chmod(0o600)
-        return verify_packet(archive_path=root / "source/trial-evidence-archive.zip",
-            capture_dir=root / "captures/original", recheck_dir=root / "captures/recheck",
-            report_path=root / "review/recheck-report.json", review_path=root / "review/review-receipt.json",
-            allowed_signers_path=root / "review/allowed-signers", trust=trust,
-            reviewer_principal=reviewer_principal, reviewer_policy_sha256=reviewer_policy_sha256)
+        args = {"archive_path": root / "source/trial-evidence-archive.zip",
+            "capture_dir": root / "captures/original", "recheck_dir": root / "captures/recheck",
+            "report_path": root / "review/recheck-report.json", "review_path": root / "review/review-receipt.json",
+            "allowed_signers_path": root / "review/allowed-signers", "trust": trust,
+            "reviewer_principal": reviewer_principal, "reviewer_policy_sha256": reviewer_policy_sha256}
+        if authorization is None:
+            return verify_packet(**args)
+        auth_for_verify = {**authorization}
+        for name, member in AUTH_FILE_MEMBERS.items():
+            auth_for_verify[name] = root / member
+        return verify_authorized_packet(**args, authorization=auth_for_verify)
 
 
 def _source_members(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
                     report_path: Path, review_path: Path, allowed_signers_path: Path,
                     trust: dict[str, str], reviewer_principal: str,
-                    reviewer_policy_sha256: str) -> dict[str, bytes]:
+                    reviewer_policy_sha256: str,
+                    authorization: dict[str, Any] | None = None) -> dict[str, bytes]:
     members = {
         "source/trial-evidence-archive.zip": read_bounded_regular_file(
             archive_path, MAX_ARCHIVE_BYTES, "source trial evidence archive"),
@@ -120,10 +161,16 @@ def _source_members(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
     }
     members.update(_read_capture(capture_dir, "original"))
     members.update(_read_capture(recheck_dir, "recheck"))
+    if authorization is not None:
+        if set(authorization) != set(AUTH_FIELDS):
+            raise RetentionError("portable authorization requires the complete credential and current status/checkpoint chain")
+        for name, member in AUTH_FILE_MEMBERS.items():
+            members[member] = read_bounded_regular_file(Path(authorization[name]), MAX_MEMBER_BYTES,
+                f"reviewer authorization {name}")
     if sum(len(value) for value in members.values()) > MAX_TOTAL_BYTES:
         raise RetentionError("portable recheck bundle exceeds total member size limit")
     packet = _verify_member_inputs(members, trust=trust, reviewer_principal=reviewer_principal,
-        reviewer_policy_sha256=reviewer_policy_sha256)
+        reviewer_policy_sha256=reviewer_policy_sha256, authorization=authorization)
     members["verification/packet.json"] = _json_bytes(packet)
     return members
 
@@ -143,18 +190,22 @@ def _encode(members: dict[str, bytes], manifest: dict[str, Any]) -> bytes:
 def export_bundle(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
                   report_path: Path, review_path: Path, allowed_signers_path: Path,
                   output_path: Path, trust: dict[str, str], reviewer_principal: str,
-                  reviewer_policy_sha256: str) -> dict[str, Any]:
+                  reviewer_policy_sha256: str,
+                  authorization: dict[str, Any] | None = None) -> dict[str, Any]:
     members = _source_members(archive_path=archive_path, capture_dir=capture_dir,
         recheck_dir=recheck_dir, report_path=report_path, review_path=review_path,
         allowed_signers_path=allowed_signers_path, trust=trust,
-        reviewer_principal=reviewer_principal, reviewer_policy_sha256=reviewer_policy_sha256)
+        reviewer_principal=reviewer_principal, reviewer_policy_sha256=reviewer_policy_sha256,
+        authorization=authorization)
     manifest = _manifest(members, trust=trust, reviewer_principal=reviewer_principal,
-        reviewer_policy_sha256=reviewer_policy_sha256)
+        reviewer_policy_sha256=reviewer_policy_sha256, authorization=authorization)
     bundle = _encode(members, manifest)
     write_private_file_exclusive(output_path, bundle, "portable S3 recheck review bundle")
-    return {"schema": SCHEMA, "decision": "EXPORTED_VERIFIED_PACKET",
+    return {"schema": manifest["schema"], "decision": "EXPORTED_VERIFIED_PACKET",
         "bundle_sha256": hashlib.sha256(bundle).hexdigest(), "bundle_size_bytes": len(bundle),
         "member_count": len(members), "assertions_authenticated": False,
+        "reviewer_scope_authorized": authorization is not None,
+        "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
         "provider_responses_authenticated": False, "offhost_retention_verified": False,
         "scope": "Deterministic portable bundle of an internally consistent S3 recheck and signed reviewer decision. Export does not authenticate provider responses, caller or reviewer identity, qualification, assertion truth, or off-host custody."}
 
@@ -177,7 +228,10 @@ def _read_bundle(path: Path) -> tuple[dict[str, bytes], dict[str, Any], bytes]:
         names = [info.filename for info in infos]
         if len(names) != len(set(names)) or any(not _safe_name(name) for name in names):
             raise RetentionError("portable recheck bundle has duplicate or unsafe member paths")
-        if "manifest.json" not in names or len(names) != len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + 1:
+        if "manifest.json" not in names or len(names) not in {
+            len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + 1,
+            len(FIXED_FILES) + len(CAPTURE_FILES) * 2 + len(AUTH_FILE_MEMBERS) + 1,
+        }:
             raise RetentionError("portable recheck bundle has an incomplete member inventory")
         members: dict[str, bytes] = {}
         total = 0
@@ -215,10 +269,13 @@ def _read_bundle(path: Path) -> tuple[dict[str, bytes], dict[str, Any], bytes]:
 
 
 def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principal: str,
-                  reviewer_policy_sha256: str) -> dict[str, Any]:
+                  reviewer_policy_sha256: str,
+                  authorization: dict[str, Any] | None = None) -> dict[str, Any]:
     members, manifest, bundle_raw = _read_bundle(bundle_path)
     expected_names = set(FIXED_FILES)
     expected_names.update(f"captures/{prefix}/{name}" for prefix in ("original", "recheck") for name in CAPTURE_FILES)
+    if authorization is not None:
+        expected_names.update(AUTH_FILE_MEMBERS.values())
     if set(members) != expected_names:
         raise RetentionError("portable recheck bundle has missing or unexpected members")
     inventory = [{"path": name, "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}
@@ -227,9 +284,12 @@ def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principa
         "seal_principal", "seal_policy_sha256", "reviewer_principal", "reviewer_policy_sha256",
         "provider_responses_authenticated", "caller_identity_authenticated", "reviewer_identity_verified",
         "reviewer_qualification_verified", "assertions_authenticated", "offhost_retention_verified"}
+    if authorization is not None:
+        expected_manifest_fields.update({"reviewer_scope_authorized", "reviewer_authorization_pins"})
     if set(manifest) != expected_manifest_fields:
         raise RetentionError("portable recheck bundle manifest has unsupported or missing fields")
-    if manifest.get("schema") != SCHEMA or manifest.get("members") != inventory:
+    expected_schema = AUTHORIZED_SCHEMA if authorization is not None else SCHEMA
+    if manifest.get("schema") != expected_schema or manifest.get("members") != inventory:
         raise RetentionError("portable recheck bundle manifest or member digests do not match")
     expected_pins = {"auditor_principal": trust["auditor_principal"],
         "auditor_policy_sha256": trust["auditor_policy_sha256"],
@@ -237,19 +297,23 @@ def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principa
         "reviewer_principal": reviewer_principal, "reviewer_policy_sha256": reviewer_policy_sha256}
     if any(manifest.get(key) != value for key, value in expected_pins.items()):
         raise RetentionError("portable recheck bundle trust pins do not match caller-supplied values")
+    if authorization is not None and (manifest.get("reviewer_scope_authorized") is not True
+        or manifest.get("reviewer_authorization_pins") != {key: authorization[key] for key in AUTH_SCALAR_FIELDS}):
+        raise RetentionError("portable reviewer authorization pins do not match caller-supplied values")
     for flag in ("provider_responses_authenticated", "caller_identity_authenticated",
                  "reviewer_identity_verified", "reviewer_qualification_verified",
                  "assertions_authenticated", "offhost_retention_verified"):
         if manifest.get(flag) is not False:
             raise RetentionError("portable recheck bundle must preserve all unverified limitation flags")
     offline = _verify_member_inputs(members, trust=trust, reviewer_principal=reviewer_principal,
-        reviewer_policy_sha256=reviewer_policy_sha256)
+        reviewer_policy_sha256=reviewer_policy_sha256, authorization=authorization)
     stored_packet = members["verification/packet.json"]
     if stored_packet != _json_bytes(offline):
         raise RetentionError("stored packet verification report differs from replay")
-    return {"schema": SCHEMA, "decision": "PASS", "bundle_sha256": hashlib.sha256(bundle_raw).hexdigest(),
+    return {"schema": expected_schema, "decision": "PASS", "bundle_sha256": hashlib.sha256(bundle_raw).hexdigest(),
         "member_count": len(members), "review_decision": offline["decision"],
         "signature_verified": True, "saved_recheck_claims_consistent": True,
+        "reviewer_scope_authorized": authorization is not None,
         "provider_queried": False, "provider_responses_authenticated": False,
         "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
         "assertions_authenticated": False, "offhost_retention_verified": False,
@@ -260,6 +324,24 @@ def _trust(args: argparse.Namespace) -> dict[str, str]:
     return {"auditor_principal": args.auditor_principal,
         "auditor_policy_sha256": args.auditor_policy_sha256,
         "seal_principal": args.seal_principal, "seal_policy_sha256": args.seal_policy_sha256}
+
+
+def _add_authorization_arguments(command: argparse.ArgumentParser) -> None:
+    path_fields = {"credential", "credential_signature", "authority_allowed_signers", "checkpoint",
+        "checkpoint_signature", "checkpoint_allowed_signers", "checkpoint_history", "status_history",
+        "status", "status_signature"}
+    for name in AUTH_FIELDS:
+        command.add_argument(f"--{name.replace('_', '-')}", type=Path if name in path_fields else str)
+
+
+def _authorization(args: argparse.Namespace) -> dict[str, Any] | None:
+    values = {name: getattr(args, name) for name in AUTH_FIELDS}
+    supplied = [value is not None for value in values.values()]
+    if not any(supplied):
+        return None
+    if not all(supplied):
+        raise RetentionError("reviewer authorization options must be supplied as a complete chain")
+    return values
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -282,19 +364,22 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--allowed-signers", type=Path, required=True)
     create.add_argument("--output", type=Path, required=True)
     verify.add_argument("--bundle", type=Path, required=True)
+    _add_authorization_arguments(create)
+    _add_authorization_arguments(verify)
     args = parser.parse_args(argv)
     trust = _trust(args)
     try:
+        authorization = _authorization(args)
         if args.command == "create":
             result = export_bundle(archive_path=args.archive, capture_dir=args.capture_dir,
                 recheck_dir=args.recheck_dir, report_path=args.recheck_report,
                 review_path=args.review, allowed_signers_path=args.allowed_signers,
                 output_path=args.output, trust=trust, reviewer_principal=args.reviewer_principal,
-                reviewer_policy_sha256=args.reviewer_policy_sha256)
+                reviewer_policy_sha256=args.reviewer_policy_sha256, authorization=authorization)
         else:
             result = verify_bundle(bundle_path=args.bundle, trust=trust,
                 reviewer_principal=args.reviewer_principal,
-                reviewer_policy_sha256=args.reviewer_policy_sha256)
+                reviewer_policy_sha256=args.reviewer_policy_sha256, authorization=authorization)
         sys.stdout.buffer.write(_json_bytes(result))
         return 0
     except (OSError, ValueError) as exc:

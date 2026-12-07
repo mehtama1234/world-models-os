@@ -8,10 +8,12 @@ import subprocess
 import sys
 import unittest
 import zipfile
+from unittest.mock import patch
 
 from test_capture_trial_archive_aws_s3 import TrialArchiveAwsS3CaptureTests
 from trial_archive_review import create_review
-from trial_archive_recheck_bundle import export_bundle, verify_bundle
+from trial_archive_recheck_bundle import AUTH_FILE_MEMBERS, export_bundle, verify_bundle
+from verify_trial_archive_recheck_review import verify_packet
 
 
 class TrialArchiveRecheckBundleTests(unittest.TestCase):
@@ -61,6 +63,45 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         self.assertFalse(verified["provider_queried"])
         self.assertFalse(verified["offhost_retention_verified"])
         self.assertEqual(verified["member_count"], 19)
+
+    def test_authorized_portable_bundle_carries_replayable_chain(self):
+        authorized_receipt = self.capture.root / "authorized-recheck-review.json"
+        create_review(self.report, authorized_receipt, self.key, principal=self.reviewer,
+            policy_sha256=self.policy_sha, decision="ACCEPT", observed_utc="2026-12-07T12:00:00Z",
+            qualification_ref="qualification-record-ref", qualification_policy_sha256="d" * 64,
+            rationale_ref="review-rationale-ref")
+        auth = {name: self.capture.root / f"authorization-{name}" for name in AUTH_FILE_MEMBERS}
+        auth.update({name: f"pin-{name}" for name in (
+            "authority_principal", "authority_allowed_signers_sha256", "checkpoint_sha256",
+            "checkpoint_principal", "checkpoint_allowed_signers_sha256",
+            "checkpoint_history_sha256", "status_history_sha256")})
+        for name, path in ((key, value) for key, value in auth.items() if key in AUTH_FILE_MEMBERS):
+            path.write_text(f"synthetic {name}\n")
+            path.chmod(0o600)
+
+        def replay(*args, authorization, **kwargs):
+            packet = verify_packet(*args, **kwargs)
+            return {**packet, "reviewer_scope_authorized": True,
+                "reviewer_authorization_credential_signature_verified": True,
+                "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
+                "assertions_authenticated": False}
+
+        bundle = self.capture.parent / "authorized-bundle.zip"
+        with patch("trial_archive_recheck_bundle.verify_authorized_packet", side_effect=replay):
+            created = export_bundle(archive_path=self.archive, capture_dir=self.original,
+                recheck_dir=self.recheck, report_path=self.report, review_path=authorized_receipt,
+                allowed_signers_path=self.policy, output_path=bundle, trust=self.trust,
+                reviewer_principal=self.reviewer, reviewer_policy_sha256=self.policy_sha,
+                authorization=auth)
+            verified = verify_bundle(bundle_path=bundle, trust=self.trust,
+                reviewer_principal=self.reviewer, reviewer_policy_sha256=self.policy_sha,
+                authorization=auth)
+        self.assertTrue(created["reviewer_scope_authorized"])
+        self.assertTrue(verified["reviewer_scope_authorized"])
+        self.assertFalse(verified["reviewer_identity_verified"])
+        self.assertFalse(verified["reviewer_qualification_verified"])
+        with zipfile.ZipFile(bundle) as archive:
+            self.assertTrue(set(AUTH_FILE_MEMBERS.values()).issubset(archive.namelist()))
 
     def test_portable_bundle_rejects_tampered_member(self):
         bundle = self.capture.parent / "bundle.zip"
