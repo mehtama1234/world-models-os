@@ -91,6 +91,35 @@ class TrialArchiveReviewTests(unittest.TestCase):
         self.assertEqual(again.returncode, 1)
         self.assertIn("exists", again.stderr)
 
+    def test_signed_recheck_review_binds_exact_comparison_report(self):
+        self.report.write_text(json.dumps({"schema": "worldos-trial-archive-s3-recheck/v1",
+            "decision": "READY_FOR_INDEPENDENT_REVIEW", "archive_sha256": "b" * 64,
+            "distinct_caller_claimed": True, "object_protection_matches": True,
+            "public_access_policy_matches": True, "restored_archive_matches": True,
+            "provider_responses_authenticated": False, "offhost_retention_verified": False},
+            sort_keys=True, indent=2) + "\n")
+        receipt = self._create()
+        self.assertEqual(receipt["schema"], "worldos-trial-archive-review/v2")
+        self.assertIn("subject_report_sha256", receipt)
+        self.assertNotIn("retention_report_sha256", receipt)
+        verified = self._verify()
+        self.assertEqual(verified["subject_kind"], "trial-archive-s3-recheck")
+        self.assertTrue(verified["signature_verified"])
+        self.assertFalse(verified["reviewer_identity_verified"])
+        self.assertFalse(verified["reviewer_qualification_verified"])
+        self.report.write_text(self.report.read_text() + " ")
+        with self.assertRaisesRegex(ValueError, "exact ready report"):
+            self._verify()
+
+    def test_recheck_review_rejects_inconsistent_report(self):
+        self.report.write_text(json.dumps({"schema": "worldos-trial-archive-s3-recheck/v1",
+            "decision": "READY_FOR_INDEPENDENT_REVIEW", "archive_sha256": "b" * 64,
+            "distinct_caller_claimed": True, "object_protection_matches": False,
+            "public_access_policy_matches": True, "restored_archive_matches": True,
+            "provider_responses_authenticated": False, "offhost_retention_verified": False}))
+        with self.assertRaisesRegex(ValueError, "consistent S3 recheck"):
+            self._create()
+
 
 if __name__ == "__main__":
     unittest.main()

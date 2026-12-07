@@ -215,9 +215,9 @@ python3 deploy/field-evidence/trial_archive_retention.py \
 
 The verifier replays both source and retrieved archives, compares their exact bytes, checks the declared version, protection window, and capture digests, and emits `READY_FOR_INDEPENDENT_REVIEW` only when the handoff fields are complete. The captures and record remain operator-supplied assertions. Even a ready report sets provider authenticity, off-host retention, operator identity, reviewer identity, and physical-evidence authenticity to false; it is not a storage-provider check or a qualified human review. Incomplete records remain `NOT_RUN`.
 
-## Sign an independent review decision for a retention handoff
+## Sign an independent review decision for a retention handoff or S3 recheck
 
-Once the retention verifier emits `READY_FOR_INDEPENDENT_REVIEW`, an authorized reviewer can sign an `ACCEPT` or `HOLD` receipt that pins the exact report bytes. Keep the review key and reviewer allowlist in the governed review boundary. Pin the allowlist digest independently when verifying:
+Once the retention verifier or second-profile S3 recheck emits `READY_FOR_INDEPENDENT_REVIEW`, an authorized reviewer can sign an `ACCEPT` or `HOLD` receipt that pins the exact report bytes. Retention reports use review schema v1; S3 recheck reports use schema v2 and a separate OpenSSH namespace. Keep the review key and reviewer allowlist in the governed review boundary. Pin the allowlist digest independently when verifying:
 
 ```bash
 python3 deploy/field-evidence/trial_archive_review.py create \
@@ -238,6 +238,8 @@ python3 deploy/field-evidence/trial_archive_review.py verify \
   --principal independent-reviewer \
   --policy-sha256 GOVERNED_RETENTION_REVIEWERS_SHA256
 ```
+
+For the comparison report from `--recheck-capture`, pass that report as `--report` to both commands; the receipt uses `subject_report_sha256` and schema v2 to identify and bind the S3 recheck report.
 
 The verifier rejects non-ready reports, changed report bytes, policy mismatches, and invalid signatures. The receipt binds an operator-supplied reviewer decision and references only. `signature_verified` means the signature matched the caller-pinned key policy; real reviewer identity, qualification, independence, provider behavior, off-host retention, and the truth of assertions remain unverified. An `ACCEPT` is not authorization to enable claims or treat field outcomes as established.
 

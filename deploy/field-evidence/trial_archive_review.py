@@ -18,6 +18,8 @@ from trial_archive_retention import RetentionError, _pairs, _parse_time
 
 SCHEMA = "worldos-trial-archive-review/v1"
 NAMESPACE = "worldos-trial-archive-review-v1"
+RECHECK_SCHEMA = "worldos-trial-archive-review/v2"
+RECHECK_NAMESPACE = "worldos-trial-archive-review-v2"
 MAX_BYTES = 16 * 1024 * 1024
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,255}$")
@@ -46,6 +48,25 @@ def _pins(principal: str, policy_sha256: str) -> None:
         raise RetentionError("reviewer policy digest must be lowercase SHA-256")
 
 
+def _review_subject(report: dict[str, Any]) -> tuple[str, str, str]:
+    """Return report kind, exact report-hash field, and OpenSSH namespace."""
+    if (report.get("schema") == "worldos-trial-archive-retention-verification/v1"
+            and report.get("decision") == "READY_FOR_INDEPENDENT_REVIEW"):
+        return "trial-archive-retention", "retention_report_sha256", NAMESPACE
+    if (report.get("schema") == "worldos-trial-archive-s3-recheck/v1"
+            and report.get("decision") == "READY_FOR_INDEPENDENT_REVIEW"
+            and report.get("distinct_caller_claimed") is True
+            and report.get("object_protection_matches") is True
+            and report.get("public_access_policy_matches") is True
+            and report.get("restored_archive_matches") is True
+            and report.get("provider_responses_authenticated") is False
+            and report.get("offhost_retention_verified") is False):
+        return "trial-archive-s3-recheck", "subject_report_sha256", RECHECK_NAMESPACE
+    if report.get("schema") == "worldos-trial-archive-retention-verification/v1":
+        raise RetentionError("review can be issued only for a READY_FOR_INDEPENDENT_REVIEW report")
+    raise RetentionError("review requires a READY retention or consistent S3 recheck report")
+
+
 def create_review(report_path: Path, output_path: Path, key_path: Path, *, principal: str,
                   policy_sha256: str, decision: str, observed_utc: str, qualification_ref: str,
                   rationale_ref: str) -> dict[str, Any]:
@@ -59,12 +80,11 @@ def create_review(report_path: Path, output_path: Path, key_path: Path, *, princ
     _parse_time(observed_utc, "review observed_utc")
     report_raw = read_bounded_regular_file(report_path, MAX_BYTES, "retention verification report")
     report = _json(report_raw, "retention verification report")
-    if (report.get("schema") != "worldos-trial-archive-retention-verification/v1"
-            or report.get("decision") != "READY_FOR_INDEPENDENT_REVIEW"):
-        raise RetentionError("review can be issued only for a READY_FOR_INDEPENDENT_REVIEW report")
+    subject_kind, report_hash_field, namespace = _review_subject(report)
     digest = hashlib.sha256(report_raw).hexdigest()
     value: dict[str, Any] = {
-        "schema": SCHEMA, "decision": decision, "retention_report_sha256": digest,
+        "schema": RECHECK_SCHEMA if namespace == RECHECK_NAMESPACE else SCHEMA,
+        "decision": decision, report_hash_field: digest,
         "archive_sha256": report.get("archive_sha256"), "reviewer_principal": principal,
         "reviewer_policy_sha256": policy_sha256, "observed_utc": observed_utc,
         "qualification_ref": qualification_ref, "rationale_ref": rationale_ref,
@@ -82,7 +102,7 @@ def create_review(report_path: Path, output_path: Path, key_path: Path, *, princ
         temporary_key.write_bytes(key)
         temporary_key.chmod(0o600)
         try:
-            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(temporary_key), "-n", NAMESPACE, str(payload)],
+            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(temporary_key), "-n", namespace, str(payload)],
                            check=True, capture_output=True, timeout=60)
             value["signature_openssh"] = Path(str(payload) + ".sig").read_text(encoding="ascii")
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as exc:
@@ -97,16 +117,16 @@ def verify_review(report_path: Path, review_path: Path, allowed_signers_path: Pa
     _pins(expected_principal, expected_policy_sha256)
     report_raw = read_bounded_regular_file(report_path, MAX_BYTES, "retention verification report")
     report = _json(report_raw, "retention verification report")
-    if report.get("schema") != "worldos-trial-archive-retention-verification/v1" or report.get("decision") != "READY_FOR_INDEPENDENT_REVIEW":
-        raise RetentionError("review verification requires a READY_FOR_INDEPENDENT_REVIEW report")
+    subject_kind, report_hash_field, namespace = _review_subject(report)
     review_raw = read_bounded_regular_file(review_path, MAX_BYTES, "trial archive review")
     review = _json(review_raw, "trial archive review")
-    exact = {"schema", "decision", "retention_report_sha256", "archive_sha256", "reviewer_principal",
+    expected_schema = RECHECK_SCHEMA if namespace == RECHECK_NAMESPACE else SCHEMA
+    exact = {"schema", "decision", report_hash_field, "archive_sha256", "reviewer_principal",
              "reviewer_policy_sha256", "observed_utc", "qualification_ref", "rationale_ref",
              "reviewer_identity_verified", "reviewer_qualification_verified", "assertions_authenticated", "scope", "signature_openssh"}
-    if set(review) != exact or review.get("schema") != SCHEMA or review.get("decision") not in {"ACCEPT", "HOLD"}:
+    if set(review) != exact or review.get("schema") != expected_schema or review.get("decision") not in {"ACCEPT", "HOLD"}:
         raise RetentionError("trial archive review has an unsupported schema or decision")
-    if review.get("retention_report_sha256") != hashlib.sha256(report_raw).hexdigest() or review.get("archive_sha256") != report.get("archive_sha256"):
+    if review.get(report_hash_field) != hashlib.sha256(report_raw).hexdigest() or review.get("archive_sha256") != report.get("archive_sha256"):
         raise RetentionError("review does not bind the exact ready report and archive")
     if review.get("reviewer_principal") != expected_principal or review.get("reviewer_policy_sha256") != expected_policy_sha256:
         raise RetentionError("reviewer identity or policy digest does not match caller pins")
@@ -128,14 +148,15 @@ def verify_review(report_path: Path, review_path: Path, allowed_signers_path: Pa
         policy_file.write_bytes(policy)
         try:
             result = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(policy_file), "-I", expected_principal,
-                                     "-n", NAMESPACE, "-s", str(signature)], check=False, capture_output=True,
+                                     "-n", namespace, "-s", str(signature)], check=False, capture_output=True,
                                     input=_canonical(review), timeout=60)
         except (OSError, subprocess.TimeoutExpired, UnicodeError) as exc:
             raise RetentionError(f"review signature verification failed: {type(exc).__name__}") from exc
         if result.returncode:
             raise RetentionError("review signature verification failed")
-    return {"schema": "worldos-trial-archive-review-verification/v1", "decision": review["decision"],
-            "review_sha256": hashlib.sha256(review_raw).hexdigest(), "retention_report_sha256": hashlib.sha256(report_raw).hexdigest(),
+    return {"schema": "worldos-trial-archive-review-verification/v2" if namespace == RECHECK_NAMESPACE else "worldos-trial-archive-review-verification/v1", "decision": review["decision"],
+            "review_sha256": hashlib.sha256(review_raw).hexdigest(), report_hash_field: hashlib.sha256(report_raw).hexdigest(),
+            "subject_kind": subject_kind,
             "archive_sha256": review["archive_sha256"], "signature_verified": True,
             "reviewer_identity_verified": False, "reviewer_qualification_verified": False,
             "assertions_authenticated": False,
