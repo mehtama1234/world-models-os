@@ -1,9 +1,9 @@
 import "./style.css";
 import { Shell } from "@/components/Shell";
 export const metadata = {
-  title: "WorldOS · Research cockpit",
+  title: "WorldOS · World model operating platform",
   description:
-    "Counterfactual simulation, runtime telemetry and executable verification.",
+    "Operate world models with simulation, runtime controls, federated workers, and evidence review.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

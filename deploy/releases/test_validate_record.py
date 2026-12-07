@@ -1188,8 +1188,8 @@ class ReleaseRecordTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "worker TLS profile check must PASS"):
                 verify_production_config_report(self.record, report_path, root / "invalid-worker-tls.json")
 
-    def test_production_config_schema_six_binds_notification_allowlist_and_preserves_legacy(self):
-        image_names = ("api", "postgres", "prometheus", "alertmanager")
+    def test_production_config_schema_seven_binds_frontend_and_preserves_legacy(self):
+        image_names = ("api", "frontend", "postgres", "prometheus", "alertmanager")
         secret_names = ("api_token", "metrics_token", "postgres_password", "reviewer_oidc_client_secret",
                         "alertmanager_config", "alertmanager_webhook_url", "alertmanager_webhook_token")
         repository_root = Path(__file__).resolve().parents[2]
@@ -1218,7 +1218,7 @@ class ReleaseRecordTests(unittest.TestCase):
             "destination_state": "UNKNOWN",
         }
         report = {
-            "schema_version": 6, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
+            "schema_version": 7, "decision": "PASS", "checked_at": "2026-12-05T00:00:00Z",
             "scope": PRODUCTION_CONFIG_SCOPE,
             "images": {name: {"reference": f"registry.example/{name}@sha256:{'a' * 64}", "digest_pinned": True} for name in image_names},
             "secret_files": {name: {"permission_check": "PASS", "file_mode": "0644"} for name in secret_names},
@@ -1228,7 +1228,7 @@ class ReleaseRecordTests(unittest.TestCase):
             "reviewer_oidc": {"issuer_https": True, "introspection_https": True},
             "metrics_retention": {"status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
                                   "storage": "named_local_volume", "off_host_retention": "UNKNOWN"},
-            "browser_origin_count": 1, "egress_networks": [{"exists": True, "internal": False} for _ in range(2)],
+            "browser_origin_count": 1, "external_networks": [{"exists": True, "internal": False} for _ in range(3)],
             "resolved_compose_model": {"sha256": "b" * 64, "security_topology_checked": True},
             "destination_allowlists": "UNKNOWN",
         }
@@ -1238,10 +1238,10 @@ class ReleaseRecordTests(unittest.TestCase):
             raw = (json.dumps(report, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(raw)
             summary = {
-                "schema_version": 6, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
+                "schema_version": 7, "decision": "PASS", "production_config_report_sha256": hashlib.sha256(raw).hexdigest(),
                 "scope": "validated redacted local production preflight report; host identity, provider behavior, image signatures, off-host telemetry retention, and destination allowlists are not authenticated",
-                "destination_allowlists": "UNKNOWN", "digest_pinned_images": 4, "protected_secret_files": 7,
-                "https_browser_origins": 1, "external_egress_networks": 2,
+                "destination_allowlists": "UNKNOWN", "digest_pinned_images": 5, "protected_secret_files": 7,
+                "https_browser_origins": 1, "external_egress_networks": 3,
                 "resolved_compose_model_sha256": "b" * 64, "prometheus_retention_time": "30d",
                 "off_host_telemetry_retention": "UNKNOWN", "worker_tls": report["worker_tls"],
                 "worker_tls_monitoring": monitoring,
@@ -1264,11 +1264,17 @@ class ReleaseRecordTests(unittest.TestCase):
                     if field not in {"allowlist_status", "allowlisted_host_count", "normalized_allowlist_sha256"}
                 },
             }
+            legacy_v5["egress_networks"] = [{"exists": True, "internal": False} for _ in range(2)]
+            del legacy_v5["external_networks"]
+            legacy_v5["images"] = dict(report["images"])
+            del legacy_v5["images"]["frontend"]
             legacy_v5_raw = (json.dumps(legacy_v5, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(legacy_v5_raw)
             legacy_v5_summary = {
                 **summary,
                 "schema_version": 5,
+                "digest_pinned_images": 4,
+                "external_egress_networks": 2,
                 "production_config_report_sha256": hashlib.sha256(legacy_v5_raw).hexdigest(),
                 "alertmanager_policy": legacy_v5["alertmanager_policy"],
             }
@@ -1293,6 +1299,8 @@ class ReleaseRecordTests(unittest.TestCase):
                 **summary,
                 "schema_version": 4,
                 "production_config_report_sha256": hashlib.sha256(legacy_raw).hexdigest(),
+                "digest_pinned_images": 4,
+                "external_egress_networks": 2,
             }
             del legacy_summary["alertmanager_policy"]
             legacy_digest = hashlib.sha256(
@@ -1317,6 +1325,9 @@ class ReleaseRecordTests(unittest.TestCase):
                 "worker_tls_monitoring": {**monitoring, "configuration_status": "NOT_CONFIGURED"},
             }
             del disabled_report["alertmanager_policy"]
+            disabled_report["egress_networks"] = [{"exists": True, "internal": False} for _ in range(2)]
+            del disabled_report["external_networks"]
+            del disabled_report["images"]["frontend"]
             disabled_raw = (json.dumps(disabled_report, sort_keys=True, indent=2) + "\n").encode()
             report_path.write_bytes(disabled_raw)
             disabled_summary = {
@@ -1325,6 +1336,8 @@ class ReleaseRecordTests(unittest.TestCase):
                 "production_config_report_sha256": hashlib.sha256(disabled_raw).hexdigest(),
                 "worker_tls": disabled_report["worker_tls"],
                 "worker_tls_monitoring": disabled_report["worker_tls_monitoring"],
+                "digest_pinned_images": 4,
+                "external_egress_networks": 2,
             }
             del disabled_summary["alertmanager_policy"]
             disabled_digest = hashlib.sha256(

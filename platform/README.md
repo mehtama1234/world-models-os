@@ -1,4 +1,6 @@
-# WorldOS cockpit
+# WorldOS platform and cockpit
+
+The public landing page is at `/`. Use **Open the workspace** to enter the backend-connected observatory at `/app`; its navigation links to simulation, worker routing, fleet rollout, evidence intake, and review surfaces. The landing page describes platform capabilities and operational limits without presenting readiness as field or safety evidence.
 
 Start at **/picking** for the physical evaluation workflow. The public reference pairs six simulation forecasts with published hardware pick-success rates. Select **Freeze replication predictions** to open a new standing-can comparison of the two RT-1 checkpoints. New trials require a measured success label, timestamp and physical run reference. For a custom double-pick study, enter one cell and gripper, two immutable policy revisions, a forecast source, and the same reset conditions for both policies. Freeze the forecasts before running hardware. Record the measured item count, cycle time, intervention and a unique log reference. The next trial completes any open pair first, then chooses the largest absolute difference in predicted double-pick probability per estimated minute. This heuristic targets comparisons. A release decision still needs independent repetitions and representative sampling.
 
@@ -48,7 +50,7 @@ For development start these in separate terminals:
 (cd platform/frontend && npm run dev)
 ```
 
-Open `http://localhost:3000` for the cockpit or `http://localhost:8099/docs` for the typed API. The Next.js rewrite proxies REST and WebSocket traffic to the backend. Set `WORLDOS_BACKEND_URL` for a different upstream. For direct browser access set `NEXT_PUBLIC_API_URL` to a full API prefix ending in `/api/v1` and configure `WORLDOS_ORIGINS`. Regenerate the checked-in TypeScript schema with `npm run types` while the API is running.
+Open `http://localhost:3000` for the public landing page, `http://localhost:3000/app` for the backend-connected cockpit, or `http://localhost:8099/docs` for the typed API. The Next.js rewrite proxies REST and WebSocket traffic to the backend. The production Compose stack includes a digest-pinned standalone frontend image on the private backend network; it publishes only on loopback for an operator-managed identity gateway. The shared API write credential stays server-side and must be injected by a trusted gateway after authorization. Set `WORLDOS_BACKEND_URL` for a different upstream. For direct browser access set `NEXT_PUBLIC_API_URL` to a full API prefix ending in `/api/v1` and configure `WORLDOS_ORIGINS`. Regenerate the checked-in TypeScript schema with `npm run types` while the API is running.
 
 Use **Evidence intake** (`/episodes`) to create a metadata-only episode manifest. Copy its ID into the picking paired-trial or pilot audit form. The screen shows the same unverified source-hash, consent, privacy, and retention statuses returned by the API; it is not a consent approval or field-evidence certification UI.
 

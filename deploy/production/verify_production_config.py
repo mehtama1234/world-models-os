@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preflight production secret files, OIDC URLs, immutable images, and egress networks.
+"""Preflight production secrets, OIDC URLs, immutable images, and external networks.
 
 The report contains no secret values, paths, secret-content hashes, or network
 names. It does not establish registry trust, destination allowlists, or
@@ -37,7 +37,7 @@ SECRET_FILES = {
     "alertmanager_webhook_token": "WORLDOS_ALERTMANAGER_WEBHOOK_TOKEN_FILE",
 }
 BEARER_SECRETS = ("api_token", "metrics_token", "alertmanager_webhook_token")
-NETWORK_VARS = ("WORLDOS_EGRESS_NETWORK", "WORLDOS_ALERT_EGRESS_NETWORK")
+NETWORK_VARS = ("WORLDOS_EGRESS_NETWORK", "WORLDOS_ALERT_EGRESS_NETWORK", "WORLDOS_FRONTEND_NETWORK")
 NETWORK_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$")
 RETENTION_TOKEN = re.compile(r"([1-9][0-9]*)(ms|s|m|h|d|w|y)")
 MIN_METRICS_RETENTION_SECONDS = 15 * 24 * 60 * 60
@@ -326,13 +326,13 @@ def _inspect_network(name: str) -> dict[str, Any]:
         timeout=10,
     )
     if result.returncode != 0:
-        raise ValueError("configured egress Docker network is missing or not inspectable")
+        raise ValueError("configured external Docker network is missing or not inspectable")
     try:
         data = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
         raise ValueError("Docker returned an invalid network inspection response") from exc
     if not isinstance(data, dict) or data.get("Name") != name or data.get("Internal") is not False:
-        raise ValueError("configured egress Docker network must exist and have Internal=false")
+        raise ValueError("configured Docker network must exist and have Internal=false (external bridge)")
     return {"exists": True, "internal": False}
 
 
@@ -413,20 +413,23 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         raise ValueError("resolved Compose model is missing services, networks, or secrets")
     if set(services) != set(images):
         raise ValueError("resolved Compose service set does not match the reviewed production topology")
-    if set(networks) != {"backend", "monitoring", "worker_egress", "alert_egress"}:
+    if set(networks) != {"backend", "monitoring", "worker_egress", "alert_egress", "frontend_ingress"}:
         raise ValueError("resolved Compose network set does not match the reviewed production topology")
     expected_network_names = {
         "worker_egress": env.get("WORLDOS_EGRESS_NETWORK") or "worldos-worker-egress",
         "alert_egress": env.get("WORLDOS_ALERT_EGRESS_NETWORK") or "worldos-alert-egress",
+        "frontend_ingress": env.get("WORLDOS_FRONTEND_NETWORK") or "worldos-frontend-ingress",
     }
     expected_service_networks = {
         "api": {"backend", "monitoring", "worker_egress"},
+        "frontend": {"backend", "frontend_ingress"},
         "postgres": {"backend"},
         "prometheus": {"monitoring"},
         "alertmanager": {"monitoring", "alert_egress"},
     }
     expected_service_secrets = {
         "api": {"worldos_api_token", "worldos_metrics_token", "worldos_postgres_password", "worldos_reviewer_oidc_client_secret"},
+        "frontend": set(),
         "postgres": {"worldos_postgres_password"},
         "prometheus": {"worldos_metrics_token"},
         "alertmanager": {"worldos_alertmanager_config", "worldos_alertmanager_webhook_url", "worldos_alertmanager_webhook_token"},
@@ -490,16 +493,17 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
         if not isinstance(network, dict) or network.get("external") is not True or network.get("name") != expected_name:
             raise ValueError(f"resolved Compose {key} must use the configured external network")
 
-    for service in ("api", "postgres", "prometheus", "alertmanager"):
+    for service in ("api", "frontend", "postgres", "prometheus", "alertmanager"):
         configured = services[service]
         if "no-new-privileges:true" not in (configured.get("security_opt") or []):
             raise ValueError(f"resolved Compose {service} must enable no-new-privileges")
-    for service in ("api", "prometheus", "alertmanager"):
+    for service in ("api", "frontend", "prometheus", "alertmanager"):
         configured = services[service]
         if configured.get("read_only") is not True or "ALL" not in (configured.get("cap_drop") or []):
             raise ValueError(f"resolved Compose {service} must use a read-only root and drop all capabilities")
     expected_mounts = {
         "api": {},
+        "frontend": {},
         "postgres": {"/var/lib/postgresql/data": ("volume", None, False)},
         "prometheus": {
             "/etc/prometheus/prometheus.yml": (
@@ -536,6 +540,9 @@ def _inspect_compose(env: dict[str, str], images: dict[str, str]) -> dict[str, A
     api_ports = services["api"].get("ports") or []
     if len(api_ports) != 1 or api_ports[0].get("host_ip") != "127.0.0.1" or api_ports[0].get("target") != 8000:
         raise ValueError("resolved API ingress must be bound only to loopback port 8000")
+    frontend_ports = services["frontend"].get("ports") or []
+    if len(frontend_ports) != 1 or frontend_ports[0].get("host_ip") != "127.0.0.1" or frontend_ports[0].get("target") != 3000:
+        raise ValueError("resolved frontend ingress must be bound only to loopback port 3000")
     if services["postgres"].get("ports") or services["prometheus"].get("ports") or services["alertmanager"].get("ports"):
         raise ValueError("resolved Compose model must not publish database or monitoring ports")
 
@@ -598,10 +605,14 @@ def validate_config(
         if not env.get(variable, "").strip():
             raise ValueError(f"{variable} is required")
 
-    names = [env.get(variable, "worldos-worker-egress" if variable == NETWORK_VARS[0] else "worldos-alert-egress").strip()
-             for variable in NETWORK_VARS]
-    if names[0] == names[1] or any(not NETWORK_NAME.fullmatch(name) for name in names):
-        raise ValueError("worker and alert egress networks must have distinct valid Docker network names")
+    defaults = {
+        "WORLDOS_EGRESS_NETWORK": "worldos-worker-egress",
+        "WORLDOS_ALERT_EGRESS_NETWORK": "worldos-alert-egress",
+        "WORLDOS_FRONTEND_NETWORK": "worldos-frontend-ingress",
+    }
+    names = [env.get(variable, defaults[variable]).strip() for variable in NETWORK_VARS]
+    if len(set(names)) != len(names) or any(not NETWORK_NAME.fullmatch(name) for name in names):
+        raise ValueError("worker, alert, and frontend networks must have distinct valid Docker network names")
     networks = [network_inspector(name) for name in names]
     compose_model = compose_inspector(env, images)
     repository_root = Path(__file__).resolve().parents[2]
@@ -630,7 +641,7 @@ def validate_config(
         "destination_state": "UNKNOWN",
     }
     return {
-        "schema_version": 6,
+        "schema_version": 7,
         "decision": "PASS",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "scope": "local secret and endpoint configuration, Docker network existence, resolved Compose topology, and configured local Prometheus retention; does not verify image signatures, Docker host identity, OIDC provider behavior, off-host retention, or destination allowlists",
@@ -650,7 +661,7 @@ def validate_config(
             "storage": "named_local_volume",
             "off_host_retention": "UNKNOWN",
         },
-        "egress_networks": networks,
+        "external_networks": networks,
         "resolved_compose_model": compose_model,
         "destination_allowlists": "UNKNOWN",
     }

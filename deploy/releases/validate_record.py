@@ -440,18 +440,21 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     }
     schema_version = report.get("schema_version") if isinstance(report, dict) else None
     expected_report_fields = base_report_fields
-    if schema_version in {3, 4, 5, 6}:
+    if schema_version in {3, 4, 5, 6, 7}:
         expected_report_fields |= {"worker_tls"}
-    if schema_version in {4, 5, 6}:
+    if schema_version in {4, 5, 6, 7}:
         expected_report_fields |= {"worker_tls_monitoring"}
-    if schema_version in {5, 6}:
+    if schema_version in {5, 6, 7}:
         expected_report_fields |= {"alertmanager_policy"}
-    if not isinstance(report, dict) or schema_version not in {2, 3, 4, 5, 6} or set(report) != expected_report_fields:
-        raise ValueError("production config report fields do not match schema version 2, 3, 4, 5, or 6")
+    if schema_version == 7:
+        expected_report_fields.discard("egress_networks")
+        expected_report_fields |= {"external_networks"}
+    if not isinstance(report, dict) or schema_version not in {2, 3, 4, 5, 6, 7} or set(report) != expected_report_fields:
+        raise ValueError("production config report fields do not match schema version 2, 3, 4, 5, 6, or 7")
     if report["decision"] != "PASS" or report["scope"] != PRODUCTION_CONFIG_SCOPE:
         raise ValueError("production config report must be a supported PASS report")
     worker_tls = None
-    if schema_version in {3, 4, 5, 6}:
+    if schema_version in {3, 4, 5, 6, 7}:
         worker_tls = report["worker_tls"]
         if (not isinstance(worker_tls, dict)
                 or set(worker_tls) != {"minimum_certificate_validity_seconds", "certificate_profile_check"}):
@@ -465,7 +468,7 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                 or not 60 <= minimum_validity <= 31536000 or profile_check != "PASS"):
             raise ValueError("production config report worker TLS profile check must PASS within the validity bounds")
     worker_tls_monitoring = None
-    if schema_version in {4, 5, 6}:
+    if schema_version in {4, 5, 6, 7}:
         worker_tls_monitoring = report["worker_tls_monitoring"]
         monitoring_fields = {
             "configuration_status", "runtime_state", *WORKER_TLS_MONITORING_SOURCES,
@@ -488,13 +491,13 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                     or worker_tls_monitoring[field] != expected_digest):
                 raise ValueError(f"production config report worker TLS {field} does not match this source")
     alertmanager_policy = None
-    if schema_version in {5, 6}:
+    if schema_version in {5, 6, 7}:
         alertmanager_policy = report["alertmanager_policy"]
         policy_fields = {
             "configuration_status", "runtime_state", *ALERTMANAGER_POLICY_SOURCES,
             "reference_receiver", "acceptance_delivery", "destination_state",
         }
-        if schema_version == 6:
+        if schema_version in {6, 7}:
             policy_fields |= {"allowlist_status", "allowlisted_host_count", "normalized_allowlist_sha256"}
         if not isinstance(alertmanager_policy, dict) or set(alertmanager_policy) != policy_fields:
             raise ValueError("production config report Alertmanager policy fields are invalid")
@@ -504,7 +507,7 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
                 or alertmanager_policy["reference_receiver"] != ALERTMANAGER_REFERENCE_RECEIVER
                 or alertmanager_policy["acceptance_delivery"] != "SYNTHETIC_TEST_RECEIVER"):
             raise ValueError("production config report must preserve Alertmanager runtime and destination status as UNKNOWN")
-        if schema_version == 6:
+        if schema_version in {6, 7}:
             allowlisted_host_count = alertmanager_policy["allowlisted_host_count"]
             if (alertmanager_policy["allowlist_status"] != ALERTMANAGER_ALLOWLIST_STATUS
                     or not isinstance(allowlisted_host_count, int) or isinstance(allowlisted_host_count, bool)
@@ -527,7 +530,10 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     except ValueError as exc:
         raise ValueError("production config report checked_at must be UTC") from exc
     images = report["images"]
-    if (not isinstance(images, dict) or set(images) != {"api", "postgres", "prometheus", "alertmanager"}
+    expected_images = {"api", "postgres", "prometheus", "alertmanager"}
+    if schema_version == 7:
+        expected_images.add("frontend")
+    if (not isinstance(images, dict) or set(images) != expected_images
             or any(not isinstance(item, dict) or set(item) != {"reference", "digest_pinned"}
                    or item["digest_pinned"] is not True or not isinstance(item["reference"], str)
                    or not IMAGE_REF_RE.fullmatch(item["reference"]) for item in images.values())):
@@ -567,10 +573,12 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
     if (not isinstance(retention, str) or position != len(retention)
             or retention_seconds < 15 * 24 * 60 * 60):
         raise ValueError("production config report Prometheus retention must be at least 15d")
-    networks = report["egress_networks"]
-    if (not isinstance(networks, list) or len(networks) != 2
+    network_field = "external_networks" if schema_version == 7 else "egress_networks"
+    networks = report[network_field]
+    expected_network_count = 3 if schema_version == 7 else 2
+    if (not isinstance(networks, list) or len(networks) != expected_network_count
             or any(item != {"exists": True, "internal": False} for item in networks)):
-        raise ValueError("production config report must confirm both external egress networks")
+        raise ValueError("production config report must confirm all configured external networks")
     compose = report["resolved_compose_model"]
     if (not isinstance(compose, dict) or set(compose) != {"sha256", "security_topology_checked"}
             or not EVIDENCE_SHA_RE.fullmatch(compose.get("sha256", ""))
@@ -590,11 +598,11 @@ def verify_production_config_report(record: dict[str, Any], report_path: Path, o
         "external_egress_networks": len(networks), "resolved_compose_model_sha256": compose["sha256"],
         "prometheus_retention_time": retention, "off_host_telemetry_retention": "UNKNOWN",
     }
-    if schema_version in {3, 4, 5, 6}:
+    if schema_version in {3, 4, 5, 6, 7}:
         summary["worker_tls"] = worker_tls
-    if schema_version in {4, 5, 6}:
+    if schema_version in {4, 5, 6, 7}:
         summary["worker_tls_monitoring"] = worker_tls_monitoring
-    if schema_version in {5, 6}:
+    if schema_version in {5, 6, 7}:
         summary["alertmanager_policy"] = alertmanager_policy
     summary_bytes = (json.dumps(summary, sort_keys=True, indent=2) + "\n").encode()
     digest = hashlib.sha256(summary_bytes).hexdigest()

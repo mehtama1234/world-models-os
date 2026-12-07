@@ -10,14 +10,17 @@ stack_suffix="$(python3 -c 'import secrets; print(secrets.token_hex(5))')"
 project="worldos-acceptance-$stack_suffix"
 network="worldos-egress-test-$stack_suffix"
 alert_network="worldos-alert-egress-test-$stack_suffix"
+frontend_network="worldos-frontend-ingress-test-$stack_suffix"
 secret_dir="$(mktemp -d)"
 alert_rules_dir="$(mktemp -d)"
 export WORLDOS_API_IMAGE="worldos-api:production-stack-$stack_suffix"
+export WORLDOS_FRONTEND_IMAGE="worldos-frontend:production-stack-$stack_suffix"
 export WORLDOS_POSTGRES_IMAGE="${WORLDOS_POSTGRES_IMAGE:-postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a}"
 export WORLDOS_PROMETHEUS_IMAGE="${WORLDOS_PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996}"
 export WORLDOS_ALERTMANAGER_IMAGE="${WORLDOS_ALERTMANAGER_IMAGE:-prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba}"
 export WORLDOS_EGRESS_NETWORK="$network"
 export WORLDOS_ALERT_EGRESS_NETWORK="$alert_network"
+export WORLDOS_FRONTEND_NETWORK="$frontend_network"
 export WORLDOS_METRICS_RETENTION="15d"
 export WORLDOS_ORIGINS="https://worldos.example.invalid"
 export WORLDOS_API_TOKEN_FILE="$secret_dir/api-token"
@@ -34,6 +37,7 @@ export WORLDOS_REVIEWER_OIDC_ISSUER="https://identity.example.invalid/"
 export WORLDOS_REVIEWER_OIDC_INTROSPECTION_URL="https://identity.example.invalid/introspect"
 export WORLDOS_REVIEWER_OIDC_CLIENT_ID="worldos-acceptance"
 export WORLDOS_REVIEWER_OIDC_AUDIENCE="worldos-review"
+export WORLDOS_FRONTEND_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
 export WORLDOS_API_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
 export WORLDOS_DATABASE_NAME="worldos_acceptance"
 export WORLDOS_DATABASE_USER="worldos_acceptance"
@@ -76,7 +80,9 @@ cleanup() {
   docker compose --project-name "$project" "${compose_files[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   docker network rm "$alert_network" >/dev/null 2>&1 || true
+  docker network rm "$frontend_network" >/dev/null 2>&1 || true
   docker image rm "$WORLDOS_API_IMAGE" >/dev/null 2>&1 || true
+  docker image rm "$WORLDOS_FRONTEND_IMAGE" >/dev/null 2>&1 || true
   rm -rf "$alert_rules_dir"
   rm -rf "$secret_dir"
   return "$result"
@@ -178,6 +184,7 @@ else
 fi
 docker network create "$network" >/dev/null
 docker network create "$alert_network" >/dev/null
+docker network create "$frontend_network" >/dev/null
 cat > "$secret_dir/receiver.py" <<'PY'
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
@@ -239,12 +246,30 @@ fi
 docker_build+=("$repo_root")
 "${docker_build[@]}"
 
-# The disposable build has no registry repository digest; use its content ID only
-# for the preflight model fixture, never as a production registry assertion.
+frontend_build=(
+  docker build
+  --file "$repo_root/platform/frontend/Dockerfile"
+  --build-arg "SOURCE_COMMIT=$source_commit"
+  --build-arg "WORLDOS_BACKEND_URL=http://api:8000"
+  --build-arg HTTP_PROXY
+  --build-arg HTTPS_PROXY
+  --build-arg NO_PROXY
+  --tag "$WORLDOS_FRONTEND_IMAGE"
+)
+if [[ -n "${CODEX_PROXY_CERT:-}" && -r "$CODEX_PROXY_CERT" ]]; then
+  frontend_build+=(--secret "id=npm_ca,src=$CODEX_PROXY_CERT")
+fi
+frontend_build+=("$repo_root")
+"${frontend_build[@]}"
+
+# The disposable build has no registry repository digest; use local content IDs
+# only for the preflight model fixture, never as production registry assertions.
 api_image_id="$(docker image inspect --format '{{.Id}}' "$WORLDOS_API_IMAGE")"
+frontend_image_id="$(docker image inspect --format '{{.Id}}' "$WORLDOS_FRONTEND_IMAGE")"
 printf '%s\n' 'https://alerts.example.invalid/acceptance' > "$secret_dir/preflight-alertmanager-webhook-url"
 chmod 0644 "$secret_dir/preflight-alertmanager-webhook-url"
 WORLDOS_API_IMAGE="local/worldos-api@$api_image_id" \
+WORLDOS_FRONTEND_IMAGE="local/worldos-frontend@$frontend_image_id" \
 WORLDOS_ALERTMANAGER_WEBHOOK_URL_FILE="$secret_dir/preflight-alertmanager-webhook-url" \
   python3 deploy/production/verify_production_config.py \
   --report "$secret_dir/worker-tls-production-preflight.json"
@@ -254,7 +279,7 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as report_file:
     report = json.load(report_file)
-assert report["schema_version"] == 6, report
+assert report["schema_version"] == 7, report
 assert report["worker_tls"] == {
     "minimum_certificate_validity_seconds": 172800,
     "certificate_profile_check": "PASS",
@@ -301,6 +326,59 @@ assert len(mounts) == 1 and mounts[0].get("Type") == "volume" and mounts[0].get(
 assert mounts[0].get("Name"), "Prometheus TSDB volume must have a stable Docker volume name"
 '
 api_url="http://127.0.0.1:$WORLDOS_API_PORT"
+frontend_url="http://127.0.0.1:$WORLDOS_FRONTEND_PORT"
+frontend_container="$(docker compose --project-name "$project" "${compose_files[@]}" ps --quiet frontend)"
+test -n "$frontend_container"
+docker inspect --format 'Frontend published ports: {{json .NetworkSettings.Ports}}' "$frontend_container"
+for attempt in {1..15}; do
+  if curl -fsS --max-time 3 "$frontend_url/" > "$secret_dir/frontend-landing.html" 2>/dev/null; then break; fi
+  if [[ "$attempt" == 15 ]]; then
+    echo "Production frontend did not answer on its loopback port: $frontend_url" >&2
+    exit 1
+  fi
+  sleep 1
+done
+grep -q 'Give every decision a world it can answer to' "$secret_dir/frontend-landing.html"
+for attempt in {1..15}; do
+  if curl -fsS --max-time 3 "$frontend_url/api/v1/ready" > "$secret_dir/frontend-readiness.json" 2>/dev/null; then break; fi
+  if [[ "$attempt" == 15 ]]; then
+    echo "Production frontend did not proxy backend readiness: $frontend_url/api/v1/ready" >&2
+    exit 1
+  fi
+  sleep 1
+done
+python3 - "$secret_dir/frontend-readiness.json" <<'PY'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as response_file:
+    response = json.load(response_file)
+assert response["status"] == "ready", response
+assert "database" in response["checks"], response
+print("PASS production frontend: landing page rendered and same-origin backend readiness proxy returned ready")
+PY
+python3 - "$frontend_url" <<'PY'
+import os
+import sys
+import urllib.error
+import urllib.request
+
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+url = sys.argv[1] + "/api/v1/truthbench/runs"
+payload = b'{"suite_id":"core_4axis_v1"}'
+base_headers = {"Content-Type": "application/json"}
+
+def post(headers):
+    request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+    try:
+        return opener.open(request, timeout=10).status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+assert post(base_headers) == 401, "frontend proxy accepted a write without an injected API credential"
+credential = os.environ["WORLDOS_API_TOKEN"]
+assert post({**base_headers, "Authorization": f"Bearer {credential}"}) == 200, "frontend proxy did not forward the authorized gateway credential"
+print("PASS production frontend: unauthenticated writes rejected and authorized gateway credential reached the backend")
+PY
 
 mtls_probe="$(cat <<'PY'
 import time
@@ -926,5 +1004,5 @@ live_reconciliation = subprocess.run(
 assert live_reconciliation.returncode == 0, live_reconciliation.stdout[-2000:] + live_reconciliation.stderr[-4000:]
 print(live_reconciliation.stdout.strip())
 
-print("PASS production reference stack: PostgreSQL ready; API writes and metrics use separate credentials; trusted, untrusted-CA, wrong-hostname, rotated and rollback mTLS probes, Prometheus scrape, and Alertmanager webhook delivery healthy")
+print("PASS production reference stack: public landing and frontend/backend proxy, PostgreSQL readiness, separated API/metrics credentials, worker mTLS rotation/rollback, Prometheus scrape, and Alertmanager webhook delivery")
 PY

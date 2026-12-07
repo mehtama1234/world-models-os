@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 
 test("navigation exposes the paired promotion and pilot evidence views", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByRole("link", { name: "Paired promotion" }).click();
   await expect(page.getByRole("heading", { name: "Paired policy promotion" })).toBeVisible();
   await page.getByRole("link", { name: "Pilot & field audit" }).click();

@@ -39,7 +39,7 @@ test("dashboard preserves readiness diagnostics returned with HTTP 503", async (
       }),
     });
   });
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByTestId("readiness-status")).toHaveText("READY");
   await expect(page.getByTestId("readiness-checked-at")).toBeVisible();
   await page.getByRole("button", { name: "Refresh readiness" }).click();
@@ -78,7 +78,7 @@ test("five live views, safety intervention and persisted remediation", async ({
       ),
     ).toBe(true);
   }
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByTestId("readiness-status")).toHaveText("READY");
   await expect(page.getByTestId("platform-readiness")).toContainText("database");
   await expect(page.getByTestId("platform-readiness")).toContainText("ready");
@@ -139,7 +139,7 @@ test("compute budget compares editable scenarios without authenticating inputs",
     if (msg.type() === "error") errors.push(msg.text());
   });
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Compute and latency scenario" })).toBeVisible();
   await page.getByLabel("Compute · ms/evaluation").nth(0).fill("8");
   await page.getByLabel("Input basis").nth(1).selectOption("target_measurement");

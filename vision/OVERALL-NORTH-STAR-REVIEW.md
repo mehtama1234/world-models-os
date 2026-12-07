@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a705176247b05b9fe7980c4da66e7b9f328ddd15a5cc0066c2407d6f3bd83f4d` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `bf6c0d59643b5d443afa9f893ad4e46d3b27b4db180f5041f9a7b58d0e077635` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a705176247b05b9fe7980c4da66e7b9f328ddd15a5cc0066c2407d6f3bd83f4d` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `bf6c0d59643b5d443afa9f893ad4e46d3b27b4db180f5041f9a7b58d0e077635` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a705176247b05b9fe7980c4da66e7b9f328ddd15a5cc0066c2407d6f3bd83f4d` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `bf6c0d59643b5d443afa9f893ad4e46d3b27b4db180f5041f9a7b58d0e077635` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a705176247b05b9fe7980c4da66e7b9f328ddd15a5cc0066c2407d6f3bd83f4d` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `bf6c0d59643b5d443afa9f893ad4e46d3b27b4db180f5041f9a7b58d0e077635` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -561,7 +561,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/latency-samples.template.json` | `eec6b22a2b9eb6bb6b91b4f70bb8ccc1d81b0cdde1beb041de6161cc1f08bc35` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile_latency.py` | `ab2d0315990a55f43d1bfdb00ea6a590c7e80b60de26b93facb96f669ff0a22f` | `complete_source_read` |
 | `deploy/economics/reconcile_latency.py` | `042feac3ac62127bd3b4b84ca92073b7aa666d275af1faac109037118d8ae3e5` | `complete_source_read` |
-| `platform/frontend/tests/e2e.spec.ts` | `44568d4315696c4106679b3be6e696aad79231dcd84fb5a7eb26dd0879c2d5ac` | `complete_source_read` |
+| `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
 | `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
 | `platform/backend/tests/test_compute_budget.py` | `f5ae6a5412d94b8939a1a8fc57b8892e077c353415833ac8353e99f85438e08a` | `complete_source_read` |
 | `platform/backend/app/responses.py` | `13a07fbcdc1949e0ad3c106f0e6a5e3dd94ed6f4854fee5348c6162f51374dd6` | `complete_source_read` |
@@ -647,8 +647,8 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/backend/app/engines/fleet.py` | `fc2c8643dc124790c4ddaed272b393d5f9c2cfb7a098ff8b67337af987c72eb1` | `selected_sections_read` |
 | `platform/backend/app/main.py` | `e2915734431e1ab9370c6f4ac61e6ae4b2f99a11cec28647e223dd8912bcf3d2` | `selected_sections_read` |
 | `platform/backend/tests/test_fleet.py` | `16b68738988517111fbaa0a3d55ed2ed2204dff7a9c854bd42d6c99ae2de6686` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `fd7891e38e013bdd8e7563feb3769506daf951c53f2284ad96e06bb77b05eef3` | `selected_sections_read` |
-| `deploy/production/README.md` | `d506fccef2a3fd4920622bbd7952a479e59c4e0b60ec095e6ee0ed562d32a513` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `95e2094f9bd8e70231443fd387d2e6948bad26138e4ec84a7e51717a80b2bf4f` | `selected_sections_read` |
+| `deploy/production/README.md` | `f660afbf07895ba2841c36308e55233c31d3ffed5732ab1cb552d41181ec195a` | `complete_source_read` |
 | `platform/backend/tests/test_pilot.py` | `11016f24e044980cff2d3caab198391d5a74325e866cf7d1296a27eed159e4a6` | `complete_source_read` |
 | `platform/backend/tests/test_pilot_sampling.py` | `f479d7deda29fb00d3e246f7d6cdc0bb7b2f46a1f7610c364965a68656c12cd2` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
@@ -665,14 +665,14 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/frontend/src/lib/api.ts` | `12e5b81609c58c68ddf8055d5e1f8a2916f020b58ffc21a28f7825743ebde415` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `11161863cdeb0d9bc87611cccd8910d084605ce3160b4932d2b1ef8e9911076c` | `complete_source_read` |
-| `platform/frontend/tests/v5.spec.ts` | `f3ec9639aaf8c1ee954d048abaecb9697f202d1c52a5e387a297058244abae3b` | `selected_sections_read` |
+| `platform/frontend/tests/v5.spec.ts` | `879d79875b9e14da7d9b61f0d0908dc1cc965738b5d94929e80b0a9eb3e95527` | `selected_sections_read` |
 | `deploy/releases/bind_image_sbom.py` | `2b6fd72717b112757117cfb99d2f30d931cc07a606bcd95691027167cff75b4a` | `complete_source_read` |
 | `deploy/releases/README.md` | `2efdc5975796e5db5bbc17590ca17f22af9574e90d192d7ee454aca3fc0dc8c6` | `selected_sections_read` |
 | `deploy/releases/bind_alert_lifecycle_evidence.py` | `ea7f52ff5516913089d6cf5d8deea5409bcad221e6f8ef5e614f783a8584d64b` | `complete_source_read` |
 | `deploy/releases/test_bind_alert_lifecycle_evidence.py` | `fa39e5ee984d77e877ce457fd96a75e20427eec4c7e2d5b7f4f3a8497607b005` | `complete_source_read` |
 | `deploy/releases/record.template.json` | `f5dcda4ddba7e28107673f3b58c3d537f7345c337f7ae6b4b04a455a420f45be` | `complete_source_read` |
-| `deploy/releases/validate_record.py` | `644578a3f82c89e47143b3664f42c33e20346e73beb4227d9e529d60e0cf6d93` | `selected_sections_read` |
-| `deploy/releases/test_validate_record.py` | `2b33d38352aa5f5da5e6a4b578f033692dcc95f64f471e783baaa0e58c2aa432` | `selected_sections_read` |
+| `deploy/releases/validate_record.py` | `f156838edafe20e2b4a160d6089962284edf4ef618b272575bea2fefb39d2faf` | `selected_sections_read` |
+| `deploy/releases/test_validate_record.py` | `a08400a8e36366b7fe6916dacba616a0b371882d7f4d0fa5909b322eb2e1e526` | `selected_sections_read` |
 | `deploy/releases/alert-delivery-record.template.json` | `a68f69d072f4102c99cf6d423fd4eb4b13a740752e6965cf1e1d42aa025892f2` | `complete_source_read` |
 | `deploy/releases/verify_alert_delivery.py` | `22285e741114a5c1be26ec37eb8710fd8a13905ab6a2a707fc22ffb44671d31d` | `complete_source_read` |
 | `deploy/releases/test_verify_alert_delivery.py` | `f446e840dd25f8794c7a04a2dd5f4f4b4750802c9125bb329f5fc303f965ab61` | `complete_source_read` |
@@ -690,11 +690,11 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/backend/scripts/verify_postgres_backup.sh` | `11e0b149e49fe156b74835583d089fdf98587f4d67e639310fda69ae0cfd2396` | `complete_source_read` |
 | `deploy/releases/verify_build_provenance.py` | `204f62d0f99e0a5f7c5e625dfdf74351d25394299d8d5dfc1220c398eefb17cc` | `complete_source_read` |
 | `deploy/releases/test_verify_build_provenance.py` | `720a54976b65434c6d2383f6ea72bb1790c537397bc368776bffc35747a2d15a` | `complete_source_read` |
-| `deploy/releases/test_release_publication_workflow.py` | `e81567c31b3d218f4edd5b4d7517cc53d5224e85c66c70c84c473910806f7835` | `complete_source_read` |
+| `deploy/releases/test_release_publication_workflow.py` | `ec5f7bd13240273403094fbcfbf7d059baa7e3a842dd87ee0fd6bd0f0b58a355` | `complete_source_read` |
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
 | `platform/backend/app/main.py` | `e2915734431e1ab9370c6f4ac61e6ae4b2f99a11cec28647e223dd8912bcf3d2` | `complete_source_read` |
-| `platform/README.md` | `c25d012ed1451484078c74d3580542ac6b9a353b3b7aa6f75660122506095df7` | `complete_source_read` |
+| `platform/README.md` | `a0a15de704e381cffc4866898d0f4345a99da02a06aabee3aba0dd6d9511600d` | `complete_source_read` |
 | `platform/backend/tests/test_worker_breaker_postgres.py` | `d0cf5ddea718b21e8929197b8d9d29371adb61e94b403d0a2d40dcb63923ded2` | `complete_source_read` |
 | `platform/backend/tests/test_request_metrics.py` | `b6f7178290a654e04e96e7f39ec88fe27bc1c5882597bb5cbff94335fb847f18` | `complete_source_read` |
 | `platform/backend/app/routers/workers.py` | `66830ed28c46860974345d994e25ddd9f23ef20590ee0d0d8a60d074f75f351f` | `complete_source_read` |
@@ -706,7 +706,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/backend/scripts/verify_production_image.sh` | `d78b70fc56b6120b2723b9d937d2ea145a902c7e2644b40370a371401645e07a` | `selected_sections_read` |
 | `platform/backend/tests/test_api_auth.py` | `b7db280c503957a2118db6a732e48865ee2fab99bb2881c8d33d342dcf645067` | `complete_source_read` |
 | `platform/backend/tests/test_production_entrypoint.py` | `23e7ec3a4f11464cf8b95f9722fcb20de90339afa9d0c35cc09765bc42eeb749` | `complete_source_read` |
-| `deploy/production/compose.yaml` | `fbed4d6ecc25ab498e661a139c6bab311cd2b370364c05baf72d9c770389610b` | `complete_source_read` |
+| `deploy/production/compose.yaml` | `2fbad3770ed65e14ab609b8bdb7afc7064a0ed1ba02bb645c5bc7ff084217d85` | `complete_source_read` |
 | `deploy/production/prometheus.yml` | `8b0704fa88d28d71be481063eba83c03a0c2e78d8558fec81e4f06000c9ff3a2` | `complete_source_read` |
 | `deploy/production/measure_worker_rotation.py` | `1eb4cb01c1273e1c2f083e0617d1b8aa520ef31b2717bd08ea67a1fe0d9c089c` | `complete_source_read` |
 | `deploy/production/verify_worker_rotation_report.py` | `b440258aa65f175e163feb910bc8a3c84af5e7a9f2ed208430c82df7b4b26a44` | `complete_source_read` |
@@ -717,14 +717,14 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/observability/worldos-alerts.test.yml` | `6140e855a66e3bf3f4638d1eb48cc9c5a8a9cd82570abe884e2a3e1f4ed6a668` | `complete_source_read` |
 | `deploy/production/record_alert_lifecycle.py` | `04d2124faa4dcc13842b08b7e13dcd5c729c771e11043f5cbbec91cad15e00d4` | `complete_source_read` |
 | `deploy/production/test_record_alert_lifecycle.py` | `bc28ff67059940fda0c0f1ccc4253b65bcfbd8074b70fa3ef96b1a7ac6f5f084` | `complete_source_read` |
-| `deploy/production/test_stack.sh` | `5fe1af7f181170afa1501cc564de7fb5baf6273587c76e5bd43c201c426b3bef` | `complete_source_read` |
+| `deploy/production/test_stack.sh` | `8cf9aea79c55fb20d2c6686aef18a8abe9eca1cb0c6183f95f09517f79410eab` | `complete_source_read` |
 | `deploy/production/test_telemetry_snapshot_restore.py` | `1b66d888664956e4d726c9f28f3857f65de3b4b635a6f1c66905fc2d60578ded` | `complete_source_read` |
 | `deploy/production/test_telemetry_restore_report.py` | `1270f8db027a69e703f8e471a0e857d300a3683e4a93cd3d2c43144934f578ee` | `complete_source_read` |
 | `deploy/production/verify_telemetry_restore_acceptance.py` | `f532016b64daf937010d9d6219c321b079d523ed8b0de9099eb9f06ed5d49da5` | `complete_source_read` |
 | `deploy/production/test_verify_telemetry_restore_acceptance.py` | `87b264891e684814f8e8c1fe476e7dddc573e5247070f3f266d32199548b862a` | `complete_source_read` |
-| `deploy/production/README.md` | `d506fccef2a3fd4920622bbd7952a479e59c4e0b60ec095e6ee0ed562d32a513` | `complete_source_read` |
-| `deploy/production/verify_production_config.py` | `2ff8c1ce294e7307165675d270be9cea6ac523000642e1dd24ace33430ef83e1` | `complete_source_read` |
-| `deploy/production/test_verify_production_config.py` | `2a863b3f8a125c90f5ed7a17e2dc2324dbb096ea862aff4e2b1d17410e374f6c` | `complete_source_read` |
+| `deploy/production/README.md` | `f660afbf07895ba2841c36308e55233c31d3ffed5732ab1cb552d41181ec195a` | `complete_source_read` |
+| `deploy/production/verify_production_config.py` | `dc8785abfed783c6ff3f8d6d783fa92fdd85e2d1f81e42db90574411ebe3eadb` | `complete_source_read` |
+| `deploy/production/test_verify_production_config.py` | `2851cb0b4c6a8c648fcc3f1a5a579989952cd1fe6e79e139c4219e3bf3930a77` | `complete_source_read` |
 | `deploy/production/start.sh` | `f313aa8ce184e36265203d574ff4cd015e5489dd9dd3bab14662331977f34eab` | `complete_source_read` |
 | `deploy/production/mtls_worker_server.py` | `57994fc236bc7806b16a002cd2dcb59596cb15ea61fea716b8d9a546e2d9f052` | `complete_source_read` |
 | `deploy/production/compose.worker-mtls.yaml.example` | `106c3fd119ca770bf10f0300f2784203d65ee4073c05c3c21c0f916f27b5a079` | `complete_source_read` |
@@ -738,7 +738,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/production/test_collect_runtime_monitoring.py` | `e3d2b8747e19f32e6658833ec114343d754d4de1ae48beaf90e4781d7abb4d89` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `fd7891e38e013bdd8e7563feb3769506daf951c53f2284ad96e06bb77b05eef3` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `95e2094f9bd8e70231443fd387d2e6948bad26138e4ec84a7e51717a80b2bf4f` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |
@@ -781,7 +781,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `a705176247b05b9fe7980c4da66e7b9f328ddd15a5cc0066c2407d6f3bd83f4d` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `bf6c0d59643b5d443afa9f893ad4e46d3b27b4db180f5041f9a7b58d0e077635` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1075,7 +1075,7 @@ The offline pilot ledger can optionally verify an RFC 3161 response against the 
 
 The desktop/mobile fleet acceptance flow now submits synthetic post-rollback episode manifests and a sealed picking decision through the existing recovery form, then verifies `POST /fleet/deployments/{id}/resume` returns an active fleet in `SHADOW` with a valid fourth event. This uncovered and fixed a kernel schema violation: the scenario name now hashes the full deployment/site/task scope into a bounded deterministic ID. The evidence covers only synthetic local fixtures and one-process API/UI integration, not an independently operated site or real recovery outcome.
 
-| `platform/frontend/src/components/Shell.tsx` | `30583586118cd72f8ed1ebf2f6e83df6c1e7d50b8673a4d73f54f5137a95404e` | `selected_sections_read` |
+| `platform/frontend/src/components/Shell.tsx` | `044d8041458282eaec06dffe04aec6b9d31f70634b92957e6bd49100650b8690` | `selected_sections_read` |
 
 | `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `selected_sections_read` |
 | `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `selected_sections_read` |
@@ -1107,9 +1107,9 @@ The recovery form now parses each episode input as JSON and requires an array be
 
 The command-center dashboard now reads the backend `/api/v1/ready` response and displays its component checks, overall ready state, and declared scope. A 503 readiness response is parsed as diagnostic state so PostgreSQL or authorization failures appear as `NOT_READY` with their checks rather than disappearing behind a generic HTTP error. Desktop and mobile browser acceptance checks the live backend response and its explicit limitation that physical readiness is not covered, plus a simulated 503 payload that verifies database and authorization failures remain visible. Full local platform acceptance passes: 303 backend tests (9 skipped), production frontend build, live API smoke checks, and 46 Playwright cases. Hosted run 638 passed all required gates on exact commit `d7cc112ef6e0d51f1cc07d7a377de7be26007041`. The display reports only the existing narrow application check and does not establish worker, device, reviewer, partner, or physical readiness.
 
-| `platform/frontend/src/app/page.tsx` | `d4084cea767e3c0efca1007ebdeaae0be18520f5c05b2cae1cc4d89a62136f31` | `complete_source_read` |
+| `platform/frontend/src/app/page.tsx` | `3233bc368ac28f7b77c82c157d3ccdc712296db2e761032a91d98b6d3836d658` | `complete_source_read` |
 | `platform/frontend/src/lib/api.ts` | `12e5b81609c58c68ddf8055d5e1f8a2916f020b58ffc21a28f7825743ebde415` | `complete_source_read` |
-| `platform/frontend/tests/e2e.spec.ts` | `44568d4315696c4106679b3be6e696aad79231dcd84fb5a7eb26dd0879c2d5ac` | `complete_source_read` |
+| `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
 
 
 ### 6.197 Publish readiness as a typed backend contract
@@ -1126,7 +1126,29 @@ The command-center dashboard now reads the backend `/api/v1/ready` response and 
 
 The command-center readiness panel supports an operator-triggered refresh, cancels superseded or unmounted requests, and records when the displayed checks were last received. A valid 503 replaces the prior result with the backend's current `NOT_READY` checks. An unexpected response or network failure preserves the last sample but labels it `STALE` and surfaces the error, avoiding a green status based on an old sample. Desktop and mobile acceptance exercises `READY → NOT_READY → STALE`, including a database/auth diagnostic response. Full local platform acceptance passes with 304 backend tests (9 skipped), production frontend build, generated API types, and 46 browser cases. Hosted run 641 is validating this cumulative cockpit milestone. These are synthetic UI transitions; the app does not claim continuous monitoring or probe the physical system.
 
-| `platform/frontend/src/app/page.tsx` | `d4084cea767e3c0efca1007ebdeaae0be18520f5c05b2cae1cc4d89a62136f31` | `complete_source_read` |
-| `platform/frontend/src/app/style.css` | `f5c160cf8f5695e70775f45f0a6168e4f82614cc750ffd5a9611e4dbb98036a5` | `complete_source_read` |
+| `platform/frontend/src/app/page.tsx` | `3233bc368ac28f7b77c82c157d3ccdc712296db2e761032a91d98b6d3836d658` | `complete_source_read` |
+| `platform/frontend/src/app/style.css` | `3b0e1031dcb95ccbaabdacc16d3ab4b28e745bde1f8b7541a12c46c321b9e643` | `complete_source_read` |
 | `platform/frontend/src/lib/api.ts` | `12e5b81609c58c68ddf8055d5e1f8a2916f020b58ffc21a28f7825743ebde415` | `complete_source_read` |
-| `platform/frontend/tests/e2e.spec.ts` | `44568d4315696c4106679b3be6e696aad79231dcd84fb5a7eb26dd0879c2d5ac` | `complete_source_read` |
+| `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
+
+### 6.199 Publish a public WorldOS landing page and connect it to the cockpit
+
+Added a statically rendered public landing page at `/` with direct routes into simulation, federated worker operations, and evidence review. Moved the existing backend-connected observatory to `/app`, updated workspace navigation and acceptance flows, and documented the route split. The landing page remains useful when the API is unavailable; interactive cockpit workflows continue to call the typed `/api/v1` backend. Added a standalone digest-pinned Node image and a restricted Compose frontend service with an external ingress bridge; the API remains off the ingress network and the UI image contains no API token. Production-stack acceptance builds both images, checks landing and readiness through the same-origin proxy, and verifies write requests are rejected without the gateway credential and accepted with it. The manual main-only release job now publishes both images and signs/verifies SLSA provenance and CycloneDX SBOM attestations for their exact digests; a release dispatch remains unperformed. Local platform acceptance passes with 304 backend tests (9 skipped), API smoke checks, generated OpenAPI type check, production frontend build, and 50 desktop/mobile browser cases against the standalone production server. Production Compose acceptance passed the frontend proxy/write-auth checks, PostgreSQL readiness, worker mTLS rotation/rollback, Prometheus scrape, Alertmanager firing/resolved lifecycle, and live mTLS monitoring configuration reconciliation. The production preflight verifier supports schema v7 and preserves schemas 2–6. The UI describes product capabilities and the explicit limits of software readiness; it does not establish field outcomes, physical safety, or production deployment. A production identity gateway must authenticate users and inject the server credential for authorized writes. `signal-desk-ui` is not a separate checkout in this workspace; the integrated UI is `platform/frontend`.
+
+| `platform/frontend/src/app/page.tsx` | `3233bc368ac28f7b77c82c157d3ccdc712296db2e761032a91d98b6d3836d658` | `complete_source_read` |
+| `platform/frontend/src/app/app/page.tsx` | `d4084cea767e3c0efca1007ebdeaae0be18520f5c05b2cae1cc4d89a62136f31` | `complete_source_read` |
+| `platform/frontend/src/app/layout.tsx` | `8d1b56b6884b2119893d8c8e5971b79801531a6d656c3105d18a0a8525cf684a` | `complete_source_read` |
+| `platform/frontend/src/app/style.css` | `3b0e1031dcb95ccbaabdacc16d3ab4b28e745bde1f8b7541a12c46c321b9e643` | `complete_source_read` |
+| `platform/frontend/src/components/Shell.tsx` | `044d8041458282eaec06dffe04aec6b9d31f70634b92957e6bd49100650b8690` | `complete_source_read` |
+| `platform/frontend/tests/landing.spec.ts` | `947585231a28f77fb1ba12401561b0577dad9d2e7c58ba2266509c865831f122` | `complete_source_read` |
+| `platform/frontend/tests/e2e.spec.ts` | `29b4bde2df4d9cdb8f7c71ee2249f0e17232a61a58ae87cfc7b69fcfee48989f` | `complete_source_read` |
+| `platform/frontend/tests/v5.spec.ts` | `879d79875b9e14da7d9b61f0d0908dc1cc965738b5d94929e80b0a9eb3e95527` | `complete_source_read` |
+| `platform/README.md` | `a0a15de704e381cffc4866898d0f4345a99da02a06aabee3aba0dd6d9511600d` | `complete_source_read` |
+
+| `.dockerignore` | `4f7d1c84aca284474d31d27fe0ea0755aac8e81358fcd8bf950cfe1a808f1612` | `complete_source_read` |
+| `deploy/production/test_verify_image_pins.py` | `6327aaa7d16d07602a260251e56035998eb354c3073e2ca174923118364f2257` | `complete_source_read` |
+| `deploy/production/verify_image_pins.py` | `816e9e9bbe213cd05e35580d9f9a09da25acfd60b6580c3fbbe6de96920f67b6` | `complete_source_read` |
+| `platform/frontend/Dockerfile` | `64ead116ecf810b4c13e60a45988db22e5bb898d2f6427af6904bad2508bad32` | `complete_source_read` |
+| `platform/frontend/next.config.mjs` | `093dad10a59c94148eb13f9178987f276847ca578f08ec0267bd257f0a72058b` | `complete_source_read` |
+| `platform/frontend/public/.keep` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `complete_source_read` |
+| `platform/frontend/playwright.config.ts` | `0df9e4271eccb1cf14fa98f9e4310dfd625ee3683615da68f1d99a2a5ed827e9` | `complete_source_read` |

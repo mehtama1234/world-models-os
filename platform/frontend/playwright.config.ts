@@ -17,7 +17,7 @@ export default defineConfig({
     { name: "mobile", use: { viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: "node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3099",
+    command: "mkdir -p .next/standalone/.next && cp -a .next/static .next/standalone/.next/static && cp -a public .next/standalone/public && PORT=3099 HOSTNAME=127.0.0.1 node .next/standalone/server.js",
     url: "http://127.0.0.1:3099",
     reuseExistingServer: false,
     timeout: 60000,

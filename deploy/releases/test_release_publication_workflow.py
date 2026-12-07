@@ -44,6 +44,10 @@ class ReleasePublicationWorkflowTests(unittest.TestCase):
         self.assertIn("cosign attest --yes --type cyclonedx", self.job)
         self.assertIn("deploy/releases/verify_build_provenance.py", self.job)
         self.assertIn("reconcile_image_dependencies.py", self.job)
+        self.assertIn("worldos-frontend", self.job)
+        self.assertIn("publish-frontend.outputs.digest", self.job)
+        self.assertIn("worldos-release-frontend-image-sbom.cdx.json", self.job)
+        self.assertIn("worldos-release-frontend-provenance-verified.json", self.job)
         self.assertIn("worldos-signed-release-", self.job)
 
 

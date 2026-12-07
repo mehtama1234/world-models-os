@@ -35,6 +35,7 @@ class ProductionConfigTests(unittest.TestCase):
         }
         self.env = {
             "WORLDOS_API_IMAGE": "registry.example/worldos-api@sha256:" + "a" * 64,
+            "WORLDOS_FRONTEND_IMAGE": "registry.example/worldos-frontend@sha256:" + "e" * 64,
             "WORLDOS_POSTGRES_IMAGE": "postgres@sha256:" + "b" * 64,
             "WORLDOS_PROMETHEUS_IMAGE": "prom/prometheus@sha256:" + "c" * 64,
             "WORLDOS_ALERTMANAGER_IMAGE": "prom/alertmanager@sha256:" + "d" * 64,
@@ -45,6 +46,7 @@ class ProductionConfigTests(unittest.TestCase):
             "WORLDOS_ORIGINS": "https://worldos.example.invalid",
             "WORLDOS_METRICS_RETENTION": "30d",
             "WORLDOS_ALERTMANAGER_ALLOWED_HOSTS": "alerts.example.invalid",
+            "WORLDOS_FRONTEND_NETWORK": "worldos-frontend-ingress",
         }
         for label, variable in SECRET_FILES.items():
             path = self.secret_dir / label
@@ -70,6 +72,9 @@ class ProductionConfigTests(unittest.TestCase):
                     "secrets": [{"source": item} for item in ("worldos_api_token", "worldos_metrics_token", "worldos_postgres_password", "worldos_reviewer_oidc_client_secret")],
                     "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
                     "ports": [{"host_ip": "127.0.0.1", "target": 8000}]},
+            "frontend": {"networks": {"backend": None, "frontend_ingress": None}, "secrets": [],
+                         "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
+                         "ports": [{"host_ip": "127.0.0.1", "target": 3000}], "volumes": []},
             "postgres": {"networks": {"backend": None}, "secrets": [{"source": "worldos_postgres_password"}],
                          "security_opt": ["no-new-privileges:true"], "ports": []},
             "prometheus": {"networks": {"monitoring": None}, "secrets": [{"source": "worldos_metrics_token"}],
@@ -113,6 +118,7 @@ class ProductionConfigTests(unittest.TestCase):
                 "backend": {"internal": True}, "monitoring": {"internal": True},
                 "worker_egress": {"external": True, "name": "worldos-worker-egress"},
                 "alert_egress": {"external": True, "name": "worldos-alert-egress"},
+                "frontend_ingress": {"external": True, "name": "worldos-frontend-ingress"},
             },
             "secrets": {name: {"file": self.env[variable]} for name, variable in secret_names.items()},
         }
@@ -123,12 +129,12 @@ class ProductionConfigTests(unittest.TestCase):
     def test_valid_config_passes_without_disclosing_secret_material(self):
         report = self.run_config_check()
         self.assertEqual(report["decision"], "PASS")
-        self.assertEqual(report["schema_version"], 6)
+        self.assertEqual(report["schema_version"], 7)
         self.assertEqual(report["metrics_retention"], {
             "status": "CONFIGURED_UNVERIFIED", "prometheus_retention_time": "30d",
             "storage": "named_local_volume", "off_host_retention": "UNKNOWN",
         })
-        self.assertEqual(len(report["images"]), 4)
+        self.assertEqual(len(report["images"]), 5)
         self.assertEqual(len(report["secret_files"]), 7)
         self.assertEqual(report["worker_tls"], {
             "minimum_certificate_validity_seconds": None,
@@ -164,7 +170,7 @@ class ProductionConfigTests(unittest.TestCase):
         ):
             self.assertEqual(policy[field], hashlib.sha256(Path(__file__).resolve().parents[2].joinpath(source).read_bytes()).hexdigest())
         self.assertEqual(report["destination_allowlists"], "UNKNOWN")
-        self.assertEqual(self.networks, ["worldos-worker-egress", "worldos-alert-egress"])
+        self.assertEqual(self.networks, ["worldos-worker-egress", "worldos-alert-egress", "worldos-frontend-ingress"])
         rendered = str(report)
         self.assertNotIn("worldos-api-token-value", rendered)
         self.assertNotIn(str(self.secret_dir), rendered)
@@ -438,13 +444,19 @@ class ProductionConfigTests(unittest.TestCase):
     @patch("verify_production_config.subprocess.run")
     def test_resolved_compose_model_binds_images_secrets_networks_and_security(self, run):
         images = {name: self.env[f"WORLDOS_{name.upper()}_IMAGE"]
-                  for name in ("api", "postgres", "prometheus", "alertmanager")}
+                  for name in ("api", "frontend", "postgres", "prometheus", "alertmanager")}
         model = self.valid_compose_model()
         raw = json.dumps(model, sort_keys=True)
         run.return_value = SimpleNamespace(returncode=0, stdout=raw)
         result = _inspect_compose(self.env, images)
         self.assertEqual(result["sha256"], hashlib.sha256(raw.encode()).hexdigest())
         self.assertTrue(result["security_topology_checked"])
+
+        model = self.valid_compose_model()
+        model["services"]["frontend"]["ports"][0]["host_ip"] = "0.0.0.0"
+        run.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(model))
+        with self.assertRaisesRegex(ValueError, "frontend ingress must be bound only to loopback"):
+            _inspect_compose(self.env, images)
 
         model = self.valid_compose_model()
         model["services"]["prometheus"]["command"][-1] = "--storage.tsdb.retention.time=14d"

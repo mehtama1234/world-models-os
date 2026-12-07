@@ -275,6 +275,8 @@ jobs:
       - name: Validate monitoring API mTLS Compose overlay
         env:
           WORLDOS_API_IMAGE: registry.example/worldos@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          WORLDOS_FRONTEND_IMAGE: registry.example/worldos-frontend@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+          WORLDOS_FRONTEND_NETWORK: worldos-frontend-ingress
           WORLDOS_DEPLOYMENT_REF: deployment://ci/worldos-mtls-model
           WORLDOS_SOURCE_COMMIT: ${{ github.sha }}
           WORLDOS_REVIEWER_OIDC_ISSUER: https://identity.example.invalid/
@@ -479,7 +481,7 @@ jobs:
         run: bash vision/verify_platform.sh
 
   publish-release-image:
-    name: Publish and Sign Release Image
+    name: Publish and Sign Release Images
     if: >-
       github.event_name == 'workflow_dispatch' &&
       inputs.publish_release_image &&
@@ -496,6 +498,7 @@ jobs:
       id-token: write
     env:
       IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/worldos-api
+      FRONTEND_IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/worldos-frontend
     steps:
       - name: Check out the exact main commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -529,6 +532,21 @@ jobs:
           build-args: |
             SOURCE_COMMIT=${{ github.sha }}
 
+      - name: Build and publish commit-and-run-specific frontend image tag
+        id: publish-frontend
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: platform/frontend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ghcr.io/${{ github.repository_owner }}/worldos-frontend:sha-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          build-args: |
+            SOURCE_COMMIT=${{ github.sha }}
+            WORLDOS_BACKEND_URL=http://api:8000
+
       - name: Install pinned Syft scanner
         id: syft
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -556,6 +574,14 @@ jobs:
             --lock platform/backend/requirements-prod.lock \
             --sbom "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json"
 
+      - name: Generate frontend image CycloneDX SBOM
+        env:
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+          FRONTEND_IMAGE_DIGEST: ${{ steps.publish-frontend.outputs.digest }}
+        run: |
+          frontend_image_ref="$FRONTEND_IMAGE_NAME@$FRONTEND_IMAGE_DIGEST"
+          "$SYFT_CMD" "$frontend_image_ref" -o "cyclonedx-json=$RUNNER_TEMP/worldos-release-frontend-image-sbom.cdx.json"
+
       - name: Create source-bound SLSA predicate
         run: |
           python3 deploy/releases/create_slsa_predicate.py \
@@ -577,6 +603,16 @@ jobs:
           cosign attest --yes --type cyclonedx \
             --predicate "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json" "$image_ref"
 
+      - name: Sign frontend image provenance and CycloneDX SBOM with GitHub OIDC
+        env:
+          FRONTEND_IMAGE_DIGEST: ${{ steps.publish-frontend.outputs.digest }}
+        run: |
+          frontend_image_ref="$FRONTEND_IMAGE_NAME@$FRONTEND_IMAGE_DIGEST"
+          cosign attest --yes --type slsaprovenance \
+            --predicate "$RUNNER_TEMP/worldos-release-image-provenance.json" "$frontend_image_ref"
+          cosign attest --yes --type cyclonedx \
+            --predicate "$RUNNER_TEMP/worldos-release-frontend-image-sbom.cdx.json" "$frontend_image_ref"
+
       - name: Verify signatures and source/image/SBOM bindings
         env:
           IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
@@ -593,6 +629,22 @@ jobs:
             --sbom-response-out "$RUNNER_TEMP/worldos-release-sbom-attestation-verified.json"
           printf '%s\n' "$image_ref" > "$RUNNER_TEMP/worldos-release-image-ref.txt"
 
+      - name: Verify frontend image signatures and source/image/SBOM bindings
+        env:
+          FRONTEND_IMAGE_DIGEST: ${{ steps.publish-frontend.outputs.digest }}
+        run: |
+          frontend_image_ref="$FRONTEND_IMAGE_NAME@$FRONTEND_IMAGE_DIGEST"
+          python3 deploy/releases/verify_build_provenance.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --workflow .github/workflows/worldos-ci.yml \
+            --run-id "$GITHUB_RUN_ID" \
+            --source-commit "$GITHUB_SHA" \
+            --image-ref "$frontend_image_ref" \
+            --sbom "$RUNNER_TEMP/worldos-release-frontend-image-sbom.cdx.json" \
+            --provenance-response-out "$RUNNER_TEMP/worldos-release-frontend-provenance-verified.json" \
+            --sbom-response-out "$RUNNER_TEMP/worldos-release-frontend-sbom-attestation-verified.json"
+          printf '%s\n' "$frontend_image_ref" > "$RUNNER_TEMP/worldos-release-frontend-image-ref.txt"
+
       - name: Preserve signed release evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -604,5 +656,9 @@ jobs:
             ${{ runner.temp }}/worldos-release-provenance-verified.json
             ${{ runner.temp }}/worldos-release-sbom-attestation-verified.json
             ${{ runner.temp }}/worldos-release-image-ref.txt
+            ${{ runner.temp }}/worldos-release-frontend-image-sbom.cdx.json
+            ${{ runner.temp }}/worldos-release-frontend-provenance-verified.json
+            ${{ runner.temp }}/worldos-release-frontend-sbom-attestation-verified.json
+            ${{ runner.temp }}/worldos-release-frontend-image-ref.txt
           if-no-files-found: error
           retention-days: 90

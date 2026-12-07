@@ -3,7 +3,7 @@ import Link from "next/link";
 import { S, useRead } from "@/lib/api";
 import { usePathname } from "next/navigation";
 const nav = [
-  ["/", "Overview"],
+  ["/app", "Overview"],
   ["/picking", "Picking cell"],
   ["/promotion", "Paired promotion"],
   ["/pilot", "Pilot & field audit"],
@@ -20,6 +20,18 @@ const nav = [
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();
+  if (current === "/") {
+    return (
+      <>
+        <header className="bar landing-bar">
+          <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">◉</span> WorldOS</Link>
+          <span className="mast">WORLD MODEL OPERATING PLATFORM</span>
+          <Link href="/app" className="landing-signin">Open the workspace <span aria-hidden="true">→</span></Link>
+        </header>
+        <main className="landing-main">{children}</main>
+      </>
+    );
+  }
   return (
     <>
       <header className="bar">

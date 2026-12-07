@@ -10,6 +10,7 @@ SCRIPT = Path(__file__).with_name("verify_image_pins.py")
 SHA = "a" * 64
 IMAGES = {
     "WORLDOS_API_IMAGE": f"registry.example/worldos-api@sha256:{SHA}",
+    "WORLDOS_FRONTEND_IMAGE": f"registry.example/worldos-frontend@sha256:{SHA}",
     "WORLDOS_POSTGRES_IMAGE": f"postgres@sha256:{SHA}",
     "WORLDOS_PROMETHEUS_IMAGE": f"prom/prometheus@sha256:{SHA}",
     "WORLDOS_ALERTMANAGER_IMAGE": f"prom/alertmanager@sha256:{SHA}",
@@ -29,7 +30,7 @@ class ImagePinTests(unittest.TestCase):
             result = self.run_check({**os.environ, **IMAGES}, report)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(report.stat().st_mode & 0o777, 0o600)
-            self.assertEqual(len(__import__("json").loads(report.read_text())["images"]), 4)
+            self.assertEqual(len(__import__("json").loads(report.read_text())["images"]), 5)
             again = self.run_check({**os.environ, **IMAGES}, report)
             self.assertEqual(again.returncode, 2)
             self.assertIn("File exists", again.stderr)
@@ -40,10 +41,10 @@ class ImagePinTests(unittest.TestCase):
             result = self.run_check(env, Path(directory) / "preflight.json")
             self.assertEqual(result.returncode, 2)
             self.assertIn("postgres", result.stderr)
-            env.pop("WORLDOS_ALERTMANAGER_IMAGE")
+            env.pop("WORLDOS_FRONTEND_IMAGE")
             result = self.run_check(env, Path(directory) / "other.json")
             self.assertEqual(result.returncode, 2)
-            self.assertIn("WORLDOS_ALERTMANAGER_IMAGE", result.stderr)
+            self.assertIn("WORLDOS_FRONTEND_IMAGE", result.stderr)
 
     def test_repository_owned_container_images_are_digest_pinned(self):
         root = SCRIPT.parents[2]

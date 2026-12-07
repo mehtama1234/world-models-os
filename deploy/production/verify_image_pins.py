@@ -11,13 +11,14 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-SERVICES = ("api", "postgres", "prometheus", "alertmanager")
+SERVICES = ("api", "frontend", "postgres", "prometheus", "alertmanager")
 DIGEST_REF = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
 
 
 def inspect_images(env: dict[str, str]) -> dict[str, str]:
     names = {
         "api": "WORLDOS_API_IMAGE",
+        "frontend": "WORLDOS_FRONTEND_IMAGE",
         "postgres": "WORLDOS_POSTGRES_IMAGE",
         "prometheus": "WORLDOS_PROMETHEUS_IMAGE",
         "alertmanager": "WORLDOS_ALERTMANAGER_IMAGE",
