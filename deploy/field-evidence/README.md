@@ -119,6 +119,42 @@ python3 deploy/field-evidence/export_picking_trial_frame.py \
 
 The exporter fails rather than overwriting outputs. Its summary is unsigned and the saved API response can be forged; retain it within the partner's governed boundary. Setup strata only reconcile the finite frozen checklist; they do not define representative site/task sampling or support population claims.
 
+After generating a deterministic reconciliation report, an operator can seal the complete trial chain. Supply the same auditor policy and digest used to verify every episode-audit report. The partner signing key must be an owned private file; the output directory must already exist, be owned by the operator, and have mode `0700`. Output creation is private and refuses overwrites:
+
+```bash
+python3 deploy/field-evidence/seal_trial_evidence_bundle.py \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-ledger.json \
+  --report /secure/governed/study/trial-reconciliation.json \
+  --episode-audit-index /secure/governed/study/episode-audit-index.json \
+  --audit-root /secure/governed/study/episode-audits \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --principal partner-evidence \
+  --signing-key /secure/governed/keys/partner-ed25519 \
+  --seal-out /secure/governed/study/trial-bundle-seal.json \
+  --report-out /secure/governed/study/trial-bundle-verification.json
+
+python3 deploy/field-evidence/seal_trial_evidence_bundle.py \
+  --frame /secure/governed/study/frozen-frame.json \
+  --assignments /secure/governed/study/frozen-assignments.json \
+  --ledger /secure/governed/study/trial-ledger.json \
+  --report /secure/governed/study/trial-reconciliation.json \
+  --episode-audit-index /secure/governed/study/episode-audit-index.json \
+  --audit-root /secure/governed/study/episode-audits \
+  --auditor-allowed-signers /secure/governed/keys/episode-auditors \
+  --auditor-principal partner-source-auditor \
+  --auditor-allowed-signers-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --principal partner-evidence \
+  --seal /secure/governed/study/trial-bundle-seal.json \
+  --allowed-signers /secure/governed/keys/allowed_signers \
+  --allowed-signers-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+```
+
+Verification recomputes the frame, assignments, trial ledger, reconciliation report, and episode-audit index and checks current audit report bytes before checking the seal signature against the pinned partner policy. `PASS` requires the target count to be met and every evaluable trial linked to a passing signed local episode audit; otherwise the internally consistent packet is `INCOMPLETE` (exit code 2). The signature binds exact bytes and proves configured-key possession only. It does not authenticate signer identity, WorldOS, source origin, physical outcome truth, consent, privacy, retention, or representative sampling. An incomplete packet may be sealed for preservation, but verification continues to report `INCOMPLETE`.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:
