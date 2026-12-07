@@ -571,7 +571,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/test_verify_runtime_monitoring_observation.py` | `3aef7e0af1ffae19a5fe4ce0781c6f62c8c05edf706b58cb3812764ed533de24` | `complete_source_read` |
 | `deploy/releases/verify_running_image.py` | `a9708f6f8155233cfda0e5625021bef8e295323a5112f89919649c67a5e61696` | `complete_source_read` |
 | `deploy/releases/test_verify_running_image.py` | `90aa0a3efda1fbdd5aa58fa4cb73d8889fe2f917c253769d13167e96b818b3e4` | `complete_source_read` |
-| `deploy/database/README.md` | `41c4dd9cff6574fc4569ec18007afe85780228a9c3c52df08e9b09e36250fb41` | `complete_source_read` |
+| `deploy/database/README.md` | `8dad4e54e34020006e2605027f282852a17898a8c86bebd81204ab5b47cbdd20` | `complete_source_read` |
 | `deploy/database/protected_backup.py` | `6c97ae6329c18ef6af9ec3636f401690b35be918e20771b8ecd163aab7659d3f` | `complete_source_read` |
 | `deploy/database/test_protected_backup.py` | `64376fc99e92443dfa926cd525dada9f8b1bd31f17bd3d4d0edf022124793af7` | `complete_source_read` |
 | `platform/backend/scripts/verify_postgres_backup.sh` | `11e0b149e49fe156b74835583d089fdf98587f4d67e639310fda69ae0cfd2396` | `complete_source_read` |
@@ -640,8 +640,8 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `platform/backend/tests/fixtures/docker_mesh_worker.py` | `fde6cf50e348d3b7dd8ba196fc7cb4ff40a00cf04ad1bf75b7295070157d6997` | `selected_sections_read` |
 | `platform/frontend/src/app/workers/page.tsx` | `35fb6425196edfe97099843643a1508945cd1b2b59adb9fffa7cb9979a36fd8e` | `selected_sections_read` |
 | `deploy/workers/README.md` | `60b0fa22eaf6099679b178e756fadea1672696250fec87dee4557c82f7b7df4d` | `selected_sections_read` |
-| `deploy/database/verify_recovery_record.py` | `652f65e00ad2e84158e40671b2e414c40645efa6cdff57f3960d0912c27fcb9e` | `complete_source_read` |
-| `deploy/database/test_verify_recovery_record.py` | `b895370b82e84b5ffc0fb3cd7d59397e1a48275964c057f307d0c5452ecf3e3b` | `complete_source_read` |
+| `deploy/database/verify_recovery_record.py` | `3de8b000909b251845a25ed25c978c5482fd9ab95647cdbb0c4b6feb5b7adbfa` | `complete_source_read` |
+| `deploy/database/test_verify_recovery_record.py` | `a0be0ebfb50a4c19f7d1c62ef6c112ac51e23c3b907f69e03ee95cb4bb620c80` | `complete_source_read` |
 | `deploy/database/recovery-record.template.json` | `9cbf52cc82f776db62e45e01d1a7798bc5bbab8f9e1e831fe45e30b8ea3c0a20` | `complete_source_read` |
 | `deploy/database/offhost-retention-receipt.template.json` | `4f6095ecf4d484f6aa9aa933c44f33084ba442ffc625d1378be77889174ebb69` | `complete_source_read` |
 | `deploy/releases/telemetry-retention-record.template.json` | `beb80aedf7ec6b9c09481467c3d7f1a97a14cd363783e0dbd9fad85bdfaf6317` | `complete_source_read` |
@@ -666,7 +666,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `e40933267abc2d022a0d0586f0c1d3206f1c1ef040892792e6ea92c6b0d29f47` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `4cc40cf98fa2b063b2815b59cb415f09b40ecceac2dcc6b970984911e8adf1b9` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |

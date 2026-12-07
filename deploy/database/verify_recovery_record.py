@@ -8,11 +8,13 @@ It cannot authenticate deployment facts, reviewer qualification, or production r
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import math
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -56,32 +58,23 @@ def _utc_timestamp(value: Any, label: str) -> bool:
     return parsed.utcoffset() is not None
 
 
-def _hash_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _valid_interval(value: Any) -> bool:
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
             and (not isinstance(value, float) or math.isfinite(value))
             and 0 <= value <= MAX_INTERVAL_SECONDS)
 
 
-def _validate_offhost_receipt(path: Path, backup_ref: Any, backup_sha256: Any) -> list[str]:
+def _validate_offhost_receipt(raw: bytes, backup_ref: Any, backup_sha256: Any) -> list[str]:
     """Check the normalized object-retention declaration bound to this backup.
 
     This validates declared metadata only. It does not authenticate a storage provider.
     """
     errors: list[str] = []
     try:
-        raw = path.read_bytes()
         if len(raw) > 1024 * 1024:
             return ["offhost retention receipt exceeds the 1 MiB limit"]
-        receipt = json.loads(raw, object_pairs_hook=_unique_object)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        receipt = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    except (UnicodeDecodeError, ValueError, json.JSONDecodeError) as exc:
         return [f"offhost retention receipt is invalid JSON: {type(exc).__name__}"]
     required = {"schema_version", "receipt_id", "observed_utc", "object", "protection", "policy"}
     if not isinstance(receipt, dict) or set(receipt) != required:
@@ -143,24 +136,53 @@ def _validate_offhost_receipt(path: Path, backup_ref: Any, backup_sha256: Any) -
     return errors
 
 
-def _safe_evidence_path(root: Path, value: Any) -> Path:
+def _read_evidence_snapshot(root: Path, value: Any) -> bytes:
+    """Read one bounded regular evidence file through no-follow directory descriptors."""
     if not isinstance(value, str) or not value:
         raise ValueError("evidence path must be a non-empty relative path")
     relative = PurePosixPath(value)
-    if relative.is_absolute() or ".." in relative.parts or "\\" in value:
+    if relative.is_absolute() or not relative.parts or "." in relative.parts or ".." in relative.parts or "\\" in value:
         raise ValueError("evidence path must stay beneath the evidence root")
-    candidate = root.joinpath(*relative.parts)
-    cursor = root
-    for part in relative.parts:
-        cursor = cursor / part
-        if cursor.is_symlink():
-            raise ValueError("evidence paths must not contain symlinks")
-    resolved = candidate.resolve()
-    if not resolved.is_relative_to(root):
-        raise ValueError("evidence path escapes the evidence root")
-    if not resolved.is_file():
-        raise ValueError("evidence path must resolve to a regular file")
-    return resolved
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    file_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(root, directory_flags)
+    try:
+        for part in relative.parts[:-1]:
+            next_descriptor = os.open(part, directory_flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = next_descriptor
+        evidence_fd = os.open(relative.parts[-1], file_flags, dir_fd=descriptor)
+    except OSError as exc:
+        if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
+            raise ValueError("evidence paths must not contain symlinks or non-directory parents") from exc
+        raise
+    finally:
+        os.close(descriptor)
+    try:
+        before = os.fstat(evidence_fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("evidence path must resolve to a regular file")
+        if before.st_size > MAX_EVIDENCE_FILE_BYTES:
+            raise ValueError("evidence file exceeds the 20 MiB limit")
+        chunks = []
+        remaining = MAX_EVIDENCE_FILE_BYTES + 1
+        while remaining:
+            chunk = os.read(evidence_fd, min(1024 * 1024, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        raw = b"".join(chunks)
+        after = os.fstat(evidence_fd)
+        if len(raw) > MAX_EVIDENCE_FILE_BYTES:
+            raise ValueError("evidence file exceeds the 20 MiB limit")
+        identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        if identity_before != identity_after or len(raw) != before.st_size:
+            raise ValueError("evidence file changed while being read")
+        return raw
+    finally:
+        os.close(evidence_fd)
 
 
 def validate_recovery_record(record: dict[str, Any], evidence_root: str | Path) -> dict[str, Any]:
@@ -277,16 +299,14 @@ def validate_recovery_record(record: dict[str, Any], evidence_root: str | Path) 
                 errors.append(f"checks.{check_id} evidence sha256 must be a lowercase SHA-256 digest")
                 continue
             try:
-                evidence_path = _safe_evidence_path(root, entry["path"])
-                size = evidence_path.stat().st_size
+                evidence_bytes = _read_evidence_snapshot(root, entry["path"])
+                size = len(evidence_bytes)
                 total_evidence_size += size
-                if size > MAX_EVIDENCE_FILE_BYTES:
-                    errors.append(f"checks.{check_id} evidence file exceeds the 20 MiB limit")
-                if _hash_file(evidence_path) != entry["sha256"]:
+                if hashlib.sha256(evidence_bytes).hexdigest() != entry["sha256"]:
                     errors.append(f"checks.{check_id} evidence digest does not match exact file bytes")
                 if check_id == "offhost_retention" and entry is evidence[0]:
                     errors.extend(_validate_offhost_receipt(
-                        evidence_path, scope.get("encrypted_backup_ref"),
+                        evidence_bytes, scope.get("encrypted_backup_ref"),
                         scope.get("encrypted_backup_sha256")))
             except (OSError, ValueError) as exc:
                 errors.append(f"checks.{check_id} evidence cannot be verified: {exc}")

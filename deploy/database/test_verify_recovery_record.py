@@ -1,12 +1,14 @@
 import copy
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from verify_recovery_record import (
     CHECK_IDS,
@@ -153,6 +155,37 @@ class RecoveryRecordTests(unittest.TestCase):
         entry["sha256"] = hashlib.sha256(artifact.read_bytes()).hexdigest()
         with self.assertRaisesRegex(ValueError, "must not contain symlinks"):
             validate_recovery_record(self.record, self.root)
+
+    def test_rejects_directory_as_evidence_file(self):
+        self._complete_pass_record()
+        entry = self.record["checks"]["source_scope"]["evidence"][0]
+        evidence = self.root / entry["path"]
+        evidence.unlink()
+        evidence.mkdir()
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            validate_recovery_record(self.record, self.root)
+
+    def test_rejects_evidence_mutated_during_descriptor_read(self):
+        self._complete_pass_record()
+        entry = self.record["checks"]["source_scope"]["evidence"][0]
+        evidence = self.root / entry["path"]
+        identity = evidence.stat()
+        original_read = os.read
+        changed = False
+
+        def mutate_after_read(fd, count):
+            nonlocal changed
+            result = original_read(fd, count)
+            opened = os.fstat(fd)
+            if not changed and (opened.st_dev, opened.st_ino) == (identity.st_dev, identity.st_ino):
+                changed = True
+                evidence.write_bytes(b"changed while verifier held the descriptor")
+            return result
+
+        with mock.patch("verify_recovery_record.os.read", side_effect=mutate_after_read):
+            with self.assertRaisesRegex(ValueError, "changed while being read"):
+                validate_recovery_record(self.record, self.root)
+        self.assertTrue(changed)
 
     def test_pass_requires_evidence_for_every_criterion(self):
         self.record["decision"] = "PASS"
