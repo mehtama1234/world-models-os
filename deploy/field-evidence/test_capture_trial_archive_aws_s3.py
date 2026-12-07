@@ -99,6 +99,15 @@ class TrialArchiveAwsS3CaptureTests(unittest.TestCase):
             self.trust["auditor_policy_sha256"], "--seal-principal", self.trust["seal_principal"],
             "--seal-policy-sha256", self.trust["seal_policy_sha256"]], capture_output=True, text=True)
 
+    def _verify_recheck_command(self, original: Path, output: Path, report: Path):
+        script = Path(__file__).with_name("capture_trial_archive_aws_s3.py")
+        return subprocess.run([sys.executable, str(script), "--verify-recheck-capture", "--archive",
+            str(self.archive), "--capture-dir", str(original), "--recheck-output-dir", str(output),
+            "--report-out", str(report), "--auditor-principal", self.trust["auditor_principal"],
+            "--auditor-policy-sha256", self.trust["auditor_policy_sha256"], "--seal-principal",
+            self.trust["seal_principal"], "--seal-policy-sha256", self.trust["seal_policy_sha256"]],
+            capture_output=True, text=True)
+
     def test_captures_one_immutable_version_and_exact_archive_bytes(self):
         output = self.parent / "capture"
         result = self._command(output, "--profile", "trial-archive-operator", "--region", "us-east-1")
@@ -196,6 +205,33 @@ class TrialArchiveAwsS3CaptureTests(unittest.TestCase):
         self.assertFalse(value["offhost_retention_verified"])
         self.assertEqual(json.loads(report.read_text()), value)
         self.assertNotEqual(value["original_caller_principal"], value["recheck_caller_principal"])
+        call_count = len(self.log.read_text().splitlines())
+        replay = self._verify_recheck_command(original, fresh, report)
+        self.assertEqual(replay.returncode, 0, replay.stderr)
+        offline = json.loads(replay.stdout)
+        self.assertEqual(offline["decision"], "PASS")
+        self.assertTrue(offline["saved_recheck_claims_consistent"])
+        self.assertFalse(offline["provider_queried"])
+        self.assertFalse(offline["provider_responses_authenticated"])
+        self.assertEqual(len(self.log.read_text().splitlines()), call_count)
+
+    def test_offline_recheck_rejects_report_and_capture_tampering(self):
+        original, fresh, report = self.parent / "original", self.parent / "recheck", self.parent / "recheck-report.json"
+        self.assertEqual(self._command(original, "--profile", "trial-archive-operator", "--region", "us-east-1").returncode, 0)
+        self.assertEqual(self._recheck_command(original, fresh, report).returncode, 0)
+        saved = report.read_bytes()
+        report.write_text("{}\n")
+        replay = self._verify_recheck_command(original, fresh, report)
+        self.assertEqual(replay.returncode, 1)
+        self.assertIn("saved recheck report differs", replay.stderr)
+        report.write_bytes(saved)
+        capture = fresh / "provider-object.json"
+        value = json.loads(capture.read_text())
+        value["head_object"]["VersionId"] = "changed-version"
+        capture.write_text(json.dumps(value))
+        replay = self._verify_recheck_command(original, fresh, report)
+        self.assertEqual(replay.returncode, 1)
+        self.assertIn("saved AWS S3 response captures fail consistency checks", replay.stderr)
 
     def test_second_profile_rejects_same_caller_arn(self):
         original, fresh, report = self.parent / "original", self.parent / "recheck", self.parent / "recheck-report.json"

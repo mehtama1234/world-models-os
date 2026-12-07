@@ -405,9 +405,29 @@ def verify_recheck_capture(*, archive_path: Path, capture_dir: Path, recheck_dir
     return report
 
 
+def verify_saved_recheck_report(*, archive_path: Path, capture_dir: Path, recheck_dir: Path,
+                               report_path: Path, trust: dict[str, str]) -> dict[str, Any]:
+    """Replay both saved captures and require the saved report to match exactly."""
+    report = verify_recheck_capture(archive_path=archive_path, capture_dir=capture_dir,
+                                    recheck_dir=recheck_dir, trust=trust)
+    expected = _serialize(report)
+    actual = read_bounded_regular_file(report_path, MAX_EVIDENCE_BYTES, "recheck report")
+    if actual != expected:
+        raise CaptureError("saved recheck report differs from the deterministically replayed report")
+    return {"schema": "worldos-trial-archive-s3-recheck-offline-verification/v1",
+        "decision": "PASS", "saved_recheck_report_sha256": hashlib.sha256(actual).hexdigest(),
+        "original_capture_manifest_sha256": report["original_capture_manifest_sha256"],
+        "recheck_capture_manifest_sha256": report["recheck_capture_manifest_sha256"],
+        "saved_recheck_claims_consistent": True, "provider_queried": False,
+        "provider_responses_authenticated": False, "caller_identity_authenticated": False,
+        "offhost_retention_verified": False,
+        "scope": "Local byte, saved-response consistency, and archive replay only. The saved recheck report claims a second profile queried the provider; this verifier made no AWS request and does not authenticate that claim."}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-capture", action="store_true", help="offline replay of an existing capture; makes no AWS requests")
+    parser.add_argument("--verify-recheck-capture", action="store_true", help="offline replay of two saved captures and their exact report; makes no AWS requests")
     parser.add_argument("--recheck-capture", action="store_true", help="query and compare the same version under a second AWS profile")
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, help="new private output directory for live AWS capture")
@@ -430,12 +450,20 @@ def main(argv: list[str] | None = None) -> int:
         "seal_principal": args.seal_principal, "seal_policy_sha256": args.seal_policy_sha256}
     try:
         if args.verify_capture:
-            if (args.recheck_capture or args.output_dir or args.bucket or args.key or args.version_id
+            if (args.verify_recheck_capture or args.recheck_capture or args.output_dir or args.bucket or args.key or args.version_id
                     or args.profile or args.region or args.recheck_output_dir or args.recheck_profile or args.report_out):
                 raise CaptureError("offline replay accepts only --archive, --capture-dir, and trust pins")
             if not args.capture_dir:
                 raise CaptureError("offline replay requires --capture-dir")
             result = verify_capture(archive_path=args.archive, capture_dir=args.capture_dir, trust=trust)
+        elif args.verify_recheck_capture:
+            if (args.verify_capture or args.recheck_capture or args.output_dir or args.bucket or args.key
+                    or args.version_id or args.profile or args.region or args.recheck_profile):
+                raise CaptureError("offline recheck replay accepts only --archive, --capture-dir, --recheck-output-dir, --report-out, and trust pins")
+            if not args.capture_dir or not args.recheck_output_dir or not args.report_out:
+                raise CaptureError("offline recheck replay requires --capture-dir, --recheck-output-dir, and existing --report-out")
+            result = verify_saved_recheck_report(archive_path=args.archive, capture_dir=args.capture_dir,
+                recheck_dir=args.recheck_output_dir, report_path=args.report_out, trust=trust)
         elif args.recheck_capture:
             if (args.output_dir or args.bucket or args.key or args.version_id or args.profile
                     or not args.recheck_output_dir or not args.recheck_profile):

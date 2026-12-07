@@ -295,6 +295,23 @@ python3 deploy/field-evidence/capture_trial_archive_aws_s3.py \
 
 The recheck requires a distinct profile reference and observed caller ARN, keeps the source archive, object version, and region fixed, and compares object protection, access policy, and restored bytes. The signed reviewer workflow can evaluate the comparison report with the saved capture packets. A distinct profile name and ARN are still operator-supplied claims; neither the recheck nor its signature authenticates separate human or account ownership, provider response bytes, or reviewer qualification.
 
+Replay both preserved packets and confirm the exact comparison report later without credentials or AWS calls:
+
+```bash
+python3 deploy/field-evidence/capture_trial_archive_aws_s3.py \
+  --verify-recheck-capture \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --capture-dir /secure/governed/study/s3-capture-2026-12-07 \
+  --recheck-output-dir /secure/governed/study/s3-recheck-2026-12-08 \
+  --report-out /secure/governed/study/s3-recheck-2026-12-08-report.json \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+```
+
+Offline replay recomputes both capture reports, compares the same-version responses and exact restored archive bytes, and byte-matches the saved comparison report. Its verification report explicitly says `provider_queried=false`; provider responses and caller identity remain unauthenticated, and a saved comparison report is not a fresh request.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:
