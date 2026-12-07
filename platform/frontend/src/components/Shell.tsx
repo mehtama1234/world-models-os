@@ -18,6 +18,8 @@ const nav = [
   ["/episodes", "Evidence intake"],
   ["/review", "Meaning review"],
   ["/dossier", "Decision dossier"],
+  ["/arena", "Pareto arena"],
+  ["/onboarding", "Prod preflight"],
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const current = usePathname();

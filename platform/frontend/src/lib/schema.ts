@@ -1297,6 +1297,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/arena/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare Arena */
+        post: operations["compare_arena_api_v1_arena_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/arena/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Arena Runs */
+        get: operations["list_arena_runs_api_v1_arena_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Preflight */
+        post: operations["run_preflight_api_v1_onboarding_preflight_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/preflights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Preflights */
+        get: operations["list_preflights_api_v1_onboarding_preflights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1318,6 +1386,16 @@ export interface components {
              * @default 24
              */
             budget_pairs: number;
+        };
+        /** ArenaCompareRequest */
+        ArenaCompareRequest: {
+            /** Adapters */
+            adapters?: string[] | null;
+            /**
+             * Gpu Hourly Usd
+             * @default 3
+             */
+            gpu_hourly_usd: number;
         };
         /** Batch */
         Batch: {
@@ -1886,6 +1964,69 @@ export interface components {
             observed_state: {
                 [key: string]: components["schemas"]["JsonValue"];
             };
+        };
+        /** OnboardingPreflightRequest */
+        OnboardingPreflightRequest: {
+            /**
+             * Oidc Issuer Url
+             * @default
+             */
+            oidc_issuer_url: string;
+            /**
+             * Oidc Jwks Uri
+             * @default
+             */
+            oidc_jwks_uri: string;
+            /**
+             * Oidc Audience
+             * @default
+             */
+            oidc_audience: string;
+            /**
+             * Reviewer Role Claim
+             * @default
+             */
+            reviewer_role_claim: string;
+            /**
+             * Api Image Ref
+             * @default
+             */
+            api_image_ref: string;
+            /**
+             * Frontend Image Ref
+             * @default
+             */
+            frontend_image_ref: string;
+            /**
+             * Prometheus Retention Days
+             * @default 0
+             */
+            prometheus_retention_days: number;
+            /**
+             * Alertmanager Route Ref
+             * @default
+             */
+            alertmanager_route_ref: string;
+            /**
+             * Gateway Host
+             * @default
+             */
+            gateway_host: string;
+            /**
+             * Worker Host
+             * @default
+             */
+            worker_host: string;
+            /**
+             * Partner Agreement Ref
+             * @default
+             */
+            partner_agreement_ref: string;
+            /**
+             * Sampling Frame Ref
+             * @default
+             */
+            sampling_frame_ref: string;
         };
         /** Paper */
         Paper: {
@@ -5284,6 +5425,142 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_arena_api_v1_arena_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArenaCompareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_arena_runs_api_v1_arena_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_preflight_api_v1_onboarding_preflight_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingPreflightRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_preflights_api_v1_onboarding_preflights_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Validation Error */

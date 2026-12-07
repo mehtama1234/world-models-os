@@ -35,6 +35,8 @@ from .routers import (
     episodes,
     torch_bridge,
     dossier,
+    arena,
+    onboarding,
 )
 
 
@@ -263,5 +265,7 @@ for module in (
     episodes,
     torch_bridge,
     dossier,
+    arena,
+    onboarding,
 ):
     app.include_router(module.router, prefix="/api/v1")
