@@ -202,6 +202,25 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             verify_bundle(bundle_path=incomplete, trust=self.trust, reviewer_principal=self.reviewer,
                 reviewer_policy_sha256=self.policy_sha, authorization=auth)
 
+        resealed = self.capture.parent / "authorized-history-resealed-bundle.zip"
+        with zipfile.ZipFile(bundle, "r") as source:
+            manifest = json.loads(source.read("manifest.json"))
+            contents = {info.filename: source.read(info.filename) for info in source.infolist()
+                if info.filename != "manifest.json"}
+        history_member = "authorization/status-history.json"
+        contents[history_member] += b" "
+        for item in manifest["members"]:
+            if item["path"] == history_member:
+                item["sha256"] = hashlib.sha256(contents[history_member]).hexdigest()
+                item["size_bytes"] = len(contents[history_member])
+        with zipfile.ZipFile(resealed, "w", zipfile.ZIP_STORED) as target:
+            for name, content in contents.items():
+                target.writestr(name, content)
+            target.writestr("manifest.json", json.dumps(manifest, sort_keys=True, indent=2) + "\n")
+        with self.assertRaisesRegex(ValueError, "does not match its governed digest"):
+            verify_bundle(bundle_path=resealed, trust=self.trust, reviewer_principal=self.reviewer,
+                reviewer_policy_sha256=self.policy_sha, authorization=auth)
+
         cli_bundle = self.capture.parent / "authorized-cli-bundle.zip"
         cli = Path(__file__).with_name("trial_archive_recheck_bundle.py")
         pins = ["--auditor-principal", self.trust["auditor_principal"],
