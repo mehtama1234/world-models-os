@@ -513,7 +513,7 @@ Added an offline RFC 3161 verifier that checks the token signature and message i
 | `deploy/economics/README.md` | `9e6276ad7e11f90a2cc171131b9b6af1f15a61286fc1b7ca3d9fde7e9aaa839f` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `61dcb031dcdd8dc868ce52b5401dafd686e50436634e183bfaebe5344f6579d5` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `91e0e43584d29948d8e1769df4b0e988d0baf960b903d320441d5046d5650a18` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `645c5d71b034bc7cdb3fa1a8812dc03c7ec3aa87bff03bca81bc20136e12381c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `695d0e4995b72a03325283dcde049d6166e67e4767f31b153a7e92609eb9dc63` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -727,7 +727,7 @@ Added an offline RFC 3161 verifier that checks the token signature and message i
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `645c5d71b034bc7cdb3fa1a8812dc03c7ec3aa87bff03bca81bc20136e12381c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `695d0e4995b72a03325283dcde049d6166e67e4767f31b153a7e92609eb9dc63` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `9e6276ad7e11f90a2cc171131b9b6af1f15a61286fc1b7ca3d9fde7e9aaa839f` | `complete_source_read` |
