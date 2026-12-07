@@ -482,6 +482,11 @@ Added a bounded offline reconciler for one site, task family, policy, and setup 
 
 Economics measurements can now declare exact `latency_records` source references. Packet build and offline verification recompute descriptive latency reports from the source bytes, compare the sample scope with the frozen cost measurement and normalized site/task/setup reference, and bind the report digest into the same signed reconciliation packet. Portable bundle export and restore replay this linkage. Cost status and latency status remain separate. The verifier still sets source authenticity, representativeness, physical truth, reviewer identity/qualification/independence, and off-host retention to false; synthetic acceptance proves software linkage only.
 
+
+### 6.143 Require acknowledgment when declared latency telemetry is incomplete
+
+When a signed economics packet declares latency sources but their completeness assertion is false, reviewer outcome `ACCEPT` is rejected even if the separate cost status is ready. `ACKNOWLEDGE_UNKNOWN` remains available and the verification report preserves separate cost and latency statuses. This prevents a cost acceptance from being read as acceptance of incomplete declared latency evidence. It does not establish telemetry completeness, authenticity, representativeness, or factual truth.
+
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency-samples.template.json` | `5197bfcfe4ff92a3c7a95a591162b944b32105ba83c3da90e3193c1acf340d9e` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile_latency.py` | `30b10ae76ffe91da449b493ea9cb1e73c9348e7bff0e7bb1ecad04c4bcd1518b` | `complete_source_read` |
@@ -691,10 +696,10 @@ Economics measurements can now declare exact `latency_records` source references
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d1dcad5030c8cc0e3e973d6a194852267c955bf387ed8406527bc1836e69e072` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `ef92292d3ec1073784693cf35895242feb10ceff26a12ea8fb4ce4532416b5f3` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `4a6553689a6dbccc58294bfea2bd47bd1edb798f84246db0ec39860184723f1e` | `complete_source_read` |
+| `deploy/economics/README.md` | `a4b28cb34cba4493c56849d65618cdca63aa8b3f88ad0c5feab7613d59c0df29` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `291da0a4888cb149884e2beca2e6ef3e477c17439d7486c70fa358199e428859` | `complete_source_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |
@@ -703,8 +708,8 @@ Economics measurements can now declare exact `latency_records` source references
 | `deploy/economics/tests/test_retention.py` | `87229d9c1153a1b58e5a741a8bcac527687a7def851ce9b2c92c1b9ffcdb5c07` | `complete_source_read` |
 | `deploy/economics/retention-record.template.json` | `00b121631bddc593c9cddc29c25a46f7afa2eba1ae2d611d021212ff04782e9a` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `2af4f68aec268e54e4dd59844543fb5bce6e6e02e68dbfb5adccd7ccfe793fd2` | `complete_source_read` |
-| `deploy/economics/verify_packet.py` | `739471a8addb26f4545f654fdf224cb93c16935a6a98f7922239f7c9267e0fdd` | `complete_source_read` |
-| `deploy/economics/tests/test_verify_packet.py` | `6003ce3f4c350cd65efdb43ac5f9c04d88d48fc1d2a6767f7e1b97cc203bd558` | `complete_source_read` |
+| `deploy/economics/verify_packet.py` | `75d176bb065dad747c120163116cbd380d6a0c8e3e99251d8a68c21a39bc662f` | `complete_source_read` |
+| `deploy/economics/tests/test_verify_packet.py` | `f4f157e9784a89386ebac92f9c4c4cae50ddb784b8f2a247aeeb591a074b0721` | `complete_source_read` |
 | `deploy/economics/source-manifest.template.json` | `3c1a63b676ae65dac1909463acc0d36a320df0c7ca4c4091ca834f69bf68591f` | `complete_source_read` |
 | `deploy/economics/verify_retention_aws_s3_capture.py` | `4503dcb8d90d154babe02359b16ae9507e1372ceb7ce74769cc98064e5d16225` | `complete_source_read` |
 | `deploy/economics/tests/test_capture_retention_aws_s3.py` | `eb0ae9c04ea5892bdef6efd63169236df8571483caa00aba62d58c7a3aac2e89` | `complete_source_read` |

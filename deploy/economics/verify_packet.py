@@ -459,6 +459,10 @@ def verify_packet(
         "UNKNOWN": {"ACKNOWLEDGE_UNKNOWN", "REJECT"},
         "INVALID": {"REJECT"},
     }
+    latency_status = reconciled.get("latency_status", "UNKNOWN")
+    if latency_reports and latency_status != "READY_FOR_REVIEW":
+        allowed_outcomes.setdefault(status, set()).add("ACKNOWLEDGE_UNKNOWN")
+        allowed_outcomes.setdefault(status, set()).discard("ACCEPT")
     if outcome not in allowed_outcomes.get(status, {"REJECT"}):
         raise ValueError(f"review outcome {outcome} is not permitted for measurement status {status}")
     review_report = _verify_signature(review_assertion_bytes, review_signature,
@@ -470,6 +474,7 @@ def verify_packet(
         "schema_version": 1,
         "decision": "SIGNED_ECONOMICS_REVIEW_PACKET_BOUND",
         "measurement_status": reconciled.get("status"),
+        "latency_status": latency_status,
         "cost_per_1000_certified_decisions_usd": reconciled.get("cost_per_1000_certified_decisions_usd"),
         "measurement_input_sha256": measurement_sha256,
         "reconciliation_report_sha256": report_sha256,

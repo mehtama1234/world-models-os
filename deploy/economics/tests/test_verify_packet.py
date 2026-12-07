@@ -103,7 +103,7 @@ class EconomicsPacketTests(unittest.TestCase):
             reviewer_allowed_signers_sha256=reviewer_digest or hashlib.sha256(reviewer_policy.read_bytes()).hexdigest(),
         )
 
-    def _add_latency_source(self):
+    def _add_latency_source(self, *, complete=True):
         metadata = self.measurement["measurement"]
         document = {
             "schema_version": 1,
@@ -116,7 +116,7 @@ class EconomicsPacketTests(unittest.TestCase):
             "verified_setup_id": "example-setup",
             "start_utc": metadata["start_utc"],
             "end_utc": metadata["end_utc"],
-            "telemetry_complete": True,
+            "telemetry_complete": complete,
             "samples": [
                 {"sample_id": "latency-sample-1", "observed_utc": "2026-01-01T12:00:00Z",
                  "end_to_end_ms": 10, "queue_ms": 2, "outcome": "ISSUED", "safety_intervention": False},
@@ -164,6 +164,18 @@ class EconomicsPacketTests(unittest.TestCase):
         assertion, _, signature = self._review()
         with self.assertRaisesRegex(ValueError, "bytes do not match"):
             self._verify(assertion, signature)
+
+    def test_accept_requires_complete_declared_latency_samples(self):
+        self.measurement["evidence_mode"] = "OPERATOR_EVIDENCE"
+        self._add_latency_source(complete=False)
+        assertion, _, signature = self._review(outcome="ACCEPT")
+        with self.assertRaisesRegex(ValueError, "not permitted"):
+            self._verify(assertion, signature)
+        (self.root / "review.signed.sig").unlink(missing_ok=True)
+        assertion, _, signature = self._review(outcome="ACKNOWLEDGE_UNKNOWN")
+        report = self._verify(assertion, signature)
+        self.assertEqual(report["measurement_status"], "READY_FOR_REVIEW")
+        self.assertEqual(report["latency_status"], "UNKNOWN")
 
     def test_build_and_verify_signed_packet_with_distinct_keys(self):
         assertion, _, signature = self._review()
