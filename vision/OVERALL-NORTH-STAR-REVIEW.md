@@ -515,7 +515,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `3289008fc064e4b789b9d97fa6620701e295089626c16f5bae16dc3588c74f55` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `3211ccacb713d54086b610548b6edfc4a8836133b120c760553d39243c46f870` | `complete_source_read` |
 | `deploy/field-evidence/seal_trial_evidence_bundle.py` | `660f22c228b9cacaf88040373ce2584bf9500f8a13a52950648800bd137cd117` | `complete_source_read` |
 | `deploy/field-evidence/test_seal_trial_evidence_bundle.py` | `83478af920d2a090fead6b5bc7681495f154d7e425192af72a1984bea95a73a7` | `complete_source_read` |
 | `deploy/field-evidence/trial-archive-retention-record.template.json` | `d93f7e57fbd5ae5be432ba1906348e60c6b8dd5fa721417862c0d7c336520f44` | `complete_source_read` |
@@ -525,6 +525,8 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/field-evidence/test_trial_archive_review.py` | `dc6789b3d3aa047cabc3b0b320039c436dd6cb769a4c34302287d1543bba22d6` | `complete_source_read` |
 | `deploy/field-evidence/verify_trial_archive_recheck_review.py` | `2edf87b2b3990e8f1fa103adffae5583ecc4c550d8cea5303915f9bc2a058365` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_trial_archive_recheck_review.py` | `22c4f945b748c83ea9f45e49a40dcc4556fe2f9649dd55ef9f84222b7e1ce31d` | `complete_source_read` |
+| `deploy/field-evidence/trial_archive_recheck_bundle.py` | `dd782a1b347eed1a9241b9e990795f713affa364f77278963586e70c10305e1d` | `complete_source_read` |
+| `deploy/field-evidence/test_trial_archive_recheck_bundle.py` | `a7d28fb5c08344bbbc7a0a66748ad9bdaaa9b793e794cb8993cf745712ebe4f0` | `complete_source_read` |
 | `deploy/field-evidence/capture_trial_archive_aws_s3.py` | `9c19445b6847064179f9e3d0dc42a3123f3efff4120e19dd9c1bbcf10c2ba4ee` | `complete_source_read` |
 | `deploy/field-evidence/test_capture_trial_archive_aws_s3.py` | `94438640d1398956d0e2c16497619e0630ff564cbc3e0f07cf434cd516cb56ad` | `complete_source_read` |
 | `deploy/field-evidence/test_trial_evidence_archive.py` | `c97682a53c32450f6c1dfa2f94691c4433aabffd18836fa2700cfbb79070c826` | `complete_source_read` |
@@ -662,7 +664,7 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `51881e18b294ba0dcdefe867452c9537d7905dfca5fbf23d807a480fde9bc35c` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `042e657e092ed4db807febc62cc45afa680975276d4fa3935791484fb7a5d5ca` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |

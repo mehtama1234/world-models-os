@@ -263,6 +263,27 @@ python3 deploy/field-evidence/verify_trial_archive_recheck_review.py \
 
 This command makes no AWS requests and rejects changed captures, report bytes, review bytes, or caller-pinned policy. Its packet decision is the signed `ACCEPT` or `HOLD`; all identity, qualification, independence, provider-authenticity, and assertion-truth flags remain false.
 
+Export the verified inputs and the deterministic verification report as one portable, no-overwrite ZIP:
+
+```bash
+python3 deploy/field-evidence/trial_archive_recheck_bundle.py create \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --capture-dir /secure/governed/study/s3-capture-2026-12-07 \
+  --recheck-dir /secure/governed/study/s3-recheck-2026-12-08 \
+  --recheck-report /secure/governed/study/s3-recheck-2026-12-08-report.json \
+  --review /secure/governed/study/s3-recheck-review.json \
+  --allowed-signers /secure/governed/keys/retention-reviewers \
+  --output /secure/governed/study/s3-recheck-review-bundle.zip \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256 \
+  --reviewer-principal independent-reviewer \
+  --reviewer-policy-sha256 GOVERNED_RETENTION_REVIEWERS_SHA256
+```
+
+On the receiving system, use `trial_archive_recheck_bundle.py verify --bundle /secure/governed/study/s3-recheck-review-bundle.zip` with the same six caller-pinned principals and policy digests. The verifier checks a fixed member inventory, deterministic manifest digests, ZIP paths and file types, then replays the S3 captures and signed review from a private temporary directory. The bundle is unencrypted and can contain account and provider metadata; keep it inside governed protected storage and encrypt it before any transfer. A successful replay is still consistency and configured-key verification only; it does not establish real-world identity, qualification, provider behavior, or off-host custody.
+
 ### Capture an exact trial archive from AWS S3
 
 `capture_trial_archive_aws_s3.py` can query a versioned S3 object and restore its exact bytes into a new private evidence directory. It uses AWS CLI read operations for caller identity, the exact object version, Object Lock, encryption/KMS, versioning, public-access controls, bucket policy status, ACL, and `GetObject`. The configured identity needs the corresponding read-only AWS actions; do not grant upload, delete, or retention mutation permissions for this capture. Example:
