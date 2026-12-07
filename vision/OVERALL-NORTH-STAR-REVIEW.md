@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d3f2c35093870dcca1fab0c0ab471b532ac1b9887148ab1959a76f5b5800b5ef` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `607af60ec6b34bddfc77a6198b92cb40874bd76fe205655be51dd8c04a2b772d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d3f2c35093870dcca1fab0c0ab471b532ac1b9887148ab1959a76f5b5800b5ef` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `607af60ec6b34bddfc77a6198b92cb40874bd76fe205655be51dd8c04a2b772d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d3f2c35093870dcca1fab0c0ab471b532ac1b9887148ab1959a76f5b5800b5ef` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `607af60ec6b34bddfc77a6198b92cb40874bd76fe205655be51dd8c04a2b772d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d3f2c35093870dcca1fab0c0ab471b532ac1b9887148ab1959a76f5b5800b5ef` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `607af60ec6b34bddfc77a6198b92cb40874bd76fe205655be51dd8c04a2b772d` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -593,7 +593,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/field-evidence/reconcile_trial_frame.py` | `868b44cf8bfbc043fd5033375463ad751d442221b5ae669603410b06289a1547` | `complete_source_read` |
 | `deploy/field-evidence/export_picking_trial_ledger.py` | `903bfbdacc3ef8351ccaccca64f75ddd80b16bad6521eadfdbed9d7128b0e33a` | `complete_source_read` |
 | `deploy/field-evidence/test_export_picking_trial_ledger.py` | `16fb39e6414906b010644d56f0db4597aaa2c5270f99dc0b6f81cc820af7fda0` | `complete_source_read` |
-| `deploy/field-evidence/export_pilot_field_ledger.py` | `7a8728b7e02297ac92f00972e2df70ac9c487ac4ef6aedceb375bce8fc1e999e` | `complete_source_read` |
+| `deploy/field-evidence/export_pilot_field_ledger.py` | `6614d5b62a3679398762b0eebc6c77e53fd2c310392b21655c93cf1c65b21cf8` | `complete_source_read` |
 | `deploy/field-evidence/test_export_pilot_field_ledger.py` | `61a51fe87fea62f9d18f71eaa1b5c24bfd7a7c3c2419536224448348fd12fb6c` | `complete_source_read` |
 | `deploy/field-evidence/build_pilot_episode_audit_index.py` | `1f8339174bb59d47286cd9f4cc8f24bd39c7c2a418bb4c2111fb03c15b8114e6` | `complete_source_read` |
 | `deploy/field-evidence/test_build_pilot_episode_audit_index.py` | `4e8197f8d9311954933a2c1a0793d7eaa141ca29b83f59b9a59ab847fd7de1eb` | `complete_source_read` |
@@ -613,7 +613,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/field-evidence/test_audit_episode_receipt_link.py` | `addf1d8c2f9faa1292737bb38e8ad98fcbf4b4a19700e917596ebf666e4b7dac` | `complete_source_read` |
 | `deploy/field-evidence/verify_source_files.py` | `7a79e0dd75dc58f8a43507f735bee9d35472b6cb678a62c60fd017c61e5347fc` | `complete_source_read` |
 | `deploy/field-evidence/test_verify_source_files.py` | `cbc76d26770f7cfc1502cff974aa0677a237ad30c74dfd69c036fb3edeb8860d` | `complete_source_read` |
-| `deploy/field-evidence/README.md` | `ecb72dbe496f38f22a1a43c8b2fbb3877e9e588879456c5555250c184751c3ec` | `complete_source_read` |
+| `deploy/field-evidence/README.md` | `a3d0eb20834132428b6f4a1bc6e2c164f9245b2b32e34051ef5007e44c539400` | `complete_source_read` |
 | `deploy/field-evidence/seal_trial_evidence_bundle.py` | `660f22c228b9cacaf88040373ce2584bf9500f8a13a52950648800bd137cd117` | `complete_source_read` |
 | `deploy/field-evidence/test_seal_trial_evidence_bundle.py` | `83478af920d2a090fead6b5bc7681495f154d7e425192af72a1984bea95a73a7` | `complete_source_read` |
 | `deploy/field-evidence/trial-archive-retention-record.template.json` | `d93f7e57fbd5ae5be432ba1906348e60c6b8dd5fa721417862c0d7c336520f44` | `complete_source_read` |
@@ -633,10 +633,10 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/field-evidence/trial_evidence_archive.py` | `2c2627d40bf855db22a409d225955042c2225f9591c14374cce4adc06cc69ec5` | `complete_source_read` |
 | `platform/backend/app/routers/picking.py` | `f58ca9f5093eaac85110193034b28d56455feb3fce03f7e6c96fc1beb3303a17` | `selected_sections_read` |
 | `platform/backend/app/engines/pilot_sampling.py` | `a6d8d35466f245a3348ed6a85758b7667a31c3aa7a6874ddca4c3a0f1f6a68e9` | `complete_source_read` |
-| `platform/backend/app/routers/pilots.py` | `14227d1d929bddaa8c16be7072a62db5cc49a134e797f7861d397ba29910441c` | `complete_source_read` |
+| `platform/backend/app/routers/pilots.py` | `ca4501fe335ab8dcadc4010c79a8c7060a5df6cd2325fd2e364a65522e4e3f38` | `complete_source_read` |
 | `platform/backend/app/routers/fleet.py` | `d15ad7e34e77e0d36ca8075e336f96ff0f8b1e62d43b9575e899b4b42d5fbb50` | `complete_source_read` |
 | `platform/backend/tests/test_fleet.py` | `e21a143f03f3897f31f9c2fc2a6c3175cfa5745013236c0e24e787a908633ef4` | `complete_source_read` |
-| `platform/backend/tests/test_pilot.py` | `711e7c102fa9614543143a98256e4d1e15522a3640d49e8269218b72c24e091e` | `complete_source_read` |
+| `platform/backend/tests/test_pilot.py` | `972610fec33a4ec94364d18d50b11cb3919fa5bbde95d7ed5b0bd2ff58f8bed0` | `complete_source_read` |
 | `platform/backend/tests/test_pilot_sampling.py` | `f479d7deda29fb00d3e246f7d6cdc0bb7b2f46a1f7610c364965a68656c12cd2` | `complete_source_read` |
 | `platform/backend/app/routers/episodes.py` | `9a9645dc33001f81a5632ae74a9f44bf424af5291c31af439a8aa6ce519105d4` | `complete_source_read` |
 | `platform/backend/tests/test_episode_manifests.py` | `d964876d826cfbe61e1fceec42fac436803bd33b4fc879c897071f1fc7726bd9` | `complete_source_read` |
@@ -768,7 +768,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `d3f2c35093870dcca1fab0c0ab471b532ac1b9887148ab1959a76f5b5800b5ef` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `607af60ec6b34bddfc77a6198b92cb40874bd76fe205655be51dd8c04a2b772d` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |

@@ -478,7 +478,13 @@ def export(receipt_bytes: bytes, receipt: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("saved pilot is missing its frozen protocol")
     protocol_batches = pilot_protocol.get("batches")
     sample_size = pilot_protocol.get("sample_size")
+    sampling_present = "sampling" in pilot
     sampling = pilot.get("sampling")
+    pilot_version = pilot.get("version")
+    if (type(pilot_version) is int and pilot_version not in {1, 2}
+            or pilot_version == 2 and not sampling_present
+            or sampling_present and not isinstance(sampling, dict)):
+        raise ValueError("saved pilot version and sampling provenance disagree")
     replay_state = "NOT_AVAILABLE_LEGACY_REPORT"
     if sampling is not None:
         if (not isinstance(sampling, dict)

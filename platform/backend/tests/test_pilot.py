@@ -195,6 +195,7 @@ def test_batch_sample_overrides_preserve_separate_frame_denominators(api):
     spec["batches"][1]["sample_size"] = 4
     pilot = post(api, "picking/pilots", spec)
     assert [job["sample_size"] for job in pilot["jobs"]] == [2, 4]
+    assert pilot["version"] == 2
     assert [len(job["sample"]) for job in pilot["jobs"]] == [2, 4]
     sampling = pilot["sampling"]
     assert sampling["randomness_source_independently_verified"] is False
@@ -220,6 +221,17 @@ def test_batch_sample_overrides_preserve_separate_frame_denominators(api):
     assert [row["audit"]["received"] for row in audits] == [1, 2]
     assert [row["audit"]["field_rate_bounds"] for row in audits] == [[0, .8], [0, .6]]
     assert [row["audit"]["verdict"] for row in audits] == ["UNKNOWN", "UNKNOWN"]
+
+
+def test_version_two_pilot_receipt_cannot_drop_sampling_provenance(api):
+    spec = protocol(api, jobs=("sampling-required",))
+    pilot = post(api, "picking/pilots", spec)
+    receipt = post(api, f"picking/pilots/{pilot['pilot_id']}/receipts", {})
+    assert receipt["pilot"]["version"] == 2
+    del receipt["pilot"]["sampling"]
+    receipt = reseal_pilot_receipt(receipt)
+    with pytest.raises(ValueError, match="version and sampling provenance disagree"):
+        export_pilot_field_ledger(json.dumps(receipt).encode(), receipt)
 
 
 def test_batch_site_and_task_overrides_bind_episode_manifests(api):

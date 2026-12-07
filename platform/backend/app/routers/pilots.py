@@ -144,7 +144,7 @@ def start(req: Protocol):
                 "stored_scope": "Run identifiers and operator-reported scalar measurements; raw media is not accepted.",
                 "retention_enforced_by_worldos": False,
             },
-            "hours_reduction_target": req.hours_reduction_target, "version": 1,
+            "hours_reduction_target": req.hours_reduction_target, "version": 2,
             "frozen_at": datetime.now(UTC).isoformat(),
         })
         pid = frozen["pilot_id"]
