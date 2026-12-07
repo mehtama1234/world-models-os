@@ -472,7 +472,15 @@ These files were read directly from the repository. On 2026-12-07, source pins w
 
 Added an editable `/economics/compare` scenario for four model families. The response separates compute and memory-bandwidth bounds, evaluation count, response latency, queue delay, batch memory fit, and modeled cost per 1,000 units. Per-evaluation memory traffic is multiplied by batch size before computing the bandwidth bound. Queue delay is excluded from GPU cost; memory infeasibility returns no cost, while unknown memory fit remains explicit. Initial values are illustrative. Caller-supplied source references and hashes are labels only and remain unverified (`assertions_authenticated=false`, `SCENARIO_ONLY`); this model is not a benchmark, speedup claim, or measured-economics result. Backend coverage checks formulas, invalid inputs, duplicate methods, provenance labels, queue treatment, and memory constraints; browser coverage exercises the editable evidence fields and mobile layout.
 
+
+### 6.141 Reconcile target-device latency from frozen telemetry bytes
+
+Added a bounded offline reconciler for one site, task family, policy, and setup scope. It verifies the structure and frozen-window bounds of exact supplied sample bytes, computes nearest-rank p50/p95/p99 end-to-end and queue latency, and reports failures and safety interventions. Reports hash the source and remain operator-supplied, unauthenticated, and not yet part of the signed cost packet. `READY_FOR_REVIEW` means only structurally valid input plus the operator's completeness assertion; source origin, setup identity, representativeness, physical truth, and independent review remain false. Synthetic regressions validate arithmetic and rejection paths; they establish no real latency result.
+
 | Source | SHA-256 | Inspection scope |
+| `deploy/economics/latency-samples.template.json` | `5197bfcfe4ff92a3c7a95a591162b944b32105ba83c3da90e3193c1acf340d9e` | `complete_source_read` |
+| `deploy/economics/tests/test_reconcile_latency.py` | `30b10ae76ffe91da449b493ea9cb1e73c9348e7bff0e7bb1ecad04c4bcd1518b` | `complete_source_read` |
+| `deploy/economics/reconcile_latency.py` | `66e1c67154ce306fecac063c3f4e9601d09199af786be69eb67ffc36efb18dd5` | `complete_source_read` |
 | `platform/frontend/tests/e2e.spec.ts` | `809e0f0e56d5b22568c4889f7c1e17f5a0f4f26416d589181b3a02e56bbb669f` | `complete_source_read` |
 | `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
 | `platform/backend/tests/test_compute_budget.py` | `f5ae6a5412d94b8939a1a8fc57b8892e077c353415833ac8353e99f85438e08a` | `complete_source_read` |
@@ -678,10 +686,10 @@ Added an editable `/economics/compare` scenario for four model families. The res
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `b2e15a9ebd2ca83cbcb823686faacc3a369265994685f7df1d5a5d1116f5705a` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `4c9901ef1e3082f6c7fd57bcc79c6174c5d029da1b52a169a35c70bb0905c5b5` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
-| `deploy/economics/README.md` | `f56a0a41fa04f2808f24ede3ad5d292d4a3cea1408cc7301755648a143afc708` | `selected_sections_read` |
+| `deploy/economics/README.md` | `ce8891578b67d9de10c837b3793376de450dc9608467255013cd563161613dfb` | `complete_source_read` |
 | `deploy/economics/evidence_bundle.py` | `66020d0567ee9a569beb1c1f4cf41df78814eb307ad64c839f554518424803da` | `selected_sections_read` |
 | `deploy/economics/retention.py` | `dff05c990670816fa32a42c1cbfc6b9b615a84840592a0d5cbf57e6ebd2ce290` | `complete_source_read` |
 | `deploy/economics/retention_review.py` | `160e81c3d0c7df2919173611b5f02d26640570759501c2b7d067a8fb4253f20f` | `complete_source_read` |

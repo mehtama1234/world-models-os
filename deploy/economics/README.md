@@ -295,6 +295,18 @@ Record the following before collecting window data:
 
 Keep this measurement separate from target-device latency acceptance: record p50/p95/p99 end-to-end duration, queueing, errors, and safety interventions from deployment telemetry over the same frozen window. Missing target-device or billing telemetry remains `UNKNOWN`.
 
+### Reconcile target-device latency samples
+
+`reconcile_latency.py` computes descriptive p50/p95/p99 end-to-end and queue latency from exact, bounded telemetry-export bytes. Run one measurement per frozen site, task family, policy, and setup scope; do not pool scopes to hide site differences. Use non-PII unique sample IDs and preserve one row for every planned request, including failed, held, blocked, and not-run outcomes. The input contract is illustrated by [latency-samples.template.json](latency-samples.template.json). `telemetry_complete` is an operator assertion; the report does not prove that the export is complete or representative.
+
+```sh
+python3 deploy/economics/reconcile_latency.py \
+  /secure/worldos/economics/target-device-latency.json \
+  --output /secure/worldos/economics/target-device-latency-report.json
+```
+
+The CLI rejects duplicate JSON keys and sample IDs, unknown fields, invalid or out-of-window timestamps, negative/non-finite values, queue time greater than end-to-end time, symlinked/non-regular inputs, and files over 5 MiB. It records the exact input SHA-256, uses nearest-rank percentiles, and creates a private report without overwrite. `READY_FOR_REVIEW` means only that the supplied input asserts completeness and passed structural checks. The report keeps source authenticity, representativeness, and independent-review flags false; it does not verify a setup identity, safety event, or physical result. It is not yet bound into the signed cost evidence packet, so keep both artifacts under the same governed measurement record and have the reviewer verify their common frozen scope. No latency values from the synthetic tests or template are observations about WorldOS.
+
 ## Reconcile after measurement
 
 1. Export raw provider bills/meters and gateway/device telemetry for the frozen UTC window. Preserve source versions and checksums in the deployment's governed evidence store.
