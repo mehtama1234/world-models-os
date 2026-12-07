@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import type { components } from "./schema";
 export type S = components["schemas"];
 export const base = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+export type Readiness = {
+  status: "ready" | "not_ready";
+  checks: Record<string, string>;
+  scope: string;
+};
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -41,6 +46,30 @@ export function useRead<T>(path: string) {
       });
     return () => controller.abort();
   }, [path]);
+  return { data, error };
+}
+export function useReadiness() {
+  const [data, setData] = useState<Readiness>(),
+    [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    setError("");
+    setData(undefined);
+    fetch(base + "/ready", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json()) as Readiness;
+        if (!response.ok && response.status !== 503) {
+          throw new Error(`Readiness request failed (${response.status})`);
+        }
+        setData(body);
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+      });
+    return () => controller.abort();
+  }, []);
   return { data, error };
 }
 export function useAction() {

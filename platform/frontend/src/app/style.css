@@ -140,6 +140,30 @@ main {
   padding: 18px;
   margin-top: 0;
 }
+.readiness {
+  margin: 18px 0 24px;
+}
+.readiness h2 {
+  margin: 0;
+}
+.readiness-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 20px;
+  margin: 14px 0;
+}
+.readiness-checks div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 7px;
+  text-transform: capitalize;
+}
+.readiness-checks dd {
+  margin: 0;
+  font-weight: 700;
+}
 .grid2,
 .controls {
   display: grid;

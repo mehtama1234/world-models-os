@@ -1,5 +1,31 @@
 import { test, expect } from "@playwright/test";
 import ledger from "../../../papers/findings-ledger.json";
+test("dashboard preserves readiness diagnostics returned with HTTP 503", async ({ page }) => {
+  await page.route("**/api/v1/ready", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "not_ready",
+        checks: {
+          database: "unavailable",
+          production_persistence: "development_only",
+          api_write_authorization: "misconfigured",
+          metrics_scrape_authorization: "configured",
+        },
+        scope: "application database and authorization configuration only; physical readiness is not checked",
+      }),
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("readiness-status")).toHaveText("NOT_READY");
+  await expect(page.getByTestId("platform-readiness").getByText("database", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("platform-readiness").getByText("unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("platform-readiness").getByText("api write authorization", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("platform-readiness").getByText("misconfigured", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("readiness-scope")).toContainText("physical readiness is not checked");
+});
+
 test("five live views, safety intervention and persisted remediation", async ({
   page,
 }) => {
@@ -25,6 +51,10 @@ test("five live views, safety intervention and persisted remediation", async ({
     ).toBe(true);
   }
   await page.goto("/");
+  await expect(page.getByTestId("readiness-status")).toHaveText("READY");
+  await expect(page.getByTestId("platform-readiness")).toContainText("database");
+  await expect(page.getByTestId("platform-readiness")).toContainText("ready");
+  await expect(page.getByTestId("readiness-scope")).toContainText("physical readiness are not checked");
   await expect(page.getByText(`${ledger.papers.length} findings`, { exact: false })).toBeVisible();
   await page.getByRole("searchbox").fill("fast-wam");
   await expect(page.getByText("1 finding", { exact: false })).toBeVisible();

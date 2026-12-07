@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
-import { S, useRead } from "@/lib/api";
+import { S, useRead, useReadiness } from "@/lib/api";
 import { Heading, Metric, ErrorText } from "@/components/Shell";
 import Economics from "@/components/Economics";
 export default function Home() {
   const [q, setQ] = useState("");
   const health = useRead<S["Health"]>("/health"),
     catalog = useRead<S["Catalog"]>("/papers?q=" + encodeURIComponent(q)),
-    reports = useRead<S["Report"][]>("/truthbench/runs");
+    reports = useRead<S["Report"][]>("/truthbench/runs"),
+    readiness = useReadiness();
   const axes = Array.from(
     new Set(Object.values(health.data?.limits ?? {}).flat()),
   ).sort();
@@ -19,7 +20,7 @@ export default function Home() {
       >
         Inspect the operating limits, evidence and cost behind each rollout.
       </Heading>
-      <ErrorText value={health.error || catalog.error || reports.error} />
+      <ErrorText value={health.error || catalog.error || reports.error || readiness.error} />
       <div className="metrics">
         <Metric
           label="Kernel status"
@@ -32,6 +33,29 @@ export default function Home() {
         <Metric label="Stored reports" value={reports.data?.length ?? "…"} />
         <Metric label="Ledger" value={health.data?.database ?? "…"} />
       </div>
+      <section className="panel readiness" aria-labelledby="readiness-heading" data-testid="platform-readiness">
+        <div className="flex justify-between gap-2">
+          <h2 id="readiness-heading">Application readiness</h2>
+          <strong className={readiness.data?.status === "ready" ? "good" : "bad"} data-testid="readiness-status">
+            {readiness.data?.status.toUpperCase() ?? "CHECKING"}
+          </strong>
+        </div>
+        {readiness.data ? (
+          <>
+            <dl className="readiness-checks">
+              {Object.entries(readiness.data.checks).map(([name, state]) => (
+                <div key={name}>
+                  <dt>{name.replaceAll("_", " ")}</dt>
+                  <dd className={state === "ready" || state === "configured" || state === "not_required" ? "good" : "bad"}>{state.replaceAll("_", " ")}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="muted" data-testid="readiness-scope">Scope: {readiness.data.scope}</p>
+          </>
+        ) : (
+          <p className="muted">Checking database and authorization configuration…</p>
+        )}
+      </section>
       <div className="grid2">
         <section className="panel">
           <h2>Fundamental limits</h2>

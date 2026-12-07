@@ -529,7 +529,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `7c6366136bfe02fc55767c73ef37f3bbfafe1a617560d84d35040a9aea6a837b` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -538,13 +538,13 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
 | `deploy/economics/tests/test_evidence_bundle.py` | `b138620c2c9e9b74d8eacb1fe58c0adfa520c0a90a9f5d65ae1d5dc3a026d896` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `7c6366136bfe02fc55767c73ef37f3bbfafe1a617560d84d35040a9aea6a837b` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
 | `deploy/economics/tests/test_latency_timestamp.py` | `d9e35a5f8a15f1cc2d30ae08d43f02f326a3962048b17894476f1d37158650aa` | `complete_source_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `7c6366136bfe02fc55767c73ef37f3bbfafe1a617560d84d35040a9aea6a837b` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/latency_timestamp.py` | `cfcd2d88642c859d1ade66f5adfcfe765a6ee88441d3bfadff67741dd906581e` | `complete_source_read` |
@@ -552,7 +552,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
 | `deploy/economics/verify_packet.py` | `40c390be39dc190097e39c6c15b9c8692332ae7eced861c3da6567b1f3ee57e0` | `complete_source_read` |
 | `deploy/economics/tests/test_verify_packet.py` | `1eca1f897bca85bec015ba45095b6c56d85913dc742c17ace1227f7af7f69a63` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `7c6366136bfe02fc55767c73ef37f3bbfafe1a617560d84d35040a9aea6a837b` | `selected_sections_read` |
 
 | Source | SHA-256 | Inspection scope |
 | `deploy/economics/tests/test_latency_freeze.py` | `a0c0a428ea2827444a6b1c45c4be1443104bee573928b33874036dea2f41c4f0` | `complete_source_read` |
@@ -561,7 +561,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/economics/latency-samples.template.json` | `eec6b22a2b9eb6bb6b91b4f70bb8ccc1d81b0cdde1beb041de6161cc1f08bc35` | `complete_source_read` |
 | `deploy/economics/tests/test_reconcile_latency.py` | `ab2d0315990a55f43d1bfdb00ea6a590c7e80b60de26b93facb96f669ff0a22f` | `complete_source_read` |
 | `deploy/economics/reconcile_latency.py` | `042feac3ac62127bd3b4b84ca92073b7aa666d275af1faac109037118d8ae3e5` | `complete_source_read` |
-| `platform/frontend/tests/e2e.spec.ts` | `809e0f0e56d5b22568c4889f7c1e17f5a0f4f26416d589181b3a02e56bbb669f` | `complete_source_read` |
+| `platform/frontend/tests/e2e.spec.ts` | `65175b0608e9cb159bde6f6a30f63a50e5ad51f370122d74260f81303a8d30a8` | `complete_source_read` |
 | `platform/frontend/src/components/Economics.tsx` | `446b8acd775977769981f6a2d519bd1c5cd277b3936ca536d0816dff908b9993` | `complete_source_read` |
 | `platform/backend/tests/test_compute_budget.py` | `f5ae6a5412d94b8939a1a8fc57b8892e077c353415833ac8353e99f85438e08a` | `complete_source_read` |
 | `platform/backend/app/responses.py` | `13a07fbcdc1949e0ad3c106f0e6a5e3dd94ed6f4854fee5348c6162f51374dd6` | `complete_source_read` |
@@ -662,7 +662,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/frontend/tests/pilot.spec.ts` | `0a249087c0d9bfad2b3c342d0f9571987c88683105f75feb19ee1eb3016da321` | `complete_source_read` |
 | `deploy/reviews/README.md` | `d4115e8eb2bfa4a5d8cdc9f3a430f9492c6fa7af5b829d61e26d35c332d3590f` | `complete_source_read` |
 | `platform/backend/tests/test_v5_governance.py` | `67a74c8077486d731ead3b7c9eec2f2bf64374b2d9c94b2cc86dc40810df6b88` | `selected_sections_read` |
-| `platform/frontend/src/lib/api.ts` | `356cff171af3738d5132ff89d4411aeb0d3f1f479b014ee27528cb8d11ddb7ab` | `complete_source_read` |
+| `platform/frontend/src/lib/api.ts` | `0703d7c6f3bd62552b26a6fa7c6c0c39a17717e2f9c7a4111b7c3ac90e01a125` | `complete_source_read` |
 | `platform/frontend/src/app/review/page.tsx` | `ab1bcdf1403a62893a740e14511865506bde37a71c42d89bbf01483294df95d0` | `complete_source_read` |
 | `platform/frontend/src/lib/schema.ts` | `0f36457853e6e317a2c0fc7b851d3399f8ef415ec09569eb7c9bf923f380ea6f` | `complete_source_read` |
 | `platform/frontend/tests/v5.spec.ts` | `f3ec9639aaf8c1ee954d048abaecb9697f202d1c52a5e387a297058244abae3b` | `selected_sections_read` |
@@ -781,7 +781,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/releases/reviewer-authorization-status-checkpoint.template.json` | `f6fde9a0e553112f6116b4930c2c7f6c357f0f369b5303d3b117024d2faf183e` | `complete_source_read` |
 | `deploy/releases/verify_reviewer_checkpoint_chain.py` | `9e7d67ba7c187edd9e8ef6d44a5109c75b221e7f5a84c91c4920a80b93c42198` | `complete_source_read` |
 | `deploy/releases/test_verify_reviewer_checkpoint_chain.py` | `52828eb5e4418870e7b70ba995e9d04f5ff522d64fcabbe55834c8b1d5cf625a` | `complete_source_read` |
-| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `0b4a24353874fcbbca6cd49699f36ff71c060d0f94a72ea6bba3ba3e1925a28f` | `selected_sections_read` |
+| `vision/NORTH-STAR-EXECUTION-STATUS.md` | `7c6366136bfe02fc55767c73ef37f3bbfafe1a617560d84d35040a9aea6a837b` | `selected_sections_read` |
 | `deploy/economics/reconcile.py` | `a1a8262162ee39adf03030cf7b5290cc78340fc9d83900371382ad26c01ad8b1` | `selected_sections_read` |
 | `deploy/economics/tests/test_reconcile.py` | `2ef13606c584791ea71820ab5bc03808b36485a1581f05597e7d8fd42adf5c35` | `selected_sections_read` |
 | `deploy/economics/README.md` | `01f71e84a8042391f2c2a2bf601491f7d9ec9d00f7c89459b6eed7e9ed88a8fa` | `complete_source_read` |
@@ -1101,3 +1101,12 @@ The recovery form now parses each episode input as JSON and requires an array be
 
 | `platform/frontend/src/app/fleet/page.tsx` | `57225798f697cc381f86c6e9388f217190b5896c65a75c42b291fcd34d5f2102` | `complete_source_read` |
 | `platform/frontend/tests/fleet.spec.ts` | `7b4993222cf699a7254e94c98cf599dc5e5eeecfd787c2270227db22e773c41a` | `complete_source_read` |
+
+
+### 6.196 Surface backend readiness in the cockpit
+
+The command-center dashboard now reads the backend `/api/v1/ready` response and displays its component checks, overall ready state, and declared scope. A 503 readiness response is parsed as diagnostic state so PostgreSQL or authorization failures appear as `NOT_READY` with their checks rather than disappearing behind a generic HTTP error. Desktop and mobile browser acceptance checks the live backend response and its explicit limitation that physical readiness is not covered, plus a simulated 503 payload that verifies database and authorization failures remain visible. Full local platform acceptance passes: 303 backend tests (9 skipped), production frontend build, live API smoke checks, and 46 Playwright cases. Hosted run 637 is validating the preceding integrated recovery milestone; this cockpit change is not yet included in hosted CI. The display reports only the existing narrow application check and does not establish worker, device, reviewer, partner, or physical readiness.
+
+| `platform/frontend/src/app/page.tsx` | `f68998b8e27fc247a5b4f4329957a733fd68c09e616fd2c8993472124069f8de` | `complete_source_read` |
+| `platform/frontend/src/lib/api.ts` | `0703d7c6f3bd62552b26a6fa7c6c0c39a17717e2f9c7a4111b7c3ac90e01a125` | `complete_source_read` |
+| `platform/frontend/tests/e2e.spec.ts` | `65175b0608e9cb159bde6f6a30f63a50e5ad51f370122d74260f81303a8d30a8` | `complete_source_read` |
