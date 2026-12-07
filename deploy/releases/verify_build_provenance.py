@@ -135,7 +135,7 @@ def verify_build_provenance(
 
     identity = f"https://github.com/{repository}/{workflow}@refs/heads/main"
     provenance_raw = _verify_with_cosign(
-        image_ref, "slsaprovenance", identity, cosign=cosign, runner=runner,
+        image_ref, "slsaprovenance1", identity, cosign=cosign, runner=runner,
     )
     sbom_raw = _verify_with_cosign(
         image_ref, "cyclonedx", identity, cosign=cosign, runner=runner,

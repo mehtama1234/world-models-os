@@ -48,7 +48,7 @@ def statements(commit=COMMIT, run_id="12345", image_digest=IMAGE_DIGEST, sbom=SB
         "predicateType": "https://cyclonedx.org/bom",
         "predicate": sbom,
     }
-    return {"slsaprovenance": envelope(provenance), "cyclonedx": envelope(sbom_statement)}
+    return {"slsaprovenance1": envelope(provenance), "cyclonedx": envelope(sbom_statement)}
 
 
 class VerifyBuildProvenanceTests(unittest.TestCase):
@@ -113,7 +113,7 @@ class VerifyBuildProvenanceTests(unittest.TestCase):
         sbom_attestation_path = Path(self.temp.name) / "verified-sbom-attestation.json"
         data = statements()
         self.run_verify(data, response_paths=(provenance_path, sbom_attestation_path))
-        self.assertEqual(provenance_path.read_bytes(), data["slsaprovenance"])
+        self.assertEqual(provenance_path.read_bytes(), data["slsaprovenance1"])
         self.assertEqual(sbom_attestation_path.read_bytes(), data["cyclonedx"])
         with self.assertRaisesRegex(ValueError, "must not overwrite"):
             self.run_verify(data, response_paths=(provenance_path, sbom_attestation_path))

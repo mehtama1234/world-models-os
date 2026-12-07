@@ -647,7 +647,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `platform/backend/app/engines/fleet.py` | `fc2c8643dc124790c4ddaed272b393d5f9c2cfb7a098ff8b67337af987c72eb1` | `selected_sections_read` |
 | `platform/backend/app/main.py` | `9130d4a69dfa3e735b9559e6c5efe8e7e6478b8bb3e681532d54458db6db7894` | `selected_sections_read` |
 | `platform/backend/tests/test_fleet.py` | `16b68738988517111fbaa0a3d55ed2ed2204dff7a9c854bd42d6c99ae2de6686` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `1c49df978b40d181e307d5bd8775089e2c00cd870af1d10e336dfbd109417c8e` | `selected_sections_read` |
+| `.github/workflows/worldos-ci.yml` | `08eef6be57bb8f7ad7c8796abd047ca88482e86188672598daa62f041ef7c77b` | `selected_sections_read` |
 | `deploy/production/README.md` | `f660afbf07895ba2841c36308e55233c31d3ffed5732ab1cb552d41181ec195a` | `complete_source_read` |
 | `platform/backend/tests/test_pilot.py` | `11016f24e044980cff2d3caab198391d5a74325e866cf7d1296a27eed159e4a6` | `complete_source_read` |
 | `platform/backend/tests/test_pilot_sampling.py` | `f479d7deda29fb00d3e246f7d6cdc0bb7b2f46a1f7610c364965a68656c12cd2` | `complete_source_read` |
@@ -688,8 +688,8 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/database/protected_backup.py` | `6c97ae6329c18ef6af9ec3636f401690b35be918e20771b8ecd163aab7659d3f` | `complete_source_read` |
 | `deploy/database/test_protected_backup.py` | `64376fc99e92443dfa926cd525dada9f8b1bd31f17bd3d4d0edf022124793af7` | `complete_source_read` |
 | `platform/backend/scripts/verify_postgres_backup.sh` | `11e0b149e49fe156b74835583d089fdf98587f4d67e639310fda69ae0cfd2396` | `complete_source_read` |
-| `deploy/releases/verify_build_provenance.py` | `204f62d0f99e0a5f7c5e625dfdf74351d25394299d8d5dfc1220c398eefb17cc` | `complete_source_read` |
-| `deploy/releases/test_verify_build_provenance.py` | `720a54976b65434c6d2383f6ea72bb1790c537397bc368776bffc35747a2d15a` | `complete_source_read` |
+| `deploy/releases/verify_build_provenance.py` | `8263a709b94a6707fcbe68986feb4c3a7af4b13a8349727c0784ef23d55b4dda` | `complete_source_read` |
+| `deploy/releases/test_verify_build_provenance.py` | `fe9ed96f81771215fcddbc133ccf508c2aaff03331b6a55d2f97781a1af7eb6d` | `complete_source_read` |
 | `deploy/releases/test_release_publication_workflow.py` | `ec5f7bd13240273403094fbcfbf7d059baa7e3a842dd87ee0fd6bd0f0b58a355` | `complete_source_read` |
 | `deploy/releases/test_create_slsa_predicate.py` | `5d38637cef41a9e0bc45fb597ab357f5fea763ad4f8cc6843295dfcd5c7bb01a` | `complete_source_read` |
 | `deploy/releases/create_slsa_predicate.py` | `ab2ee6d61ddecdfe67222a929ff154c9c3f4e23be274115f8656a5eaa510ef18` | `complete_source_read` |
@@ -738,7 +738,7 @@ Fleet deployment IDs are 81 characters (`fleet_deployment_` plus a 64-character 
 | `deploy/production/test_collect_runtime_monitoring.py` | `e3d2b8747e19f32e6658833ec114343d754d4de1ae48beaf90e4781d7abb4d89` | `complete_source_read` |
 | `deploy/production/test_monitoring_mtls_overlay.py` | `ae3dae5a4bb3f9e3728cfaa7c7f3187ecca5341a8bce5f430ea3d64d83d96a31` | `complete_source_read` |
 | `deploy/production/alertmanager.yml.example` | `34304dbb51fe85fb30c92112daa335cc634290313a04719d3e9dc47755536859` | `complete_source_read` |
-| `.github/workflows/worldos-ci.yml` | `1c49df978b40d181e307d5bd8775089e2c00cd870af1d10e336dfbd109417c8e` | `complete_source_read` |
+| `.github/workflows/worldos-ci.yml` | `08eef6be57bb8f7ad7c8796abd047ca88482e86188672598daa62f041ef7c77b` | `complete_source_read` |
 | `platform/backend/app/routers/reviews.py` | `10aff2c7cc1843b1d3511e1c6d238d4b212df1d4046a3e4107d1933ed404e8b8` | `complete_source_read` |
 | `platform/backend/app/workers/cosmo_http_worker.py` | `de73509e70c26ffa0061dd50d414a89e381bd1f2c2646d122546771586fb38ad` | `complete_source_read` |
 | `platform/backend/app/engines/adapters.py` | `56f354c7811fed64d0857e5c52e2cca37f11de3f289159a04a4850e11385fa6f` | `selected_sections_read` |

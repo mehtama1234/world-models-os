@@ -604,7 +604,7 @@ jobs:
           IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
-          cosign attest --yes --type slsaprovenance \
+          cosign attest --yes --type slsaprovenance1 \
             --predicate "$RUNNER_TEMP/worldos-release-image-provenance.json" "$image_ref"
           cosign attest --yes --type cyclonedx \
             --predicate "$RUNNER_TEMP/worldos-release-image-sbom.cdx.json" "$image_ref"
@@ -614,7 +614,7 @@ jobs:
           FRONTEND_IMAGE_DIGEST: ${{ steps.publish-frontend.outputs.digest }}
         run: |
           frontend_image_ref="$FRONTEND_IMAGE_NAME@$FRONTEND_IMAGE_DIGEST"
-          cosign attest --yes --type slsaprovenance \
+          cosign attest --yes --type slsaprovenance1 \
             --predicate "$RUNNER_TEMP/worldos-release-image-provenance.json" "$frontend_image_ref"
           cosign attest --yes --type cyclonedx \
             --predicate "$RUNNER_TEMP/worldos-release-frontend-image-sbom.cdx.json" "$frontend_image_ref"
