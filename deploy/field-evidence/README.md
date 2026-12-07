@@ -187,6 +187,34 @@ python3 deploy/field-evidence/trial_evidence_archive.py \
 
 Replay requires principal names and policy digest pins supplied from the partner's governed configuration, independently of the archive. It checks the exact archive inventory and digests, rebuilds the trial chain in a private temporary directory, re-verifies every episode-audit attestation and the bundle seal, then emits a deterministic report. The archive has bounded member and total sizes and rejects duplicate, reordered, compressed, symlink, traversal, or digest-mismatched members. `PASS` remains an internal consistency result; it does not prove who signed, where source data originated, whether physical outcomes are true or representative, or whether the archive has been retained off-host. Keep the policies and archive in the partner's governed evidence boundary; CI fixtures are synthetic.
 
+## Prepare a field archive retention and restore handoff
+
+The retention helper initializes a `NOT_RUN` record from a trial archive that replays under the four caller-pinned signer principals and policies; the generated structure is documented in [`trial-archive-retention-record.template.json`](trial-archive-retention-record.template.json). After the partner stores the archive, restores its exact immutable version to a separate target, and captures minimized provider, access-policy, and restore evidence, fill the record's destination, protection, policy, restore, operator, and evidence fields. Keep those captures in an existing private mode-0700 directory and use relative file paths:
+
+```bash
+python3 deploy/field-evidence/trial_archive_retention.py \
+  --initialize \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --record /secure/governed/study/trial-archive-retention.json \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+
+python3 deploy/field-evidence/trial_archive_retention.py \
+  --archive /secure/governed/study/trial-evidence-archive.zip \
+  --restored-archive /secure/governed/study/restore/trial-evidence-archive.zip \
+  --record /secure/governed/study/trial-archive-retention.json \
+  --evidence-root /secure/governed/study/retention-captures \
+  --report-out /secure/governed/study/trial-archive-retention-report.json \
+  --auditor-principal partner-source-auditor \
+  --auditor-policy-sha256 GOVERNED_EPISODE_AUDITOR_ALLOWLIST_SHA256 \
+  --seal-principal partner-evidence \
+  --seal-policy-sha256 GOVERNED_PARTNER_EVIDENCE_ALLOWLIST_SHA256
+```
+
+The verifier replays both source and retrieved archives, compares their exact bytes, checks the declared version, protection window, and capture digests, and emits `READY_FOR_INDEPENDENT_REVIEW` only when the handoff fields are complete. The captures and record remain operator-supplied assertions. Even a ready report sets provider authenticity, off-host retention, operator identity, reviewer identity, and physical-evidence authenticity to false; it is not a storage-provider check or a qualified human review. Incomplete records remain `NOT_RUN`.
+
 ## Audit a frozen pilot field sample offline
 
 After the comparison arms are complete and a pilot report receipt has been sealed, save the exact response from `GET /api/v1/picking/pilots/{pilot_id}/receipts/{receipt_id}` inside the partner's governed evidence boundary. Export the sampled run references, mapping each opportunity to its saved observation or leaving it explicitly `MISSING`:

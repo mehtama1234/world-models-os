@@ -1,0 +1,41 @@
+{
+  "schema": "worldos-trial-archive-retention/v1",
+  "decision": "NOT_RUN",
+  "archive_source": {
+    "sha256": null,
+    "size_bytes": null,
+    "study_ref": null,
+    "auditor_principal": null,
+    "auditor_policy_sha256": null,
+    "seal_principal": null,
+    "seal_policy_sha256": null
+  },
+  "destination": {
+    "provider_ref": null,
+    "object_ref": null,
+    "version_ref": null,
+    "sha256": null,
+    "size_bytes": null
+  },
+  "protection": {
+    "server_side_encrypted": false,
+    "versioning_enabled": false,
+    "lock_mode": null,
+    "retain_until_utc": null
+  },
+  "policy": {
+    "minimum_retention_days": 30,
+    "access_policy_ref": null
+  },
+  "restore": {
+    "target_ref": null,
+    "started_utc": null,
+    "completed_utc": null,
+    "retrieved_sha256": null
+  },
+  "operator": {
+    "principal": null,
+    "observed_utc": null
+  },
+  "evidence": []
+}
