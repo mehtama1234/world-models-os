@@ -123,6 +123,58 @@ class EconomicsBundleTests(unittest.TestCase):
         self.assertEqual(report["latency_source_reconciliation"][0]["end_to_end_ms"]["p95"], "20.000")
         self.assertFalse(report["latency_source_reconciliation"][0]["source_authenticity_verified"])
 
+    def test_timestamp_and_crl_survive_signed_portable_bundle_replay(self):
+        case = self.packet_case
+        case._add_latency_source()
+        tsa_fixture = importlib.import_module("test_latency_timestamp").LatencyTimestampTests
+        tsa_fixture.setUpClass()
+        self.addCleanup(tsa_fixture.tearDownClass)
+        fixture = tsa_fixture("test_pinned_crl_is_checked_at_timestamp_time")
+        freeze_bytes = (case.evidence / "latency-freeze.json").read_bytes()
+        token_bytes = fixture.make_token(freeze_bytes)
+        artifacts = {
+            "timestamp_ref": ("governed://example/latency-timestamp", "latency.tsr", token_bytes),
+            "trust_ref": ("governed://example/tsa-trust", "tsa-root.pem", tsa_fixture.cert_bytes),
+            "crl_ref": ("governed://example/tsa-crl", "tsa.crl", tsa_fixture.crl_bytes),
+            "signer_ref": ("governed://example/tsa-signer", "tsa-signer.pem", tsa_fixture.tsa_cert.read_bytes()),
+        }
+        row = case.measurement["latency_records"][0]
+        row.update({
+            "timestamp_token_ref": artifacts["timestamp_ref"][0],
+            "timestamp_token_sha256": hashlib.sha256(token_bytes).hexdigest(),
+            "tsa_certificate_ref": artifacts["trust_ref"][0],
+            "tsa_certificate_sha256": hashlib.sha256(tsa_fixture.cert_bytes).hexdigest(),
+            "tsa_crl_ref": artifacts["crl_ref"][0],
+            "tsa_crl_sha256": hashlib.sha256(tsa_fixture.crl_bytes).hexdigest(),
+            "tsa_signer_certificate_ref": artifacts["signer_ref"][0],
+            "tsa_signer_certificate_sha256": hashlib.sha256(artifacts["signer_ref"][2]).hexdigest(),
+        })
+        manifest_entries = list(case.latency_manifest_entries)
+        for ref, path, data in artifacts.values():
+            (case.evidence / path).write_bytes(data)
+            manifest_entries.append({"source_ref": ref, "path": path})
+        case.measurement_bytes = case._json_bytes(case.measurement)
+        packet, _, _ = bundle_module.verify_packet.build_packet(
+            case.measurement_bytes,
+            case._json_bytes({"schema_version": 1, "source_artifacts": manifest_entries}),
+            case.evidence,
+            "cost-preparer",
+        )
+        case.packet_bytes = packet
+        case.packet_path.write_bytes(packet)
+        case.packet_signature = case._sign(
+            packet, case.preparer_key, bundle_module.verify_packet.PACKET_NAMESPACE, "timestamp-crl-bundle",
+        )
+        (case.root / "review.signed.sig").unlink(missing_ok=True)
+        self.assertion_bytes, self.assertion_path, self.review_signature = case._review()
+        self._export(self.bundle_path)
+        report = self._verify(self.bundle_path)
+        timestamp = report["latency_source_reconciliation"][0]["timestamp_report"]
+        self.assertTrue(timestamp["timestamp_signature_verified"])
+        self.assertTrue(timestamp["message_imprint_matches_freeze"])
+        self.assertEqual("CHECKED_NOT_REVOKED_AT_TOKEN_TIME", timestamp["revocation_status"])
+        self.assertEqual(11, report["source_artifact_count"])
+
     def test_cli_exports_and_restores_the_portable_archive(self):
         case = self.packet_case
         measurement = self._measurement_path()
