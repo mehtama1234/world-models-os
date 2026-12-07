@@ -76,8 +76,11 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(checkpoint_key)], check=True)
         authority_public = Path(str(authority_key) + ".pub").read_text().split()
         checkpoint_public = Path(str(checkpoint_key) + ".pub").read_text().split()
-        authority_signers = root / "qualification-authority-keys"
-        checkpoint_signers = root / "status-approvers.keys"
+        status_root, checkpoint_root = root / "status-source", root / "checkpoint-source"
+        status_root.mkdir()
+        checkpoint_root.mkdir()
+        authority_signers = status_root / "allowed-signers"
+        checkpoint_signers = checkpoint_root / "allowed-signers"
         authority_signers.write_text(f"qualification-authority {authority_public[0]} {authority_public[1]}\n")
         checkpoint_signers.write_text(f"checkpoint-approver {checkpoint_public[0]} {checkpoint_public[1]}\n")
         authority_policy_sha = hashlib.sha256(authority_signers.read_bytes()).hexdigest()
@@ -93,7 +96,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             "worldos-reviewer-authorization-v1", str(credential)], check=True, capture_output=True)
         credential_signature = Path(str(credential) + ".sig")
 
-        prior_status = root / "historical-reviewer-status.json"
+        prior_status = status_root / "prior.json"
         prior_status.write_text(json.dumps({"schema_version": 1, "status_id": "reviewer-status-0", "sequence": 1,
             "previous_status_sha256": None, "issued_utc": "2026-12-07T10:30:00Z",
             "valid_until_utc": "2026-12-07T11:30:00Z", "revoked_credentials": []},
@@ -103,7 +106,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         prior_status_signature = Path(str(prior_status) + ".sig")
         prior_status_sha = hashlib.sha256(prior_status.read_bytes()).hexdigest()
 
-        status = root / "reviewer-status-current.json"
+        status = status_root / "current.json"
         status.write_text(json.dumps({"schema_version": 1, "status_id": "reviewer-status-1", "sequence": 2,
             "previous_status_sha256": prior_status_sha, "issued_utc": "2026-12-07T11:30:00Z",
             "valid_until_utc": "2026-12-07T12:30:00Z", "revoked_credentials": []},
@@ -112,7 +115,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             "worldos-reviewer-authorization-status-v1", str(status)], check=True, capture_output=True)
         status_signature = Path(str(status) + ".sig")
         status_sha = hashlib.sha256(status.read_bytes()).hexdigest()
-        status_history = root / "status-governance-history.json"
+        status_history = status_root / "history.json"
         status_history.write_text(json.dumps({"schema_version": 1, "history_id": "reviewer-status-history-1",
             "qualification_authority_principal": "qualification-authority", "statuses": [{
                 "status": prior_status.name, "signature": prior_status_signature.name,
@@ -124,7 +127,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             sort_keys=True, indent=2) + "\n")
         status_history_sha = hashlib.sha256(status_history.read_bytes()).hexdigest()
 
-        prior_checkpoint = root / "earlier-status-checkpoint.json"
+        prior_checkpoint = checkpoint_root / "prior.json"
         prior_checkpoint.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "reviewer-checkpoint-0",
             "minimum_sequence": 1, "previous_checkpoint_sha256": None,
             "authority_allowed_signers_sha256": authority_policy_sha,
@@ -136,7 +139,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(checkpoint_key), "-n",
             "worldos-reviewer-authorization-status-checkpoint-v1", str(prior_checkpoint)], check=True, capture_output=True)
 
-        checkpoint = root / "approved-status-floor.json"
+        checkpoint = checkpoint_root / "current.json"
         checkpoint.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "reviewer-checkpoint-1",
             "minimum_sequence": 2, "previous_checkpoint_sha256": prior_checkpoint_sha,
             "authority_allowed_signers_sha256": authority_policy_sha,
@@ -147,7 +150,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         checkpoint_signature = Path(str(checkpoint) + ".sig")
         subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(checkpoint_key), "-n",
             "worldos-reviewer-authorization-status-checkpoint-v1", str(checkpoint)], check=True, capture_output=True)
-        checkpoint_history = root / "approver-history.json"
+        checkpoint_history = checkpoint_root / "history.json"
         checkpoint_history.write_text(json.dumps({"schema_version": 1, "history_id": "reviewer-checkpoint-history-1",
             "qualification_authority_principal": "qualification-authority", "checkpoints": [{
                 "checkpoint": prior_checkpoint.name, "signature": prior_checkpoint_signature.name,
@@ -191,12 +194,14 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
         self.assertFalse(verified["reviewer_qualification_verified"])
         with zipfile.ZipFile(bundle) as archive:
             self.assertTrue(set(AUTH_FILE_MEMBERS.values()).issubset(archive.namelist()))
-            self.assertIn("authorization/historical-reviewer-status.json", archive.namelist())
-            self.assertIn("authorization/earlier-status-checkpoint.json", archive.namelist())
+            self.assertIn("authorization/status-history/prior.json", archive.namelist())
+            self.assertIn("authorization/checkpoint-history/prior.json", archive.namelist())
+            self.assertNotEqual(archive.read("authorization/status-history/prior.json"),
+                archive.read("authorization/checkpoint-history/prior.json"))
         incomplete = self.capture.parent / "authorized-incomplete-bundle.zip"
         with zipfile.ZipFile(bundle, "r") as source, zipfile.ZipFile(incomplete, "w", zipfile.ZIP_STORED) as target:
             for info in source.infolist():
-                if info.filename != "authorization/status-history.json":
+                if info.filename != AUTH_FILE_MEMBERS["status_history"]:
                     target.writestr(info, source.read(info.filename))
         with self.assertRaisesRegex(ValueError, "incomplete authorization chain inventory"):
             verify_bundle(bundle_path=incomplete, trust=self.trust, reviewer_principal=self.reviewer,
@@ -207,7 +212,7 @@ class TrialArchiveRecheckBundleTests(unittest.TestCase):
             manifest = json.loads(source.read("manifest.json"))
             contents = {info.filename: source.read(info.filename) for info in source.infolist()
                 if info.filename != "manifest.json"}
-        history_member = "authorization/status-history.json"
+        history_member = AUTH_FILE_MEMBERS["status_history"]
         contents[history_member] += b" "
         for item in manifest["members"]:
             if item["path"] == history_member:

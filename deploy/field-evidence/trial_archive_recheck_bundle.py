@@ -42,8 +42,8 @@ AUTH_FILE_MEMBERS = {
     "checkpoint": "authorization/checkpoint.json",
     "checkpoint_signature": "authorization/checkpoint.sig",
     "checkpoint_allowed_signers": "authorization/checkpoint-allowed-signers",
-    "checkpoint_history": "authorization/checkpoint-history.json",
-    "status_history": "authorization/status-history.json",
+    "checkpoint_history": "authorization/checkpoint-history/history.json",
+    "status_history": "authorization/status-history/history.json",
     "status": "authorization/status.json",
     "status_signature": "authorization/status.sig",
 }
@@ -126,6 +126,7 @@ def _authorization_history_references(raw: bytes, *, kind: str) -> set[str]:
     if not isinstance(entries, list) or not 1 <= len(entries) <= 1000:
         raise RetentionError("portable reviewer authorization history entries are invalid")
     result = set()
+    history_directory = f"authorization/{kind}-history"
     for entry in entries:
         if not isinstance(entry, dict):
             raise RetentionError("portable reviewer authorization history entry is invalid")
@@ -133,7 +134,7 @@ def _authorization_history_references(raw: bytes, *, kind: str) -> set[str]:
             relative = entry.get(field)
             if not isinstance(relative, str) or not _safe_name(relative):
                 raise RetentionError("portable reviewer authorization history paths must be safe relative names")
-            result.add(f"authorization/{relative}")
+            result.add(f"{history_directory}/{relative}")
     return result
 
 
@@ -145,7 +146,7 @@ def _authorization_history_members(authorization: dict[str, Any],
         references = _authorization_history_references(members[manifest_member], kind=kind)
         history_path = Path(authorization[name])
         for member in references:
-            relative = member.removeprefix("authorization/")
+            relative = member.removeprefix(f"authorization/{kind}-history/")
             content = read_bounded_regular_file(history_path.parent / relative, MAX_MEMBER_BYTES,
                 f"reviewer authorization history member {relative}")
             existing = members.get(member, result.get(member))
@@ -321,9 +322,9 @@ def verify_bundle(*, bundle_path: Path, trust: dict[str, str], reviewer_principa
         if not auth_members.issubset(members):
             raise RetentionError("portable recheck bundle has an incomplete authorization chain inventory")
         expected_names.update(auth_members)
-        for name, kind in (("checkpoint-history", "checkpoint"), ("status-history", "status")):
+        for name, kind in (("checkpoint_history", "checkpoint"), ("status_history", "status")):
             expected_names.update(_authorization_history_references(
-                members[f"authorization/{name}.json"], kind=kind))
+                members[AUTH_FILE_MEMBERS[name]], kind=kind))
     if set(members) != expected_names:
         raise RetentionError("portable recheck bundle has missing or unexpected members")
     inventory = [{"path": name, "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content)}
