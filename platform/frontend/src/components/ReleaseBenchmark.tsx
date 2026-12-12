@@ -5,16 +5,16 @@ import { useRead } from "@/lib/api";
 import { ErrorText } from "./Shell";
 import { base } from "@/lib/api";
 
-type Score = {
+export type Score = {
   budget_pairs: number; strategy: string; conclusive: number; spent_pairs: number;
   misses: number; unnecessary_holds: number; loss: number;
 };
-type Report = {
+export type Report = {
   scores: Score[]; panels: {oracle: string}[]; sha256: string;
   protocol: {panel_size: number; allowed_failed_pairs: number; miss_cost: number; unnecessary_hold_cost: number};
 };
-type Site = { site: string; eligible: number; unused_sessions: string[] } & Pick<Report, "panels" | "scores">;
-type Transfer = { sites: Site[]; scores: Score[]; hold_count: number; release_count: number };
+export type Site = { site: string; eligible: number; unused_sessions: string[] } & Pick<Report, "panels" | "scores">;
+export type Transfer = { sites: Site[]; scores: Score[]; hold_count: number; release_count: number };
 
 export default function ReleaseBenchmark() {
   const [cap, setCap] = useState(2);
