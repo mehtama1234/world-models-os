@@ -17,10 +17,10 @@ Open **/picking** in the [WorldOS cockpit](platform/README.md) to compare two RT
   - [`contracts/api-fixtures.json`](vision/contracts/api-fixtures.json) — Canonical API request/response fixtures & starter sandbox templates
   - [`CODEX-HANDOFF-SPEC.md`](vision/CODEX-HANDOFF-SPEC.md) — Milestones 1–3 build spec & copy-paste Codex handoff prompt
   - [`verify_platform.sh`](vision/verify_platform.sh) — Executable end-to-end acceptance gate
-- **[papers/](papers/)** — 18 SHA-256-pinned World Models papers/systems ([`findings-ledger.json`](papers/findings-ledger.json)) + 4 Engineering Trade-Off Matrices ([`CATALOG.md`](papers/CATALOG.md)).
-- **[labs/](labs/)** — 8 deterministic, pure-Python Zero-GPU verification kernels (`lab01`..`lab08`) verifying the platform's core causal mechanisms.
+- **[papers/](papers/)** — 20 SHA-256-pinned World Models papers/systems (18 pinned to sources kept outside this repo) ([`findings-ledger.json`](papers/findings-ledger.json)) + 4 Engineering Trade-Off Matrices ([`CATALOG.md`](papers/CATALOG.md)).
+- **[labs/](labs/)** — 8 deterministic, pure-Python Zero-GPU demonstration kernels (`lab01`..`lab08`) illustrating the platform's core causal mechanisms; `run_all_labs.py` prints PASS when a lab runs (the labs contain no assertions) and rewrites `data/exports/lab-verification-results.json`.
 - **[courses/](courses/)** — Linked first-principles course anchors (starting with [UPenn CIS 6280: World Models](courses/upenn-cis6280.md)).
-- **`platform/`** — Target full-stack implementation directory (`backend/` + `frontend/`, built per [`vision/CODEX-HANDOFF-SPEC.md`](vision/CODEX-HANDOFF-SPEC.md)).
+- **`platform/`** — Full-stack implementation (`backend/` + `frontend/`, built per [`vision/CODEX-HANDOFF-SPEC.md`](vision/CODEX-HANDOFF-SPEC.md)).
 
 ## Quick Verification
 ```bash

@@ -574,7 +574,7 @@ Added an operator CLI to create a SHA-256 RFC 3161 request from validated exact 
 | `deploy/releases/verify_monitoring_semantics.py` | `22ba271e7a4bd7495fcfbccc3f9dc3f0cf01b0fbf4e3adcdab649cebb7b4da6b` | `complete_source_read` |
 | `deploy/releases/test_verify_monitoring_semantics.py` | `f4ad3c02e22ee9f19a1a4e14cfa7e08ff095016dbf1a6a81411ce473b4baaf29` | `complete_source_read` |
 | `deploy/production/monitoring_live_reconciliation_acceptance.py` | `f9b8244a7edf39b86d9936910c3b5a5b90ba51b7d2f3778f907c506b51e89397` | `complete_source_read` |
-| `AGENTS.md` | `fd9b953b7c6204152897cfff85c65d4dc48873fd65ae8c5f2b17f0f94a1a8f34` | `complete_source_read` |
+| `AGENTS.md` | `4df030b4bfb1b5a5416bd6c699786c4afeba6107217fef75075ed22301be8777` | `complete_source_read` |
 | `vision/NORTH-STAR-VISION.md` | `c340a21bee101c416845f19e593a21c22b6832b0450157dca7f75ac4c58dd2b4` | `complete_source_read` |
 | `vision/SYSTEM-DESIGN-ARCHITECTURE.md` | `2c3be4f38954aebfba61384afbd98f6547e166a973f8ffc8c21a0fcc2edf7c9c` | `complete_source_read` |
 | `vision/ADRS-AND-EXTENSION-CHARTER.md` | `aa53995f8c852a61987b5a8e555a9047c35c06026aadf153d84d6086068988d8` | `complete_source_read` |
