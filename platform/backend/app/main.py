@@ -40,6 +40,7 @@ from .routers import (
     retrain,
     loop,
     audit,
+    verification,
 )
 
 
@@ -273,5 +274,6 @@ for module in (
     retrain,
     loop,
     audit,
+    verification,
 ):
     app.include_router(module.router, prefix="/api/v1")
