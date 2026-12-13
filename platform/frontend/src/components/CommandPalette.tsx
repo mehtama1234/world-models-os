@@ -40,6 +40,7 @@ export const WORKSPACE_NAV_GROUPS: NavGroup[] = [
       { href: "/picking", label: "Picking cell" },
       { href: "/episodes", label: "Evidence intake" },
       { href: "/wam", label: "Runtime monitor" },
+      { href: "/wam-verify", label: "WAM Verify" },
       { href: "/fleet", label: "Fleet rollout" },
       { href: "/workers", label: "Worker mesh" },
       { href: "/pilot", label: "Pilot & field audit" },
