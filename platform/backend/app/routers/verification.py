@@ -1,4 +1,4 @@
-"""REST endpoints for Online Render-and-Compare geometric residual verification."""
+"""REST endpoints for Online Render-and-Compare and DriveMoT WAM deployment verification."""
 
 from fastapi import APIRouter
 from pydantic import Field
@@ -11,6 +11,11 @@ from ..engines.render_compare import (
     DEFAULT_MIN_PSNR_DB,
     DEFAULT_MIN_SSIM,
     evaluate_online_stream,
+)
+from ..engines.wam_pruning_gate import (
+    DEFAULT_MIN_CORRUPTED_RETENTION_RATIO,
+    DEFAULT_RENDER_COMPARE_VERDICT,
+    evaluate_wam_deployment_gate,
 )
 from ..schemas import Contract
 
@@ -33,6 +38,23 @@ class RenderCompareStreamRequest(Contract):
     min_psnr_db: float = Field(DEFAULT_MIN_PSNR_DB, ge=0.0, le=100.0)
     min_ssim: float = Field(DEFAULT_MIN_SSIM, ge=0.0, le=1.0)
     max_pose_deg: float = Field(DEFAULT_MAX_POSE_DEG, gt=0.0, le=180.0)
+
+
+class WamDeploymentGateRequest(Contract):
+    model_id: str = Field(min_length=1, max_length=120)
+    expert_pruned_at_export: bool
+    teacher_type: str = Field(min_length=1, max_length=120)
+    backbone_latency_ms: float = Field(ge=0.0, le=60000.0)
+    expert_tax_ms: float = Field(ge=0.0, le=60000.0)
+    control_budget_ms: float = Field(gt=0.0, le=60000.0)
+    navhard_epdms_clean: float = Field(gt=0.0, le=100.0)
+    navhard_epdms_corrupted: float = Field(ge=0.0, le=100.0)
+    min_corrupted_retention_ratio: float = Field(
+        DEFAULT_MIN_CORRUPTED_RETENTION_RATIO, gt=0.0, le=1.0
+    )
+    render_compare_verdict: str = Field(
+        DEFAULT_RENDER_COMPARE_VERDICT, min_length=1, max_length=64
+    )
 
 
 @router.post("/render-compare")
@@ -58,3 +80,28 @@ def verify_render_compare(req: RenderCompareStreamRequest) -> dict:
 def list_render_compare_verifications(limit: int = 50) -> list[dict]:
     with db.engine.connect() as conn:
         return db.recent(conn, "render_compare", limit=max(1, min(200, limit)))
+
+
+@router.post("/wam-gate")
+def verify_wam_deployment_gate(req: WamDeploymentGateRequest) -> dict:
+    inputs = req.model_dump()
+    result = evaluate_wam_deployment_gate(
+        model_id=req.model_id,
+        expert_pruned_at_export=req.expert_pruned_at_export,
+        teacher_type=req.teacher_type,
+        backbone_latency_ms=req.backbone_latency_ms,
+        expert_tax_ms=req.expert_tax_ms,
+        control_budget_ms=req.control_budget_ms,
+        navhard_epdms_clean=req.navhard_epdms_clean,
+        navhard_epdms_corrupted=req.navhard_epdms_corrupted,
+        min_corrupted_retention_ratio=req.min_corrupted_retention_ratio,
+        render_compare_verdict=req.render_compare_verdict,
+    )
+    with db.engine.begin() as conn:
+        return db.save(conn, "wam_gate", "gate_id", inputs, result)
+
+
+@router.get("/wam-gate")
+def list_wam_deployment_gates(limit: int = 50) -> list[dict]:
+    with db.engine.connect() as conn:
+        return db.recent(conn, "wam_gate", limit=max(1, min(200, limit)))
