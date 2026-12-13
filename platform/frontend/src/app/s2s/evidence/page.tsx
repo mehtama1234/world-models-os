@@ -30,7 +30,7 @@ export default function S2SEvidence() {
       <div className="wrap">
         <p className="eyebrow">Sheet 04 · evidence</p>
         <h1 style={{ marginTop: 10, maxWidth: "26ch" }}>
-          <Accent text="Every number, with its line. *One doc claim is still open; three were corrected.*" />
+          <Accent text="Every number, with its line. *None is still open; four doc claims were corrected.*" />
         </h1>
         <p className="lead">
           Pick a row to see the quote. Code constants are solid; numbers only in docs are dotted; numbers re-run here are

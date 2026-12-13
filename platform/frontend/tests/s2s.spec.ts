@@ -76,12 +76,11 @@ test("s2s how it works: opening a step moves the rust focus to its part", async 
 
 test("s2s evidence: every number carries a file and line, conflicts explain themselves", async ({ page }) => {
   await page.goto("/s2s/evidence");
-  await expect(page.locator("tbody tr")).toHaveCount(17);
-  await expect(page.getByTestId("s2s-corrected").locator("li")).toHaveCount(3);
-  await page.getByRole("button", { name: /Packet tooling/ }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(16);
+  await expect(page.getByTestId("s2s-corrected").locator("li")).toHaveCount(4);
+  await page.getByRole("button", { name: /Physical-hours reduction actually achieved/ }).click();
   const ins = page.locator("#ins");
-  await expect(ins).toContainText("missing");
-  await expect(ins).toContainText("Source: AGENTS.md:35");
+  await expect(ins).toContainText("Source: vision/PICKING-REPLAY.md:94");
   expect(await noOverflow(page)).toBe(true);
 });
 

@@ -289,15 +289,6 @@ export const CLAIMS: Claim[] = [
   "quote": "Across 55 matched hardware pairs, the candidate failed 51 tasks. On 47 of those tasks the incumbent al…"
  },
  {
-  "id": "W-16",
-  "claim": "Packet tooling named in the agent guide",
-  "value": "missing",
-  "kind": "conflict",
-  "note": "scripts/ holds only verify_audit_chain.py and its test; there is no tools/ directory.",
-  "src": "AGENTS.md:35",
-  "quote": "python3 scripts/why_ladder.py scaffold \\"
- },
- {
   "id": "W-17",
   "claim": "Physical-hours reduction actually achieved",
   "value": "—",
@@ -338,6 +329,7 @@ export type Corrected = { id: string; was: string; now: string; where: string };
 
 /** Doc claims that disagreed with the code or data and were corrected on this branch ("docs: correct README claims to match code"). */
 export const CORRECTED: Corrected[] = [
+  { id: "W-16", was: "The agent guide named packet tooling (scripts/why_ladder.py, tools/) that is not in this repo.", now: "The guide marks both workflows as planned and says what exists; its source pin was updated.", where: "AGENTS.md:34, AGENTS.md:63" },
   { id: "W-13", was: "The promotion results said the effective site count is 1.47; its own inputs give 1.42.", now: "The doc says 1.42, the value the engine returns (1 / hhi, field_support.py:73).", where: "vision/PAIRED-PROMOTION-RESULTS.md:33" },
   { id: "W-14", was: "The README said the ledger holds 18 papers; it holds 20.", now: "The README says 20, and that 18 are pinned to sources kept outside this repo.", where: "README.md:20" },
   { id: "W-15", was: "The README called the labs verification kernels; every lab that runs prints PASS.", now: "The README calls them demonstration kernels and says they contain no assertions.", where: "README.md:21" },
