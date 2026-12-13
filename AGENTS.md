@@ -30,6 +30,8 @@ Every packet must climb all 5 rungs until it bottoms out in one of the **6 funda
   - Only *after* the everyday meaning is clear, attach formal technical terms anchored to their plain meanings, plus `source_spans`, `evidence_boundaries`, and any deterministic verification script.
 
 ## 4. Repeatable CLI Workflow
+
+> Status: planned. `scripts/why_ladder.py` is not in this repo yet; `scripts/` holds only `verify_audit_chain.py` and its test.
 ```bash
 # 1. Scaffold a source-pinned draft packet
 python3 scripts/why_ladder.py scaffold \
@@ -58,7 +60,9 @@ python3 scripts/why_ladder.py review analysis/why-ladder/<slug>.json --decision 
 
 ## Signal-Desk OS — Autonomous Repo Loop (Self-Contained)
 
-Any AI coding thread opened in this repository can run the full First-Principles + NotebookLM pipeline **on its own** (no other repo needs to be mounted), using the bundled `tools/` scripts and the global `signal-desk-ops` skill:
+> Status: planned. The `tools/` scripts named below are not in this repo yet, and 18 of the 20 ledger sources live outside it.
+
+Any AI coding thread opened in this repository is meant to run the full First-Principles + NotebookLM pipeline using the `tools/` scripts below and the global `signal-desk-ops` skill:
 
 1. **Inventory Existing & New Content (Card-Once SHA-256):**
    ```bash
