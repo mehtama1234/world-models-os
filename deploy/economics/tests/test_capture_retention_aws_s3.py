@@ -267,7 +267,7 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             output / "retrieved-economics-evidence.zip",
             preparer_allowed_signers_sha256=self.case.preparer_sha,
             reviewer_allowed_signers_sha256=self.case.reviewer_sha,
-            now=self.case.now.replace(day=8),
+            now=max(self.case.now.replace(day=8), datetime.now(timezone.utc)),
         )
         self.assertEqual(report["decision"], "READY_FOR_INDEPENDENT_REVIEW")
         self.assertFalse(report["provider_queried"])
@@ -408,7 +408,7 @@ class CaptureAwsS3RetentionTests(unittest.TestCase):
             original / "retrieved-economics-evidence.zip",
             preparer_allowed_signers_sha256=self.case.preparer_sha,
             reviewer_allowed_signers_sha256=self.case.reviewer_sha,
-            now=self.case.now.replace(day=8),
+            now=max(self.case.now.replace(day=8), datetime.now(timezone.utc)),
         )
         operator_report_path = self.parent / "cli-retention-verification.json"
         operator_report_path.write_text(json.dumps(operator_report, sort_keys=True, indent=2) + "\n")
