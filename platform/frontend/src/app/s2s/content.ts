@@ -289,15 +289,6 @@ export const CLAIMS: Claim[] = [
   "quote": "Across 55 matched hardware pairs, the candidate failed 51 tasks. On 47 of those tasks the incumbent al…"
  },
  {
-  "id": "W-13",
-  "claim": "Effective site count — the doc says 1.47; its own inputs give 1.42",
-  "value": "1.47 vs 1.42",
-  "quote": "The effective site count is 1.47 because [site] supplies nine of eleven checklists and [site] supplies two.",
-  "kind": "conflict",
-  "note": "effective_sites = 1 / hhi (platform/backend/app/engines/field_support.py:73). With 9 and 2 of 11 checklists: 1 / ((9/11)² + (2/11)²) = 121/85 = 1.4235. The engine returns 1.4235.",
-  "src": "vision/PAIRED-PROMOTION-RESULTS.md:33"
- },
- {
   "id": "W-16",
   "claim": "Packet tooling named in the agent guide",
   "value": "missing",
@@ -347,6 +338,7 @@ export type Corrected = { id: string; was: string; now: string; where: string };
 
 /** Doc claims that disagreed with the code or data and were corrected on this branch ("docs: correct README claims to match code"). */
 export const CORRECTED: Corrected[] = [
+  { id: "W-13", was: "The promotion results said the effective site count is 1.47; its own inputs give 1.42.", now: "The doc says 1.42, the value the engine returns (1 / hhi, field_support.py:73).", where: "vision/PAIRED-PROMOTION-RESULTS.md:33" },
   { id: "W-14", was: "The README said the ledger holds 18 papers; it holds 20.", now: "The README says 20, and that 18 are pinned to sources kept outside this repo.", where: "README.md:20" },
   { id: "W-15", was: "The README called the labs verification kernels; every lab that runs prints PASS.", now: "The README calls them demonstration kernels and says they contain no assertions.", where: "README.md:21" },
 ];

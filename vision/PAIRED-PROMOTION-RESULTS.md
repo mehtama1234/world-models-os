@@ -30,7 +30,7 @@ There were zero missed holds out of 11 hold-worthy jobs. There were zero release
 
 ## Decision certainty versus field support
 
-The complete checklists contain 55 evaluation observations across two sites. The effective site count is 1.47 because Frodobots supplies nine of eleven checklists and UT Austin supplies two. Descriptive Wilson intervals for the registered archive are shown in the promotion view. They are useful for showing the width of the evidence record. They do not estimate a partner production population.
+The complete checklists contain 55 evaluation observations across two sites. The effective site count is 1.42 because Frodobots supplies nine of eleven checklists and UT Austin supplies two. Descriptive Wilson intervals for the registered archive are shown in the promotion view. They are useful for showing the width of the evidence record. They do not estimate a partner production population.
 
 The support report marks the deployment claim unknown for three reasons. There is no partner production sampling frame. Sampling probabilities and the deployment site mix are absent. The public metadata does not contain comparable cycle and reset hours. The next-experiment selector therefore exposes a decision-certifying pair and a support-building pair as different objectives. The operator must choose the objective before the outcome is revealed.
 
