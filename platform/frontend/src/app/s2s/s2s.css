@@ -282,3 +282,7 @@ body:has(.s2s) #main-content{padding:0}
 .s2s .detail dt{font:500 13px 'JetBrains Mono',monospace;color:#54493f}
 .s2s .detail dd{margin:0;overflow-wrap:anywhere}
 .s2s .ghostrow td{background-color:#f4ede1}
+
+.s2s ul.corrected{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.s2s ul.corrected li{border-top:1px solid #dccfba;padding-top:8px}
+.s2s ul.corrected .src{font-size:13px;color:#54493f}

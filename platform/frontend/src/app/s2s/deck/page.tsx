@@ -62,11 +62,11 @@ const SLIDES: Slide[] = [
     title: "Where the docs disagree",
     dark: true,
     eyebrow: "Honesty",
-    h2: "Two numbers in the docs are off. *We show both.*",
+    h2: "Two README claims corrected. *Two doc claims still off.*",
     nums: [
+      { big: "2", label: "README claims corrected", code: "README.md:20-21" },
       { big: "1.47 / 1.42", label: "effective sites", code: "PAIRED-PROMOTION:33" },
-      { big: "18 / 20", label: "papers in the ledger", code: "README.md:20" },
-      { big: "8 PASS", label: "labs with no checks", code: "run_all_labs.py:24" },
+      { big: "planned", label: "packet tooling in the agent guide", code: "AGENTS.md:35" },
     ],
   },
 ];

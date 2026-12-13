@@ -76,7 +76,8 @@ test("s2s how it works: opening a step moves the rust focus to its part", async 
 
 test("s2s evidence: every number carries a file and line, conflicts explain themselves", async ({ page }) => {
   await page.goto("/s2s/evidence");
-  await expect(page.locator("tbody tr")).toHaveCount(20);
+  await expect(page.locator("tbody tr")).toHaveCount(18);
+  await expect(page.getByTestId("s2s-corrected").locator("li")).toHaveCount(2);
   await page.getByRole("button", { name: /Effective site count/ }).click();
   const ins = page.locator("#ins");
   await expect(ins).toContainText("1.47 vs 1.42");

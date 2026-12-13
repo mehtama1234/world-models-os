@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CLAIMS } from "../content";
+import { CLAIMS, CORRECTED } from "../content";
 import { evidenceSwatch, type EvidenceKind } from "../model";
 import { Accent, TitleBlock } from "../ui";
 
@@ -30,7 +30,7 @@ export default function S2SEvidence() {
       <div className="wrap">
         <p className="eyebrow">Sheet 04 · evidence</p>
         <h1 style={{ marginTop: 10, maxWidth: "26ch" }}>
-          <Accent text="Every number, with its line. *Two of them are wrong in the docs.*" />
+          <Accent text="Every number, with its line. *Two doc claims are still off; two were corrected.*" />
         </h1>
         <p className="lead">
           Pick a row to see the quote. Code constants are solid; numbers only in docs are dotted; numbers re-run here are
@@ -124,6 +124,19 @@ export default function S2SEvidence() {
             </tbody>
           </table>
         </div>
+        <section aria-labelledby="s2s-corrected-h" style={{ marginTop: 28 }} data-testid="s2s-corrected">
+          <h2 id="s2s-corrected-h" className="eyebrow">
+            Corrected · {CORRECTED.length} doc claims now match the code
+          </h2>
+          <ul className="corrected">
+            {CORRECTED.map((x) => (
+              <li key={x.id}>
+                <span className="mono">{x.id}</span> {x.was} <strong>Now:</strong> {x.now}{" "}
+                <span className="mono src">{x.where}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
         <p className="cap" style={{ marginTop: 12 }}>
           Re-run on 2026-12-12 with no installs: the 8 labs, both vision gates, the replay engine, platform/edge and
           scripts tests. Backend and browser tests were not run in that pass (web framework not installed). Policy,

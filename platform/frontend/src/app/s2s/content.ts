@@ -298,24 +298,6 @@ export const CLAIMS: Claim[] = [
   "src": "vision/PAIRED-PROMOTION-RESULTS.md:33"
  },
  {
-  "id": "W-14",
-  "claim": "Papers in the ledger — README says 18; the ledger and catalog hold 20",
-  "value": "18 vs 20",
-  "kind": "conflict",
-  "note": "papers/findings-ledger.json has 20 entries; papers/CATALOG.md:5 also says 20.",
-  "src": "README.md:20",
-  "quote": "- **[papers/](papers/)** — 18 SHA-256-pinned World Models papers/systems ([`findings-ledger.json`](papers/findings…"
- },
- {
-  "id": "W-15",
-  "claim": "Labs called “verification kernels” — every lab that runs prints PASS",
-  "value": "8 PASS",
-  "kind": "conflict",
-  "note": "labs/run_all_labs.py:24 prints PASS for any lab that returns; no lab file asserts a result. Running it also rewrites a tracked file, data/exports/lab-verification-results.json.",
-  "src": "README.md:21",
-  "quote": "- **[labs/](labs/)** — 8 deterministic, pure-Python Zero-GPU verification kernels (`lab01`..`lab08`) verifying the platform's core causal mechanisms."
- },
- {
   "id": "W-16",
   "claim": "Packet tooling named in the agent guide",
   "value": "missing",
@@ -361,6 +343,14 @@ export const CLAIMS: Claim[] = [
 ];
 
 /** Documented line for each trial order and cohort in the replay benchmark (cross-check only; values come from the API). */
+export type Corrected = { id: string; was: string; now: string; where: string };
+
+/** Doc claims that disagreed with the code or data and were corrected on this branch ("docs: correct README claims to match code"). */
+export const CORRECTED: Corrected[] = [
+  { id: "W-14", was: "The README said the ledger holds 18 papers; it holds 20.", now: "The README says 20, and that 18 are pinned to sources kept outside this repo.", where: "README.md:20" },
+  { id: "W-15", was: "The README called the labs verification kernels; every lab that runs prints PASS.", now: "The README calls them demonstration kernels and says they contain no assertions.", where: "README.md:21" },
+];
+
 export const BENCH_DOC: Record<string, string> = {
  "a1": "vision/PICKING-REPLAY.md:53",
  "a2": "vision/PICKING-REPLAY.md:54",
