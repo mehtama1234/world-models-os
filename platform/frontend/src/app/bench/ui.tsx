@@ -7,11 +7,11 @@ import { MODEL } from "./content";
 import { cropSvg, model, modelSvg, titleblock } from "./model";
 
 export const NAV = [
-  { href: "/s2s", label: "Home" },
-  { href: "/s2s/how", label: "How it works" },
-  { href: "/s2s/evidence", label: "Evidence" },
-  { href: "/s2s/picking", label: "Picking cell" },
-  { href: "/s2s/deck", label: "Deck" },
+  { href: "/bench", label: "Home" },
+  { href: "/bench/how", label: "How it works" },
+  { href: "/bench/evidence", label: "Evidence" },
+  { href: "/bench/picking", label: "Picking cell" },
+  { href: "/bench/deck", label: "Deck" },
 ];
 
 /** Renders "Plain text *italic accent*" as text with an <em>. */
@@ -42,26 +42,26 @@ export function Chrome({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [current]);
   return (
-    <div className="s2s" data-testid="s2s-root">
+    <div className="bench" data-testid="bench-root">
       <a className="skip" href="#main">
         Skip to content
       </a>
       <header className="hd dk">
         <div className="wrap">
-          <Link className="brand" href="/s2s">
+          <Link className="brand" href="/bench">
             WORLDOS
           </Link>
           <button
             className="menu-btn"
             type="button"
             aria-expanded={open}
-            aria-controls="s2s-nav"
+            aria-controls="bench-nav"
             onClick={() => setOpen((v) => !v)}
           >
             {open ? "Close" : "Menu"}
           </button>
           <nav aria-label="Primary">
-            <ul className={"nav" + (open ? " open" : "")} id="s2s-nav">
+            <ul className={"nav" + (open ? " open" : "")} id="bench-nav">
               {NAV.map((n) => (
                 <li key={n.href}>
                   <Link href={n.href} aria-current={current === n.href ? "page" : undefined}>
@@ -216,7 +216,7 @@ export function ModelFigure({
   }, [t, focus, mobW, id]);
 
   return (
-    <figure className="fig" id={id} data-cross={desk.m.crossings} data-testid="s2s-model" style={{ margin: 0, ...style }}>
+    <figure className="fig" id={id} data-cross={desk.m.crossings} data-testid="bench-model" style={{ margin: 0, ...style }}>
       <div className="fig-desk" ref={deskRef} data-scale={desk.k.toFixed(3)} dangerouslySetInnerHTML={{ __html: desk.html }} />
       <div className="fig-mob" ref={mobRef}>
         <div className="ov" dangerouslySetInnerHTML={{ __html: mob.ov }} />

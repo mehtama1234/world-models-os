@@ -14,7 +14,7 @@ const KINDS: [EvidenceKind, string][] = [
 ];
 const KIND_LABEL = Object.fromEntries(KINDS) as Record<EvidenceKind, string>;
 
-export default function S2SEvidence() {
+export default function BenchEvidence() {
   const [sel, setSel] = useState<string | null>(null);
   const ins = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -124,8 +124,8 @@ export default function S2SEvidence() {
             </tbody>
           </table>
         </div>
-        <section aria-labelledby="s2s-corrected-h" style={{ marginTop: 28 }} data-testid="s2s-corrected">
-          <h2 id="s2s-corrected-h" className="eyebrow">
+        <section aria-labelledby="bench-corrected-h" style={{ marginTop: 28 }} data-testid="bench-corrected">
+          <h2 id="bench-corrected-h" className="eyebrow">
             Corrected · {CORRECTED.length} doc claims now match the code
           </h2>
           <ul className="corrected">

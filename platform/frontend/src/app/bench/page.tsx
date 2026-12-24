@@ -31,7 +31,7 @@ const ALWAYS = [
   ["Always · 03", "A passing check *is not physical safety.*"],
 ];
 
-export default function S2SHome() {
+export default function BenchHome() {
   const [exploded, setExploded] = useState(false);
   return (
     <>
@@ -57,7 +57,7 @@ export default function S2SHome() {
               >
                 [ view : {exploded ? "exploded" : "assembled"} ]
               </button>
-              <Link className="cta ghost" href="/s2s/how">
+              <Link className="cta ghost" href="/bench/how">
                 How it works
               </Link>
             </div>
@@ -103,7 +103,7 @@ export default function S2SHome() {
             ))}
           </div>
           <p style={{ marginTop: 20 }}>
-            <Link href="/s2s/evidence">See every number and its source</Link>
+            <Link href="/bench/evidence">See every number and its source</Link>
           </p>
         </div>
       </section>
