@@ -65,7 +65,7 @@ function Ghost({ source }: { source: string }) {
   );
 }
 
-export default function S2SPicking() {
+export default function BenchPicking() {
   const bench = useLive<Report & { sha256: string }>("/picking/release-benchmark");
   const transfer = useLive<Transfer & { sha256: string }>("/picking/site-transfer");
   const studies = useLive<Study[]>("/picking/studies");
@@ -189,7 +189,7 @@ export default function S2SPicking() {
           {shown.length} of {rows.length} trial orders
         </p>
         <div className="tbl-wrap">
-          <table data-testid="s2s-bench-table">
+          <table data-testid="bench-table">
             <caption className="sr">Which trial order settles the release sooner?</caption>
             <thead>
               <tr>
@@ -277,7 +277,7 @@ export default function S2SPicking() {
           archive sessions.
         </p>
 
-        <div className="grid g4" style={{ marginTop: 28 }} data-testid="s2s-tiles">
+        <div className="grid g4" style={{ marginTop: 28 }} data-testid="bench-tiles">
           <div className="card stat">
             <p className="eyebrow">Live studies</p>
             {studies.loading ? (
@@ -292,14 +292,14 @@ export default function S2SPicking() {
               </>
             ) : studies.data && studies.data.length ? (
               <>
-                <b className="num" data-testid="s2s-study-count">
+                <b className="num" data-testid="bench-study-count">
                   {studies.data.length}
                 </b>
                 <p>Latest frozen {studies.data[0].frozen_at.slice(0, 10)}.</p>
               </>
             ) : (
               <>
-                <b className="ghostnum" data-testid="s2s-study-count">
+                <b className="ghostnum" data-testid="bench-study-count">
                   0
                 </b>
                 <p>No study yet. Freeze a comparison to start one.</p>

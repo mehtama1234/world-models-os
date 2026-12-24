@@ -80,7 +80,7 @@ function notes(s: Slide): string[] {
   return (s.nums || s.ghosts || []).map((x) => (x.big === "—" ? `${x.label} · ${x.code}` : `${x.big} · ${x.label} · ${x.code}`));
 }
 
-export default function S2SDeck() {
+export default function BenchDeck() {
   const [i, setI] = useState(0);
   const [full, setFull] = useState(false);
   const [rot, setRot] = useState(false);
@@ -176,7 +176,7 @@ export default function S2SDeck() {
         ref={shell}
         className={"deck-shell" + (full ? " full" : "") + (rot ? " rot" : "")}
         aria-label="Deck. Use the left and right arrow keys."
-        data-testid="s2s-deck"
+        data-testid="bench-deck"
       >
         <div className="wrap" style={{ paddingTop: 0 }}>
           <div className="stage-box" ref={box}>

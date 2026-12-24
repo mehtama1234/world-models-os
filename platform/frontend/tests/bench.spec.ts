@@ -10,10 +10,10 @@ function collectErrors(page: Page) {
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-test("s2s home: scale model has no leader crossings, labels stay legible, explode toggles", async ({ page }, info) => {
+test("bench home: scale model has no leader crossings, labels stay legible, explode toggles", async ({ page }, info) => {
   const errors = collectErrors(page);
-  await page.goto("/s2s");
-  const fig = page.getByTestId("s2s-model");
+  await page.goto("/bench");
+  const fig = page.getByTestId("bench-model");
   await expect(fig).toHaveAttribute("data-cross", "0");
   // One focus part only.
   await expect(fig.locator(".fig-desk g.part.focus")).toHaveCount(1);
@@ -41,8 +41,8 @@ test("s2s home: scale model has no leader crossings, labels stay legible, explod
   expect(errors).toEqual([]);
 });
 
-test("s2s keyboard focus ring is a 2px ink outline", async ({ page }) => {
-  await page.goto("/s2s");
+test("bench keyboard focus ring is a 2px ink outline", async ({ page }) => {
+  await page.goto("/bench");
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
@@ -53,8 +53,8 @@ test("s2s keyboard focus ring is a 2px ink outline", async ({ page }) => {
   expect(outline).toEqual(["2px", "solid", "rgb(33, 26, 22)"]);
 });
 
-test("s2s pages hide the cockpit chrome only while mounted", async ({ page }) => {
-  await page.goto("/s2s/evidence");
+test("bench pages hide the cockpit chrome only while mounted", async ({ page }) => {
+  await page.goto("/bench/evidence");
   await expect(page.locator(".workspace-bar")).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Workspace" })).toBeHidden();
   await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Workspace" }).click();
@@ -63,31 +63,31 @@ test("s2s pages hide the cockpit chrome only while mounted", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Picking cell", exact: true })).toBeVisible();
 });
 
-test("s2s how it works: opening a step moves the rust focus to its part", async ({ page }) => {
-  await page.goto("/s2s/how");
+test("bench how it works: opening a step moves the rust focus to its part", async ({ page }) => {
+  await page.goto("/bench/how");
   await page.getByRole("button", { name: /Decide from finite bounds/ }).click();
   await expect(page.getByText("Code: platform/backend/app/engines/release.py:9-20")).toBeVisible();
   await expect(page.getByTestId("how-focus-part")).toHaveText("Release engine");
-  const fig = page.getByTestId("s2s-model");
+  const fig = page.getByTestId("bench-model");
   await expect(fig).toHaveAttribute("data-cross", "0");
   await expect(fig.locator('.fig-desk g.part.focus[data-part="release"]')).toHaveCount(1);
   expect(await noOverflow(page)).toBe(true);
 });
 
-test("s2s evidence: every number carries a file and line, conflicts explain themselves", async ({ page }) => {
-  await page.goto("/s2s/evidence");
+test("bench evidence: every number carries a file and line, conflicts explain themselves", async ({ page }) => {
+  await page.goto("/bench/evidence");
   await expect(page.locator("tbody tr")).toHaveCount(16);
-  await expect(page.getByTestId("s2s-corrected").locator("li")).toHaveCount(4);
+  await expect(page.getByTestId("bench-corrected").locator("li")).toHaveCount(4);
   await page.getByRole("button", { name: /Physical-hours reduction actually achieved/ }).click();
   const ins = page.locator("#ins");
   await expect(ins).toContainText("Source: vision/PICKING-REPLAY.md:94");
   expect(await noOverflow(page)).toBe(true);
 });
 
-test("s2s picking cell reads the live replay benchmark and ghosts what has no endpoint", async ({ page }) => {
+test("bench picking cell reads the live replay benchmark and ghosts what has no endpoint", async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto("/s2s/picking");
-  const table = page.getByTestId("s2s-bench-table");
+  await page.goto("/bench/picking");
+  const table = page.getByTestId("bench-table");
   await expect(table).toBeVisible();
   await expect(table.locator("tbody tr")).toHaveCount(6);
   const worldos = table.locator('tr[data-row="aWorldOS"]');
@@ -106,7 +106,7 @@ test("s2s picking cell reads the live replay benchmark and ghosts what has no en
   expect(errors).toEqual([]);
 });
 
-test("s2s picking cell shows loading, error with retry, and empty states from request state", async ({ page }) => {
+test("bench picking cell shows loading, error with retry, and empty states from request state", async ({ page }) => {
   let fail = true;
   await page.route("**/api/v1/picking/release-benchmark", async (route) => {
     if (fail) return route.fulfill({ status: 503, contentType: "application/json", body: '{"detail":"unavailable"}' });
@@ -116,15 +116,15 @@ test("s2s picking cell shows loading, error with retry, and empty states from re
   await page.route("**/api/v1/picking/studies", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.goto("/s2s/picking");
+  await page.goto("/bench/picking");
   const alert = page.locator('#view [role="alert"]');
   await expect(alert).toContainText("could not load the replay benchmark");
-  await expect(page.getByTestId("s2s-study-count")).toHaveText("0");
+  await expect(page.getByTestId("bench-study-count")).toHaveText("0");
   await expect(page.getByText("No study yet. Freeze a comparison to start one.")).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.locator('#view [data-state="loading"]')).toBeVisible();
-  await expect(page.getByTestId("s2s-bench-table")).toBeVisible();
+  await expect(page.getByTestId("bench-table")).toBeVisible();
   await expect(page.locator("#app-h")).toBeFocused();
 
   await page.unroute("**/api/v1/picking/release-benchmark");
@@ -151,8 +151,8 @@ test("s2s picking cell shows loading, error with retry, and empty states from re
   await expect(page.locator('#view [data-state="empty"]')).toContainText("no complete checklists");
 });
 
-test("s2s deck: arrow keys, 16:9 stage, phone slide text and full screen", async ({ page }, info) => {
-  await page.goto("/s2s/deck");
+test("bench deck: arrow keys, 16:9 stage, phone slide text and full screen", async ({ page }, info) => {
+  await page.goto("/bench/deck");
   const count = page.getByTestId("deck-count");
   await expect(count).toHaveText("1 / 5");
   await page.keyboard.press("ArrowRight");

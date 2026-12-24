@@ -4,7 +4,7 @@ import { useState } from "react";
 import { STEPS } from "../content";
 import { Accent, ModelFigure, TitleBlock } from "../ui";
 
-export default function S2SHow() {
+export default function BenchHow() {
   const [open, setOpen] = useState<number | null>(null);
   const focusStep = STEPS[open ?? 0];
   return (
