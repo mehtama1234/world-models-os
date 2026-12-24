@@ -82,16 +82,16 @@ function statusBadgeStyle(tone: "pass" | "warn" | "block"): React.CSSProperties 
     overflowWrap: "anywhere",
   };
   if (tone === "pass") {
-    return { ...base, background: "#456657", color: "#f7f4ee" };
+    return { ...base, background: "var(--ink)", color: "var(--paper)" };
   }
   if (tone === "warn") {
-    return { ...base, background: "#854020", color: "#f7f4ee" };
+    return { ...base, background: "var(--quiet)", color: "var(--paper)" };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 
@@ -287,7 +287,7 @@ export default function RetrainRecipeCompilerPage() {
             data-testid="retrain-leak-blocked"
             style={{
               marginTop: "16px",
-              borderLeft: "4px solid #c8522a",
+              borderLeft: "4px solid var(--rust)",
               overflowWrap: "anywhere",
             }}
           >

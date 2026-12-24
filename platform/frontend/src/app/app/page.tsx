@@ -3,6 +3,8 @@ import { useState } from "react";
 import { S, useRead, useReadiness } from "@/lib/api";
 import { Heading, Metric, ErrorText } from "@/components/Shell";
 import Economics from "@/components/Economics";
+import { HouseFigure } from "@/components/HouseFigure";
+import { OBSERVATORY_FIGURE } from "@/components/figures.generated";
 export default function Home() {
   const [q, setQ] = useState("");
   const health = useRead<S["Health"]>("/health"),
@@ -25,6 +27,8 @@ export default function Home() {
         Inspect the operating limits, evidence and cost behind each rollout.
       </Heading>
       <ErrorText value={health.error || catalog.error || reports.error || readiness.error} />
+      <div className="overview-lead">
+      <HouseFigure className="overview-figure" html={OBSERVATORY_FIGURE} />
       <div className="metrics">
         <Metric
           label="Kernel status"
@@ -36,6 +40,7 @@ export default function Home() {
         />
         <Metric label="Stored reports" value={reports.data?.length ?? "…"} />
         <Metric label="Ledger" value={health.data?.database ?? "…"} />
+      </div>
       </div>
       <section className="panel readiness" aria-labelledby="readiness-heading" data-testid="platform-readiness">
         <div className="flex justify-between gap-2">

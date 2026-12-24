@@ -114,22 +114,22 @@ function badgeStyle(status: string): React.CSSProperties {
   if (status === "ISSUED" || status === "VERIFIED" || status === "PASS") {
     return {
       ...base,
-      background: "#456657",
-      color: "#f7f4ee",
+      background: "var(--ink)",
+      color: "var(--paper)",
     };
   }
   if (status === "NOT_RUN" || status === "INSUFFICIENT_FIELD_SUPPORT") {
     return {
       ...base,
-      background: "#854020",
-      color: "#f7f4ee",
+      background: "var(--quiet)",
+      color: "var(--paper)",
     };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 
@@ -320,14 +320,14 @@ export default function DecisionDossierPage() {
             </div>
 
             <div className="readout">
-              <small style={{ color: "#ed936c", display: "block" }}>
+              <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                 Dossier ID
               </small>
               <p className="hash" style={{ margin: "4px 0 12px" }}>
                 <code data-testid="dossier-id">{dossier.dossier_id}</code>
               </p>
 
-              <small style={{ color: "#ed936c", display: "block" }}>
+              <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                 Full Dossier SHA-256
               </small>
               <p className="hash" style={{ margin: "4px 0 12px" }}>
@@ -336,7 +336,7 @@ export default function DecisionDossierPage() {
                 </code>
               </p>
 
-              <small style={{ color: "#ed936c", display: "block" }}>
+              <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                 Offline CLI verification command
               </small>
               <p className="hash" style={{ margin: "4px 0 0" }}>

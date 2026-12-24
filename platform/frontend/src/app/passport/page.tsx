@@ -69,7 +69,7 @@ const checkboxInputStyle: React.CSSProperties = {
   height: "16px",
   marginTop: "2px",
   flexShrink: 0,
-  accentColor: "#c8522a",
+  accentColor: "var(--rust)",
 };
 
 export default function PassportPage() {
@@ -136,8 +136,8 @@ export default function PassportPage() {
       return {
         display: "inline-block",
         padding: "4px 10px",
-        background: "#456657",
-        color: "#f7f4ee",
+        background: "var(--ink)",
+        color: "var(--paper)",
         fontFamily: '"Barlow Condensed", "Arial Narrow", Arial, sans-serif',
         fontWeight: 700,
         letterSpacing: "0.1em",
@@ -148,8 +148,8 @@ export default function PassportPage() {
       return {
         display: "inline-block",
         padding: "4px 10px",
-        background: "#854020",
-        color: "#f7f4ee",
+        background: "var(--quiet)",
+        color: "var(--paper)",
         fontFamily: '"Barlow Condensed", "Arial Narrow", Arial, sans-serif',
         fontWeight: 700,
         letterSpacing: "0.1em",
@@ -159,9 +159,9 @@ export default function PassportPage() {
     return {
       display: "inline-block",
       padding: "4px 10px",
-      background: "#1d1815",
-      color: "#f6e3d6",
-      border: "1px solid #c8522a",
+      background: "var(--ink)",
+      color: "var(--rust-wash)",
+      border: "1px solid var(--rust)",
       fontFamily: '"Barlow Condensed", "Arial Narrow", Arial, sans-serif',
       fontWeight: 700,
       letterSpacing: "0.1em",
@@ -352,19 +352,19 @@ export default function PassportPage() {
               </div>
 
               <div className="readout">
-                <small style={{ color: "#ed936c", display: "block" }}>
+                <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                   Scope binding
                 </small>
                 <p className="hash" style={{ margin: "4px 0 12px", fontSize: "14px" }}>
                   <code>{receipt.scope_binding_status}</code>
                 </p>
-                <small style={{ color: "#ed936c", display: "block" }}>
+                <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                   Declared site / task
                 </small>
                 <p className="hash" style={{ margin: "4px 0 12px", fontSize: "14px" }}>
                   <code>{receipt.evaluation_scope.site_task_strata.map((stratum) => `${stratum.site} / ${stratum.task_family}`).join(", ")}</code>
                 </p>
-                <small style={{ color: "#ed936c", display: "block" }}>
+                <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                   Deployment generalization
                 </small>
                 <p
@@ -375,7 +375,7 @@ export default function PassportPage() {
                   <code>{receipt.deployment_generalization}</code>
                 </p>
 
-                <small style={{ color: "#ed936c", display: "block" }}>
+                <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                   Passport SHA-256
                 </small>
                 <p
@@ -386,7 +386,7 @@ export default function PassportPage() {
                   <code>{receipt.passport_sha256}</code>
                 </p>
 
-                <small style={{ color: "#ed936c", display: "block" }}>
+                <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                   Artifact ID
                 </small>
                 <p className="hash" style={{ margin: "4px 0 0" }}>

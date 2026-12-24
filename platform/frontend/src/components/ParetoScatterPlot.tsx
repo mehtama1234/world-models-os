@@ -98,8 +98,8 @@ export function ParetoScatterPlot({
         marginTop: "14px",
         marginBottom: "18px",
         padding: "14px",
-        background: "#f7f4ee",
-        border: "1px solid #c9c0b1",
+        background: "var(--paper)",
+        border: "1px solid var(--line)",
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
@@ -120,7 +120,7 @@ export function ParetoScatterPlot({
             letterSpacing: "0.08em",
             textTransform: "uppercase",
             fontSize: "13px",
-            color: "#1d1815",
+            color: "var(--ink)",
           }}
         >
           Cost-Utility Pareto Frontier
@@ -132,19 +132,19 @@ export function ParetoScatterPlot({
             flexWrap: "wrap",
             gap: "12px",
             fontSize: "12px",
-            color: "#635c53",
+            color: "var(--mute)",
           }}
         >
           <span>
-            <span style={{ color: "#456657", fontWeight: 700 }}>●</span> Pareto
+            <span style={{ color: "var(--ink)", fontWeight: 700 }}>●</span> Pareto
             frontier
           </span>
           <span>
-            <span style={{ color: "#c8522a", fontWeight: 700 }}>◆</span> Proxy
+            <span style={{ color: "var(--rust)", fontWeight: 700 }}>◆</span> Proxy
             inversion trap
           </span>
           <span>
-            <span style={{ color: "#635c53", fontWeight: 700 }}>●</span>{" "}
+            <span style={{ color: "var(--mute)", fontWeight: 700 }}>●</span>{" "}
             Dominated
           </span>
         </div>
@@ -163,8 +163,8 @@ export function ParetoScatterPlot({
           y={padTop}
           width={plotW}
           height={plotH}
-          fill="#fbf9f5"
-          stroke="#c9c0b1"
+          fill="var(--card)"
+          stroke="var(--line)"
           strokeWidth={1}
         />
 
@@ -178,7 +178,7 @@ export function ParetoScatterPlot({
                 y1={y}
                 x2={padLeft + plotW}
                 y2={y}
-                stroke="#c9c0b1"
+                stroke="var(--line)"
                 strokeDasharray="3 3"
                 strokeWidth={0.8}
               />
@@ -186,7 +186,7 @@ export function ParetoScatterPlot({
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                fill="#635c53"
+                fill="var(--mute)"
                 fontSize="10.5"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
@@ -206,7 +206,7 @@ export function ParetoScatterPlot({
                 y1={padTop}
                 x2={x}
                 y2={padTop + plotH}
-                stroke="#c9c0b1"
+                stroke="var(--line)"
                 strokeDasharray="3 3"
                 strokeWidth={0.8}
               />
@@ -214,7 +214,7 @@ export function ParetoScatterPlot({
                 x={x}
                 y={padTop + plotH + 16}
                 textAnchor="middle"
-                fill="#635c53"
+                fill="var(--mute)"
                 fontSize="10.5"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
@@ -230,7 +230,7 @@ export function ParetoScatterPlot({
           y1={padTop + plotH}
           x2={padLeft + plotW}
           y2={padTop + plotH}
-          stroke="#1d1815"
+          stroke="var(--ink)"
           strokeWidth={1.2}
         />
         <line
@@ -238,7 +238,7 @@ export function ParetoScatterPlot({
           y1={padTop}
           x2={padLeft}
           y2={padTop + plotH}
-          stroke="#1d1815"
+          stroke="var(--ink)"
           strokeWidth={1.2}
         />
 
@@ -247,7 +247,7 @@ export function ParetoScatterPlot({
           x={padLeft + plotW / 2}
           y={height - 12}
           textAnchor="middle"
-          fill="#1d1815"
+          fill="var(--ink)"
           fontSize="11.5"
           fontWeight="700"
           fontFamily='"Barlow Condensed", "Arial Narrow", Arial, sans-serif'
@@ -259,7 +259,7 @@ export function ParetoScatterPlot({
           x={18}
           y={padTop + plotH / 2}
           textAnchor="middle"
-          fill="#1d1815"
+          fill="var(--ink)"
           fontSize="11.5"
           fontWeight="700"
           fontFamily='"Barlow Condensed", "Arial Narrow", Arial, sans-serif'
@@ -275,7 +275,7 @@ export function ParetoScatterPlot({
             data-testid="arena-pareto-frontier-line"
             points={paretoPolyline}
             fill="none"
-            stroke="#456657"
+            stroke="var(--ink)"
             strokeWidth={2.5}
             strokeLinejoin="round"
           />
@@ -313,14 +313,14 @@ export function ParetoScatterPlot({
                     cy={cy}
                     r={isActive ? 13 : 11}
                     fill="none"
-                    stroke="#c8522a"
+                    stroke="var(--rust)"
                     strokeWidth={1.8}
                     strokeDasharray="3 2"
                   />
                   <polygon
                     points={`${cx},${cy - 7} ${cx + 7},${cy} ${cx},${cy + 7} ${cx - 7},${cy}`}
-                    fill="#c8522a"
-                    stroke="#1d1815"
+                    fill="var(--rust)"
+                    stroke="var(--ink)"
                     strokeWidth={isActive ? 1.8 : 1}
                   />
                 </>
@@ -332,7 +332,7 @@ export function ParetoScatterPlot({
                       cy={cy}
                       r={11}
                       fill="none"
-                      stroke="#456657"
+                      stroke="var(--ink)"
                       strokeWidth={1.5}
                     />
                   )}
@@ -340,8 +340,8 @@ export function ParetoScatterPlot({
                     cx={cx}
                     cy={cy}
                     r={7}
-                    fill="#456657"
-                    stroke="#f7f4ee"
+                    fill="var(--ink)"
+                    stroke="var(--paper)"
                     strokeWidth={2}
                   />
                 </>
@@ -353,7 +353,7 @@ export function ParetoScatterPlot({
                       cy={cy}
                       r={9}
                       fill="none"
-                      stroke="#635c53"
+                      stroke="var(--mute)"
                       strokeWidth={1.4}
                     />
                   )}
@@ -361,8 +361,8 @@ export function ParetoScatterPlot({
                     cx={cx}
                     cy={cy}
                     r={5.5}
-                    fill="#635c53"
-                    stroke="#f7f4ee"
+                    fill="var(--mute)"
+                    stroke="var(--paper)"
                     strokeWidth={1.5}
                   />
                 </>
@@ -374,10 +374,10 @@ export function ParetoScatterPlot({
                 textAnchor={anchorEnd ? "end" : "start"}
                 fill={
                   point.isProxyTrap
-                    ? "#c8522a"
+                    ? "var(--rust)"
                     : point.isPareto
-                      ? "#1d1815"
-                      : "#635c53"
+                      ? "var(--ink)"
+                      : "var(--mute)"
                 }
                 fontSize="10.5"
                 fontWeight={point.isPareto || point.isProxyTrap ? "700" : "500"}
@@ -397,16 +397,16 @@ export function ParetoScatterPlot({
           style={{
             marginTop: "10px",
             padding: "8px 10px",
-            background: "#ece4d7",
+            background: "var(--sand)",
             borderLeft: `3px solid ${
               activePoint.isProxyTrap
-                ? "#c8522a"
+                ? "var(--rust)"
                 : activePoint.isPareto
-                  ? "#456657"
-                  : "#635c53"
+                  ? "var(--ink)"
+                  : "var(--mute)"
             }`,
             fontSize: "13px",
-            color: "#1d1815",
+            color: "var(--ink)",
             display: "flex",
             flexWrap: "wrap",
             gap: "12px",
@@ -446,11 +446,11 @@ export function ParetoScatterPlot({
               letterSpacing: "0.08em",
               textTransform: "uppercase",
               background: activePoint.isProxyTrap
-                ? "#c8522a"
+                ? "var(--rust)"
                 : activePoint.isPareto
-                  ? "#456657"
-                  : "#635c53",
-              color: "#f7f4ee",
+                  ? "var(--ink)"
+                  : "var(--mute)",
+              color: "var(--paper)",
             }}
           >
             {activePoint.isProxyTrap

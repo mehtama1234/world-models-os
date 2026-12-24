@@ -2,6 +2,7 @@
 
 import { useRead } from "@/lib/api";
 import { ErrorText } from "./Shell";
+import HeldOutChart from "./HeldOutChart";
 
 type Session = {
   session: string;
@@ -50,6 +51,7 @@ export default function PickingReplay() {
           <td>{r.held_out_wins.map(n => n + " of " + r.held_out_pairs).join(" / ")}</td>
         </tr>)}</tbody>
       </table></div>
+      <HeldOutChart rows={data.rows} policies={forecast.policies} best={data.best_observed} />
       <p>The first matching later session was “{next.instruction}”. WorldOS would start with
         {" "}{forecast.first_policy}. In the log, {forecast.policies.map(p =>
         p + " " + (next.attempts[p].success ? "succeeded" : "failed")).join(" and ")}.

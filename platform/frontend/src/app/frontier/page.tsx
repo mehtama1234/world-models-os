@@ -88,7 +88,7 @@ export default function FrontierBoardPage() {
                   letterSpacing: "0.08em",
                   textTransform: "uppercase",
                   textDecoration: "underline",
-                  color: "#873519",
+                  color: "var(--rust)",
                 }}
               >
                 Open {item.label} →

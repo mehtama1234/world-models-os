@@ -70,16 +70,16 @@ function statusBadgeStyle(
     overflowWrap: "anywhere",
   };
   if (tone === "ok") {
-    return { ...base, background: "#456657", color: "#f7f4ee" };
+    return { ...base, background: "var(--ink)", color: "var(--paper)" };
   }
   if (tone === "warn") {
-    return { ...base, background: "#854020", color: "#f7f4ee" };
+    return { ...base, background: "var(--quiet)", color: "var(--paper)" };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 
@@ -444,8 +444,8 @@ export default function AuditLedgerPage() {
             style={{
               marginTop: "14px",
               borderLeft: verifyResult.valid
-                ? "4px solid #456657"
-                : "4px solid #c8522a",
+                ? "4px solid var(--ink)"
+                : "4px solid var(--rust)",
               overflowWrap: "anywhere",
             }}
           >
@@ -478,7 +478,7 @@ export default function AuditLedgerPage() {
             data-testid="audit-tamper-alert"
             style={{
               marginTop: "14px",
-              borderLeft: "4px solid #c8522a",
+              borderLeft: "4px solid var(--rust)",
               overflowWrap: "anywhere",
             }}
           >

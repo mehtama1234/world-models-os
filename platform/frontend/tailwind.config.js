@@ -1,1 +1,2 @@
-module.exports = {content:['./src/**/*.{ts,tsx}'],theme:{extend:{colors:{stone:'#f7f4ee',espresso:'#1d1815',rust:'#c8522a'}}},plugins:[]}
+// Colours come from the house kit tokens (src/house-kit/tokens.css), so light and dark stay in step.
+module.exports = {content:['./src/**/*.{ts,tsx}'],theme:{extend:{colors:{stone:'var(--paper)',espresso:'var(--espresso)',rust:'var(--rust)'}}},plugins:[]}

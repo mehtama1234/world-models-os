@@ -82,45 +82,45 @@ function statusPalette(status: string): {
 } {
   if (status === "PASSED") {
     return {
-      stroke: "#456657",
-      badgeFill: "#456657",
-      badgeText: "#f7f4ee",
-      nodeFill: "#f7f4ee",
+      stroke: "var(--ink)",
+      badgeFill: "var(--ink)",
+      badgeText: "var(--paper)",
+      nodeFill: "var(--paper)",
       shortStatus: "PASSED",
     };
   }
   if (status === "HALTED_GOVERNANCE_GATE") {
     return {
-      stroke: "#c8522a",
-      badgeFill: "#c8522a",
-      badgeText: "#f7f4ee",
-      nodeFill: "#fdf5f2",
+      stroke: "var(--rust)",
+      badgeFill: "var(--rust)",
+      badgeText: "var(--paper)",
+      nodeFill: "var(--rust-wash)",
       shortStatus: "HALTED",
     };
   }
   if (status === "SKIPPED_UPSTREAM_HALT") {
     return {
-      stroke: "#c9c0b1",
-      badgeFill: "#c9c0b1",
-      badgeText: "#1d1815",
-      nodeFill: "#f2eee6",
+      stroke: "var(--line)",
+      badgeFill: "var(--line)",
+      badgeText: "var(--ink)",
+      nodeFill: "var(--card)",
       shortStatus: "SKIPPED",
     };
   }
   if (status === "BOUNDARY_NOT_RUN" || status === "NOT_RUN") {
     return {
-      stroke: "#635c53",
-      badgeFill: "#635c53",
-      badgeText: "#f7f4ee",
-      nodeFill: "#f7f4ee",
+      stroke: "var(--mute)",
+      badgeFill: "var(--mute)",
+      badgeText: "var(--paper)",
+      nodeFill: "var(--paper)",
       shortStatus: "NOT RUN",
     };
   }
   return {
-    stroke: "#635c53",
-    badgeFill: "#635c53",
-    badgeText: "#f7f4ee",
-    nodeFill: "#f7f4ee",
+    stroke: "var(--mute)",
+    badgeFill: "var(--mute)",
+    badgeText: "var(--paper)",
+    nodeFill: "var(--paper)",
     shortStatus: status.slice(0, 12),
   };
 }
@@ -146,8 +146,8 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
       style={{
         marginTop: "16px",
         padding: "14px",
-        background: "#f7f4ee",
-        border: "1px solid #c9c0b1",
+        background: "var(--paper)",
+        border: "1px solid var(--line)",
         maxWidth: "100%",
         boxSizing: "border-box",
       }}
@@ -168,7 +168,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
             letterSpacing: "0.08em",
             textTransform: "uppercase",
             fontSize: "13px",
-            color: "#1d1815",
+            color: "var(--ink)",
           }}
         >
           6-Stage Governance DAG
@@ -179,20 +179,20 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
             flexWrap: "wrap",
             gap: "10px",
             fontSize: "12px",
-            color: "#635c53",
+            color: "var(--mute)",
           }}
         >
           <span>
-            <span style={{ color: "#456657", fontWeight: 700 }}>■</span> Passed
+            <span style={{ color: "var(--ink)", fontWeight: 700 }}>■</span> Passed
           </span>
           <span>
-            <span style={{ color: "#c8522a", fontWeight: 700 }}>■</span> Halted
+            <span style={{ color: "var(--rust)", fontWeight: 700 }}>■</span> Halted
           </span>
           <span>
-            <span style={{ color: "#c9c0b1", fontWeight: 700 }}>■</span> Skipped
+            <span style={{ color: "var(--line)", fontWeight: 700 }}>■</span> Skipped
           </span>
           <span>
-            <span style={{ color: "#635c53", fontWeight: 700 }}>■</span>{" "}
+            <span style={{ color: "var(--mute)", fontWeight: 700 }}>■</span>{" "}
             Boundary
           </span>
         </div>
@@ -215,7 +215,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
             markerHeight="6"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#456657" />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)" />
           </marker>
           <marker
             id="loop-arrow-halt"
@@ -226,7 +226,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
             markerHeight="6"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#c8522a" />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--rust)" />
           </marker>
           <marker
             id="loop-arrow-muted"
@@ -237,7 +237,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
             markerHeight="6"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#c9c0b1" />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--line)" />
           </marker>
         </defs>
 
@@ -248,16 +248,16 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
           const meta = stageMeta(stage.stage, idx);
           const isSelected = selectedIdx === idx;
 
-          let edgeColor = "#456657";
+          let edgeColor = "var(--ink)";
           let markerId = "url(#loop-arrow-pass)";
           if (stage.status === "HALTED_GOVERNANCE_GATE") {
-            edgeColor = "#c8522a";
+            edgeColor = "var(--rust)";
             markerId = "url(#loop-arrow-halt)";
           } else if (
             stage.status === "SKIPPED_UPSTREAM_HALT" ||
             nextStage?.status === "SKIPPED_UPSTREAM_HALT"
           ) {
-            edgeColor = "#c9c0b1";
+            edgeColor = "var(--line)";
             markerId = "url(#loop-arrow-muted)";
           }
 
@@ -272,7 +272,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
                   stroke={edgeColor}
                   strokeWidth={2}
                   strokeDasharray={
-                    edgeColor === "#c9c0b1" ? "4 3" : undefined
+                    edgeColor === "var(--line)" ? "4 3" : undefined
                   }
                   markerEnd={markerId}
                 />
@@ -304,7 +304,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
                   height={nodeHeight}
                   rx={4}
                   fill={palette.nodeFill}
-                  stroke={isSelected ? "#1d1815" : palette.stroke}
+                  stroke={isSelected ? "var(--ink)" : palette.stroke}
                   strokeWidth={isSelected ? 2.5 : 2}
                 />
 
@@ -340,7 +340,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
                 <text
                   x={x + 10}
                   y={startY + 46}
-                  fill="#635c53"
+                  fill="var(--mute)"
                   fontSize="10"
                   fontWeight="700"
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
@@ -351,7 +351,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
                 <text
                   x={x + 10}
                   y={startY + 66}
-                  fill="#1d1815"
+                  fill="var(--ink)"
                   fontSize="12.5"
                   fontWeight="700"
                   fontFamily="Georgia, serif"
@@ -362,7 +362,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
                 <text
                   x={x + 10}
                   y={startY + 90}
-                  fill="#635c53"
+                  fill="var(--mute)"
                   fontSize="9.5"
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                 >
@@ -379,15 +379,15 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
           style={{
             marginTop: "10px",
             padding: "8px 10px",
-            background: "#ece4d7",
+            background: "var(--sand)",
             borderLeft: `3px solid ${statusPalette(activeStage.status).stroke}`,
             fontSize: "13px",
-            color: "#1d1815",
+            color: "var(--ink)",
             overflowWrap: "anywhere",
           }}
         >
           <strong>{activeStage.stage}</strong>{" "}
-          <span style={{ color: "#635c53" }}>({activeStage.status})</span> —{" "}
+          <span style={{ color: "var(--mute)" }}>({activeStage.status})</span> —{" "}
           {activeStage.summary}
         </div>
       )}
@@ -397,7 +397,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
         style={{
           marginTop: "12px",
           paddingTop: "10px",
-          borderTop: "1px solid #c9c0b1",
+          borderTop: "1px solid var(--line)",
           display: "flex",
           flexWrap: "wrap",
           gap: "8px",
@@ -405,7 +405,7 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
           fontSize: "12px",
         }}
       >
-        <span style={{ color: "#635c53", fontWeight: 600 }}>
+        <span style={{ color: "var(--mute)", fontWeight: 600 }}>
           Inspect stage surfaces:
         </span>
         {FALLBACK_STAGE_LINKS.map((item) => (
@@ -414,9 +414,9 @@ export function LoopDagGraph({ stages }: LoopDagGraphProps) {
             href={item.href}
             style={{
               padding: "3px 8px",
-              border: "1px solid #c9c0b1",
-              background: "#f7f4ee",
-              color: "#1d1815",
+              border: "1px solid var(--line)",
+              background: "var(--paper)",
+              color: "var(--ink)",
               textDecoration: "none",
               fontFamily:
                 '"Barlow Condensed", "Arial Narrow", Arial, sans-serif',
