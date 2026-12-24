@@ -208,22 +208,22 @@ function statusBadgeStyle(status: string): React.CSSProperties {
   if (status === "ISSUED" || status === "CHAIN_VERIFIED") {
     return {
       ...base,
-      background: "#456657",
-      color: "#f7f4ee",
+      background: "var(--ink)",
+      color: "var(--paper)",
     };
   }
   if (status === "INSUFFICIENT_FIELD_SUPPORT") {
     return {
       ...base,
-      background: "#854020",
-      color: "#f7f4ee",
+      background: "var(--quiet)",
+      color: "var(--paper)",
     };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 
@@ -445,14 +445,14 @@ export default function KernelCockpitPage() {
           </div>
 
           <div className="readout">
-            <small style={{ color: "#ed936c", display: "block" }}>
+            <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
               Cycle ID
             </small>
             <p className="hash" style={{ margin: "4px 0 12px" }}>
               <code data-testid="kernel-cycle-id">{cycle.cycle_id}</code>
             </p>
 
-            <small style={{ color: "#ed936c", display: "block" }}>
+            <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
               Full Chain SHA-256
             </small>
             <p className="hash" style={{ margin: "4px 0 0" }}>
@@ -460,8 +460,8 @@ export default function KernelCockpitPage() {
             </p>
 
             {verification && (
-              <div style={{ marginTop: "12px", paddingTop: "12px", borderTop: "1px solid #453d34" }}>
-                <small style={{ color: "#ed936c", display: "block" }}>
+              <div style={{ marginTop: "12px", paddingTop: "12px", borderTop: "1px solid var(--espresso)" }}>
+                <small style={{ color: "var(--on-bar-mute)", display: "block" }}>
                   Recomputed Chain SHA-256 ({verification.verified_stages.length}{" "}
                   stages verified)
                 </small>

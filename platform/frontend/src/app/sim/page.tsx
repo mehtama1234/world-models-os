@@ -181,7 +181,7 @@ export default function Studio() {
                 <Tooltip />
                 <Line
                   dataKey={sim.forcing_mode}
-                  stroke="#a64120"
+                  stroke="var(--rust)"
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}

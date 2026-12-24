@@ -88,20 +88,20 @@ function statusBadgeStyle(status: string): React.CSSProperties {
     overflowWrap: "anywhere",
   };
   if (status === "PASSED" || status === "COMPLETED_DRAFT_ONLY") {
-    return { ...base, background: "#456657", color: "#f7f4ee" };
+    return { ...base, background: "var(--ink)", color: "var(--paper)" };
   }
   if (
     status === "BOUNDARY_NOT_RUN" ||
     status === "NOT_RUN" ||
     status === "SKIPPED_UPSTREAM_HALT"
   ) {
-    return { ...base, background: "#854020", color: "#f7f4ee" };
+    return { ...base, background: "var(--quiet)", color: "var(--paper)" };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 
@@ -302,7 +302,7 @@ export default function ClosedLoopOrchestratorPage() {
               data-testid="loop-halt-alert"
               style={{
                 marginBottom: "16px",
-                borderLeft: "4px solid #c8522a",
+                borderLeft: "4px solid var(--rust)",
                 overflowWrap: "anywhere",
               }}
             >
@@ -385,7 +385,7 @@ export default function ClosedLoopOrchestratorPage() {
                 <Link
                   href="/audit"
                   style={{
-                    color: "#c8522a",
+                    color: "var(--rust)",
                     fontWeight: 600,
                     fontSize: "14px",
                     textDecoration: "underline",

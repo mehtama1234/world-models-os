@@ -372,12 +372,12 @@ function verdictTone(verdict: string): {
   border: string;
 } {
   if (verdict.startsWith("PASS_")) {
-    return { bg: "#e2ede7", fg: "#264738", border: "#456657" };
+    return { bg: "var(--sand)", fg: "var(--ink)", border: "var(--ink)" };
   }
   if (verdict === "VRAM_BUDGET_BREACH") {
-    return { bg: "#f6ecd2", fg: "#754f00", border: "#9a6c0b" };
+    return { bg: "var(--sand)", fg: "var(--mute)", border: "var(--mute)" };
   }
-  return { bg: "#f6e3d6", fg: "#7e2d14", border: "#c8522a" };
+  return { bg: "var(--rust-wash)", fg: "var(--rust)", border: "var(--rust)" };
 }
 
 function TimelineSvg({ data }: { data: RenderCompareResponse }) {
@@ -455,7 +455,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 display: "inline-block",
                 width: 10,
                 height: 3,
-                background: "#456657",
+                background: "var(--ink)",
                 verticalAlign: "middle",
                 marginRight: 5,
               }}
@@ -468,7 +468,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 display: "inline-block",
                 width: 10,
                 height: 3,
-                background: "#c8522a",
+                background: "var(--rust)",
                 verticalAlign: "middle",
                 marginRight: 5,
               }}
@@ -488,7 +488,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
           display: "block",
           width: "100%",
           height: "auto",
-          background: "#fcfaf5",
+          background: "var(--card)",
           border: "1px solid var(--rule)",
           borderRadius: 2,
         }}
@@ -505,7 +505,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 y1={y}
                 x2={width - padR}
                 y2={y}
-                stroke="#e5dfd4"
+                stroke="var(--sand)"
                 strokeWidth="1"
               />
               <text
@@ -513,7 +513,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 y={y + 4}
                 textAnchor="end"
                 fontSize="10"
-                fill="#456657"
+                fill="var(--ink)"
               >
                 {psnrTick}
               </text>
@@ -522,7 +522,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 y={y + 4}
                 textAnchor="start"
                 fontSize="10"
-                fill="#c8522a"
+                fill="var(--rust)"
               >
                 {poseTick}
               </text>
@@ -537,7 +537,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
           textAnchor="end"
           fontSize="9"
           fontWeight="700"
-          fill="#456657"
+          fill="var(--ink)"
         >
           PSNR dB
         </text>
@@ -547,7 +547,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
           textAnchor="start"
           fontSize="9"
           fontWeight="700"
-          fill="#c8522a"
+          fill="var(--rust)"
         >
           POSE cm
         </text>
@@ -558,7 +558,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
           y1={psnrThreshY}
           x2={width - padR}
           y2={psnrThreshY}
-          stroke="#456657"
+          stroke="var(--ink)"
           strokeWidth="1.25"
           strokeDasharray="5 4"
           opacity="0.75"
@@ -568,7 +568,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
           y1={poseThreshY}
           x2={width - padR}
           y2={poseThreshY}
-          stroke="#c8522a"
+          stroke="var(--rust)"
           strokeWidth="1.25"
           strokeDasharray="5 4"
           opacity="0.75"
@@ -577,13 +577,13 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
         {/* Polylines */}
         <polyline
           fill="none"
-          stroke="#456657"
+          stroke="var(--ink)"
           strokeWidth="2.4"
           points={psnrPoints}
         />
         <polyline
           fill="none"
-          stroke="#c8522a"
+          stroke="var(--rust)"
           strokeWidth="2.4"
           points={posePoints}
         />
@@ -603,7 +603,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                   y={padT}
                   width={28}
                   height={innerH}
-                  fill="#c8522a"
+                  fill="var(--rust)"
                   opacity="0.1"
                 />
               )}
@@ -613,7 +613,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                   y={padT}
                   width={28}
                   height={innerH}
-                  fill="#9a6c0b"
+                  fill="var(--mute)"
                   opacity="0.1"
                 />
               )}
@@ -621,16 +621,16 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 cx={cx}
                 cy={cyPsnr}
                 r={step.photometric_ok ? 4 : 5.5}
-                fill={step.photometric_ok ? "#456657" : "#a64120"}
-                stroke="#fcfaf5"
+                fill={step.photometric_ok ? "var(--ink)" : "var(--rust)"}
+                stroke="var(--card)"
                 strokeWidth="1.5"
               />
               <circle
                 cx={cx}
                 cy={cyPose}
                 r={step.pose_ok ? 4 : 5.5}
-                fill={step.pose_ok ? "#c8522a" : "#7e2d14"}
-                stroke="#fcfaf5"
+                fill={step.pose_ok ? "var(--rust)" : "var(--rust)"}
+                stroke="var(--card)"
                 strokeWidth="1.5"
               />
               <text
@@ -639,7 +639,7 @@ function TimelineSvg({ data }: { data: RenderCompareResponse }) {
                 textAnchor="middle"
                 fontSize="11"
                 fontWeight={isDrift || isVram ? "700" : "400"}
-                fill={isDrift ? "#a64120" : isVram ? "#8b6000" : "#635c53"}
+                fill={isDrift ? "var(--rust)" : isVram ? "var(--mute)" : "var(--mute)"}
               >
                 F{step.frame_index}
               </text>
@@ -665,7 +665,7 @@ function KvBudgetBar({ data }: { data: RenderCompareResponse }) {
       style={{
         marginTop: 14,
         padding: "12px 14px",
-        background: "#fcfaf5",
+        background: "var(--card)",
         border: "1px solid var(--rule)",
         borderRadius: 2,
       }}
@@ -687,7 +687,7 @@ function KvBudgetBar({ data }: { data: RenderCompareResponse }) {
           className="mono"
           style={{
             fontWeight: 700,
-            color: breached ? "#9c4023" : "#456657",
+            color: breached ? "var(--rust)" : "var(--ink)",
           }}
         >
           {peak.toFixed(2)} GiB / {budget.toFixed(1)} GiB{" "}
@@ -698,7 +698,7 @@ function KvBudgetBar({ data }: { data: RenderCompareResponse }) {
         style={{
           position: "relative",
           height: 16,
-          background: "#e7e1d5",
+          background: "var(--sand)",
           borderRadius: 2,
           overflow: "hidden",
         }}
@@ -707,7 +707,7 @@ function KvBudgetBar({ data }: { data: RenderCompareResponse }) {
           style={{
             width: `${peakPct.toFixed(1)}%`,
             height: "100%",
-            background: breached ? "#c8522a" : "#456657",
+            background: breached ? "var(--rust)" : "var(--ink)",
             transition: "width 180ms ease",
           }}
         />
@@ -719,7 +719,7 @@ function KvBudgetBar({ data }: { data: RenderCompareResponse }) {
             top: 0,
             bottom: 0,
             width: 2,
-            background: "#1d1815",
+            background: "var(--ink)",
           }}
         />
       </div>
@@ -762,7 +762,7 @@ function EpistemicStrip({
         className="mono"
         style={{
           padding: "3px 8px",
-          background: "#efeae0",
+          background: "var(--sand)",
           border: "1px solid var(--rule)",
           fontSize: 11,
         }}
@@ -773,7 +773,7 @@ function EpistemicStrip({
         className="mono"
         style={{
           padding: "3px 8px",
-          background: "#efeae0",
+          background: "var(--sand)",
           border: "1px solid var(--rule)",
           fontSize: 11,
         }}
@@ -784,7 +784,7 @@ function EpistemicStrip({
         className="mono"
         style={{
           padding: "3px 8px",
-          background: "#efeae0",
+          background: "var(--sand)",
           border: "1px solid var(--rule)",
           fontSize: 11,
         }}
@@ -1178,8 +1178,8 @@ export default function WamVerifyPage() {
                   key={inv.name}
                   style={{
                     padding: "12px 14px",
-                    background: "#fcfaf5",
-                    border: `1px solid ${inv.ok ? "#456657" : "#c8522a"}`,
+                    background: "var(--card)",
+                    border: `1px solid ${inv.ok ? "var(--ink)" : "var(--rust)"}`,
                     borderLeftWidth: 4,
                     borderRadius: 2,
                   }}
@@ -1215,9 +1215,9 @@ export default function WamVerifyPage() {
               style={{
                 marginTop: 14,
                 padding: "12px 14px",
-                background: "#fcfaf5",
+                background: "var(--card)",
                 border: "1px solid var(--rule)",
-                borderLeft: `3px solid ${wamData.verdict === "PASS_WAM_DEPLOYMENT_GATE" ? "#456657" : "#c8522a"}`,
+                borderLeft: `3px solid ${wamData.verdict === "PASS_WAM_DEPLOYMENT_GATE" ? "var(--ink)" : "var(--rust)"}`,
               }}
             >
               <small style={{ color: "var(--muted)", display: "block" }}>

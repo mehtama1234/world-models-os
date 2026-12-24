@@ -80,16 +80,16 @@ function badgeStyle(status: string): React.CSSProperties {
     status === "COMPLETED" ||
     status === "FLEET_100"
   ) {
-    return { ...base, background: "#456657", color: "#f7f4ee" };
+    return { ...base, background: "var(--ink)", color: "var(--paper)" };
   }
   if (status === "SHADOW" || status === "CANARY_10" || status === "CANARY_50") {
-    return { ...base, background: "#854020", color: "#f7f4ee" };
+    return { ...base, background: "var(--quiet)", color: "var(--paper)" };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 

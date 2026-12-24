@@ -123,22 +123,22 @@ function statusBadgeStyle(status: string): React.CSSProperties {
   ) {
     return {
       ...base,
-      background: "#456657",
-      color: "#f7f4ee",
+      background: "var(--ink)",
+      color: "var(--paper)",
     };
   }
   if (status === "NOT_RUN") {
     return {
       ...base,
-      background: "#854020",
-      color: "#f7f4ee",
+      background: "var(--quiet)",
+      color: "var(--paper)",
     };
   }
   return {
     ...base,
-    background: "#1d1815",
-    color: "#f6e3d6",
-    border: "1px solid #c8522a",
+    background: "var(--ink)",
+    color: "var(--rust-wash)",
+    border: "1px solid var(--rust)",
   };
 }
 

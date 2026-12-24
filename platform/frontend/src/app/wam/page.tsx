@@ -166,10 +166,10 @@ export default function Monitor() {
                 role="img"
                 aria-label="Position bounds"
               >
-                <rect x="10" y="28" width="480" height="12" fill="#cfc7b7" />
+                <rect x="10" y="28" width="480" height="12" fill="var(--line-strong)" />
                 <path
                   d="M10 18v33 M490 18v33"
-                  stroke="#a64120"
+                  stroke="var(--rust)"
                   strokeWidth="3"
                 />
                 <circle
@@ -183,7 +183,7 @@ export default function Monitor() {
                       )
                   }
                   r="8"
-                  fill="#302a24"
+                  fill="var(--espresso)"
                 />
                 <text x="10" y="68">
                   −{last.p_max}

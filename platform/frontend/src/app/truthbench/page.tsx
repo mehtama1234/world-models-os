@@ -142,11 +142,11 @@ export default function TruthBench() {
                   <RadarChart data={radar} outerRadius="58%">
                     <PolarGrid />
                     <PolarAngleAxis dataKey="axis" tick={{ fontSize: 10 }} />
-                    <Radar dataKey="gate" stroke="#777064" fill="transparent" />
+                    <Radar dataKey="gate" stroke="var(--quiet)" fill="transparent" />
                     <Radar
                       dataKey="score"
-                      stroke="#a64120"
-                      fill="#c8522a"
+                      stroke="var(--rust)"
+                      fill="var(--rust)"
                       fillOpacity={0.3}
                     />
                     <Tooltip />

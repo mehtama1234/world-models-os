@@ -47,15 +47,15 @@ function paretoBadgeStyle(paretoOptimal: boolean): React.CSSProperties {
   if (paretoOptimal) {
     return {
       ...base,
-      background: "#456657",
-      color: "#f7f4ee",
+      background: "var(--ink)",
+      color: "var(--paper)",
     };
   }
   return {
     ...base,
-    background: "#ece4d7",
-    color: "#635c53",
-    border: "1px solid #c9c0b1",
+    background: "var(--sand)",
+    color: "var(--mute)",
+    border: "1px solid var(--line)",
   };
 }
 
@@ -73,14 +73,14 @@ function inversionBadgeStyle(detected: boolean): React.CSSProperties {
   if (detected) {
     return {
       ...base,
-      background: "#854020",
-      color: "#f7f4ee",
+      background: "var(--quiet)",
+      color: "var(--paper)",
     };
   }
   return {
     ...base,
-    background: "#456657",
-    color: "#f7f4ee",
+    background: "var(--ink)",
+    color: "var(--paper)",
   };
 }
 
@@ -326,8 +326,8 @@ export default function MultiModelParetoArenaPage() {
                       marginTop: "14px",
                       marginBottom: "18px",
                       padding: "14px",
-                      background: "#f7f4ee",
-                      border: "1px solid #c9c0b1",
+                      background: "var(--paper)",
+                      border: "1px solid var(--line)",
                       maxWidth: "100%",
                       boxSizing: "border-box",
                       display: "flex",
@@ -347,7 +347,7 @@ export default function MultiModelParetoArenaPage() {
                     {videoStages.length > 0 && (
                       <div
                         style={{
-                          borderTop: "1px solid #c9c0b1",
+                          borderTop: "1px solid var(--line)",
                           paddingTop: "16px",
                         }}
                       >
