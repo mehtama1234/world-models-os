@@ -1484,6 +1484,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/verification/render-compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Render Compare Verifications */
+        get: operations["list_render_compare_verifications_api_v1_verification_render_compare_get"];
+        put?: never;
+        /** Verify Render Compare */
+        post: operations["verify_render_compare_api_v1_verification_render_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/verification/wam-gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wam Deployment Gates */
+        get: operations["list_wam_deployment_gates_api_v1_verification_wam_gate_get"];
+        put?: never;
+        /** Verify Wam Deployment Gate */
+        post: operations["verify_wam_deployment_gate_api_v1_verification_wam_gate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2443,6 +2479,51 @@ export interface components {
              */
             axis: "control_purity" | "physics_conservation" | "loop_closure_score" | "closed_loop_utility";
         };
+        /** RenderCompareFrame */
+        RenderCompareFrame: {
+            /** Frame Index */
+            frame_index?: number | null;
+            /** Rendered Psnr Db */
+            rendered_psnr_db: number;
+            /** Rendered Ssim */
+            rendered_ssim: number;
+            /** Pose Translation Err Cm */
+            pose_translation_err_cm: number;
+            /** Pose Rotation Err Deg */
+            pose_rotation_err_deg: number;
+            /** Kv Cache Gb */
+            kv_cache_gb: number;
+        };
+        /** RenderCompareStreamRequest */
+        RenderCompareStreamRequest: {
+            /** Frames */
+            frames: components["schemas"]["RenderCompareFrame"][];
+            /**
+             * Kv Budget Gb
+             * @default 12
+             */
+            kv_budget_gb: number;
+            /**
+             * Max Pose Cm
+             * @default 5
+             */
+            max_pose_cm: number;
+            /**
+             * Min Psnr Db
+             * @default 19.5
+             */
+            min_psnr_db: number;
+            /**
+             * Min Ssim
+             * @default 0.7
+             */
+            min_ssim: number;
+            /**
+             * Max Pose Deg
+             * @default 5
+             */
+            max_pose_deg: number;
+        };
         /** Replication */
         Replication: {
             /** Study Key */
@@ -3115,6 +3196,35 @@ export interface components {
              * @default 0
              */
             heartbeat_ms: number;
+        };
+        /** WamDeploymentGateRequest */
+        WamDeploymentGateRequest: {
+            /** Model Id */
+            model_id: string;
+            /** Expert Pruned At Export */
+            expert_pruned_at_export: boolean;
+            /** Teacher Type */
+            teacher_type: string;
+            /** Backbone Latency Ms */
+            backbone_latency_ms: number;
+            /** Expert Tax Ms */
+            expert_tax_ms: number;
+            /** Control Budget Ms */
+            control_budget_ms: number;
+            /** Navhard Epdms Clean */
+            navhard_epdms_clean: number;
+            /** Navhard Epdms Corrupted */
+            navhard_epdms_corrupted: number;
+            /**
+             * Min Corrupted Retention Ratio
+             * @default 0.85
+             */
+            min_corrupted_retention_ratio: number;
+            /**
+             * Render Compare Verdict
+             * @default PASS_ONLINE_CONSISTENCY
+             */
+            render_compare_verdict: string;
         };
         /** Worker */
         Worker: {
@@ -5990,6 +6100,142 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AuditVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_render_compare_verifications_api_v1_verification_render_compare_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_render_compare_api_v1_verification_render_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderCompareStreamRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_wam_deployment_gates_api_v1_verification_wam_gate_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_wam_deployment_gate_api_v1_verification_wam_gate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WamDeploymentGateRequest"];
             };
         };
         responses: {

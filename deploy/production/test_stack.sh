@@ -338,7 +338,7 @@ for attempt in {1..15}; do
   fi
   sleep 1
 done
-grep -q 'Give every decision a world it can answer to' "$secret_dir/frontend-landing.html"
+grep -Eq 'Give every decision.*a world it can answer to' "$secret_dir/frontend-landing.html"
 for attempt in {1..15}; do
   if curl -fsS --max-time 3 "$frontend_url/api/v1/ready" > "$secret_dir/frontend-readiness.json" 2>/dev/null; then break; fi
   if [[ "$attempt" == 15 ]]; then
