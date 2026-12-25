@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>WorldOS Conference Keynote Deck</title>
+  <link rel="stylesheet" href="kit/tokens.css"/>
+  <style>
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--link); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+a:hover { color: var(--rust); text-decoration-color: var(--rust); }
+code {
+  font-family: var(--font-label);
+  font-size: 0.92em;
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.site-header-inner {
+  max-width: var(--wrap-research);
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-decoration: none;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.brand span { color: var(--rust); }
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.nav-links a {
+  font-family: var(--font-label);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--muted);
+  padding: 4px 2px;
+  border-bottom: 2px solid transparent;
+}
+.nav-links a[aria-current="page"],
+.nav-links a:hover {
+  color: var(--ink);
+  border-bottom-color: var(--rust);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-label);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 9px 16px;
+  border-radius: var(--radius-research);
+  border: 1px solid var(--control-border);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { background: var(--sand); color: var(--ink); }
+.btn-primary {
+  background: var(--espresso);
+  color: var(--on-espresso);
+  border-color: var(--espresso);
+}
+.btn-primary:hover {
+  background: var(--rust);
+  border-color: var(--rust);
+  color: var(--on-rust);
+}
+.btn-ghost {
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+.kicker {
+  font-family: var(--font-label);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rust);
+  margin: 0 0 10px 0;
+}
+.editorial-figure {
+  margin: 28px 0;
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-research);
+}
+.editorial-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+.s2s-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.editorial-figure figcaption {
+  margin-top: 12px;
+  font-family: var(--font-label);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.colophon {
+  max-width: var(--wrap-research);
+  margin: 56px auto 0 auto;
+  padding: 20px 24px 36px 24px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--font-label);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.colophon code {
+  font-size: 0.82rem;
+  padding: 1px 5px;
+}
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .deck-bar {
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .deck-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .slide-counter {
+      font-family: var(--font-label);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0 8px;
+      min-width: 58px;
+      text-align: center;
+    }
+    .deck-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 24px;
+    }
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1240px;
+    }
+    .slide.is-active { display: block; }
+    .slide-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-top: 5px solid var(--espresso);
+      border-radius: var(--radius-research);
+      padding: 34px 38px;
+      min-height: 580px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .slide-title .slide-card {
+      border-top-color: var(--rust);
+    }
+    .slide-title-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      gap: 32px;
+      align-items: center;
+    }
+    .slide-title h1 {
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 3.1vw, 2.75rem);
+      line-height: 1.14;
+      margin: 0 0 16px 0;
+    }
+    .slide-header-row h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.45rem, 2.3vw, 2rem);
+      line-height: 1.18;
+      margin: 0 0 10px 0;
+    }
+    .slide-subtitle {
+      font-size: 1.03rem;
+      color: var(--muted);
+      margin: 0 0 18px 0;
+      max-width: 72ch;
+    }
+    .slide-body-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 28px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .slide-bullets {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 0.98rem;
+      line-height: 1.52;
+    }
+    .slide-bullets li {
+      margin-bottom: 10px;
+    }
+    .slide-visual .editorial-figure {
+      margin: 0;
+      padding: 12px;
+      background: var(--page);
+    }
+    .notes-drawer {
+      display: none;
+      background: var(--sand);
+      border-top: 2px solid var(--espresso);
+      padding: 16px 28px;
+    }
+    .notes-drawer.is-open { display: block; }
+    .notes-drawer-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+    .notes-label {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--rust);
+      margin: 0 0 6px 0;
+    }
+    .notes-text {
+      margin: 0;
+      font-size: 0.96rem;
+      color: var(--ink);
+    }
+    .overview-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: var(--page);
+      padding: 28px;
+      overflow-y: auto;
+    }
+    .overview-modal.is-open { display: block; }
+    .overview-head {
+      max-width: 1200px;
+      margin: 0 auto 20px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .overview-grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .ov-card {
+      text-align: left;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--espresso);
+      border-radius: var(--radius-research);
+      padding: 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ov-card:hover { border-top-color: var(--rust); background: var(--sand); }
+    .ov-kicker {
+      font-family: var(--font-label);
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: var(--rust);
+    }
+    .ov-title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.28;
+      color: var(--ink);
+    }
+    .colophon {
+      margin-top: 0;
+      padding: 12px 24px;
+      max-width: none;
+    }
+    @media (max-width: 960px) {
+      .slide-title-grid, .slide-body-grid { grid-template-columns: 1fr; }
+      .slide-card { padding: 22px; min-height: auto; }
+    }
+    @media print {
+      .deck-bar, .notes-drawer, .overview-modal, .colophon { display: none !important; }
+      .deck-stage { display: block; padding: 0; }
+      .slide { display: block !important; page-break-after: always; margin-bottom: 24px; }
+      .slide-card { min-height: auto; border: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <header class="deck-bar">
+    <div class="nav-links">
+      <a class="brand" href="index.html">World<span>OS</span></a>
+      <a href="index.html">Overview</a>
+      <a href="whitepaper.html">Whitepaper</a>
+      <a href="deck.html" aria-current="page">Keynote Deck</a>
+    </div>
+    <div class="deck-controls" role="toolbar" aria-label="Slide controls">
+      <button type="button" class="btn btn-ghost" id="btn-prev" title="Previous slide (Left Arrow)">Prev</button>
+      <span class="slide-counter" id="slide-counter">1 / 10</span>
+      <button type="button" class="btn btn-ghost" id="btn-next" title="Next slide (Right Arrow)">Next</button>
+      <button type="button" class="btn btn-ghost" id="btn-notes" title="Toggle speaker notes (N)">Notes (N)</button>
+      <button type="button" class="btn btn-ghost" id="btn-overview" title="Slide index (O)">Index (O)</button>
+      <button type="button" class="btn btn-ghost" id="btn-theme" title="Toggle light/dark theme (T)">Theme (T)</button>
+      <button type="button" class="btn btn-ghost" onclick="window.print()">Print / PDF</button>
+    </div>
+  </header>
+
+  <main class="deck-stage" id="deck-stage">
+    <section class="slide is-active slide-title" data-index="0" data-notes="Welcome everyone. Today we examine how robotics teams move from fragile video simulators to auditable factory-floor decisions, walk through ten reusable modular building blocks, draw an honest line between software checks and live hardware proof, and map where physical world models are heading between 2026 and 2031."><div class="slide-card">
+              <div class="slide-title-grid">
+                <div class="slide-copy">
+                  <p class="kicker">WORLDOS PLATFORM &amp; FIELD ARCHITECTURE</p>
+                  <h1>WorldOS: Auditable Physical Release Architecture and Five-Year Field Direction</h1>
+                  <p class="slide-subtitle">How robotics teams turn simulation forecasts into verified factory-floor decisions through one locked chain of reusable building blocks</p>
+                </div>
+                <div class="slide-visual"><figure class="editorial-figure plate-figure"><img src="assets/worldos_architecture_25d.jpg" alt="Isometric 2.5D architectural plate of the WorldOS auditable physical deployment chain from frozen job definition to live site monitoring and rollback." loading="lazy"/><figcaption>WorldOS end-to-end physical release chain: connecting frozen job definitions, prior forecasts, smallest physical trials, hard stopping fences, and sealed evidence passports.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="1" data-notes="Open with the core operational reality: teams already have impressive video simulators, yet policies still fail when they meet real grippers, lighting, and friction. The missing piece is not a prettier picture; it is one locked chain from a frozen job definition to a physical outcome and automatic rollback."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">THE CORE PROBLEM</p>
+                <h2>Why Pretty Video Simulators Still Break on Real Factory Floors</h2>
+                <p class="slide-subtitle">A robot policy that looks smooth in a video simulator can still drop parts, double-pick items, or clip a bin edge on a real factory floor.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Frozen job definition:</strong> Lock the exact task, reset instructions, object layout, candidate policy, and incumbent baseline before any run starts.</li><li><strong>Prediction recorded before the outcome:</strong> Write down what the simulator or model expects to happen before touching physical hardware, and keep that forecast uneditable.</li><li><strong>Smallest physical trial selection:</strong> Pick the single cheapest physical test whose real outcome could actually change the ship-or-hold decision.</li><li><strong>Matched real observation:</strong> Run both candidate and baseline under the same physical reset and bind the measured item count, cycle time, and human intervention flag to the original forecast.</li><li><strong>Safety and support checks:</strong> Verify hard physical stopping boundaries and check whether the evidence actually covers the target operating conditions.</li><li><strong>Signed decision receipt:</strong> Seal the inputs, forecasts, physical observations, and verdict into a tamper-evident evidence passport linked by cryptographic fingerprints.</li><li><strong>Live site monitoring:</strong> Watch real error rates, cycle times, and safety interventions across active cells after promotion.</li><li><strong>Automatic rollback on slip:</strong> Halt a site immediately when live performance drops, preserve the exact failure cause, and require fresh physical evidence before resuming.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure plate-figure"><img src="assets/worldos_architecture_25d.jpg" alt="Isometric 2.5D architectural plate of the WorldOS auditable physical deployment chain from frozen job definition to live site monitoring and rollback." loading="lazy"/><figcaption>WorldOS end-to-end physical release chain: connecting frozen job definitions, prior forecasts, smallest physical trials, hard stopping fences, and sealed evidence passports.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="2" data-notes="Walk through the three hard separations. Most failed robotics rollouts happen when teams blur one of these three lines—treating simulated repeats as real trials, treating passing software tests as field proof, or treating a sealed file hash as proof of physical truth."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">EPISTEMIC DISCIPLINE</p>
+                <h2>Three Separations That Prevent Teams from Fooling Themselves</h2>
+                <p class="slide-subtitle">Self-deception in physical robotics usually happens when two different kinds of evidence share the same label.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Simulated runs stay separate from real physical outcomes:</strong> A repeated simulation run and a physical robot trial earn completely different evidence labels and live in separate records.</li><li><strong>Software readiness stays separate from field readiness:</strong> Passing health checks, database connections, and automated code tests proves that the software stack runs cleanly.</li><li><strong>Tamper-proof file seals stay separate from physical truth:</strong> Cryptographic fingerprints prove that a forecast, configuration, or observation file was not quietly edited after the outcome was known.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="svg-chain-title svg-chain-desc" class="s2s-svg">
+  <title id="svg-chain-title">End-to-End Auditable Deployment Chain</title>
+  <desc id="svg-chain-desc">Eight locked stages from frozen job definition through prediction, smallest physical trial, real observation, safety checks, signed receipt, live monitoring, and automatic rollback, backed by three hard separations.</desc>
+  <defs>
+    <marker id="arr-chain" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3a2e26"/>
+    </marker>
+    <marker id="arr-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9a4a22"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="440" rx="6" fill="#fbf7f0" stroke="#d9cdba" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="IBM Plex Sans Condensed, sans-serif" font-size="12" font-weight="600" letter-spacing="1.6" fill="#9a4a22">LOCKED RELEASE CHAIN</text>
+  <text x="28" y="58" font-family="Fraunces, Georgia, serif" font-size="20" font-weight="600" fill="#2b2622">Every Policy Change Travels One Unbroken, Auditable Path</text>
+
+  <!-- Row 1: Stages 1 to 4 -->
+  <g>
+    <rect x="28" y="84" width="206" height="92" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.4"/>
+    <text x="42" y="106" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">FROZEN JOB</text>
+    <text x="42" y="128" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Lock Task &amp; Reset</text>
+    <text x="42" y="148" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Pin candidate, baseline,</text>
+    <text x="42" y="164" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">and object layout first.</text>
+
+    <line x1="234" y1="130" x2="258" y2="130" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-chain)"/>
+
+    <rect x="262" y="84" width="206" height="92" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.4"/>
+    <text x="276" y="106" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">PRIOR FORECAST</text>
+    <text x="276" y="128" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Predict Before Acting</text>
+    <text x="276" y="148" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Record expected risk</text>
+    <text x="276" y="164" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">and keep it uneditable.</text>
+
+    <line x1="468" y1="130" x2="492" y2="130" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-chain)"/>
+
+    <rect x="496" y="84" width="206" height="92" rx="5" fill="#e3b98f" stroke="#9a4a22" stroke-width="1.6"/>
+    <text x="510" y="106" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">SMALLEST TRIAL</text>
+    <text x="510" y="128" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Pick Decisive Test</text>
+    <text x="510" y="148" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">Choose cheapest real run</text>
+    <text x="510" y="164" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">that settles the doubt.</text>
+
+    <line x1="702" y1="130" x2="726" y2="130" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-chain)"/>
+
+    <rect x="730" y="84" width="202" height="92" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.4"/>
+    <text x="744" y="106" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">REAL OBSERVATION</text>
+    <text x="744" y="128" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Matched Floor Pair</text>
+    <text x="744" y="148" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Bind physical count and</text>
+    <text x="744" y="164" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">time to the prior forecast.</text>
+  </g>
+
+  <!-- Connector down from Stage 4 to Stage 5 -->
+  <path d="M 831 176 L 831 206 L 131 206 L 131 224" fill="none" stroke="#3a2e26" stroke-width="1.6" marker-end="url(#arr-chain)"/>
+
+  <!-- Row 2: Stages 5 to 8 -->
+  <g>
+    <rect x="28" y="228" width="206" height="92" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.4"/>
+    <text x="42" y="250" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">SAFETY &amp; SUPPORT</text>
+    <text x="42" y="272" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Verify Hard Bounds</text>
+    <text x="42" y="292" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Check stopping margin</text>
+    <text x="42" y="308" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">and operating coverage.</text>
+
+    <line x1="234" y1="274" x2="258" y2="274" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-chain)"/>
+
+    <rect x="262" y="228" width="206" height="92" rx="5" fill="#3a2e26" stroke="#3a2e26" stroke-width="1.4"/>
+    <text x="276" y="250" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#e3b98f">SIGNED RECEIPT</text>
+    <text x="276" y="272" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#fbf7f0">Evidence Passport</text>
+    <text x="276" y="292" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#ece4d5">Seal every stage hash</text>
+    <text x="276" y="308" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#ece4d5">into one verifiable chain.</text>
+
+    <line x1="468" y1="274" x2="492" y2="274" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-chain)"/>
+
+    <rect x="496" y="228" width="206" height="92" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.4"/>
+    <text x="510" y="250" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">LIVE MONITORING</text>
+    <text x="510" y="272" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Watch Active Cells</text>
+    <text x="510" y="292" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Track real interventions</text>
+    <text x="510" y="308" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">and error drift by site.</text>
+
+    <line x1="702" y1="274" x2="726" y2="274" stroke="#9a4a22" stroke-width="1.8" marker-end="url(#arr-rust)"/>
+
+    <rect x="730" y="228" width="202" height="92" rx="5" fill="#fbf7f0" stroke="#9a4a22" stroke-width="2"/>
+    <text x="744" y="250" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">AUTO ROLLBACK</text>
+    <text x="744" y="272" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Halt &amp; Re-Verify</text>
+    <text x="744" y="292" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Stop on slip; require fresh</text>
+    <text x="744" y="308" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">post-halt physical pairs.</text>
+  </g>
+
+  <!-- Bottom Bar: Three Separations -->
+  <rect x="28" y="346" width="904" height="72" rx="5" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="44" y="368" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#3a2e26">THREE HARD SEPARATIONS ENFORCED ACROSS EVERY STAGE</text>
+  <text x="44" y="392" font-family="Source Serif 4, Georgia, serif" font-size="12.5" fill="#2b2622">Simulated Runs ≠ Physical Outcomes</text>
+  <line x1="322" y1="376" x2="322" y2="404" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="342" y="392" font-family="Source Serif 4, Georgia, serif" font-size="12.5" fill="#2b2622">Software Readiness ≠ Field Readiness</text>
+  <line x1="636" y1="376" x2="636" y2="404" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="656" y="392" font-family="Source Serif 4, Georgia, serif" font-size="12.5" fill="#2b2622">Sealed File Hash ≠ Physical Truth</text>
+</svg><figcaption>Every policy change travels through eight locked stages while enforcing three hard separations between simulation, software readiness, file seals, and physical truth.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="3" data-notes="Explain the production network topology plainly. The browser never talks directly to the backend with write keys. A same-origin proxy and an operator-managed identity gateway sit in front, keeping write credentials strictly on the server side and failing closed whenever configuration is incomplete."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">SYSTEM DESIGN AND SECURITY</p>
+                <h2>Keeping the Backend Private While the Cockpit Stays Usable</h2>
+                <p class="slide-subtitle">A physical release platform handles sensitive site configurations, policy promotion records, and rollback controls.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Same-origin proxy between cockpit and backend:</strong> Both the public landing page and the operator cockpit run behind a same-origin web layer that proxies requests and live telemetry streams to the backend over a private network.</li><li><strong>Backend service kept off the public internet:</strong> In production deployment, the backend service binds inside a private network alongside its relational database and message stream.</li><li><strong>Operator identity gateway injects server-side write credentials:</strong> WorldOS does not ship a fragile homegrown user login database.</li><li><strong>Fail-closed readiness and production guardrails:</strong> Production mode enforces strict fail-closed checks at startup and on every readiness probe.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-labelledby="svg-sec-title svg-sec-desc" class="s2s-svg">
+  <title id="svg-sec-title">Production Security Perimeter and Honest Proof Boundary</title>
+  <desc id="svg-sec-desc">Network topology showing browser traffic passing through a same-origin proxy and operator identity gateway before reaching the private backend, alongside the explicit boundary between software checks and NOT_RUN live hardware proof.</desc>
+  <defs>
+    <marker id="arr-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3a2e26"/>
+    </marker>
+    <marker id="arr-sec-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9a4a22"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="450" rx="6" fill="#fbf7f0" stroke="#d9cdba" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="IBM Plex Sans Condensed, sans-serif" font-size="12" font-weight="600" letter-spacing="1.6" fill="#9a4a22">PRODUCTION SECURITY &amp; HONEST PROOF BOUNDARY</text>
+  <text x="28" y="58" font-family="Fraunces, Georgia, serif" font-size="20" font-weight="600" fill="#2b2622">Zero Browser Write Keys · Private Backend · Explicit Field Limits</text>
+
+  <!-- Top Security Perimeter Flow -->
+  <rect x="28" y="80" width="184" height="128" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.3"/>
+  <text x="42" y="102" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">PUBLIC EDGE</text>
+  <text x="42" y="124" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Browser Cockpit</text>
+  <text x="42" y="146" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Landing page and</text>
+  <text x="42" y="162" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">operator views.</text>
+  <text x="42" y="186" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">NO WRITE KEYS HELD</text>
+
+  <line x1="212" y1="144" x2="244" y2="144" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-sec)"/>
+
+  <rect x="248" y="80" width="218" height="128" rx="5" fill="#e3b98f" stroke="#9a4a22" stroke-width="1.6"/>
+  <text x="262" y="102" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">OPERATOR GATEWAY</text>
+  <text x="262" y="124" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Identity &amp; Proxy</text>
+  <text x="262" y="146" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">Authenticates user,</text>
+  <text x="262" y="162" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">proxies same-origin,</text>
+  <text x="262" y="178" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">injects write token.</text>
+  <text x="262" y="198" font-family="IBM Plex Sans Condensed, sans-serif" font-size="10.5" font-weight="600" fill="#3a2e26">LOOPBACK UPSTREAM ONLY</text>
+
+  <line x1="466" y1="144" x2="500" y2="144" stroke="#9a4a22" stroke-width="1.8" marker-end="url(#arr-sec-rust)"/>
+
+  <!-- Private Network Box -->
+  <rect x="504" y="76" width="428" height="136" rx="6" fill="#3a2e26" stroke="#3a2e26" stroke-width="1.5"/>
+  <text x="520" y="98" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#e3b98f">PRIVATE NETWORK · NEVER ON PUBLIC INTERNET</text>
+
+  <rect x="520" y="110" width="186" height="86" rx="4" fill="#fbf7f0" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="532" y="132" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Backend Service</text>
+  <text x="532" y="150" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Fail-closed readiness,</text>
+  <text x="532" y="166" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">server-side auth check,</text>
+  <text x="532" y="182" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">local safety fences.</text>
+
+  <rect x="724" y="110" width="192" height="86" rx="4" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="736" y="132" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Data &amp; Streams</text>
+  <text x="736" y="150" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Production database,</text>
+  <text x="736" y="166" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">content-addressed chain,</text>
+  <text x="736" y="182" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">telemetry event bus.</text>
+
+  <!-- Bottom Split: Honest Proof Boundary -->
+  <rect x="28" y="238" width="440" height="190" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.3"/>
+  <text x="46" y="262" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.2" fill="#3a2e26">PROVEN BY LOCAL &amp; SYNTHETIC CHECKS</text>
+  <text x="46" y="290" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Schemas, unit conversions, and transactions match</text>
+  <text x="46" y="316" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Fail-closed auth and revision mismatches block writes</text>
+  <text x="46" y="342" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Cryptographic artifact chains verify end to end</text>
+  <text x="46" y="368" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Single-host worker failover routes cleanly on halt</text>
+  <text x="46" y="402" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">SCOPE: SOFTWARE MECHANICS ONLY</text>
+
+  <rect x="492" y="238" width="440" height="190" rx="5" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.8"/>
+  <text x="510" y="262" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.2" fill="#9a4a22">REMAINS NOT_RUN UNTIL REAL INPUTS EXIST</text>
+  <text x="510" y="290" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Operator-owned user identity, roles, and rotation</text>
+  <text x="510" y="316" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Multi-host worker network isolation and throughput</text>
+  <text x="510" y="342" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Consented, representative partner robot floor trials</text>
+  <text x="510" y="368" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Reconciled billing cost and independent human review</text>
+  <text x="510" y="402" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">SCOPE: FIELD READINESS &amp; PHYSICAL TRUTH</text>
+</svg><figcaption>Production network perimeter keeping write credentials server-side behind an operator identity gateway, paired with the explicit boundary between software checks and NOT_RUN field proof.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="4" data-notes="Introduce the modular building blocks. Teams do not need to adopt a monolithic black box; each block solves one concrete physical-AI bottleneck with clear inputs, outputs, and local deterministic fallbacks."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">REUSABLE MODULAR BLOCKS · SIMULATION TO DIAGNOSIS</p>
+                <h2>Five Modular Blocks That Test, Fence, and Diagnose Before Hardware Moves</h2>
+                <p class="slide-subtitle">Rather than welding simulation, control, evaluation, and fleet operations into one tangled program, WorldOS is built from ten reusable modular blocks.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Counterfactual Simulator:</strong> Tests &quot;what if&quot; variations—altered friction, shifted object angles, changed lighting, or alternative motor commands—before moving real hardware.</li><li><strong>Safety-Bounded Action Runtime:</strong> Separates fast motor execution from slower visual or anomaly checks.</li><li><strong>Executable Transition Rules:</strong> Compiles written environment rules and workflow invariants into runnable state-machine programs executed inside a restricted, isolated room with strict time, memory, and syntax limits.</li><li><strong>TruthBench Evaluation:</strong> Scores candidate models side by side across four separate axes instead of hiding failure behind one visual polish number: control responsiveness and direction accuracy, physical conservation of mass and motion, three-dimensional full-turn geometry consistency, and closed-loop task outcome.</li><li><strong>Residual Diagnosis:</strong> Compares every pre-recorded forecast against its matched real physical observation to isolate <em>why</em> reality disagreed with the model.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure plate-figure"><img src="assets/worldos_modular_blocks_25d.jpg" alt="Isometric 2.5D architectural plate showing the ten reusable modular WorldOS building blocks wired cleanly across simulation, runtime control, and governance." loading="lazy"/><figcaption>Ten reusable modular building blocks: independent contracts for counterfactual testing, bounded live actuation, executable rules, fair multi-axis scoring, and fleet rollback.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="5" data-notes="These five blocks close the operational loop: picking the smallest decisive physical trial, sealing content-addressed passports, enforcing automatic rollback on slipping sites, routing read-only worker compute, and recording independent human Meaning Review."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">REUSABLE MODULAR BLOCKS · SELECTION TO GOVERNANCE</p>
+                <h2>Five Modular Blocks That Pick Trials, Seal Chains, and Protect Live Fleets</h2>
+                <p class="slide-subtitle">Each block owns one narrow contract and connects to local or remote compute without tangling live actuation.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Smallest-Trial Picker:</strong> Calculates which single physical experiment will most efficiently settle the open doubt between a candidate policy and the current baseline.</li><li><strong>Evidence Passports and Kernel Artifact Chain:</strong> Packages every frozen job, forecast, physical observation, safety check, and release verdict into a content-addressed chain where each stage hashes the prior stage.</li><li><strong>Fleet Rollout and Automatic Rollback:</strong> Tracks live cells after a policy is promoted, halts a site automatically when failure rates or safety overrides breach predeclared limits, and locks the site in a halted state.</li><li><strong>Worker Routing:</strong> Registers compute workers by adapter name, pinned model revision, declared hardware class, and supported operations.</li><li><strong>Human Meaning Review Gate:</strong> Records human editorial sign-off—Accept, Revise, or Reject—on research claims and release passport wording inside an append-only hash-linked ledger.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-labelledby="svg-blocks-title svg-blocks-desc" class="s2s-svg">
+  <title id="svg-blocks-title">Reusable Modular Building Blocks Architecture Map</title>
+  <desc id="svg-blocks-desc">Ten modular WorldOS building blocks organized into three clean tiers: Preparation and Scoring, Physical Verification and Live Control, and Certification and Governance.</desc>
+  <defs>
+    <marker id="arr-blk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3a2e26"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="470" rx="6" fill="#fbf7f0" stroke="#d9cdba" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="IBM Plex Sans Condensed, sans-serif" font-size="12" font-weight="600" letter-spacing="1.6" fill="#9a4a22">REUSABLE MODULAR BUILDING BLOCKS</text>
+  <text x="28" y="58" font-family="Fraunces, Georgia, serif" font-size="20" font-weight="600" fill="#2b2622">Ten Narrow-Contract Blocks Wired With One-Way Authority</text>
+
+  <!-- Tier 1: Preparation & Scoring (4 blocks) -->
+  <rect x="28" y="76" width="904" height="110" rx="5" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="44" y="97" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#5a5047">TIER ONE · SOFTWARE PREPARATION &amp; SCORING</text>
+
+  <rect x="44" y="108" width="206" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="56" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">Counterfactual Simulator</text>
+  <text x="56" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">3D-anchored what-if tests</text>
+  <text x="56" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">before moving hardware.</text>
+
+  <rect x="264" y="108" width="206" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="276" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">Executable Rules</text>
+  <text x="276" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Locked-room state machines</text>
+  <text x="276" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">for dry-run invariant checks.</text>
+
+  <rect x="484" y="108" width="206" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="496" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">TruthBench Evaluation</text>
+  <text x="496" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Four separate physics, control,</text>
+  <text x="496" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">3D, and task-outcome axes.</text>
+
+  <rect x="704" y="108" width="212" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="716" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">Worker Routing</text>
+  <text x="716" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Revision-pinned read-only jobs;</text>
+  <text x="716" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">remote actuation rejected.</text>
+
+  <line x1="480" y1="186" x2="480" y2="206" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+  <!-- Tier 2: Physical Verification & Live Control (3 blocks) -->
+  <rect x="28" y="210" width="904" height="110" rx="5" fill="#e3b98f" stroke="#9a4a22" stroke-width="1.4"/>
+  <text x="44" y="231" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#3a2e26">TIER TWO · PHYSICAL VERIFICATION &amp; LIVE CONTROL</text>
+
+  <rect x="44" y="242" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.3"/>
+  <text x="58" y="264" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Smallest-Trial Picker</text>
+  <text x="58" y="282" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Selects cheapest matched physical run</text>
+  <text x="58" y="297" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">capable of changing the release verdict.</text>
+
+  <rect x="340" y="242" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.3"/>
+  <text x="354" y="264" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Residual Diagnosis</text>
+  <text x="354" y="282" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Pairs prior forecast against real outcome</text>
+  <text x="354" y="297" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">to build permanent regression checks.</text>
+
+  <rect x="636" y="242" width="280" height="66" rx="4" fill="#3a2e26" stroke="#3a2e26" stroke-width="1.3"/>
+  <text x="650" y="264" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#fbf7f0">Safety-Bounded Runtime</text>
+  <text x="650" y="282" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#ece4d5">Fast local motor commands fenced by</text>
+  <text x="650" y="297" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#ece4d5">stopping margin and safe-stop override.</text>
+
+  <line x1="480" y1="320" x2="480" y2="340" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+  <!-- Tier 3: Certification & Governance (3 blocks) -->
+  <rect x="28" y="344" width="904" height="110" rx="5" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="44" y="365" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#5a5047">TIER THREE · CERTIFICATION, ROLLBACK &amp; HUMAN GOVERNANCE</text>
+
+  <rect x="44" y="376" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="58" y="398" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Evidence Passports &amp; Chain</text>
+  <text x="58" y="416" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Tamper-evident content-addressed link</text>
+  <text x="58" y="431" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">from job definition to release verdict.</text>
+
+  <rect x="340" y="376" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="354" y="398" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Fleet Rollout &amp; Auto-Rollback</text>
+  <text x="354" y="416" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Halts slipping sites and requires fresh</text>
+  <text x="354" y="431" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">post-rollback pairs before resuming.</text>
+
+  <rect x="636" y="376" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="650" y="398" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Human Meaning Review Gate</text>
+  <text x="650" y="416" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Append-only Accept / Revise / Reject</text>
+  <text x="650" y="431" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">ledger; never overrides technical gates.</text>
+</svg><figcaption>Authority flows downward across three clean tiers so slow visual checks never block fast motor brakes and downstream monitors never edit upstream forecasts.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="6" data-notes="Use this visual map to show how data and authority flow cleanly across the ten blocks: simulation and evaluation feed trial selection, safety runtime owns the live motor command, evidence chains record every link, and fleet governance closes the loop back into fresh trials."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">ARCHITECTURE MAP</p>
+                <h2>How the Modular Blocks Wire Together Without Circular Dependencies</h2>
+                <p class="slide-subtitle">A modular platform stays maintainable only when authority flows in one clear direction.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Preparation and scoring:</strong> The Counterfactual Simulator, Executable Transition Rules, and TruthBench Evaluation test candidate policies in software, using Worker Routing when heavy compute is available.</li><li><strong>Physical verification:</strong> The Smallest-Trial Picker selects the highest-value real test, Residual Diagnosis pairs the real outcome against the locked forecast, and the Safety-Bounded Action Runtime keeps hard physical fences active during execution.</li><li><strong>Certification and governance:</strong> The Evidence Passports and Kernel Artifact Chain seal the complete trail, Fleet Rollout and Automatic Rollback protect live sites and enforce post-failure recovery, and the Human Meaning Review Gate records independent editorial sign-off.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-labelledby="svg-blocks-title svg-blocks-desc" class="s2s-svg">
+  <title id="svg-blocks-title">Reusable Modular Building Blocks Architecture Map</title>
+  <desc id="svg-blocks-desc">Ten modular WorldOS building blocks organized into three clean tiers: Preparation and Scoring, Physical Verification and Live Control, and Certification and Governance.</desc>
+  <defs>
+    <marker id="arr-blk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3a2e26"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="470" rx="6" fill="#fbf7f0" stroke="#d9cdba" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="IBM Plex Sans Condensed, sans-serif" font-size="12" font-weight="600" letter-spacing="1.6" fill="#9a4a22">REUSABLE MODULAR BUILDING BLOCKS</text>
+  <text x="28" y="58" font-family="Fraunces, Georgia, serif" font-size="20" font-weight="600" fill="#2b2622">Ten Narrow-Contract Blocks Wired With One-Way Authority</text>
+
+  <!-- Tier 1: Preparation & Scoring (4 blocks) -->
+  <rect x="28" y="76" width="904" height="110" rx="5" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="44" y="97" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#5a5047">TIER ONE · SOFTWARE PREPARATION &amp; SCORING</text>
+
+  <rect x="44" y="108" width="206" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="56" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">Counterfactual Simulator</text>
+  <text x="56" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">3D-anchored what-if tests</text>
+  <text x="56" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">before moving hardware.</text>
+
+  <rect x="264" y="108" width="206" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="276" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">Executable Rules</text>
+  <text x="276" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Locked-room state machines</text>
+  <text x="276" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">for dry-run invariant checks.</text>
+
+  <rect x="484" y="108" width="206" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="496" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">TruthBench Evaluation</text>
+  <text x="496" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Four separate physics, control,</text>
+  <text x="496" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">3D, and task-outcome axes.</text>
+
+  <rect x="704" y="108" width="212" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="716" y="130" font-family="Fraunces, Georgia, serif" font-size="13" font-weight="600" fill="#2b2622">Worker Routing</text>
+  <text x="716" y="148" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Revision-pinned read-only jobs;</text>
+  <text x="716" y="163" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">remote actuation rejected.</text>
+
+  <line x1="480" y1="186" x2="480" y2="206" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+  <!-- Tier 2: Physical Verification & Live Control (3 blocks) -->
+  <rect x="28" y="210" width="904" height="110" rx="5" fill="#e3b98f" stroke="#9a4a22" stroke-width="1.4"/>
+  <text x="44" y="231" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#3a2e26">TIER TWO · PHYSICAL VERIFICATION &amp; LIVE CONTROL</text>
+
+  <rect x="44" y="242" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.3"/>
+  <text x="58" y="264" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Smallest-Trial Picker</text>
+  <text x="58" y="282" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Selects cheapest matched physical run</text>
+  <text x="58" y="297" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">capable of changing the release verdict.</text>
+
+  <rect x="340" y="242" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.3"/>
+  <text x="354" y="264" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Residual Diagnosis</text>
+  <text x="354" y="282" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Pairs prior forecast against real outcome</text>
+  <text x="354" y="297" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">to build permanent regression checks.</text>
+
+  <rect x="636" y="242" width="280" height="66" rx="4" fill="#3a2e26" stroke="#3a2e26" stroke-width="1.3"/>
+  <text x="650" y="264" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#fbf7f0">Safety-Bounded Runtime</text>
+  <text x="650" y="282" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#ece4d5">Fast local motor commands fenced by</text>
+  <text x="650" y="297" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#ece4d5">stopping margin and safe-stop override.</text>
+
+  <line x1="480" y1="320" x2="480" y2="340" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+  <!-- Tier 3: Certification & Governance (3 blocks) -->
+  <rect x="28" y="344" width="904" height="110" rx="5" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="44" y="365" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#5a5047">TIER THREE · CERTIFICATION, ROLLBACK &amp; HUMAN GOVERNANCE</text>
+
+  <rect x="44" y="376" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="58" y="398" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Evidence Passports &amp; Chain</text>
+  <text x="58" y="416" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Tamper-evident content-addressed link</text>
+  <text x="58" y="431" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">from job definition to release verdict.</text>
+
+  <rect x="340" y="376" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="354" y="398" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Fleet Rollout &amp; Auto-Rollback</text>
+  <text x="354" y="416" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Halts slipping sites and requires fresh</text>
+  <text x="354" y="431" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">post-rollback pairs before resuming.</text>
+
+  <rect x="636" y="376" width="280" height="66" rx="4" fill="#fbf7f0" stroke="#3a2e26" stroke-width="1.2"/>
+  <text x="650" y="398" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Human Meaning Review Gate</text>
+  <text x="650" y="416" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Append-only Accept / Revise / Reject</text>
+  <text x="650" y="431" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">ledger; never overrides technical gates.</text>
+</svg><figcaption>Authority flows downward across three clean tiers so slow visual checks never block fast motor brakes and downstream monitors never edit upstream forecasts.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="7" data-notes="Be brutally honest here. Conferences are full of demos that blur software checks with real-world deployment proof. Spell out exactly what local checks establish and what stays NOT_RUN until real operator infrastructure, partner hardware, and independent reviewers exist."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">HONEST PROOF BOUNDARY</p>
+                <h2>The Honest Boundary Between Software Checks and Live Hardware Proof</h2>
+                <p class="slide-subtitle">Credible engineering starts by naming where automated software verification ends and real-world operational proof begins.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>What local and synthetic software checks actually prove:</strong> <strong>Contract and schema integrity:</strong> Request formats, unit normalizations, database transactions, and state transitions behave deterministically.; <strong>Fail-closed guard behavior:</strong> Missing write credentials, mismatched model revisions, oversized payloads, slow-drip responses, and violated stopping margins are rejected as designed.</li><li><strong>What remains marked NOT_RUN until real-world inputs exist:</strong> <strong>Operator-owned identity and access control:</strong> Single-token write checks do not replace enterprise single sign-on, per-user roles, per-site authorization, or managed secret rotation.; <strong>True multi-host worker resilience:</strong> Single-host loopback failover does not prove multi-host network partition tolerance, real cluster egress isolation, or sustained production throughput.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-labelledby="svg-sec-title svg-sec-desc" class="s2s-svg">
+  <title id="svg-sec-title">Production Security Perimeter and Honest Proof Boundary</title>
+  <desc id="svg-sec-desc">Network topology showing browser traffic passing through a same-origin proxy and operator identity gateway before reaching the private backend, alongside the explicit boundary between software checks and NOT_RUN live hardware proof.</desc>
+  <defs>
+    <marker id="arr-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3a2e26"/>
+    </marker>
+    <marker id="arr-sec-rust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9a4a22"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="450" rx="6" fill="#fbf7f0" stroke="#d9cdba" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="IBM Plex Sans Condensed, sans-serif" font-size="12" font-weight="600" letter-spacing="1.6" fill="#9a4a22">PRODUCTION SECURITY &amp; HONEST PROOF BOUNDARY</text>
+  <text x="28" y="58" font-family="Fraunces, Georgia, serif" font-size="20" font-weight="600" fill="#2b2622">Zero Browser Write Keys · Private Backend · Explicit Field Limits</text>
+
+  <!-- Top Security Perimeter Flow -->
+  <rect x="28" y="80" width="184" height="128" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.3"/>
+  <text x="42" y="102" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">PUBLIC EDGE</text>
+  <text x="42" y="124" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Browser Cockpit</text>
+  <text x="42" y="146" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">Landing page and</text>
+  <text x="42" y="162" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#5a5047">operator views.</text>
+  <text x="42" y="186" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">NO WRITE KEYS HELD</text>
+
+  <line x1="212" y1="144" x2="244" y2="144" stroke="#3a2e26" stroke-width="1.8" marker-end="url(#arr-sec)"/>
+
+  <rect x="248" y="80" width="218" height="128" rx="5" fill="#e3b98f" stroke="#9a4a22" stroke-width="1.6"/>
+  <text x="262" y="102" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">OPERATOR GATEWAY</text>
+  <text x="262" y="124" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#2b2622">Identity &amp; Proxy</text>
+  <text x="262" y="146" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">Authenticates user,</text>
+  <text x="262" y="162" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">proxies same-origin,</text>
+  <text x="262" y="178" font-family="Source Serif 4, Georgia, serif" font-size="12" fill="#2b2622">injects write token.</text>
+  <text x="262" y="198" font-family="IBM Plex Sans Condensed, sans-serif" font-size="10.5" font-weight="600" fill="#3a2e26">LOOPBACK UPSTREAM ONLY</text>
+
+  <line x1="466" y1="144" x2="500" y2="144" stroke="#9a4a22" stroke-width="1.8" marker-end="url(#arr-sec-rust)"/>
+
+  <!-- Private Network Box -->
+  <rect x="504" y="76" width="428" height="136" rx="6" fill="#3a2e26" stroke="#3a2e26" stroke-width="1.5"/>
+  <text x="520" y="98" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#e3b98f">PRIVATE NETWORK · NEVER ON PUBLIC INTERNET</text>
+
+  <rect x="520" y="110" width="186" height="86" rx="4" fill="#fbf7f0" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="532" y="132" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Backend Service</text>
+  <text x="532" y="150" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Fail-closed readiness,</text>
+  <text x="532" y="166" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">server-side auth check,</text>
+  <text x="532" y="182" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">local safety fences.</text>
+
+  <rect x="724" y="110" width="192" height="86" rx="4" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1.2"/>
+  <text x="736" y="132" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Data &amp; Streams</text>
+  <text x="736" y="150" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Production database,</text>
+  <text x="736" y="166" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">content-addressed chain,</text>
+  <text x="736" y="182" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">telemetry event bus.</text>
+
+  <!-- Bottom Split: Honest Proof Boundary -->
+  <rect x="28" y="238" width="440" height="190" rx="5" fill="#ece4d5" stroke="#3a2e26" stroke-width="1.3"/>
+  <text x="46" y="262" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.2" fill="#3a2e26">PROVEN BY LOCAL &amp; SYNTHETIC CHECKS</text>
+  <text x="46" y="290" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Schemas, unit conversions, and transactions match</text>
+  <text x="46" y="316" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Fail-closed auth and revision mismatches block writes</text>
+  <text x="46" y="342" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Cryptographic artifact chains verify end to end</text>
+  <text x="46" y="368" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Single-host worker failover routes cleanly on halt</text>
+  <text x="46" y="402" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">SCOPE: SOFTWARE MECHANICS ONLY</text>
+
+  <rect x="492" y="238" width="440" height="190" rx="5" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.8"/>
+  <text x="510" y="262" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.2" fill="#9a4a22">REMAINS NOT_RUN UNTIL REAL INPUTS EXIST</text>
+  <text x="510" y="290" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Operator-owned user identity, roles, and rotation</text>
+  <text x="510" y="316" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Multi-host worker network isolation and throughput</text>
+  <text x="510" y="342" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Consented, representative partner robot floor trials</text>
+  <text x="510" y="368" font-family="Source Serif 4, Georgia, serif" font-size="13" fill="#2b2622">• Reconciled billing cost and independent human review</text>
+  <text x="510" y="402" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">SCOPE: FIELD READINESS &amp; PHYSICAL TRUTH</text>
+</svg><figcaption>Production network perimeter keeping write credentials server-side behind an operator identity gateway, paired with the explicit boundary between software checks and NOT_RUN field proof.</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="8" data-notes="Zoom out to the broader field from 2026 to 2031. Walk through the six structural shifts reshaping world models and physical AI, explaining why each shift happens from first principles rather than hype."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">FIVE-YEAR FIELD TRAJECTORY</p>
+                <h2>Where World Models and Physical Robotics Are Heading (2026–2031)</h2>
+                <p class="slide-subtitle">Over the next five years, world models for robotics are moving away from expensive, fragile video generation toward compact, geometry-grounded, verifiable systems built for real control clocks.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li><strong>Compact action-predictive models replacing pixel-by-pixel video prediction:</strong> Predicting every background pixel wastes compute on lighting noise and wall textures that do not change how a gripper should move.</li><li><strong>Persistent three-dimensional and four-dimensional spatial memory closing full-turn camera drift:</strong> Flat two-dimensional video generators forget objects the moment a camera pans away, causing rooms and parts to morph when the robot turns back around.</li><li><strong>Self-forcing training and fast curved flow shortcuts cutting frame generation wait times:</strong> Classic video models trained only on clean ground-truth frames drift exponentially when fed their own imperfect outputs, and they require dozens of slow sequential denoising steps.</li><li><strong>Vision-language-action and world-action models learning physics offline while sending motor commands directly:</strong> Waiting for a robot to generate a full future video before every motor step breaks real-time control deadlines.</li><li><strong>Executable code world models and locked-room verification for safety-critical physical jobs:</strong> In high-consequence industrial settings, black-box neural rollouts alone are hard to audit when a rare edge case triggers a collision or inventory error.</li><li><strong>Where durable platform value lands over the next three to five years:</strong> As open-weight video generators, spatial encoders, and action policies rapidly improve and commoditize, durable operational value will not sit inside any single model checkpoint.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" role="img" aria-labelledby="svg-trends-title svg-trends-desc" class="s2s-svg">
+  <title id="svg-trends-title">World Models and Physical Robotics Five-Year Trajectory (2026 to 2031)</title>
+  <desc id="svg-trends-desc">Six structural shifts reshaping world models from 2026 to 2031, moving from fragile video prediction toward compact action models, persistent 3D/4D memory, fast flow shortcuts, dual-speed control, executable verification, and durable audit layers.</desc>
+  <rect x="0" y="0" width="960" height="460" rx="6" fill="#fbf7f0" stroke="#d9cdba" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="IBM Plex Sans Condensed, sans-serif" font-size="12" font-weight="600" letter-spacing="1.6" fill="#9a4a22">FIVE-YEAR FIELD DIRECTION (2026–2031)</text>
+  <text x="28" y="58" font-family="Fraunces, Georgia, serif" font-size="20" font-weight="600" fill="#2b2622">From Pretty Video Clips to Verifiable, Real-Time Physical Control</text>
+
+  <!-- Column headers -->
+  <text x="28" y="90" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">STRUCTURAL SHIFT</text>
+  <text x="360" y="90" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">2026 BASELINE</text>
+  <text x="595" y="90" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#5a5047">2028 TRANSITION</text>
+  <text x="820" y="90" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">2031 STANDARD</text>
+  <line x1="28" y1="98" x2="932" y2="98" stroke="#cdbfa9" stroke-width="1.2"/>
+
+  <!-- Vertical gridlines -->
+  <line x1="360" y1="104" x2="360" y2="432" stroke="#d9cdba" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="595" y1="104" x2="595" y2="432" stroke="#d9cdba" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="820" y1="104" x2="820" y2="432" stroke="#cdbfa9" stroke-width="1.2" stroke-dasharray="3,4"/>
+
+  <!-- Row 1 -->
+  <text x="28" y="132" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Compact Action Predictors</text>
+  <text x="28" y="149" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Drop irrelevant background pixels</text>
+  <rect x="360" y="124" width="460" height="16" rx="8" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1"/>
+  <rect x="360" y="124" width="320" height="16" rx="8" fill="#e3b98f"/>
+  <circle cx="680" cy="132" r="6" fill="#3a2e26"/>
+  <text x="832" y="136" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">STATE-FIRST</text>
+
+  <!-- Row 2 -->
+  <text x="28" y="186" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Persistent 3D/4D Memory</text>
+  <text x="28" y="203" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Close full-turn camera drift</text>
+  <rect x="360" y="178" width="460" height="16" rx="8" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1"/>
+  <rect x="360" y="178" width="355" height="16" rx="8" fill="#e3b98f"/>
+  <circle cx="715" cy="186" r="6" fill="#3a2e26"/>
+  <text x="832" y="190" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">METRIC LOCK</text>
+
+  <!-- Row 3 -->
+  <text x="28" y="240" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Self-Forcing &amp; Flow Jumps</text>
+  <text x="28" y="257" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Cut sequential frame wait times</text>
+  <rect x="360" y="232" width="460" height="16" rx="8" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1"/>
+  <rect x="360" y="232" width="390" height="16" rx="8" fill="#e3b98f"/>
+  <circle cx="750" cy="240" r="6" fill="#3a2e26"/>
+  <text x="832" y="244" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">FEW-STEP LIVE</text>
+
+  <!-- Row 4 -->
+  <text x="28" y="294" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Dual-Speed World-Action</text>
+  <text x="28" y="311" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Learn offline, act directly live</text>
+  <rect x="360" y="286" width="460" height="16" rx="8" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1"/>
+  <rect x="360" y="286" width="415" height="16" rx="8" fill="#e3b98f"/>
+  <circle cx="775" cy="294" r="6" fill="#3a2e26"/>
+  <text x="832" y="298" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">UNBLOCKED ARM</text>
+
+  <!-- Row 5 -->
+  <text x="28" y="348" font-family="Fraunces, Georgia, serif" font-size="13.5" font-weight="600" fill="#2b2622">Executable Rule Verification</text>
+  <text x="28" y="365" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#5a5047">Locked-room checks for safety jobs</text>
+  <rect x="360" y="340" width="460" height="16" rx="8" fill="#ece4d5" stroke="#cdbfa9" stroke-width="1"/>
+  <rect x="360" y="340" width="375" height="16" rx="8" fill="#e3b98f"/>
+  <circle cx="735" cy="348" r="6" fill="#3a2e26"/>
+  <text x="832" y="352" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#3a2e26">AUDITABLE CODE</text>
+
+  <!-- Row 6: Highlighted Durable Value Layer -->
+  <rect x="20" y="384" width="920" height="58" rx="5" fill="#ece4d5" stroke="#9a4a22" stroke-width="1.5"/>
+  <text x="32" y="408" font-family="Fraunces, Georgia, serif" font-size="14" font-weight="600" fill="#9a4a22">Durable Platform Value Layer</text>
+  <text x="32" y="426" font-family="Source Serif 4, Georgia, serif" font-size="11.5" fill="#2b2622">Audit chains, smallest-trial picker, rollback</text>
+  <rect x="360" y="404" width="460" height="16" rx="8" fill="#fbf7f0" stroke="#9a4a22" stroke-width="1.2"/>
+  <rect x="360" y="404" width="460" height="16" rx="8" fill="#9a4a22"/>
+  <circle cx="820" cy="412" r="6.5" fill="#3a2e26"/>
+  <text x="832" y="416" font-family="IBM Plex Sans Condensed, sans-serif" font-size="11" font-weight="600" fill="#9a4a22">COMPOUNDS</text>
+</svg><figcaption>Six structural shifts moving physical robotics from pixel-heavy video generation toward compact action models, persistent 3D/4D memory, and durable verification platforms (2026–2031).</figcaption></figure></div>
+              </div>
+            </div></section><section class="slide" data-index="9" data-notes="Close with a clear, practical takeaway for robotics leaders and engineers: stop trusting visual demos as release gates, separate simulation from physical proof, and adopt modular audit blocks that outlast any single model checkpoint."><div class="slide-card">
+              <div class="slide-header-row">
+                <p class="kicker">CLOSING THESIS</p>
+                <h2>Turn Every Physical Policy Change Into a Verifiable Record</h2>
+                <p class="slide-subtitle">Robotics teams do not fail because they lack ambition or impressive simulator videos.</p>
+              </div>
+              <div class="slide-body-grid">
+                <div class="slide-copy"><ul class="slide-bullets"><li>WorldOS replaces informal release habits with one plain discipline: freeze the job, record the prediction before seeing the outcome, run the smallest real trial that could change the decision, enforce hard physical fences at run time, seal the evidence chain, and roll back automatically when the floor disagrees. Models will keep changing every quarter between 2026 and 2031; a verified record of what worked on real hardware is the asset that compounds.</li></ul></div>
+                <div class="slide-visual"><figure class="editorial-figure plate-figure"><img src="assets/worldos_architecture_25d.jpg" alt="Isometric 2.5D architectural plate of the WorldOS auditable physical deployment chain from frozen job definition to live site monitoring and rollback." loading="lazy"/><figcaption>WorldOS end-to-end physical release chain: connecting frozen job definitions, prior forecasts, smallest physical trials, hard stopping fences, and sealed evidence passports.</figcaption></figure></div>
+              </div>
+            </div></section>
+  </main>
+
+  <aside class="notes-drawer" id="notes-drawer" aria-label="Speaker notes">
+    <div class="notes-drawer-inner">
+      <p class="notes-label">Speaker Notes</p>
+      <p class="notes-text" id="notes-text"></p>
+    </div>
+  </aside>
+
+  <div class="overview-modal" id="overview-modal" role="dialog" aria-modal="true" aria-label="Slide index">
+    <div class="overview-head">
+      <h2 style="font-family:var(--font-display);margin:0;">Keynote Slide Index</h2>
+      <button type="button" class="btn btn-ghost" id="btn-close-overview">Close (Esc)</button>
+    </div>
+    <div class="overview-grid">
+      <button type="button" class="ov-card" data-jump="0"><span class="ov-kicker">WORLDOS PLATFORM &amp; FIELD ARCHITECTURE</span><span class="ov-title">WorldOS: Auditable Physical Release Architecture and Five-Year Field Direction</span></button><button type="button" class="ov-card" data-jump="1"><span class="ov-kicker">THE CORE PROBLEM</span><span class="ov-title">Why Pretty Video Simulators Still Break on Real Factory Floors</span></button><button type="button" class="ov-card" data-jump="2"><span class="ov-kicker">EPISTEMIC DISCIPLINE</span><span class="ov-title">Three Separations That Prevent Teams from Fooling Themselves</span></button><button type="button" class="ov-card" data-jump="3"><span class="ov-kicker">SYSTEM DESIGN AND SECURITY</span><span class="ov-title">Keeping the Backend Private While the Cockpit Stays Usable</span></button><button type="button" class="ov-card" data-jump="4"><span class="ov-kicker">REUSABLE MODULAR BLOCKS · SIMULATION TO DIAGNOSIS</span><span class="ov-title">Five Modular Blocks That Test, Fence, and Diagnose Before Hardware Moves</span></button><button type="button" class="ov-card" data-jump="5"><span class="ov-kicker">REUSABLE MODULAR BLOCKS · SELECTION TO GOVERNANCE</span><span class="ov-title">Five Modular Blocks That Pick Trials, Seal Chains, and Protect Live Fleets</span></button><button type="button" class="ov-card" data-jump="6"><span class="ov-kicker">ARCHITECTURE MAP</span><span class="ov-title">How the Modular Blocks Wire Together Without Circular Dependencies</span></button><button type="button" class="ov-card" data-jump="7"><span class="ov-kicker">HONEST PROOF BOUNDARY</span><span class="ov-title">The Honest Boundary Between Software Checks and Live Hardware Proof</span></button><button type="button" class="ov-card" data-jump="8"><span class="ov-kicker">FIVE-YEAR FIELD TRAJECTORY</span><span class="ov-title">Where World Models and Physical Robotics Are Heading (2026–2031)</span></button><button type="button" class="ov-card" data-jump="9"><span class="ov-kicker">CLOSING THESIS</span><span class="ov-title">Turn Every Physical Policy Change Into a Verifiable Record</span></button>
+    </div>
+  </div>
+
+  <footer class="colophon">
+    <span>Keyboard: ArrowLeft / ArrowRight · N Notes · O Index · T Theme</span>
+    <span><code>review_status: "draft_awaiting_meaning_review"</code> · <code>claims_allowed: false</code></span>
+  </footer>
+
+  
+<script>
+(function() {
+  var root = document.documentElement;
+  var saved = null;
+  try { saved = localStorage.getItem('worldos-theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') {
+    root.setAttribute('data-theme', saved);
+  }
+  window.toggleTheme = function() {
+    var cur = root.getAttribute('data-theme');
+    if (!cur) {
+      cur = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    var next = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('worldos-theme', next); } catch (e) {}
+  };
+})();
+</script>
+
+  <script>
+  (function() {
+    var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    var counter = document.getElementById('slide-counter');
+    var notesDrawer = document.getElementById('notes-drawer');
+    var notesText = document.getElementById('notes-text');
+    var overviewModal = document.getElementById('overview-modal');
+    var idx = 0;
+
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach(function(el, i) {
+        el.classList.toggle('is-active', i === idx);
+      });
+      counter.textContent = (idx + 1) + ' / ' + slides.length;
+      notesText.textContent = slides[idx].getAttribute('data-notes') || '';
+    }
+
+    document.getElementById('btn-prev').addEventListener('click', function() { show(idx - 1); });
+    document.getElementById('btn-next').addEventListener('click', function() { show(idx + 1); });
+    document.getElementById('btn-notes').addEventListener('click', function() { notesDrawer.classList.toggle('is-open'); });
+    document.getElementById('btn-overview').addEventListener('click', function() { overviewModal.classList.toggle('is-open'); });
+    document.getElementById('btn-close-overview').addEventListener('click', function() { overviewModal.classList.remove('is-open'); });
+    document.getElementById('btn-theme').addEventListener('click', function() { window.toggleTheme(); });
+
+    document.querySelectorAll('.ov-card').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var target = parseInt(btn.getAttribute('data-jump') || '0', 10);
+        overviewModal.classList.remove('is-open');
+        show(target);
+      });
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+      else if (e.key === 'Home') { e.preventDefault(); show(0); }
+      else if (e.key === 'End') { e.preventDefault(); show(slides.length - 1); }
+      else if (e.key === 'n' || e.key === 'N') { notesDrawer.classList.toggle('is-open'); }
+      else if (e.key === 'o' || e.key === 'O') { overviewModal.classList.toggle('is-open'); }
+      else if (e.key === 't' || e.key === 'T') { window.toggleTheme(); }
+      else if (e.key === 'Escape') { overviewModal.classList.remove('is-open'); notesDrawer.classList.remove('is-open'); }
+    });
+
+    show(0);
+  })();
+  </script>
+</body>
+</html>
